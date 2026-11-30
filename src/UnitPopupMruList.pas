@@ -30,6 +30,7 @@ type
     btnSearchGlyph: TsSpeedButton;
     edtSearch: TsEdit;
     btnClearSearch: TsSpeedButton;
+    btnBrowse: TsSpeedButton;
     sBevelHeader: TsBevel;
     lstItems: TListBox;
     sSkinProvider1: TsSkinProvider;
@@ -39,6 +40,9 @@ type
     procedure edtSearchKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
     procedure btnSearchGlyphClick(Sender: TObject);
     procedure btnClearSearchClick(Sender: TObject);
+    procedure btnBrowseClick(Sender: TObject);
+    procedure btnBrowseMouseEnter(Sender: TObject);
+    procedure btnBrowseMouseLeave(Sender: TObject);
     procedure lstItemsMouseUp(Sender: TObject; Button: TMouseButton;
       Shift: TShiftState; X, Y: Integer);
     procedure lstItemsMouseMove(Sender: TObject; Shift: TShiftState; X, Y: Integer);
@@ -63,6 +67,7 @@ type
     FOnProperties: TMruListPathActionEvent;
     FOnRemove: TMruListPathActionEvent;
     FOnClearAll: TNotifyEvent;
+    FOnBrowse: TNotifyEvent;
     FOnItemIcon: TMruItemIconEvent;
     FMoreCaption: string;
     FMoreHint: string;
@@ -127,6 +132,7 @@ type
     property OnProperties: TMruListPathActionEvent read FOnProperties write FOnProperties;
     property OnRemove: TMruListPathActionEvent read FOnRemove write FOnRemove;
     property OnClearAll: TNotifyEvent read FOnClearAll write FOnClearAll;
+    property OnBrowse: TNotifyEvent read FOnBrowse write FOnBrowse;
   end;
 
 procedure ShowMruListPopup(AOwner: TComponent; const ATitle, AMoreCaption: string;
@@ -138,7 +144,8 @@ procedure ShowMruListPopup(AOwner: TComponent; const ATitle, AMoreCaption: strin
   AOnClearAll: TNotifyEvent = nil;
   AOwnerWnd: HWND = 0;
   ADescriptions: TStrings = nil;
-  AOnItemIcon: TMruItemIconEvent = nil);
+  AOnItemIcon: TMruItemIconEvent = nil;
+  AOnBrowse: TNotifyEvent = nil);
 
 { Frees the shared popup when its window owner is AOwnerWnd.
   A modal dialog must call this before its own window is destroyed. }
@@ -179,6 +186,8 @@ const
   MRU_ACT_REMOVE = 2;
   GLYPH_PROPS = 6;
   GLYPH_REMOVE = 7;
+  GLYPH_BROWSE = 8;
+  GLYPH_BROWSE_HOT = 9;
   EM_SETCUEBANNER = $1501;
   WM_MRU_CLICK_OUTSIDE = WM_USER + 72;
 
@@ -724,6 +733,34 @@ begin
     end;
   end;
 
+  if Assigned(btnBrowse) then
+  begin
+    btnBrowse.Width := ScaledPx(34);
+    btnBrowse.Height := ScaledPx(MRU_SEARCH_H) - ScaledPx(4);
+    btnBrowse.Flat := True;
+    btnBrowse.Caption := '';
+    btnBrowse.Margin := 0;
+    btnBrowse.Spacing := 0;
+    btnBrowse.ShowHint := True;
+    btnBrowse.ParentShowHint := False;
+    btnBrowse.Hint := TrText('MRU.OpenNewFile');
+    btnBrowse.Cursor := crHandPoint;
+    btnBrowse.Visible := Assigned(FOnBrowse);
+    btnBrowse.OnMouseEnter := btnBrowseMouseEnter;
+    btnBrowse.OnMouseLeave := btnBrowseMouseLeave;
+    if Assigned(imgSearchGlyphs) then
+    begin
+      btnBrowse.Images := imgSearchGlyphs;
+      btnBrowse.ImageIndex := GLYPH_BROWSE;
+    end;
+    try
+      btnBrowse.SkinData.SkinSection := 'TOOLBUTTON';
+      btnBrowse.Blend := 0;
+      btnBrowse.Reflected := False;
+    except
+    end;
+  end;
+
   if Assigned(edtSearch) then
   begin
     edtSearch.ParentFont := False;
@@ -1101,6 +1138,34 @@ end;
 procedure TFormPopupMruList.btnClearSearchClick(Sender: TObject);
 begin
   ClearSearchText;
+end;
+
+procedure TFormPopupMruList.btnBrowseClick(Sender: TObject);
+begin
+  ClosePopup(False);
+  if Assigned(FOnBrowse) then
+    FOnBrowse(Self);
+end;
+
+procedure TFormPopupMruList.btnBrowseMouseEnter(Sender: TObject);
+begin
+  if not Assigned(btnBrowse) then Exit;
+  btnBrowse.Hint := TrText('MRU.OpenNewFile');
+  btnBrowse.ShowHint := True;
+  btnBrowse.ImageIndex := GLYPH_BROWSE_HOT;
+  btnBrowse.SkinData.SkinSection := 'BUTTON';
+  btnBrowse.Invalidate;
+  Application.CancelHint;
+  Application.ActivateHint(Mouse.CursorPos);
+end;
+
+procedure TFormPopupMruList.btnBrowseMouseLeave(Sender: TObject);
+begin
+  if not Assigned(btnBrowse) then Exit;
+  Application.CancelHint;
+  btnBrowse.ImageIndex := GLYPH_BROWSE;
+  btnBrowse.SkinData.SkinSection := 'TOOLBUTTON';
+  btnBrowse.Invalidate;
 end;
 
 function TFormPopupMruList.LooksLikeFilePath(const S: string): Boolean;
@@ -1698,6 +1763,7 @@ begin
   FormPopupMruList.OnProperties := nil;
   FormPopupMruList.OnRemove := nil;
   FormPopupMruList.OnClearAll := nil;
+  FormPopupMruList.OnBrowse := nil;
   FreeAndNil(FormPopupMruList);
 end;
 
@@ -1710,7 +1776,8 @@ procedure ShowMruListPopup(AOwner: TComponent; const ATitle, AMoreCaption: strin
   AOnClearAll: TNotifyEvent;
   AOwnerWnd: HWND;
   ADescriptions: TStrings;
-  AOnItemIcon: TMruItemIconEvent);
+  AOnItemIcon: TMruItemIconEvent;
+  AOnBrowse: TNotifyEvent);
 var
   KeepR: TRect;
   PopPos: TPoint;
@@ -1725,6 +1792,7 @@ begin
     FormPopupMruList.OnProperties := nil;
     FormPopupMruList.OnRemove := nil;
     FormPopupMruList.OnClearAll := nil;
+    FormPopupMruList.OnBrowse := nil;
     FreeAndNil(FormPopupMruList);
   end;
   GMruPendingOwnerWnd := AOwnerWnd;
@@ -1739,6 +1807,7 @@ begin
   FormPopupMruList.OnProperties := AOnProperties;
   FormPopupMruList.OnRemove := AOnRemove;
   FormPopupMruList.OnClearAll := AOnClearAll;
+  FormPopupMruList.OnBrowse := AOnBrowse;
   FormPopupMruList.FOnItemIcon := AOnItemIcon;
   if Assigned(AKeepOpen) and AKeepOpen.HandleAllocated then
   begin

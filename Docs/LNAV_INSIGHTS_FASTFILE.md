@@ -54,7 +54,7 @@ Este documento registra a conversa de produto sobre o que o FastFile poderia apr
 | Busca embutida | Find, Filter, glob/grep sem shell externo | AI pode redigir comando; usuário confirma Run |
 | Multi-arquivo | Merge files, Compare/merge, Find Files | **Não** há merge cronológico por timestamp numa vista única |
 
-O FastFile já ganha em: **edição atômica**, **review before write**, **Python `transform`**, **AI diagnosis (só lê) + AI agent (só escreve após aceite)**, **anonimização com preview**, **split/merge/equal parts**, **30 idiomas + RTL**.
+O FastFile já ganha em: **edição atômica**, **review before write**, **Python `transform`**, **AI diagnosis (só lê) + AI agent (só escreve após aceite) + AI Developer (gera, valida sintaxe, não executa)**, **anonimização com preview**, **split/merge/equal parts**, **30 idiomas + RTL**.
 
 ---
 
@@ -92,6 +92,26 @@ O FastFile já ganha em: **edição atômica**, **review before write**, **Pytho
 ---
 
 ## 5. Pacote sugerido (“inspirado no lnav” sem diluir o produto)
+
+Primeira entrega: **Highlight log severity** (Tools e View, ligado por padrão;
+configurável em Opções e restaurado como ligado em "Restaurar padrão"). Na
+vista normal de texto, destaca palavras isoladas ERROR/FATAL e WARN/WARNING,
+sem distinguir maiúsculas de minúsculas, nos primeiros 4096 caracteres
+disponíveis para desenho. É uma heurística, não uma classificação de formato:
+pode destacar palavras presentes na mensagem. Seleção, busca, bookmarks e Tail
+têm prioridade visual. CSV e seleção por checkboxes não recebem o destaque.
+A opção é persistida e não altera o arquivo.
+
+Segunda entrega: **JSON preview (read-only)** (Tools e View, ligado por padrão;
+configurável em Opções). Quando uma linha visível contém um valor JSON
+completo, inclusive JSONL, só essa linha cresce: ela passa a ocupar várias linhas
+da lista (linhas virtuais) e as seguintes são empurradas para baixo, sem
+sobreposição. O JSON formatado é desenhado "em pé" dentro da área expandida, sem
+clique. As demais linhas mantêm a altura normal. Limitada à área visível. Com
+word wrap ligado, o wrap tem prioridade. Também expande JSON precedido de texto
+(ex.: `JSON returned from response: {...}`): o texto vira a primeira linha e o
+JSON segue formatado; o JSON deve ir até o fim da linha. Não processa XML. Linhas acima de 65536 bytes, JSON inválido e estruturas com mais
+de 64 níveis não são expandidos. Substitui o diálogo modal anterior.
 
 Ordem prática se for um único epic:
 

@@ -319,6 +319,13 @@ type
       const ATargetLine: Int64; const ADeltaBytes: Int64);
   end;
 
+  PProgressiveEditParams = ^TProgressiveEditParams;
+  TProgressiveEditParams = record
+    Ranges: TFastByteRanges;
+    Identity: TByHandleFileInformation;
+    OldContent: string;
+  end;
+
   TEditFileThread = class(TThread)
   private
     FAutoHide: Boolean;
@@ -361,6 +368,8 @@ type
     FFastMode: TFastEditMode;
     FFastLineCount: Int64;
     FFastIndexReady: Boolean;
+    FHasProgressiveEdit: Boolean;
+    FProgressiveEdit: TProgressiveEditParams;
 
     function TryFastEdit: Boolean;
     function BuildEditPayload: RawByteString;
@@ -384,7 +393,8 @@ type
     const AutoHide: Boolean = True; const ShowUI: Boolean = True;
     const AFreeOnTerminate: Boolean = True; const AQuietFinish: Boolean = False;
     const AIsRawContent: Boolean = False; const AInsertLines: TStringList = nil;
-    const ASpanLineCount: Integer = 1; const ABatchInsertKind: Integer = 0);
+    const ASpanLineCount: Integer = 1; const ABatchInsertKind: Integer = 0;
+    const AProgressiveEdit: PProgressiveEditParams = nil);
     destructor Destroy; override;
     property EditSucceeded: Boolean read FSuccess;
     property EditErrorMsg: String read FErrorMsg;
@@ -1892,6 +1902,42 @@ var
 begin
   Result := False;
   FFastMode := femNone;
+  if FHasProgressiveEdit then
+  begin
+    FCurrentPercent := 0;
+    FLastProgressThousandths := -100;
+    try
+      FastEditByteRanges(FFileName, FProgressiveEdit.Ranges,
+        FProgressiveEdit.Identity, Res,
+        function: Boolean
+        begin
+          Result := Terminated or TfrmSmoothLoading.CancelRequested;
+        end,
+        procedure(const ADone, ATotal: Int64)
+        begin
+          ReportEditProgress(ADone, ATotal);
+        end);
+      FSuccess := True;
+      FFastMode := Res.Mode;
+      FFileSizeBefore := Res.SizeBefore;
+      FFileSizeAfter := Res.SizeAfter;
+      FOldLineText := FProgressiveEdit.OldContent;
+    except
+      on E: EFastEditCancelled do
+      begin
+        FSuccess := False;
+        FErrorMsg := '';
+        TfrmSmoothLoading.ResetCancel;
+      end;
+      on E: Exception do
+      begin
+        FSuccess := False;
+        FErrorMsg := DiskOperationFailureMessage(E);
+        LogAsync(FastFileRuntimeLogPath, '[ProgressiveEdit] ' + E.Message);
+      end;
+    end;
+    Exit(True);
+  end;
   if not (FOperation in [otInsert, otDelete, otEdit, otReplace]) then Exit;
   if UnUtils.GetFileSize(FFileName) < FAST_EDIT_MIN_BYTES then Exit;
   { UTF-16/32: terminador multi-byte; o indice por byte nao se aplica. }
@@ -1956,16 +2002,19 @@ begin
   FOutputLineCount := Res.LineCountAfter;
   FFileSizeAfter := Res.SizeAfter;
   LogAsync(FastFileRuntimeLogPath, Format(
-    '[EditFast] op=%d line=%d mode=%d bytes=%d->%d lines=%d index=%s locateMs=%d dataMs=%d',
+    '[EditFast] op=%d line=%d mode=%d bytes=%d->%d lines=%d index=%s locateMs=%d dataMs=%d ' +
+    'suffix=%d recoveryBytes=%d mbps=%.1f',
     [Ord(FOperation), FTargetLine, Ord(Res.Mode), Res.SizeBefore, Res.SizeAfter,
-     Res.LineCountAfter, BoolToStr(Res.IndexReady, True), Res.LocateMs, Res.DataMs]));
+     Res.LineCountAfter, BoolToStr(Res.IndexReady, True), Res.LocateMs, Res.DataMs,
+     Res.SuffixBytes, Res.RecoveryBytes, Res.Mbps]));
 end;
 
 constructor TEditFileThread.Create(const AFileName: String; const Op: TOperationType; const LineNum: Int64; const Txt: String;
     const AutoHide: Boolean = True; const ShowUI: Boolean = True;
     const AFreeOnTerminate: Boolean = True; const AQuietFinish: Boolean = False;
     const AIsRawContent: Boolean = False; const AInsertLines: TStringList = nil;
-    const ASpanLineCount: Integer = 1; const ABatchInsertKind: Integer = 0);
+    const ASpanLineCount: Integer = 1; const ABatchInsertKind: Integer = 0;
+    const AProgressiveEdit: PProgressiveEditParams = nil);
 begin
   inherited Create(True);
   FreeOnTerminate := AFreeOnTerminate;
@@ -1973,6 +2022,9 @@ begin
   FOperation := Op;
   FTargetLine := LineNum;
   FContent := Txt;
+  FHasProgressiveEdit := Assigned(AProgressiveEdit);
+  if FHasProgressiveEdit then
+    FProgressiveEdit := AProgressiveEdit^;
   FInsertLines := AInsertLines;
   FBatchInsertKind := ABatchInsertKind;
   if ASpanLineCount < 1 then
@@ -2096,7 +2148,9 @@ begin
         LightSpan := FWrittenLineCount;
       { Bookmark temporario: apos recarregar, voltar a linha editada / proxima do delete. }
       frmMain.SchedulePostEditLineRestore(FOperation, FTargetLine, LightSpan);
-      if FFastMode = femInPlace then
+      if FHasProgressiveEdit then
+        frmMain.FinishProgressiveEdit(FFileName, FTargetLine)
+      else if FFastMode = femInPlace then
         { Mesmo tamanho e mesmos inicios de linha: indices continuam validos. }
         frmMain.ApplyMetadataOnlyPostEdit(0)
       else if FFastMode <> femNone then
@@ -2156,7 +2210,10 @@ begin
     end;
     { ApplyEditWithUndo ja fechou streams; em falha e preciso reabrir o ficheiro. }
     if Assigned(frmMain) then
-      frmMain.RequestPostEditRefresh;
+      if FHasProgressiveEdit then
+        frmMain.FinishProgressiveEdit(FFileName, FTargetLine)
+      else
+        frmMain.RequestPostEditRefresh;
   end;
   if Assigned(frmMain) then
   begin
@@ -2272,6 +2329,7 @@ var
 
 begin
   inherited;
+  if FHasProgressiveEdit and Terminated then Exit;
   if TryFastEdit then
   begin
     Synchronize(FinishThread);
@@ -2955,9 +3013,11 @@ begin
   FFastIndexReady := Res.IndexReady;
   FFastLineCount := Res.LineCountAfter;
   LogAsync(FastFileRuntimeLogPath, Format(
-    '[MergeFast] lines=%d mode=%d bytes=%d->%d total=%d index=%s locateMs=%d dataMs=%d',
+    '[MergeFast] lines=%d mode=%d bytes=%d->%d total=%d index=%s locateMs=%d dataMs=%d ' +
+    'suffix=%d recoveryBytes=%d mbps=%.1f',
     [ACount, Ord(Res.Mode), Res.SizeBefore, Res.SizeAfter, Res.LineCountAfter,
-     BoolToStr(Res.IndexReady, True), Res.LocateMs, Res.DataMs]));
+     BoolToStr(Res.IndexReady, True), Res.LocateMs, Res.DataMs,
+     Res.SuffixBytes, Res.RecoveryBytes, Res.Mbps]));
 end;
 
 destructor TMergeDeltaThread.Destroy;

@@ -23,7 +23,7 @@ Camada 4 — Especialistas a aprender          → lnav (ideias), 010 Editor (s�
 
 > *Open and edit multi-gigabyte text files instantly — where other editors give up.*
 
-**Pacote de confiança (diferencial transversal):** review before write · AI diagnosis (só lê) + AI agent (só após aceite) · anonimização com preview · Python `transform` + Tail · 30 idiomas + RTL.
+**Pacote de confiança (diferencial transversal):** review before write · AI diagnosis (só lê) + AI agent (só após aceite) + AI Developer (gera e valida sintaxe, não executa) · anonimização com preview · Python `transform` + Tail · 30 idiomas + RTL.
 
 ---
 

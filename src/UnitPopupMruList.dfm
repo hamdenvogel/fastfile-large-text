@@ -119,6 +119,23 @@ object FormPopupMruList: TFormPopupMruList
             OnClick = btnClearSearchClick
             SkinData.SkinSection = 'TRANSPARENT'
           end
+          object btnBrowse: TsSpeedButton
+            Left = 362
+            Top = 3
+            Width = 34
+            Height = 22
+            Align = alRight
+            ImageIndex = 8
+            Images = imgSearchGlyphs
+            Flat = True
+            Margin = 0
+            ParentShowHint = False
+            ShowHint = True
+            Spacing = 0
+            Visible = False
+            OnClick = btnBrowseClick
+            SkinData.SkinSection = 'TOOLBUTTON'
+          end
           object edtSearch: TsEdit
             Left = 25
             Top = 3
@@ -235,6 +252,16 @@ object FormPopupMruList: TFormPopupMruList
         ScalingFactor = 0.900000000000000000
         Char = 61527
         Color = 6908265
+      end
+      item
+        ScalingFactor = 1.150000000000000000
+        Char = 61564
+        Color = 14383649
+      end
+      item
+        ScalingFactor = 1.350000000000000000
+        Char = 61564
+        Color = 2205429
       end>
     Left = 268
     Top = 20

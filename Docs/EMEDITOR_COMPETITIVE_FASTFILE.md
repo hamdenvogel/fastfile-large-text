@@ -15,8 +15,8 @@ Este documento registra a conversa de produto sobre como o FastFile pode **compe
 |---|---|---|
 | Papel | Editor **geral** Windows: código + CSV + huge files | Ferramenta **de produção** para logs / CSV / dumps GB+ |
 | Promessa | “World’s fastest”, até **16 TB**, CSV estilo Excel | Abrir sem carregar tudo na RAM + **editar com segurança** + Python + AI com aceite |
-| Extensão | Plug-ins, macros JS, LSP, abas, outline, ecossistema Free/Pro | Suite embutida (split/merge, anonimizar, Tail, AI diagnosis/agent) |
-| AI | ChatAI como **plug-in separado** (removido do core na v25 por preocupação corporativa) | **Nativa**: diagnosis (só lê) + agent (só escreve após aceite) |
+| Extensão | Plug-ins, macros JS, LSP, abas, outline, ecossistema Free/Pro | Suite embutida (split/merge, anonimizar, Tail, AI diagnosis/agent/Developer) |
+| AI | ChatAI como **plug-in separado** (removido do core na v25 por preocupação corporativa) | **Nativa**: diagnosis (só lê) + agent (só escreve após aceite) + AI Developer (gera, valida sintaxe, não executa) |
 | Motor | Multithread + SIMD (AVX-2/AVX-512); Large File Controller | Índice de offsets + MMF + viewport virtual; Zero Scan / Instant Open |
 
 O `MELHORIAS_FASTFILE.md` já afirma: *o motor já compete com EmEditor/UltraEdit em arquivos gigantes; o que falta para vender é instalador, licença, site e prova.*
@@ -194,7 +194,7 @@ Qualquer implementação acima deve:
 Mensagens concretas (site / compare page):
 
 - *Abra multi-GB sem encher a RAM; edite com gravação atômica e histórico de sessão.*  
-- *AI diagnosis só lê; AI agent só propõe — você aceita antes de escrever.*  
+- *AI diagnosis só lê; AI agent só propõe — você aceita antes de escrever. AI Developer gera código e só verifica a sintaxe; o código não é executado.*  
 - *Anonimize com preview lado a lado; compartilhe dumps sem vazar PII.*  
 - *Python `transform` e Tail no mesmo fluxo que split, merge e CSV.*  
 - *30 idiomas, incluindo árabe e hebraico com UI RTL.*

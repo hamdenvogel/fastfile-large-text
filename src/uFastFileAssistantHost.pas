@@ -171,8 +171,8 @@ function ValidatableSourceOpenDialogFilter: string;
 begin
   { No *.* — chat "carregar o fonte pra validar" must pick a supported type first. }
   Result :=
-    'Python / JS / TS / JSON / HTML / SQL / Java / Go / C#' +
-    '|*.py;*.js;*.jsx;*.ts;*.tsx;*.mjs;*.cjs;*.json;*.html;*.htm;*.sql;*.java;*.go;*.cs|' +
+    'Python / JS / TS / JSON / HTML / SQL / Java / Go / C# / PHP / C/C++' +
+    '|*.py;*.js;*.jsx;*.ts;*.tsx;*.mjs;*.cjs;*.json;*.html;*.htm;*.sql;*.java;*.go;*.cs;*.php;*.c;*.cpp;*.cc;*.cxx;*.h;*.hpp;*.hh|' +
     'Python (*.py)|*.py|' +
     'JavaScript (*.js;*.mjs;*.cjs)|*.js;*.mjs;*.cjs|' +
     'JSX (*.jsx)|*.jsx|' +
@@ -183,7 +183,9 @@ begin
     'SQL (*.sql)|*.sql|' +
     'Java (*.java)|*.java|' +
     'Go (*.go)|*.go|' +
-    'C# (*.cs)|*.cs';
+    'C# (*.cs)|*.cs|' +
+    'PHP (*.php)|*.php|' +
+    'C / C++ (*.c;*.cpp;*.cc;*.cxx;*.h;*.hpp;*.hh)|*.c;*.cpp;*.cc;*.cxx;*.h;*.hpp;*.hh';
 end;
 
 procedure SetFastFileAssistantHost(const AHost: TFastFileAssistantHost);

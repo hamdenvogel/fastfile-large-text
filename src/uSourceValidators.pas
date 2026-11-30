@@ -3,19 +3,22 @@ unit uSourceValidators;
 {
   Source validation that does not need the ScriptEngine / CodeCheck companions:
   - JSON, HTML and SQL are checked in-process (structure only);
-  - Java, Go and C# use the compiler already installed on this PC (javac, gofmt, csc).
+  - Java, Go, C#, PHP and C/C++ use tools already installed on this PC
+    (javac, gofmt, csc, php -l, gcc/g++ or cl -fsyntax-only / /Zs).
   Nothing here runs the user's code. Messages: SrcVal.* in uI18n.
 }
 
 interface
 
 type
-  TSourceToolKind = (stkJavac, stkGofmt, stkCsc);
+  TSourceToolKind = (stkJavac, stkGofmt, stkCsc, stkPhp, stkCpp);
 
-{ JSON / HTML / SQL / Java / Go / C#. AHandled = False: not one of these (the caller uses
-  its own validator). AHandled = True: the result and the report are final. }
+function CheckJson(const S: string; out AErr: string): Boolean;
+
+{ JSON / HTML / SQL / Java / Go / C# / PHP / C/C++. AHandled = False: not one of these
+  (the caller uses its own validator). AHandled = True: the result and the report are final. }
 function ValidateSourceBuiltIn(const APath: string; out AHandled: Boolean; out AReport: string): Boolean;
-{ False only for Java / Go / C# when their compiler is not installed on this PC. }
+{ False only for Java / Go / C# / PHP / C/C++ when their tool is not installed on this PC. }
 function SourceValidatorAvailable(const APath: string): Boolean;
 { Full path of the compiler found on this PC, or ''. }
 function FindSourceTool(AKind: TSourceToolKind): string;
@@ -848,13 +851,90 @@ begin
     Result := Win + '\Microsoft.NET\Framework\v4.0.30319\csc.exe';
 end;
 
+function FindPhp: string;
+var
+  PF, Home: string;
+begin
+  Result := OnPath('php.exe');
+  if Result <> '' then Exit;
+  Home := Trim(GetEnvironmentVariable('PHP_HOME'));
+  if (Home <> '') and FileExists(IncludeTrailingPathDelimiter(Home) + 'php.exe') then
+    Exit(IncludeTrailingPathDelimiter(Home) + 'php.exe');
+  for PF in ProgramFilesDirs do
+  begin
+    if FileExists(PF + '\PHP\php.exe') then
+      Exit(PF + '\PHP\php.exe');
+    Result := NewestUnder(PF + '\PHP', '*', 'php.exe');
+    if Result <> '' then Exit;
+  end;
+  if FileExists('C:\php\php.exe') then
+    Result := 'C:\php\php.exe'
+  else if FileExists('C:\xampp\php\php.exe') then
+    Result := 'C:\xampp\php\php.exe'
+  else if FileExists('C:\laragon\bin\php\php.exe') then
+    Result := 'C:\laragon\bin\php\php.exe';
+end;
+
+{ Prefers g++/gcc -fsyntax-only; falls back to MSVC cl.exe /Zs (syntax check only). }
+function FindCpp: string;
+var
+  PF, VsRoot: string;
+  SR: TSearchRec;
+begin
+  Result := OnPath('g++.exe');
+  if Result <> '' then Exit;
+  Result := OnPath('gcc.exe');
+  if Result <> '' then Exit;
+  Result := OnPath('cl.exe');
+  if Result <> '' then Exit;
+  for PF in ProgramFilesDirs do
+  begin
+    if FileExists(PF + '\mingw64\bin\g++.exe') then
+      Exit(PF + '\mingw64\bin\g++.exe');
+    if FileExists(PF + '\mingw64\bin\gcc.exe') then
+      Exit(PF + '\mingw64\bin\gcc.exe');
+    if FileExists(PF + '\LLVM\bin\clang++.exe') then
+      Exit(PF + '\LLVM\bin\clang++.exe');
+    if FileExists(PF + '\LLVM\bin\clang.exe') then
+      Exit(PF + '\LLVM\bin\clang.exe');
+    VsRoot := PF + '\Microsoft Visual Studio\';
+    if not DirectoryExists(VsRoot) then Continue;
+    if FindFirst(VsRoot + '*', faDirectory, SR) = 0 then
+    try
+      repeat
+        if ((SR.Attr and faDirectory) = 0) or (SR.Name = '.') or (SR.Name = '..') then Continue;
+        Result := NewestUnder(VsRoot + SR.Name + '\BuildTools\VC\Tools\MSVC', '*',
+          'bin\Hostx64\x64\cl.exe');
+        if Result = '' then
+          Result := NewestUnder(VsRoot + SR.Name + '\Community\VC\Tools\MSVC', '*',
+            'bin\Hostx64\x64\cl.exe');
+        if Result = '' then
+          Result := NewestUnder(VsRoot + SR.Name + '\Professional\VC\Tools\MSVC', '*',
+            'bin\Hostx64\x64\cl.exe');
+        if Result = '' then
+          Result := NewestUnder(VsRoot + SR.Name + '\Enterprise\VC\Tools\MSVC', '*',
+            'bin\Hostx64\x64\cl.exe');
+      until (Result <> '') or (FindNext(SR) <> 0);
+    finally
+      FindClose(SR);
+    end;
+    if Result <> '' then Exit;
+  end;
+  if FileExists('C:\msys64\mingw64\bin\g++.exe') then
+    Result := 'C:\msys64\mingw64\bin\g++.exe'
+  else if FileExists('C:\msys64\ucrt64\bin\g++.exe') then
+    Result := 'C:\msys64\ucrt64\bin\g++.exe';
+end;
+
 function FindSourceTool(AKind: TSourceToolKind): string;
 begin
   case AKind of
     stkJavac: Result := FindJavac;
     stkGofmt: Result := FindGofmt;
+    stkCsc: Result := FindCsc;
+    stkPhp: Result := FindPhp;
   else
-    Result := FindCsc;
+    Result := FindCpp;
   end;
 end;
 
@@ -863,17 +943,21 @@ begin
   case AKind of
     stkJavac: Result := 'javac (Java)';
     stkGofmt: Result := 'gofmt (Go)';
+    stkCsc: Result := 'csc (C#)';
+    stkPhp: Result := 'php -l (PHP)';
   else
-    Result := 'csc (C#)';
+    Result := 'gcc/g++/cl (C/C++)';
   end;
 end;
 
 function SourceToolMissingText(AKind: TSourceToolKind): string;
 const
-  MISSING_KEYS: array[TSourceToolKind] of string = ('SrcVal.Tool.MissingJava', 'SrcVal.Tool.MissingGo',
-    'SrcVal.Tool.MissingCs');
-  HINT_KEYS: array[TSourceToolKind] of string = ('SrcVal.Tool.InstallJava', 'SrcVal.Tool.InstallGo',
-    'SrcVal.Tool.InstallCs');
+  MISSING_KEYS: array[TSourceToolKind] of string = (
+    'SrcVal.Tool.MissingJava', 'SrcVal.Tool.MissingGo', 'SrcVal.Tool.MissingCs',
+    'SrcVal.Tool.MissingPhp', 'SrcVal.Tool.MissingCpp');
+  HINT_KEYS: array[TSourceToolKind] of string = (
+    'SrcVal.Tool.InstallJava', 'SrcVal.Tool.InstallGo', 'SrcVal.Tool.InstallCs',
+    'SrcVal.Tool.InstallPhp', 'SrcVal.Tool.InstallCpp');
 begin
   Result := TrText(MISSING_KEYS[AKind]) + sLineBreak + TrText(HINT_KEYS[AKind]) + sLineBreak +
     TrText('SrcVal.Tool.StillWorks');
@@ -888,6 +972,11 @@ begin
     AKind := stkGofmt
   else if AExt = '.cs' then
     AKind := stkCsc
+  else if AExt = '.php' then
+    AKind := stkPhp
+  else if (AExt = '.c') or (AExt = '.cpp') or (AExt = '.cc') or (AExt = '.cxx') or
+          (AExt = '.h') or (AExt = '.hpp') or (AExt = '.hh') then
+    AKind := stkCpp
   else
     Result := False;
 end;
@@ -1145,9 +1234,74 @@ begin
   end;
 end;
 
+function ValidatePhp(const APath: string; out AReport: string): Boolean;
+var
+  Tool, Cmd, Output: string;
+  Code: DWORD;
+  TimedOut, Launched: Boolean;
+begin
+  Result := False;
+  Tool := FindSourceTool(stkPhp);
+  if Tool = '' then
+  begin
+    AReport := SourceToolMissingText(stkPhp);
+    Exit;
+  end;
+  { php -l = lint only; does not execute the script. }
+  Cmd := Quoted(Tool) + ' -l ' + Quoted(APath);
+  Launched := RunCaptured(Cmd, ExtractFilePath(ExpandFileName(APath)), Output, Code, TimedOut);
+  Result := FinishToolRun(stkPhp, Tool, Launched, TimedOut, Code, Output,
+    TrText('SrcVal.Php.Scope'), AReport);
+end;
+
+function IsMsvcCl(const ATool: string): Boolean;
+begin
+  Result := SameText(ExtractFileName(ATool), 'cl.exe');
+end;
+
+function ValidateCpp(const APath: string; out AReport: string): Boolean;
+var
+  Tool, Scratch, Ext, Cmd, Output, LangFlag: string;
+  Code: DWORD;
+  TimedOut, Launched: Boolean;
+begin
+  Result := False;
+  Tool := FindSourceTool(stkCpp);
+  if Tool = '' then
+  begin
+    AReport := SourceToolMissingText(stkCpp);
+    Exit;
+  end;
+  Ext := LowerCase(ExtractFileExt(APath));
+  Scratch := MakeScratchDir;
+  try
+    if IsMsvcCl(Tool) then
+    begin
+      { /Zs = syntax check only (no object file). /nologo keeps the log clean. }
+      Cmd := Quoted(Tool) + ' /nologo /Zs /utf-8 ' + Quoted(APath);
+      Launched := RunCaptured(Cmd, Scratch, Output, Code, TimedOut);
+    end
+    else
+    begin
+      if (Ext = '.c') then
+        LangFlag := '-x c'
+      else
+        LangFlag := '-x c++';
+      { -fsyntax-only: parse/type-check without linking or writing objects. }
+      Cmd := Quoted(Tool) + ' -fsyntax-only -Wall -Wextra ' + LangFlag + ' ' + Quoted(APath);
+      Launched := RunCaptured(Cmd, Scratch, Output, Code, TimedOut);
+    end;
+    Result := FinishToolRun(stkCpp, Tool, Launched, TimedOut, Code, Output,
+      TrText('SrcVal.Cpp.Scope'), AReport);
+  finally
+    DropScratchDir(Scratch);
+  end;
+end;
+
 function ValidateBuiltInUnsafe(const APath: string; out AHandled: Boolean; out AReport: string): Boolean;
 var
   Ext, Text, Err, Scope: string;
+  Kind: TSourceToolKind;
 begin
   Result := False;
   AHandled := False;
@@ -1208,6 +1362,16 @@ begin
   begin
     AHandled := True;
     Result := ValidateCSharp(APath, AReport);
+  end
+  else if Ext = '.php' then
+  begin
+    AHandled := True;
+    Result := ValidatePhp(APath, AReport);
+  end
+  else if ToolKindForExt(Ext, Kind) and (Kind = stkCpp) then
+  begin
+    AHandled := True;
+    Result := ValidateCpp(APath, AReport);
   end;
 end;
 

@@ -79,6 +79,11 @@ type
     constructor Create(const AWriters: TLineIndexWriterBundle;
       const ALinesBefore: Int64; const ATermByte: Byte);
     procedure Feed(AData: PByte; ALen: NativeInt; AOutOffset0: Int64);
+    { Copia inicios de linha AFirstCopyLine1Based..AOldMetaLines do indice antigo
+      somando ADelta; usado quando o sufixo so se desloca (mesmo numero de
+      terminadores na zona editada). ADense pode ser nil (so checkpoint). }
+    procedure EmitShiftedTail(ADense, ACkpt: TStream;
+      const AFirstCopyLine1Based, AOldMetaLines, ADelta: Int64);
     { Terminadores vistos ate agora (incluindo ALinesBefore). }
     property LineCount: Int64 read FLineCount;
   end;
@@ -103,6 +108,13 @@ procedure ScanBufferForLineFeeds(const ABase: PByte; const ACount: NativeInt;
 function TryParallelLineIndexScan(const AFileName: string; const AFileSize: Int64;
   var ALineCount: Int64;
   const AWriters: TLineIndexWriterBundle;
+  const AShouldStop: TIndexScanShouldStopEvent; const AOnProgress: TIndexScanProgressEvent;
+  out AWorkerCount: Integer; const ATermByte: Byte = 10): Boolean;
+
+{ Contagem exacta sem gravar indice (Zero Scan ExactCount). Usa o mesmo pipeline
+  parallel/direct-read do Automatic; CkptW/IdxW podem ser nil. }
+function TryParallelExactLineCount(const AFileName: string; const AFileSize: Int64;
+  var ALineCount: Int64;
   const AShouldStop: TIndexScanShouldStopEvent; const AOnProgress: TIndexScanProgressEvent;
   out AWorkerCount: Integer; const ATermByte: Byte = 10): Boolean;
 
@@ -1175,6 +1187,63 @@ begin
   end;
 end;
 
+function ReadIndexOffsetRecord(AStream: TStream; const AIndex: Int64): Int64;
+var
+  Rec: array[0..INDEX_RECORD_BYTES - 1] of AnsiChar;
+  I: Integer;
+  Any: Boolean;
+begin
+  AStream.Position := AIndex * INDEX_RECORD_BYTES;
+  AStream.ReadBuffer(Rec[0], INDEX_RECORD_BYTES);
+  Result := 0;
+  Any := False;
+  for I := 0 to INDEX_RECORD_BYTES - 3 do
+    if Rec[I] in ['0'..'9'] then
+    begin
+      Result := Result * 10 + (Ord(Rec[I]) - Ord('0'));
+      Any := True;
+    end
+    else if Rec[I] <> ' ' then
+    begin
+      Result := 0;
+      Exit;
+    end;
+  if not Any then
+    Result := 0;
+end;
+
+procedure TLineIndexStreamBuilder.EmitShiftedTail(ADense, ACkpt: TStream;
+  const AFirstCopyLine1Based, AOldMetaLines, ADelta: Int64);
+var
+  Line, Off, CkptRec: Int64;
+begin
+  if (AFirstCopyLine1Based < 1) or (AFirstCopyLine1Based > AOldMetaLines) then
+    Exit;
+  Line := AFirstCopyLine1Based;
+  while Line <= AOldMetaLines do
+  begin
+    Inc(FLineCount);
+    if ADense <> nil then
+    begin
+      Off := ReadIndexOffsetRecord(ADense, Line - 1) + ADelta;
+      if Off < 1 then
+        Off := 1;
+      FWriters.IdxW.WriteOffsetDirect(Off);
+      if (FLineCount and (CKPT_INTERVAL - 1)) = 0 then
+        FWriters.CkptW.WriteOffsetDirect(Off);
+    end
+    else if (FLineCount and (CKPT_INTERVAL - 1)) = 0 then
+    begin
+      CkptRec := (Line - 1) div CKPT_INTERVAL;
+      Off := ReadIndexOffsetRecord(ACkpt, CkptRec) + ADelta;
+      if Off < 1 then
+        Off := 1;
+      FWriters.CkptW.WriteOffsetDirect(Off);
+    end;
+    Inc(Line);
+  end;
+end;
+
 function FilePathIncursSeekPenalty(const AFileName: string): Boolean;
 var
   Drive, DevicePath: string;
@@ -1219,6 +1288,7 @@ var
   StartTick: UInt64;
   Stopped: Boolean;
   S: Integer;
+  CountOnly: Boolean;
 {$ENDIF}
 begin
   Result := False;
@@ -1228,7 +1298,9 @@ begin
     Exit;
   if AFileSize < LINE_INDEX_PARALLEL_MIN_BYTES then
     Exit;
-  if not Assigned(AWriters.CkptW) then
+  { Count-only (Zero Scan ExactCount): CkptW e IdxW nil. Indexacao normal exige CkptW. }
+  CountOnly := (AWriters.CkptW = nil) and (AWriters.IdxW = nil);
+  if (not CountOnly) and (not Assigned(AWriters.CkptW)) then
     Exit;
 
   StartTick := GetTickCount64;
@@ -1288,7 +1360,9 @@ begin
         end;
         S := Pipe.Slot(K);
         Base := K * LINE_INDEX_CHUNK_BYTES;
-        if AWriters.IdxW <> nil then
+        if CountOnly then
+          Inc(ALineCount, Pipe.FSlots[S].LineCount)
+        else if AWriters.IdxW <> nil then
           MergeChunkDense(Pipe.FSlots[S], Base, AWriters, ALineCount)
         else
           MergeChunkSparse(Pipe.FSlots[S], Base, AWriters, ALineCount);
@@ -1313,16 +1387,33 @@ begin
     end;
 
     LogAsync(FastFileRuntimeLogPath, Format(
-      '[LineIndexScan] parallel workers=%d direct=%s depth=%d chunks=%d/%d bytes=%d lines=%d ms=%d stopped=%s dense=%s blocks=%s',
+      '[LineIndexScan] parallel workers=%d direct=%s depth=%d chunks=%d/%d bytes=%d lines=%d ms=%d stopped=%s dense=%s blocks=%s countOnly=%s',
       [WorkerCount, BoolToStr(Direct <> nil, True), GLineIndexDirectQueueDepth,
        K, Pipe.ChunkCount, AFileSize, ALineCount, Int64(GetTickCount64 - StartTick),
        BoolToStr(Stopped, True),
-       BoolToStr(AWriters.IdxW <> nil, True), BoolToStr(AWriters.BlkW <> nil, True)]));
+       BoolToStr(AWriters.IdxW <> nil, True), BoolToStr(AWriters.BlkW <> nil, True),
+       BoolToStr(CountOnly, True)]));
     Result := True;
   finally
     Pipe.Free;
   end;
   {$ENDIF}
+end;
+
+function TryParallelExactLineCount(const AFileName: string; const AFileSize: Int64;
+  var ALineCount: Int64;
+  const AShouldStop: TIndexScanShouldStopEvent; const AOnProgress: TIndexScanProgressEvent;
+  out AWorkerCount: Integer; const ATermByte: Byte): Boolean;
+var
+  Writers: TLineIndexWriterBundle;
+begin
+  Writers.IdxW := nil;
+  Writers.CkptW := nil;
+  Writers.BlkW := nil;
+  Writers.SparseCkptOnly := True;
+  ALineCount := 0;
+  Result := TryParallelLineIndexScan(AFileName, AFileSize, ALineCount, Writers,
+    AShouldStop, AOnProgress, AWorkerCount, ATermByte);
 end;
 
 end.

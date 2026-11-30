@@ -76,6 +76,8 @@ type
     SplitFilesMax: Integer;
     SplitPartsMax: Integer;
     ShowWorkflowWizard: Boolean;
+    ShowLogSeverity: Boolean;
+    ShowJsonPreview: Boolean;
   end;
 
 procedure LoadUserPrefs(const AIniPath: string);
@@ -106,6 +108,8 @@ function PrefInsertMaxLines: Integer;
 function PrefSplitFilesMax: Integer;
 function PrefSplitPartsMax: Integer;
 function PrefShowWorkflowWizard: Boolean;
+function PrefShowLogSeverity: Boolean;
+function PrefShowJsonPreview: Boolean;
 function ClampUIScalePPI(AValue: Integer): Integer;
 
 function ClampUserPrefInt(AValue, AMin, AMax, ADefault: Integer): Integer;
@@ -158,6 +162,8 @@ begin
   V.SplitFilesMax := DEF_SPLIT_FILES_MAX;
   V.SplitPartsMax := DEF_SPLIT_PARTS_MAX;
   V.ShowWorkflowWizard := True;
+  V.ShowLogSeverity := True;
+  V.ShowJsonPreview := True;
 end;
 
 procedure ClampAll(var V: TUserPrefValues);
@@ -288,6 +294,10 @@ begin
       DEF_SPLIT_PARTS_MAX, MIN_SPLIT_PARTS_MAX, MAX_SPLIT_PARTS_MAX);
     GPrefs.ShowWorkflowWizard := Ini.ReadBool(INI_SECTION_USER_PREFS,
       'ShowWorkflowWizard', True);
+    GPrefs.ShowLogSeverity := Ini.ReadBool(INI_SECTION_USER_PREFS,
+      'ShowLogSeverity', True);
+    GPrefs.ShowJsonPreview := Ini.ReadBool(INI_SECTION_USER_PREFS,
+      'ShowJsonPreview', True);
   finally
     Ini.Free;
   end;
@@ -325,6 +335,8 @@ begin
     Ini.WriteInteger(INI_SECTION_USER_PREFS, 'SplitFilesMax', GPrefs.SplitFilesMax);
     Ini.WriteInteger(INI_SECTION_USER_PREFS, 'SplitPartsMax', GPrefs.SplitPartsMax);
     Ini.WriteBool(INI_SECTION_USER_PREFS, 'ShowWorkflowWizard', GPrefs.ShowWorkflowWizard);
+        Ini.WriteBool(INI_SECTION_USER_PREFS, 'ShowLogSeverity', GPrefs.ShowLogSeverity);
+        Ini.WriteBool(INI_SECTION_USER_PREFS, 'ShowJsonPreview', GPrefs.ShowJsonPreview);
   finally
     Ini.Free;
   end;
@@ -467,6 +479,18 @@ function PrefShowWorkflowWizard: Boolean;
 begin
   EnsureLoaded;
   Result := GPrefs.ShowWorkflowWizard;
+end;
+
+function PrefShowLogSeverity: Boolean;
+begin
+  EnsureLoaded;
+  Result := GPrefs.ShowLogSeverity;
+end;
+
+function PrefShowJsonPreview: Boolean;
+begin
+  EnsureLoaded;
+  Result := GPrefs.ShowJsonPreview;
 end;
 
 initialization

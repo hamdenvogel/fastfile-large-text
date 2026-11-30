@@ -57,10 +57,11 @@ const
   SCRIPTENGINE_REL_DIST_SIDECAR = DATALAKE_DIR + '\' + DATALAKE_DIST_DIR + '\';
   { One-shot validate timeout for ScriptEngine --validate / CodeCheck.exe. }
   CODECHECK_VALIDATE_TIMEOUT_MS = 120000;
-  { Extensions accepted by Assistente "Validar fonte" / validate_source.
+  { Extensions accepted by Assistente "Validar fonte" / validate_source / Source Lab.
     .py -> ScriptEngine; .js/.jsx/.ts/.tsx/.mjs/.cjs -> CodeCheck; .json/.html/.htm/.sql
-    built in (uSourceValidators); .java/.go/.cs -> javac / gofmt / csc found on the PC. }
-  VALIDATABLE_SOURCE_EXTS = '.py;.js;.jsx;.ts;.tsx;.mjs;.cjs;.json;.html;.htm;.sql;.java;.go;.cs';
+    built in (uSourceValidators); .java/.go/.cs/.php/.c/.cpp/... -> tools found on the PC. }
+  VALIDATABLE_SOURCE_EXTS =
+    '.py;.js;.jsx;.ts;.tsx;.mjs;.cjs;.json;.html;.htm;.sql;.java;.go;.cs;.php;.c;.cpp;.cc;.cxx;.h;.hpp;.hh';
   TEXTURE = 'texture.bmp';
   LOGO = 'logo.bmp';
   ICON_HELP_PNG = 'icon_help.png';
@@ -247,6 +248,7 @@ const
   MAIN_TB_ICON_FILE_AGENT = 'wizard.bmp';
   MAIN_TB_ICON_AGENT_HUB = 'report.bmp';
   MAIN_TB_ICON_PYTHON_MACRO = 'command prompt.bmp';
+  MAIN_TB_ICON_SOURCE_LAB = 'Autoformat Document.bmp';
   MAIN_TB_ICON_RECENT_FILES = 'clock.bmp';
   FILEBAR_ICON_READ_F5 = 'insert file-2.bmp';
 

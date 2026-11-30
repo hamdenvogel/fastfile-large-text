@@ -1,4 +1,4 @@
-﻿unit MainUnit;
+unit MainUnit;
 {$I sDefs.inc}
 {$I DELPHIAREA.INC}
 //{$DEFINE TESTTIME}
@@ -8,6 +8,8 @@ interface
 uses
   uPosBMH,
   uFastLineSearch,
+  uLogSeverity,
+  uLogJsonPreview, uProgressiveLineIndex, uProgressiveTextEdit, uZeroScanExactCount,
   Windows, Messages, SysUtils, Classes, Graphics, Controls, Forms, Dialogs, ExtCtrls, ExtDlgs, ComCtrls, StdCtrls,
   FileCtrl, ImgList, Buttons, Menus, Mask, ActnList, StdActns, ToolWin, CheckLst, StopWatch, CommCtrl, Math, ClipBrd, ShellAPI, // XPMan,
   WinInet,
@@ -177,6 +179,9 @@ type
     FStackCtrls: TList;
     FStackSB: TScrollBox;
     FStackReflowing: Boolean;
+    FHalfSplitHost: TWinControl;
+    FHalfSplitLeft: TControl;
+    FHalfSplitRight: TControl;
     procedure AttachEditContextMenu(AMemo: TsMemo);
     procedure EditContextMenuPopup(Sender: TObject);
     procedure EditContextMenuClick(Sender: TObject);
@@ -185,6 +190,8 @@ type
     procedure CMDialogKey(var Message: TCMDialogKey); message CM_DIALOGKEY;
     procedure ForceEscKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
     procedure HighlightDroppedSource;
+    procedure HostedGuidePaint(Sender: TObject);
+    procedure HalfSplitHostResize(Sender: TObject);
   public
     Kind: TMergeFilesDialogKind;
     { Common }
@@ -232,6 +239,7 @@ type
     SpnFracFrom: TsSpinEdit;
     SpnFracTo: TsSpinEdit;
     LblFracPreview: TLabel;
+    procedure BindHalfSplit(AHost: TPanel; ALeft, ARight: TControl);
     procedure SetSourceEdit(const AEdit: TsFilenameEdit);
     procedure EnableFileDrop(const AEnabled: Boolean);
     { Vertical stack in ASB: keeps each control's gap (word-wrapped labels use
@@ -1014,6 +1022,19 @@ type
     ItemCount: Int64;
     VisibleItems: Int64;
     FSourceFileStream: TFileStream;
+    FProgressiveIndex: TProgressiveLineIndex;
+    FProgressiveTimer: TTimer;
+    FProgressiveCountFinished: Boolean;
+    FProgressiveWriteActive: Boolean;
+    FProgressivePostEditReload: Boolean;
+    FProgressiveLastBytes: Int64;
+    FProgressiveLastLines: Int64;
+    FProgressiveIndexStartTick: DWORD;
+    { Instant Open wall-clock; finalized when ExactCount ends (or at open if no count). }
+    FInstantOpenStartTick: DWORD;
+    FProgressiveLineColSample: Int64;
+    FProgressiveLastScrollSyncTick: DWORD;
+    FProgressiveStatusLaidOut: Boolean;
     FSearchCommandLoadPath: string;
     { D7 TFileStream.Size e Longint — ficheiros >2 GB truncam (20 GB => 0). }
     FSourceFileSize: Int64;
@@ -1027,6 +1048,10 @@ type
     FZeroScanEndLineStartByte: Int64;
     FZeroScanEndScrollOffset: Int64;
     FZeroScanDiscoverLastLineBusy: Boolean;
+    { Contagem exata em 2.o plano (Zero Scan estimado): thread + timer de progresso.
+      Enquanto ativa a sessao fica read-only; no fim substitui a estimativa. }
+    FZeroScanExactCount: TZeroScanExactCountThread;
+    FZeroScanExactCountTimer: TTimer;
     { Estado guardado ao fechar o ficheiro aberto para exportar partes (reload apos thread). }
     FSplitClosedSourcePath: String;
     { Split source shown in the file box but never read: read it when the split ends. }
@@ -1266,6 +1291,15 @@ type
     { Itens extra no Tools (title bar / PopupMenu1), antes do separador final. }
     FToolsExtrasSep: TMenuItem;
     FToolsExtrasWordWrap: TMenuItem;
+    FViewLogSeverity: TMenuItem;
+    FViewLogJson: TMenuItem;
+    FJsonRowSkip, FJsonRowPart, FJsonRowSpan: TArray<Integer>;
+    FJsonRowMapOffset: Int64;
+    FJsonRowMapCount, FJsonRowMapHeight: Integer;
+    FJsonRowMapValid, FJsonRowMapBuilding: Boolean;
+    FJsonSeenExpanded, FJsonScrollSyncQueued: Boolean;
+    FJsonFmtCache: TDictionary<Int64, string>;
+    FJsonSrcCache: TDictionary<Int64, string>;
     FToolsExtrasReadOnly: TMenuItem;
     FToolsExtrasSegmented: TMenuItem;
     FToolsExtrasTail: TMenuItem;
@@ -1313,6 +1347,8 @@ type
     FAgentHosted: TObject;
     FAgentHubTab: TsTabSheet;
     FAgentHubHosted: TObject;
+    FSourceLabTab: TsTabSheet;
+    FSourceLabHosted: TObject;
     FWorkflowNextPanel: TPanel;
     FWorkflowAccent: TPanel;
     FWorkflowTitle: TLabel;
@@ -1662,6 +1698,7 @@ type
     btnReadInFileName: TPanel;
     btnMainAskFiles: TsSpeedButton;
     btnMainAgentHub: TsSpeedButton;
+    btnMainSourceLab: TsSpeedButton;
     btnMainRecentFiles: TsSpeedButton;
     FMenuIconIndexByName: TStringList;
     FFileNameBarLayingOut: Boolean;
@@ -2133,6 +2170,9 @@ type
     procedure EnsureSplitFractionTab;
     procedure RelocalizeHostedToolTabs;
     procedure LocalizeFileInfoRow;
+    procedure LayoutFileInfoRow;
+    procedure FileInfoRowResize(Sender: TObject);
+    procedure SetFileInfoCaption(const ACaption: string);
     procedure pgMainPageChange(Sender: TObject);
     procedure RunPendingFilterBarRestore;
     function SessionReopensOnOtherTab: Boolean;
@@ -2195,6 +2235,18 @@ type
     procedure ApplyMainSplitMergeToolbarIcons;
     procedure ApplySkinRelatedPopupMenuIcons;
     procedure EnsureToolsPopupFastFileExtras;
+    procedure ToggleLogSeverityClick(Sender: TObject);
+    procedure ToggleLogJsonPreviewClick(Sender: TObject);
+    procedure DrawLogJsonOverlay;
+    function JsonPreviewEligible: Boolean;
+    function JsonRowSkipFor(const RowIdx: Integer): Integer;
+    function JsonFormattedForLine(const LineIdx: Int64): string;
+    procedure EnsureJsonRowMap;
+    procedure UpdateJsonSeenExpanded;
+    function RawFileLineIndexFromListRow(const RowIdx: Integer): Int64;
+    procedure SyncLogViewMenuChecks;
+    function LogSeverityColors(const S: string; ALineIdx: Int64;
+      ASelected: Boolean; var Bk, Fg: TColor): Boolean;
     procedure EnsureToolsPopupBookmarkExtras;
     procedure UpdateToolsPopupFastFileExtrasCaptions;
     function ResolveMenuBitmapDir: string;
@@ -2426,6 +2478,7 @@ type
     procedure LayoutTopFileOptionsButton;
     procedure UpdateListViewZoomStatusPanel;
     function BuildStatusModeText: string;
+    function OpenPolicyStatusCaption: string;
     procedure ResetCsvMode;
     function IsLikelyDelimitedFile(out ADelimiter: Char; out AColumns: Integer): Boolean;
     procedure ParseDelimitedLine(const S: string; const Delim: Char; Cells: TStrings);
@@ -2712,6 +2765,13 @@ type
     function HasLineSearchIndex: Boolean;
     function HasDenseLineIndexOnDisk: Boolean;
     function ShouldOpenWithInstantZeroScan(const AFileSize: Int64): Boolean;
+    { Progressive Instant Open (Loading... rows + real totals): Always Instant
+      or Force Zero Scan only — not Auto default. }
+    function UsesProgressiveInstantOpen: Boolean;
+    function ProgressiveIndexProgressPct: Integer;
+    procedure RefreshZeroScanLoadingStatusBar;
+    procedure StartInstantOpenWithProgressiveIndex(const AFileName: string;
+      const AFileSize: Int64; const ATimerLabel: string);
     function EffectiveUseSegmentedHeavyOps(const AFileSize, ALineCount, ALinesAffected: Int64): Boolean;
     function SegmentHeavyOpsPolicyCaption: string;
     procedure SetupReadToolbarQuickButtons;
@@ -2744,6 +2804,12 @@ type
     function DiscoverZeroScanLastPhysicalLine1Based: Int64;
     procedure CommitZeroScanDiscoveredLineCount(const APhysicalLines: Int64);
     procedure StartZeroScanDiscoverLastLineAsync;
+    procedure StartZeroScanExactCountIfNeeded;
+    procedure StopZeroScanExactCount;
+    procedure ZeroScanExactCountTimerTick(Sender: TObject);
+    procedure CommitZeroScanExactLineCount(const APhysicalLines: Int64);
+    function ZeroScanExactCountActive: Boolean;
+    function ZeroScanExactCountProgressPct: Integer;
     function UsesProportionalZeroScanScroll: Boolean;
     function ListViewScrollExtent: Int64;
     function EffectiveFindCaseSensitive(const S: string): Boolean;
@@ -2794,6 +2860,7 @@ type
     function EnsureOpenFileNotStaleForMutate: Boolean;
     function SessionBlocksMutation: Boolean;
     function EnsureWritableSession: Boolean;
+    procedure ProgressiveIndexTimer(Sender: TObject);
     procedure ApplySessionReadOnlyUi;
     function GetLineStartOffset(LineIndex: Int64): Int64;
     function BlendColors(const BaseColor, OverlayColor: TColor; const Alpha: Byte): TColor;
@@ -2875,6 +2942,8 @@ type
     function ClipboardLineCountFromUndoRecord(const P: PUndoRecord): Integer;
     function RestoreBatchInsertLinesFromUndo(const P: PUndoRecord): TStringList;
     procedure RecordDeleteUndos(const ToDelete: TInt64List; const SavedTexts: TStringList);
+    procedure LogDeleteHistory(const AFileName: string; const ToDelete: TInt64List;
+      const SavedTexts: TStringList);
 
     { Tail / Follow Mode }
     function AppUiUpdatesAllowed: Boolean;
@@ -3158,6 +3227,11 @@ type
     procedure miAgentHubClick(Sender: TObject);
     procedure EnsureAgentHubTab;
     function EnsureAgentHubWorkspace: TObject;
+    procedure miSourceLabClick(Sender: TObject);
+    procedure EnsureSourceLabTab;
+    function EnsureSourceLabWorkspace: TObject;
+    function SourceLabCbGetOpenFile: string;
+    function SourceLabCbGetSelectedLines(out AText: string): Boolean;
     function AgentBridgeRunImpl(const APrompt, APath: string; out AWhy: string): Boolean;
     procedure AgentBridgeAcceptAllImpl;
     procedure AgentBridgeRejectAllImpl;
@@ -3225,6 +3299,7 @@ type
     procedure RecentMruShowProperties(Sender: TObject; const APath: string);
     procedure RecentMruRemoveFromList(Sender: TObject; const APath: string);
     procedure RecentMruClearAll(Sender: TObject);
+    procedure RecentMruBrowseNewFile(Sender: TObject);
     procedure OpenRecentFileFromMru(const AFilePath: string);
     procedure RecentFileClick(Sender: TObject);
     procedure LoadRecentFiles;
@@ -3246,6 +3321,9 @@ type
   protected
     procedure WndProc(var Message: TMessage); override;
   public
+    { Instant Open (Always Instant / Force Zero Scan) and post-edit reload. }
+    procedure StartProgressiveLineIndex;
+    procedure FinishProgressiveEdit(const AFileName: string; const ALine: Int64);
     function CurrentViewEncoding: string;
     procedure ShowSplitExportResultDialog(const AMessage: string);
     procedure RestoreViewAfterSplitExport;
@@ -3377,6 +3455,7 @@ type
     procedure RememberFileReadTimer(const AElapsed: string; ALines: Int64;
       AThreads: Integer = 0);
     procedure RememberInstantOpenTimer(ARetry: Boolean);
+    procedure FinalizeInstantOpenTimerIfPending(const ALines: Int64);
     procedure RefreshFileReadTimerCaption;
     function FileTimerCaption(AKind: Integer; const AElapsed: string; ALines: Int64;
       AThreads: Integer = 0): string;
@@ -3566,7 +3645,8 @@ uses
   uZeroScanBlockIndex, uDiskSpaceCheck, uEmEditorFeatures, uExportDoneDlg,
   uFastFileAssistant, uFastFileAssistantCatalog, uAssistantPostAction, uAssistantPipelineStore,
   uFastFileExternalExe, UnBufferedTextWriter,
-  uMruFind, UnitPopupMruList, uFastFileScale, uAgentWorkspace, uAgentHubWorkspace,
+  uMruFind, UnitPopupMruList, uFastFileScale, uInt64Scale, uAgentWorkspace, uAgentHubWorkspace,
+  uSourceLabWorkspace,
   uAgentLoop, uAgentBridge, uAgentActions, uAgentPrefs, uSearchCommands,
   uSearchCommandDialog, uDelimOrder;
 
@@ -4394,8 +4474,7 @@ begin
       totalLines := 0;
       totalCharacters := 0;
       ItemCount := 0;
-      if Assigned(lblInfoFileTime) then
-        lblInfoFileTime.Caption := '';
+      SetFileInfoCaption('');
       if AppUiUpdatesAllowed then
         UpdateInfoPanels;
     end;
@@ -6888,6 +6967,7 @@ type
     FUseZeroScanFastIO: Boolean;
     FBlockIndexPath: string;
     FLineTermByte: Byte;
+    FProgressiveUnitBytes: Integer;
     procedure NotifyOwner;
     procedure ExecuteZeroScanFast;
     procedure ExecuteUnicodeCI;
@@ -8236,6 +8316,9 @@ begin
   if Assigned(FAgentHubTab) then FAgentHubTab.Caption := TrText('Hub.TabCaption');
   if Assigned(FAgentHubHosted) and (FAgentHubHosted is TfrmAgentHubWorkspace) then
     TfrmAgentHubWorkspace(FAgentHubHosted).ApplyLanguage;
+  if Assigned(FSourceLabTab) then FSourceLabTab.Caption := TrText('SrcLab.TabCaption');
+  if Assigned(FSourceLabHosted) and (FSourceLabHosted is TfrmSourceLabWorkspace) then
+    TfrmSourceLabWorkspace(FSourceLabHosted).ApplyLanguage;
   if Assigned(tabMergeLines)         then tabMergeLines.Caption         := TrText('Merge lines');
   if Assigned(tabMergeFiles)         then tabMergeFiles.Caption         := TrText('Merge files');
   if Assigned(tabSplitByPatternTab)  then tabSplitByPatternTab.Caption  := TrText('Split file by Pattern/Regex');
@@ -8875,6 +8958,28 @@ begin
     btnMainPythonMacro.OnClick := miScriptEngineClick;
   end;
   SetupMainToolbarToggleButton(btnMainPythonMacro, 112);
+
+  if not Assigned(btnMainSourceLab) then
+  begin
+    btnMainSourceLab := TsSpeedButton.Create(Self);
+    btnMainSourceLab.Name := 'btnMainSourceLab';
+    btnMainSourceLab.Parent := PanelToolButtons;
+    btnMainSourceLab.Align := alLeft;
+    btnMainSourceLab.Left := btnMainPythonMacro.Left + btnMainPythonMacro.Width;
+    btnMainSourceLab.Top := 0;
+    btnMainSourceLab.Width := 118;
+    btnMainSourceLab.Height := 71;
+    btnMainSourceLab.Images := ImageList32;
+    btnMainSourceLab.ImageIndex := AddImageList32Glyph(MAIN_TB_ICON_SOURCE_LAB,
+      btnMainPythonMacro.ImageIndex);
+    btnMainSourceLab.ShowHint := True;
+    btnMainSourceLab.Caption := TrText('Toolbar.SourceLab') + #13#10 + 'Ctrl+Alt+B';
+    btnMainSourceLab.Hint := TrText('Toolbar.SourceLabHint');
+    btnMainSourceLab.Blend := 20;
+    btnMainSourceLab.Reflected := True;
+    btnMainSourceLab.OnClick := miSourceLabClick;
+  end;
+  SetupMainToolbarToggleButton(btnMainSourceLab, 113);
 end;
 
 { Screen position for a popup form shown under AAnchor: its left edge, or (right-to-left
@@ -9078,6 +9183,8 @@ begin
   FToolsExtrasWordWrap.ImageIndex := MenuIconIndex('word wrap.bmp', 11);
   PopupMenu1.Items.Insert(N6.MenuIndex, FToolsExtrasWordWrap);
 
+  SyncLogViewMenuChecks;
+
   FToolsExtrasSep := TMenuItem.Create(Self);
   FToolsExtrasSep.Caption := '-';
   PopupMenu1.Items.Insert(N6.MenuIndex, FToolsExtrasSep);
@@ -9124,7 +9231,10 @@ begin
     FToolsExtrasSep.Caption := '-';
   if Assigned(FToolsExtrasWordWrap) then
     FToolsExtrasWordWrap.Caption := TrText('&Word wrap');
-  if Assigned(FToolsExtrasReadOnly) then
+  if Assigned(FViewLogSeverity) then
+    FViewLogSeverity.Caption := Tr('Log.SeverityHighlight', 'Highlight log severity');
+  if Assigned(FViewLogJson) then
+    FViewLogJson.Caption := Tr('Log.JsonPreview', 'JSON preview (read-only)');
     FToolsExtrasReadOnly.Caption := TrText('Read-only &session');
   if Assigned(FToolsExtrasSegmented) then
     FToolsExtrasSegmented.Caption := TrText('Force line-segmented mode (heavy ops)');
@@ -16266,10 +16376,17 @@ begin
       Handled := True;
       Exit;
     end;
+
+    if Assigned(FSourceLabHosted) and (FSourceLabHosted is TfrmSourceLabWorkspace) and
+       TfrmSourceLabWorkspace(FSourceLabHosted).TryScrollWheelAt(ScreenPt, WheelDelta) then
+    begin
+      Handled := True;
+      Exit;
+    end;
     Exit;
   end;
 
-  if Msg.message = WM_KEYDOWN then
+    if Msg.message = WM_KEYDOWN then
   begin
     H := Msg.hwnd;
     if FastFileAssistantPanelVisible and FastFileAssistantFocusInPanel(H) then
@@ -16308,6 +16425,13 @@ begin
             end;
         end;
       end;
+    end;
+
+    if Assigned(FSourceLabHosted) and (FSourceLabHosted is TfrmSourceLabWorkspace) and
+       TfrmSourceLabWorkspace(FSourceLabHosted).TryEditShortcut(H, Msg.wParam) then
+    begin
+      Handled := True;
+      Exit;
     end;
   end;
 
@@ -19252,6 +19376,8 @@ begin
 end;
 
 procedure TfrmMain.FormShow(Sender: TObject);
+var
+  RecentTab: TsTabSheet;
 (* var
   value: WideString; *)
 begin
@@ -19312,7 +19438,7 @@ begin
     if IniName <> '' then
     begin
       FForceSegmentHeavyOps :=
-        sStoreUtils.ReadIniInteger(APPLICATION_NAME, 'SegmentHeavyOps', 0, IniName) = 1;
+        sStoreUtils.ReadIniInteger(APPLICATION_NAME, 'SegmentHeavyOps', 1, IniName) = 1;
       ApplySegmentHeavyOpsUiState;
     end;
     LoadSmartSearchPrefs;
@@ -19389,6 +19515,17 @@ begin
     end;
     { One click-equivalent strip rebuild after sizes/skin are settled. }
     RefreshMainTabStripSkin;
+    { Recent Files: cheap column reflow only (no chrome/icon rebuild). }
+    RecentTab := tabRecentFiles;
+    if Assigned(RecentTab) and RecentTab.TabVisible and Assigned(lvRecentFiles) then
+    try
+      LayoutRecentFilesColumns(lvRecentFiles);
+      LayoutRecentFilesBottomBar;
+      { If first Apply could not latch (width too small), one deferred Apply. }
+      if (not FRecentFilesVisualReady) and HandleAllocated then
+        PostMessage(Handle, WM_USER + 445, 0, 0);
+    except
+    end;
   end;
   PostMessage(Handle, WM_USER + 434, 0, 0);
 end;
@@ -19955,9 +20092,10 @@ begin
   SetLength(FFilterHitsList, 0);
   SetLength(FBookmarkBytes, 0);
   FFindByteOnlyActive := False;
+  { Default Automatic (SmoothLoading). Zero Scan is opt-in via View menu. }
   FOpenFilePolicy := fopAuto;
   FSegmentHeavyOpsPolicy := shpAuto;
-  FForceSegmentHeavyOps := False;
+  FForceSegmentHeavyOps := True;
   FFindCasePolicy := fcpAuto;
   FFilterMatchPolicy := fmpAuto;
   FFilterCasePolicy := ffcpAuto;
@@ -20118,6 +20256,9 @@ begin
   SetBtn(btnMainPythonMacro, 'Toolbar.PythonMacro', 'Ctrl+Alt+E');
   if Assigned(btnMainPythonMacro) then
     btnMainPythonMacro.Hint := TrText('Toolbar.PythonMacroHint');
+  SetBtn(btnMainSourceLab, 'Toolbar.SourceLab', 'Ctrl+Alt+B');
+  if Assigned(btnMainSourceLab) then
+    btnMainSourceLab.Hint := TrText('Toolbar.SourceLabHint');
   SetBtn(btnMainSplitByPattern, 'Pattern/Regex', 'Ctrl+Alt+P');
   SetBtn(btnMainExtractParts, 'Extract parts', 'Ctrl+Shift+Q');
   SetBtn(btnRead, 'Read', 'F5');
@@ -20385,7 +20526,7 @@ var
   Ctl: TControl;
   SL: TStringList;
   BL: IInterface;
-  BeforeClose: array[0..11] of TsSpeedButton;
+  BeforeClose: array[0..12] of TsSpeedButton;
 
   procedure HideSplitters;
   var
@@ -20485,9 +20626,10 @@ begin
     BeforeClose[6] := btnMainCompareMerge;
     BeforeClose[7] := btnMainToolsGallery;
     BeforeClose[8] := btnMainPythonMacro;
-    BeforeClose[9] := btnMainAskFiles;
-    BeforeClose[10] := btnMainAgentHub;
-    BeforeClose[11] := btnSplash;
+    BeforeClose[9] := btnMainSourceLab;
+    BeforeClose[10] := btnMainAskFiles;
+    BeforeClose[11] := btnMainAgentHub;
+    BeforeClose[12] := btnSplash;
     BL := BidiLayoutScope([PanelToolButtons]);
     SL := TStringList.Create;
     try
@@ -20720,6 +20862,256 @@ begin
   if not Assigned(chkWordWrap) then Exit;
   chkWordWrap.Checked := not chkWordWrap.Checked;
   chkWordWrapClick(chkWordWrap);
+end;
+
+procedure TfrmMain.SyncLogViewMenuChecks;
+begin
+  if Assigned(FViewLogSeverity) then
+    FViewLogSeverity.Checked := PrefShowLogSeverity;
+  if Assigned(FViewLogJson) then
+    FViewLogJson.Checked := PrefShowJsonPreview;
+end;
+
+procedure TfrmMain.ToggleLogSeverityClick(Sender: TObject);
+var
+  V: TUserPrefValues;
+begin
+  V := GetUserPrefValues;
+  V.ShowLogSeverity := not V.ShowLogSeverity;
+  SetUserPrefValues(V);
+  SaveUserPrefs(IniName);
+  SyncLogViewMenuChecks;
+  if Assigned(ListView1) then
+    ListView1.Invalidate;
+end;
+
+procedure TfrmMain.ToggleLogJsonPreviewClick(Sender: TObject);
+var
+  V: TUserPrefValues;
+begin
+  V := GetUserPrefValues;
+  V.ShowJsonPreview := not V.ShowJsonPreview;
+  SetUserPrefValues(V);
+  SaveUserPrefs(IniName);
+  SyncLogViewMenuChecks;
+  FJsonRowMapValid := False;
+  if Assigned(ListView1) then
+    ListView1.Invalidate;
+end;
+
+procedure TfrmMain.DrawLogJsonOverlay;
+var
+  ItemR, R: TRect;
+  BorderClr: TColor;
+  Row, I, ColLeft, Unit_, Span, N, LastRow: Integer;
+  Fmt: string;
+  Lines: TStringList;
+  DC: HDC;
+  Cv: TCanvas;
+begin
+  if not JsonPreviewEligible then Exit;
+  EnsureJsonRowMap;
+  N := Length(FJsonRowSpan);
+  if N = 0 then Exit;
+  if not FJsonSeenExpanded then Exit;
+  ColLeft := 0;
+  if ListView1.Columns.Count >= 2 then
+    ColLeft := Min(ListView1.Columns[0].Width, ListView1.ClientWidth - 40);
+  Lines := TStringList.Create;
+  DC := Windows.GetDC(ListView1.Handle);
+  Cv := TCanvas.Create;
+  try
+    Cv.Handle := DC;
+    Cv.Font.Assign(ListView1.Font);
+    for Row := 0 to N - 1 do
+    begin
+      Span := FJsonRowSpan[Row];
+      if Span < 2 then Continue;
+      if not ListView_GetItemRect(ListView1.Handle, Row, ItemR, LVIR_BOUNDS) then Break;
+      if ItemR.Top >= ListView1.ClientHeight then Break;
+      Unit_ := Max(1, ItemR.Bottom - ItemR.Top);
+      Fmt := JsonFormattedForLine(FileLineIndexFromListRow(Row));
+      if Fmt = '' then Continue;
+      Lines.Text := Fmt;
+      R := Rect(0, ItemR.Top + Unit_, ColLeft, ItemR.Top + Span * Unit_);
+      Cv.Brush.Style := bsSolid;
+      Cv.Brush.Color := ListView1.Color;
+      Cv.FillRect(R);
+      R := Rect(ColLeft, ItemR.Top, ListView1.ClientWidth, ItemR.Top + Span * Unit_);
+      Cv.Brush.Color := ListView1.Color;
+      Cv.FillRect(R);
+      LastRow := Row + Span - 1;
+      if (ListView1.ItemIndex >= Row) and (ListView1.ItemIndex <= LastRow) then
+        BorderClr := BlendColors(clInfoBk, clHighlight, 140)
+      else
+        BorderClr := BlendColors(clInfoBk, clGrayText, 80);
+      Cv.Pen.Style := psSolid;
+      Cv.Pen.Width := 1;
+      Cv.Pen.Color := BorderClr;
+      Cv.Brush.Color := clInfoBk;
+      Cv.RoundRect(R.Left + 1, R.Top + 1, R.Right - 2, R.Bottom - 1, 8, 8);
+      Cv.Brush.Style := bsClear;
+      Cv.Font.Color := clInfoText;
+      for I := 0 to Span - 1 do
+      begin
+        if I >= Lines.Count then Break;
+        if (I = Span - 1) and (Lines.Count > Span) then
+          Cv.TextRect(R, R.Left + 6, R.Top + I * Unit_ + 1, '...')
+        else
+          Cv.TextRect(R, R.Left + 6, R.Top + I * Unit_ + 1, Lines[I]);
+      end;
+    end;
+  finally
+    Cv.Handle := 0;
+    Cv.Free;
+    Windows.ReleaseDC(ListView1.Handle, DC);
+    Lines.Free;
+  end;
+end;
+
+function TfrmMain.JsonPreviewEligible: Boolean;
+begin
+  Result := PrefShowJsonPreview and Assigned(ListView1) and ListView1.HandleAllocated and
+    ListView1.Visible and (not isChecked) and (not FCsvMode) and (not FFastVisualWordWrap);
+end;
+
+function TfrmMain.JsonFormattedForLine(const LineIdx: Int64): string;
+var
+  Src, CachedSrc, Err, Trimmed: string;
+  P, P2: Integer;
+begin
+  Result := '';
+  if LineIdx < 0 then Exit;
+  if FJsonFmtCache = nil then
+  begin
+    FJsonFmtCache := TDictionary<Int64, string>.Create;
+    FJsonSrcCache := TDictionary<Int64, string>.Create;
+  end;
+  if FJsonFmtCache.Count > 2000 then
+  begin
+    FJsonFmtCache.Clear;
+    FJsonSrcCache.Clear;
+  end;
+  Src := getLineContentsFromLineIndex(LineIdx);
+  if (not FJsonSrcCache.TryGetValue(LineIdx, CachedSrc)) or (CachedSrc <> Src) then
+  begin
+    Trimmed := TrimLeft(Src);
+    if Trimmed <> '' then
+    begin
+      { JSON embutido: texto antes do primeiro { ou [ vira a primeira linha. }
+      P := PosBMH('{', Src);
+      P2 := PosBMH('[', Src);
+      if (P2 > 0) and ((P = 0) or (P2 < P)) then P := P2;
+      if P = 0 then P := Length(Src) + 1;
+      if P <= Length(Src) then
+      begin
+        if FormatLogJson(Copy(Src, P, MaxInt), Result, Err) then
+        begin
+          if Trim(Copy(Src, 1, P - 1)) <> '' then
+            Result := TrimRight(Copy(Src, 1, P - 1)) + sLineBreak + Result;
+        end
+        else
+          Result := '';
+      end;
+    end;
+    FJsonSrcCache.AddOrSetValue(LineIdx, Src);
+    FJsonFmtCache.AddOrSetValue(LineIdx, Result);
+  end
+  else
+    FJsonFmtCache.TryGetValue(LineIdx, Result);
+end;
+
+procedure TfrmMain.UpdateJsonSeenExpanded;
+var
+  I: Integer;
+  Any, Old: Boolean;
+begin
+  Any := False;
+  for I := 0 to High(FJsonRowSpan) do
+    if FJsonRowSpan[I] > 1 then
+    begin
+      Any := True;
+      Break;
+    end;
+  Old := FJsonSeenExpanded;
+  FJsonSeenExpanded := Any;
+  if (Old <> FJsonSeenExpanded) and (not FJsonScrollSyncQueued) and
+     (Offset >= ListViewScrollExtent - VisibleItems) then
+  begin
+    FJsonScrollSyncQueued := True;
+    TThread.ForceQueue(nil,
+      procedure
+      begin
+        FJsonScrollSyncQueued := False;
+        if FApplicationClosing or (csDestroying in ComponentState) then Exit;
+        SyncVerticalScrollBarRange;
+      end);
+  end;
+end;
+
+{ Variable row height emulation: a JSON line owns several consecutive list rows,
+  the following file lines are pushed down. FJsonRowSkip[r] = how many list rows
+  before r are continuation rows (so file view line = Offset + r - skip). }
+procedure TfrmMain.EnsureJsonRowMap;
+var
+  Cnt, R, K, Span, J, MaxSpan, UnitH: Integer;
+  L: Int64;
+  Fmt: string;
+  Lines: TStringList;
+  ItemR: TRect;
+begin
+  if FJsonRowMapBuilding then Exit;
+  Cnt := ListView1.Items.Count;
+  if FJsonRowMapValid and (FJsonRowMapOffset = Offset) and (FJsonRowMapCount = Cnt) and
+     (FJsonRowMapHeight = ListView1.ClientHeight) then Exit;
+  FJsonRowMapBuilding := True;
+  EnsureLineCacheForPage;
+  Lines := TStringList.Create;
+  try
+    SetLength(FJsonRowSkip, Cnt);
+    SetLength(FJsonRowPart, Cnt);
+    SetLength(FJsonRowSpan, Cnt);
+    UnitH := 0;
+    if (Cnt > 0) and ListView_GetItemRect(ListView1.Handle, 0, ItemR, LVIR_BOUNDS) then
+      UnitH := ItemR.Bottom - ItemR.Top;
+    if UnitH <= 0 then UnitH := 16;
+    MaxSpan := Max(2, ListView1.ClientHeight div UnitH);
+    R := 0;
+    K := 0;
+    while R < Cnt do
+    begin
+      Span := 1;
+      L := RawFileLineIndexFromListRow(K);
+      if (L >= 0) and (FFilterActive or (L < ItemCount)) then
+      begin
+        Fmt := JsonFormattedForLine(L);
+        if Fmt <> '' then
+        begin
+          Lines.Text := Fmt;
+          if Lines.Count >= 2 then
+            Span := Min(Min(Lines.Count, MaxSpan), Cnt - R);
+        end;
+      end;
+      if Span < 2 then Span := 1;
+      for J := 0 to Span - 1 do
+      begin
+        FJsonRowSkip[R + J] := R + J - K;
+        FJsonRowPart[R + J] := J;
+        FJsonRowSpan[R + J] := 0;
+      end;
+      FJsonRowSpan[R] := Span;
+      Inc(R, Span);
+      Inc(K);
+    end;
+    FJsonRowMapOffset := Offset;
+    FJsonRowMapCount := Cnt;
+    FJsonRowMapHeight := ListView1.ClientHeight;
+    FJsonRowMapValid := True;
+    UpdateJsonSeenExpanded;
+  finally
+    Lines.Free;
+    FJsonRowMapBuilding := False;
+  end;
 end;
 
 procedure TfrmMain.miToggleTailClick(Sender: TObject);
@@ -21436,6 +21828,54 @@ procedure TMergeFilesDialogForm.Resize;
 begin
   inherited Resize;
   ReflowStack;
+end;
+
+procedure TMergeFilesDialogForm.HostedGuidePaint(Sender: TObject);
+var
+  Pb: TPaintBox;
+  R: TRect;
+begin
+  if not (Sender is TPaintBox) then Exit;
+  Pb := TPaintBox(Sender);
+  R := Pb.ClientRect;
+  Pb.Canvas.Brush.Color := $00F8F0E8;
+  Pb.Canvas.FillRect(R);
+  Pb.Canvas.Pen.Color := $00D77800;
+  Pb.Canvas.MoveTo(0, R.Bottom - 1);
+  Pb.Canvas.LineTo(R.Right, R.Bottom - 1);
+end;
+
+procedure TMergeFilesDialogForm.HalfSplitHostResize(Sender: TObject);
+var
+  Gap, Half, H, W: Integer;
+begin
+  if (FHalfSplitHost = nil) or (FHalfSplitLeft = nil) or (FHalfSplitRight = nil) then
+    Exit;
+  W := FHalfSplitHost.ClientWidth;
+  H := FHalfSplitHost.ClientHeight;
+  if (W <= 0) or (H <= 0) then Exit;
+  Gap := FfPx(16);
+  Half := Max(FfPx(140), (W - Gap) div 2);
+  if Half * 2 + Gap > W then
+    Half := Max(FfPx(80), (W - Gap) div 2);
+  FHalfSplitLeft.SetBounds(0, 0, Half, H);
+  FHalfSplitRight.SetBounds(Half + Gap, 0, Max(FfPx(80), W - Half - Gap), H);
+end;
+
+procedure TMergeFilesDialogForm.BindHalfSplit(AHost: TPanel; ALeft, ARight: TControl);
+begin
+  FHalfSplitHost := AHost;
+  FHalfSplitLeft := ALeft;
+  FHalfSplitRight := ARight;
+  if Assigned(ALeft) then
+    ALeft.Align := alNone;
+  if Assigned(ARight) then
+    ARight.Align := alNone;
+  if Assigned(AHost) then
+  begin
+    AHost.OnResize := HalfSplitHostResize;
+    HalfSplitHostResize(AHost);
+  end;
 end;
 
 procedure TMergeFilesDialogForm.SetSourceEdit(const AEdit: TsFilenameEdit);
@@ -23057,6 +23497,76 @@ begin
   ShowTab(FAgentHubTab);
   if WasHosted and (FAgentHubHosted is TfrmAgentHubWorkspace) then
     TfrmAgentHubWorkspace(FAgentHubHosted).ApplyLanguage;
+end;
+
+procedure TfrmMain.EnsureSourceLabTab;
+begin
+  if Assigned(FSourceLabTab) or (not Assigned(pgMain)) then Exit;
+  FSourceLabTab := TsTabSheet.Create(Self);
+  FSourceLabTab.PageControl := pgMain;
+  FSourceLabTab.Name := 'tabSourceLab';
+  FSourceLabTab.Caption := TrText('SrcLab.TabCaption');
+  FSourceLabTab.TabVisible := False;
+end;
+
+function TfrmMain.SourceLabCbGetOpenFile: string;
+begin
+  Result := '';
+  if not Assigned(edtFileName) then Exit;
+  Result := StripSessionReadOnlyCaptionSuffix(Trim(edtFileName.Text));
+end;
+
+function TfrmMain.SourceLabCbGetSelectedLines(out AText: string): Boolean;
+var
+  Lines: TInt64List;
+  Texts: TStringList;
+begin
+  Result := False;
+  AText := '';
+  Lines := TInt64List.Create;
+  Texts := TStringList.Create;
+  try
+    if not CollectSelectedLinesForAction(Lines) then Exit;
+    if not LoadSelectedLineTexts(Lines, Texts) then Exit;
+    AText := Texts.Text;
+    Result := Trim(AText) <> '';
+  finally
+    Texts.Free;
+    Lines.Free;
+  end;
+end;
+
+function TfrmMain.EnsureSourceLabWorkspace: TObject;
+var
+  Frm: TfrmSourceLabWorkspace;
+begin
+  Result := nil;
+  EnsureSourceLabTab;
+  if not Assigned(FSourceLabTab) then Exit;
+  if not Assigned(FSourceLabHosted) then
+  begin
+    Frm := TfrmSourceLabWorkspace.ExecuteEmbedded(Self, FSourceLabTab);
+    Frm.OnGetOpenFile := SourceLabCbGetOpenFile;
+    Frm.OnGetSelectedLines := SourceLabCbGetSelectedLines;
+    Frm.OnValidatePath := AssistantCbValidateComposedSource;
+    FSourceLabHosted := Frm;
+    { Do not SyncHosted yet — ActivePage is still elsewhere, so Sync would park
+      the new form at 1x1 / DestroyHandle before ShowTab can show it. }
+  end;
+  Result := FSourceLabHosted;
+end;
+
+procedure TfrmMain.miSourceLabClick(Sender: TObject);
+begin
+  EnsureSourceLabTab;
+  if TryToggleCloseMainTab(FSourceLabTab) then Exit;
+  if not Assigned(FSourceLabTab) then Exit;
+  EnsureSourceLabWorkspace;
+  ShowTab(FSourceLabTab);
+  { Always FitTexts after ShowTab: first open parks/Destroys the HWND before the
+    page is active; empty edtFileName must not leave a blank grey sheet. }
+  if Assigned(FSourceLabHosted) and (FSourceLabHosted is TfrmSourceLabWorkspace) then
+    TfrmSourceLabWorkspace(FSourceLabHosted).FitTexts;
 end;
 
 function TfrmMain.AgentBridgeRunImpl(const APrompt, APath: string; out AWhy: string): Boolean;
@@ -25776,7 +26286,7 @@ begin
   FLastFoundMatchLen := 0;
   FLastFoundCol := 0;
   LineStart := GetLineStartOffset(Line0);
-  if LineStart > 0 then
+  if (LineStart > 0) and (B >= LineStart) and (B - LineStart <= MaxInt) then
   begin
     MatchStart := Integer((B - 1) - (LineStart - 1));
     LineTxt := GetLineContent(Line0);
@@ -27821,6 +28331,11 @@ begin
     PopulateEncodingMenusInto(MEnc, False);
     MView := AddItem(MainMenu1.Items, TrText('&View'), nil, 0, MenuIconIndex('normal view.bmp', 1));
     AddItem(MView, TrText('&Word wrap'), miToggleWordWrapClick, ShortCut(Ord('W'), [ssCtrl]), MenuIconIndex('word wrap.bmp', 11));
+    FViewLogSeverity := AddItem(MView, Tr('Log.SeverityHighlight', 'Highlight log severity'),
+      ToggleLogSeverityClick);
+    FViewLogJson := AddItem(MView, Tr('Log.JsonPreview', 'JSON preview (read-only)'),
+      ToggleLogJsonPreviewClick);
+    SyncLogViewMenuChecks;
     AddItem(MView, TrText('S&elect (checkbox list)'), miSelectClick, ShortCut(Ord('S'), [ssCtrl, ssShift]), MenuIconIndex('select all.bmp', 10));
     AddItem(MView, TrText('SelectRange.Menu'), miSelectLinesByRangeClick,
       0, MenuIconIndex('select all.bmp', 10));
@@ -27944,6 +28459,8 @@ begin
     MToolsAuto := AddItem(MTools, TrText('Menu.Tools.Automation'), nil, 0, MenuIconIndex('report.bmp', 21));
     AddItem(MToolsAuto, TrText('&Macros with Python'), miScriptEngineClick,
       ShortCut(Ord('E'), [ssCtrl, ssAlt]), MenuIconIndex('report.bmp', 21));
+    AddItem(MToolsAuto, TrText('Toolbar.SourceLab'), miSourceLabClick,
+      ShortCut(Ord('B'), [ssCtrl, ssAlt]), MenuIconIndex('Key - Generate.bmp', 21));
 
     MToolsExp := AddItem(MTools, TrText('Menu.Tools.ExportClear'), nil, 0, MenuIconIndex('save as.bmp', 11));
     AddItem(MToolsExp, TrText('Exp&ort'), miExportClick, ShortCut(Ord('O'), [ssCtrl, ssShift]),
@@ -27982,19 +28499,13 @@ begin
     MOptions := AddItem(MainMenu1.Items, TrText('&Options'), nil, 0, MenuIconIndex('tools.bmp', 6));
     AddItem(MOptions, TrText('Prefs.MenuItem'), miUserPrefsClick, 0,
       MenuIconIndex('tools.bmp', 6));
-    AddSeparator(MOptions);
-    MOptPerf := AddItem(MOptions, TrText('Menu.Options.Performance'), nil, 0,
-      MenuIconIndex('grid split cells.bmp', 19));
-    FMenuSegmentedHeavyOpsItem :=
-      AddItem(MOptPerf, TrText('Force line-segmented mode (heavy ops)'), miToggleSegmentedHeavyOpsClick, 0,
-        MenuIconIndex('grid split cells.bmp', 19));
-    FMenuSegmentHeavyOpsAuto :=
-      AddItem(MOptPerf, TrText('Segmented ops: &automatic (recommended)'), miSegmentHeavyOpsAutoClick, 0,
-        MenuIconIndex('grid split cells.bmp', 19));
+    { Performance / segmented heavy-ops menu hidden: Force ON by default;
+      users no longer toggle it from Options. Popup/Tools extras stay invisible. }
+    MOptPerf := nil;
+    FMenuSegmentedHeavyOpsItem := nil;
+    FMenuSegmentHeavyOpsAuto := nil;
     FMenuSegmentHeavyOpsAlways := nil;
     FMenuSegmentHeavyOpsNever := nil;
-    ApplySegmentHeavyOpsUiState;
-    SyncSegmentHeavyOpsPolicyMenu;
     AddSeparator(MOptions);
     MDefEol := AddItem(MOptions, TrText('FileFormat.Menu.DefaultEOL'), nil, 0,
       MenuIconIndex('edit.bmp', 12));
@@ -29716,7 +30227,8 @@ begin
   if Assigned(tabSheet) then
     RememberOpenTabName(tabSheet.Name);
   if ((tabSheet = FAgentTab) and Assigned(FAgentHosted)) or
-     ((tabSheet = FAgentHubTab) and Assigned(FAgentHubHosted)) then
+     ((tabSheet = FAgentHubTab) and Assigned(FAgentHubHosted)) or
+     ((tabSheet = FSourceLabTab) and Assigned(FSourceLabHosted)) then
     FNeedsReadTabHardLayout := True;
   SyncHostedTabFormsVisibility;
   SyncAllMainTabPageBounds;
@@ -29731,7 +30243,8 @@ begin
     end;
   end
   else if ((tabSheet = FAgentTab) and Assigned(FAgentHosted)) or
-          ((tabSheet = FAgentHubTab) and Assigned(FAgentHubHosted)) then
+          ((tabSheet = FAgentHubTab) and Assigned(FAgentHubHosted)) or
+          ((tabSheet = FSourceLabTab) and Assigned(FSourceLabHosted)) then
   begin
     if HandleAllocated then
       PostMessage(Handle, WM_USER + 441, 0, 0);
@@ -29838,7 +30351,9 @@ begin
   else if ABtn = btnMainAgentHub then
     Result := TabOpen(FAgentHubTab)
   else if ABtn = btnMainPythonMacro then
-    Result := Assigned(FScriptEnginePanel) and FScriptEnginePanel.Visible;
+    Result := Assigned(FScriptEnginePanel) and FScriptEnginePanel.Visible
+  else if ABtn = btnMainSourceLab then
+    Result := TabOpen(FSourceLabTab);
 end;
 
 { ON look drawn over the finished tile: light background pixels get a soft
@@ -29954,6 +30469,7 @@ begin
   SetDown(btnMainAskFiles, 110);
   SetDown(btnMainAgentHub, 111);
   SetDown(btnMainPythonMacro, 112);
+  SetDown(btnMainSourceLab, 113);
 end;
 
 procedure TfrmMain.SaveOpenTabsToIni;
@@ -30089,6 +30605,8 @@ begin
     Result := TrText('Split file into equal parts')
   else if SameText(Id, 'tabSplitFractionTab') then
     Result := TrText('Extract file parts from file')
+  else if SameText(Id, 'tabSourceLab') then
+    Result := TrText('SrcLab.TabCaption')
   else
   begin
     Comp := FindComponent(Id);
@@ -30432,7 +30950,7 @@ end;
 
 procedure TfrmMain.SyncHostedTabFormsVisibility;
 var
-  ShowAgent, ShowHub: Boolean;
+  ShowAgent, ShowHub, ShowLab: Boolean;
   Park: TPanel;
 
   procedure ApplyHosted(AForm: TForm; AHost: TWinControl; AShow: Boolean);
@@ -30501,16 +31019,21 @@ begin
   if not Assigned(pgMain) then Exit;
   ShowAgent := Assigned(FAgentTab) and (pgMain.ActivePage = FAgentTab);
   ShowHub := Assigned(FAgentHubTab) and (pgMain.ActivePage = FAgentHubTab);
+  ShowLab := Assigned(FSourceLabTab) and (pgMain.ActivePage = FSourceLabTab);
   if Assigned(FAgentHosted) and (FAgentHosted is TForm) then
     ApplyHosted(TForm(FAgentHosted), FAgentTab, ShowAgent);
   if Assigned(FAgentHubHosted) and (FAgentHubHosted is TForm) then
     ApplyHosted(TForm(FAgentHubHosted), FAgentHubTab, ShowHub);
+  if Assigned(FSourceLabHosted) and (FSourceLabHosted is TForm) then
+    ApplyHosted(TForm(FSourceLabHosted), FSourceLabTab, ShowLab);
 
   { Keep inactive hosted tabs' HWNDs hidden — never SetBounds them while Read is active. }
   if Assigned(FAgentTab) and (not ShowAgent) and FAgentTab.HandleAllocated then
     ShowWindow(FAgentTab.Handle, SW_HIDE);
   if Assigned(FAgentHubTab) and (not ShowHub) and FAgentHubTab.HandleAllocated then
     ShowWindow(FAgentHubTab.Handle, SW_HIDE);
+  if Assigned(FSourceLabTab) and (not ShowLab) and FSourceLabTab.HandleAllocated then
+    ShowWindow(FSourceLabTab.Handle, SW_HIDE);
 end;
 
 procedure TfrmMain.SyncAllMainTabPageBounds;
@@ -30535,7 +31058,7 @@ begin
   begin
     P := pgMain.Pages[I];
     if P = pgMain.ActivePage then Continue;
-    if (P = FAgentTab) or (P = FAgentHubTab) then
+    if (P = FAgentTab) or (P = FAgentHubTab) or (P = FSourceLabTab) then
     begin
       if (P.Width > 1) or (P.Height > 1) then
         P.SetBounds(R.Left, R.Top, 1, 1);
@@ -30721,7 +31244,10 @@ begin
     TfrmAgentWorkspace(FAgentHosted).FitTexts
   else if (pgMain.ActivePage = FAgentHubTab) and Assigned(FAgentHubHosted) and
      (FAgentHubHosted is TfrmAgentHubWorkspace) then
-    TfrmAgentHubWorkspace(FAgentHubHosted).FitTexts;
+    TfrmAgentHubWorkspace(FAgentHubHosted).FitTexts
+  else if (pgMain.ActivePage = FSourceLabTab) and Assigned(FSourceLabHosted) and
+     (FSourceLabHosted is TfrmSourceLabWorkspace) then
+    TfrmSourceLabWorkspace(FSourceLabHosted).FitTexts;
 end;
 
 function TfrmMain.ControlIsOnOtherMainTab(AControl: TWinControl): Boolean;
@@ -30847,11 +31373,12 @@ begin
   end;
   GoingToHosted := Assigned(pgMain) and
     (((pgMain.ActivePage = FAgentTab) and Assigned(FAgentHosted)) or
-     ((pgMain.ActivePage = FAgentHubTab) and Assigned(FAgentHubHosted)));
+     ((pgMain.ActivePage = FAgentHubTab) and Assigned(FAgentHubHosted)) or
+     ((pgMain.ActivePage = FSourceLabTab) and Assigned(FSourceLabHosted)));
   { Discard the hosted page's skin cache when returning to Ler Arquivo. }
   if not GoingToHosted then
   begin
-    if Assigned(FAgentHosted) or Assigned(FAgentHubHosted) then
+    if Assigned(FAgentHosted) or Assigned(FAgentHubHosted) or Assigned(FSourceLabHosted) then
       FNeedsReadTabHardLayout := True;
   end;
 
@@ -30873,6 +31400,17 @@ begin
     SyncAllMainTabPageBounds; { expand Hub/Agente sheet back from 1x1 park size }
     if HandleAllocated then
       PostMessage(Handle, WM_USER + 441, 0, 0);
+  end
+  else if Assigned(pgMain) and Assigned(tabRecentFiles) and
+          (pgMain.ActivePage = tabRecentFiles) then
+  begin
+    if not FRecentFilesVisualReady then
+    begin
+      if HandleAllocated then
+        PostMessage(Handle, WM_USER + 445, 0, 0);
+    end
+    else if Assigned(lvRecentFiles) then
+      LayoutRecentFilesColumns(lvRecentFiles);
   end;
   if not Assigned(FPendingTabBuild) or (FPendingTabBuild.Count = 0) then Exit;
   if not Assigned(pgMain) or not Assigned(pgMain.ActivePage) then Exit;
@@ -32410,10 +32948,33 @@ end;
 procedure TfrmMain.EnsureSplitEqualPartsTab;
 var
   Frm: TMergeFilesDialogForm;
-  PnlBottom, PnlBtn: TPanel;
+  PnlBottom, PnlBtn, PnlGuide, PnlTopLine: TPanel;
+  PbGuide: TPaintBox;
+  LblGuide, LblSource, LblParts, LblHeader, LblFooter: TLabel;
   SB: TScrollBox;
-  Y: Integer;
-  LblSource, LblParts, LblHeader, LblFooter, LblHint: TLabel;
+  GrpSource, GrpInject: TsGroupBox;
+  HostInject, PnlHead, PnlFoot: TPanel;
+  M, Y, Inner, W, MemoH, NoteH: Integer;
+
+  procedure StyleLbl(L: TLabel; Bold: Boolean = False);
+  begin
+    L.Transparent := True;
+    L.ParentFont := False;
+    L.Font.Name := FONT_SEGOE_UI;
+    L.Font.Size := 9;
+    if Bold then
+      L.Font.Style := [fsBold]
+    else
+      L.Font.Style := [];
+  end;
+
+  procedure StyleGrp(G: TsGroupBox);
+  begin
+    G.ParentFont := False;
+    G.Font.Name := FONT_SEGOE_UI;
+    G.Font.Size := 9;
+    G.Font.Style := [fsBold];
+  end;
 begin
   ReleaseEmbeddedHostedForm(FSplitEqualPartsHosted);
 
@@ -32427,57 +32988,112 @@ begin
   PrepareEmbeddedHostedForm(Frm, tabSplitEqualPartsTab);
   Frm.KeyPreview := True;
   Frm.OnKeyDown := HostedEmbeddedTabKeyDown;
+  Frm.Font.Name := FONT_SEGOE_UI;
+  Frm.Font.Size := 9;
+
+  M := FfPx(16);
+  Inner := FfPx(12);
+  MemoH := FfPx(108);
 
   PnlBottom := TPanel.Create(Frm);
   PnlBottom.Parent := Frm;
   PnlBottom.Align := alBottom;
-  PnlBottom.Height := 52;
+  PnlBottom.Height := FfPx(56);
   PnlBottom.BevelOuter := bvNone;
   PnlBottom.Caption := '';
+  PnlBottom.ParentBackground := False;
+  PnlBottom.Color := $00F7F5F2;
+
+  PnlTopLine := TPanel.Create(PnlBottom);
+  PnlTopLine.Parent := PnlBottom;
+  PnlTopLine.Align := alTop;
+  PnlTopLine.Height := 1;
+  PnlTopLine.BevelOuter := bvNone;
+  PnlTopLine.Caption := '';
+  PnlTopLine.ParentBackground := False;
+  PnlTopLine.Color := $00D8D0C8;
 
   PnlBtn := TPanel.Create(PnlBottom);
   PnlBtn.Parent := PnlBottom;
   PnlBtn.Align := alRight;
-  PnlBtn.Width := 188;
+  PnlBtn.Width := FfPx(200);
   PnlBtn.BevelOuter := bvNone;
   PnlBtn.Caption := '';
+  PnlBtn.ParentBackground := False;
+  PnlBtn.Color := PnlBottom.Color;
 
   Frm.BtnOk := TButton.Create(PnlBtn);
   Frm.BtnOk.Parent := PnlBtn;
-  Frm.BtnOk.Left := 8;
-  Frm.BtnOk.Top := 11;
-  Frm.BtnOk.Width := 76;
+  Frm.BtnOk.Left := FfPx(8);
+  Frm.BtnOk.Top := FfPx(14);
+  Frm.BtnOk.Width := FfPx(84);
+  Frm.BtnOk.Height := FfPx(28);
   Frm.BtnOk.Caption := TrText('Confirm');
+  Frm.BtnOk.Default := True;
   Frm.BtnOk.OnClick := SplitEqualPartsTabConfirm;
 
   Frm.BtnCancel := TButton.Create(PnlBtn);
   Frm.BtnCancel.Parent := PnlBtn;
-  Frm.BtnCancel.Left := Frm.BtnOk.Left + Frm.BtnOk.Width + 10;
-  Frm.BtnCancel.Top := 11;
-  Frm.BtnCancel.Width := 76;
+  Frm.BtnCancel.Left := Frm.BtnOk.Left + Frm.BtnOk.Width + FfPx(10);
+  Frm.BtnCancel.Top := FfPx(14);
+  Frm.BtnCancel.Width := FfPx(84);
+  Frm.BtnCancel.Height := FfPx(28);
   Frm.BtnCancel.Caption := TrText('Cancel');
+  Frm.BtnCancel.Cancel := True;
   Frm.BtnCancel.OnClick := HostedTabCancel;
+
+  PnlGuide := TPanel.Create(Frm);
+  PnlGuide.Parent := Frm;
+  PnlGuide.Align := alTop;
+  PnlGuide.Height := FfPx(48);
+  PnlGuide.BevelOuter := bvNone;
+  PnlGuide.Caption := '';
+  PnlGuide.ParentBackground := False;
+
+  PbGuide := TPaintBox.Create(PnlGuide);
+  PbGuide.Parent := PnlGuide;
+  PbGuide.Align := alClient;
+  PbGuide.OnPaint := Frm.HostedGuidePaint;
+
+  LblGuide := TLabel.Create(PnlGuide);
+  LblGuide.Parent := PnlGuide;
+  LblGuide.AlignWithMargins := True;
+  LblGuide.Margins.SetBounds(M, FfPx(8), M, FfPx(6));
+  LblGuide.Align := alClient;
+  LblGuide.WordWrap := True;
+  StyleLbl(LblGuide, True);
+  LblGuide.Caption := TrText('SplitEqualParts.Guide');
 
   SB := TScrollBox.Create(Frm);
   SB.Parent := Frm;
   SB.Align := alClient;
   SB.BorderStyle := Forms.bsNone;
   SB.BevelOuter := bvNone;
+  SB.HorzScrollBar.Visible := False;
+  SB.VertScrollBar.Tracking := True;
 
   Y := M;
+  W := Max(FfPx(320), SB.ClientWidth - 2 * M);
 
-  LblSource := TLabel.Create(SB);
-  LblSource.Parent := SB;
-  LblSource.Left := M;
-  LblSource.Top := Y;
+  GrpSource := TsGroupBox.Create(SB);
+  GrpSource.Parent := SB;
+  GrpSource.SetBounds(M, Y, W, FfPx(168));
+  GrpSource.Anchors := [akLeft, akTop, akRight];
+  GrpSource.Caption := '  ' + TrText('SplitEqualParts.Sec.Source') + '  ';
+  StyleGrp(GrpSource);
+
+  LblSource := TLabel.Create(GrpSource);
+  LblSource.Parent := GrpSource;
+  LblSource.Left := Inner;
+  LblSource.Top := FfPx(24);
   LblSource.Caption := TrText('Source file:');
-  Inc(Y, 18);
+  StyleLbl(LblSource);
 
-  Frm.EdtSource := TsFilenameEdit.Create(SB);
-  Frm.EdtSource.Parent := SB;
-  Frm.EdtSource.Left := M;
-  Frm.EdtSource.Top := Y;
-  Frm.EdtSource.Width := Max(240, SB.ClientWidth - 2 * M);
+  Frm.EdtSource := TsFilenameEdit.Create(GrpSource);
+  Frm.EdtSource.Parent := GrpSource;
+  Frm.EdtSource.Left := Inner;
+  Frm.EdtSource.Top := LblSource.Top + FfPx(18);
+  Frm.EdtSource.Width := Max(FfPx(200), GrpSource.ClientWidth - 2 * Inner);
   Frm.EdtSource.Anchors := [akLeft, akTop, akRight];
   Frm.EdtSource.DialogKind := dkOpen;
   Frm.EdtSource.Filter := TrText('All files (*.*)|*.*');
@@ -32485,75 +33101,118 @@ begin
   Frm.EnableFileDrop(True);
   if Trim(edtFileName.Text) <> '' then
     Frm.EdtSource.Text := Trim(edtFileName.Text);
-  Inc(Y, 28 + FF_SPLIT_EQUAL_PARTS_GAP);
 
-  LblParts := TLabel.Create(SB);
-  LblParts.Parent := SB;
-  LblParts.Left := M;
-  LblParts.Top := Y;
+  LblParts := TLabel.Create(GrpSource);
+  LblParts.Parent := GrpSource;
+  LblParts.Left := Inner;
+  LblParts.Top := Frm.EdtSource.Top + Frm.EdtSource.Height + FfPx(12);
   LblParts.Caption := Format(TrText('Split.PartsRange'), [SPLIT_PARTS_MIN, PrefSplitPartsMax]) +
     ' (' + Format(TrText('Limit.DefaultValue'), [DEF_SPLIT_PARTS_MAX]) + ')';
-  Inc(Y, 18);
+  StyleLbl(LblParts);
 
-  Frm.SpnParts := TsSpinEdit.Create(SB);
-  Frm.SpnParts.Parent := SB;
-  Frm.SpnParts.Left := M;
-  Frm.SpnParts.Top := Y;
-  Frm.SpnParts.Width := 120;
+  Frm.SpnParts := TsSpinEdit.Create(GrpSource);
+  Frm.SpnParts.Parent := GrpSource;
+  Frm.SpnParts.Left := Inner;
+  Frm.SpnParts.Top := LblParts.Top + FfPx(18);
+  Frm.SpnParts.Width := FfPx(120);
   Frm.SpnParts.MinValue := SPLIT_PARTS_MIN;
   Frm.SpnParts.MaxValue := PrefSplitPartsMax;
   Frm.SpnParts.Value := 10;
-  Inc(Y, 28 + FF_SPLIT_EQUAL_PARTS_GAP);
 
-  LblHeader := TLabel.Create(SB);
-  LblHeader.Parent := SB;
-  LblHeader.Left := M;
-  LblHeader.Top := Y;
+  Frm.LblEqualParts := TLabel.Create(GrpSource);
+  Frm.LblEqualParts.Parent := GrpSource;
+  Frm.LblEqualParts.Left := Frm.SpnParts.Left + Frm.SpnParts.Width + FfPx(14);
+  Frm.LblEqualParts.Top := Frm.SpnParts.Top;
+  Frm.LblEqualParts.Width := Max(FfPx(120),
+    GrpSource.ClientWidth - Frm.LblEqualParts.Left - Inner);
+  Frm.LblEqualParts.Anchors := [akLeft, akTop, akRight];
+  Frm.LblEqualParts.WordWrap := True;
+  Frm.LblEqualParts.AutoSize := False;
+  StyleLbl(Frm.LblEqualParts);
+  Frm.LblEqualParts.Font.Color := $00666666;
+  Frm.LblEqualParts.Caption :=
+    TrText('Parts are sized evenly by bytes; each part ends only after a complete line (LF). Part sizes may differ slightly.');
+  NoteH := Max(Frm.SpnParts.Height,
+    Canvas.TextHeight('Wg') * 2 + FfPx(4));
+  Frm.LblEqualParts.Height := NoteH;
+  GrpSource.Height := Frm.SpnParts.Top + NoteH + FfPx(16);
+  Inc(Y, GrpSource.Height + FfPx(12));
+
+  GrpInject := TsGroupBox.Create(SB);
+  GrpInject.Parent := SB;
+  GrpInject.SetBounds(M, Y, W, FfPx(28) + MemoH + FfPx(14));
+  GrpInject.Anchors := [akLeft, akTop, akRight];
+  GrpInject.Caption := '  ' + TrText('SplitEqualParts.Sec.Inject') + '  ';
+  StyleGrp(GrpInject);
+
+  HostInject := TPanel.Create(GrpInject);
+  HostInject.Parent := GrpInject;
+  HostInject.AlignWithMargins := True;
+  HostInject.Margins.SetBounds(Inner, FfPx(8), Inner, FfPx(8));
+  HostInject.Align := alClient;
+  HostInject.BevelOuter := bvNone;
+  HostInject.Caption := '';
+  HostInject.ParentBackground := True;
+
+  PnlHead := TPanel.Create(HostInject);
+  PnlHead.Parent := HostInject;
+  PnlHead.Align := alNone;
+  PnlHead.BevelOuter := bvNone;
+  PnlHead.Caption := '';
+  PnlHead.ParentBackground := True;
+
+  PnlFoot := TPanel.Create(HostInject);
+  PnlFoot.Parent := HostInject;
+  PnlFoot.Align := alNone;
+  PnlFoot.BevelOuter := bvNone;
+  PnlFoot.Caption := '';
+  PnlFoot.ParentBackground := True;
+
+  LblHeader := TLabel.Create(PnlHead);
+  LblHeader.Parent := PnlHead;
+  LblHeader.Align := alTop;
+  LblHeader.Height := FfPx(18);
   LblHeader.Caption := TrText('Header (optional):');
-  Inc(Y, 18);
+  StyleLbl(LblHeader);
 
-  Frm.MemoHeader := TsMemo.Create(SB);
-  Frm.MemoHeader.Parent := SB;
-  Frm.MemoHeader.Left := M;
-  Frm.MemoHeader.Top := Y;
-  Frm.MemoHeader.Height := 72;
-  Frm.MemoHeader.Width := Max(200, SB.ClientWidth - 2 * M);
-  Frm.MemoHeader.Anchors := [akLeft, akTop, akRight];
+  Frm.MemoHeader := TsMemo.Create(PnlHead);
+  Frm.MemoHeader.Parent := PnlHead;
+  Frm.MemoHeader.Align := alClient;
   Frm.MemoHeader.ScrollBars := ssVertical;
   Frm.AttachEditContextMenu(Frm.MemoHeader);
-  Inc(Y, Frm.MemoHeader.Height + FF_SPLIT_EQUAL_PARTS_GAP);
 
-  LblFooter := TLabel.Create(SB);
-  LblFooter.Parent := SB;
-  LblFooter.Left := M;
-  LblFooter.Top := Y;
+  LblFooter := TLabel.Create(PnlFoot);
+  LblFooter.Parent := PnlFoot;
+  LblFooter.Align := alTop;
+  LblFooter.Height := FfPx(18);
   LblFooter.Caption := TrText('Footer (optional):');
-  Inc(Y, 18);
+  StyleLbl(LblFooter);
 
-  Frm.MemoFooter := TsMemo.Create(SB);
-  Frm.MemoFooter.Parent := SB;
-  Frm.MemoFooter.Left := M;
-  Frm.MemoFooter.Top := Y;
-  Frm.MemoFooter.Height := 72;
-  Frm.MemoFooter.Width := Max(200, SB.ClientWidth - 2 * M);
-  Frm.MemoFooter.Anchors := [akLeft, akTop, akRight];
+  Frm.MemoFooter := TsMemo.Create(PnlFoot);
+  Frm.MemoFooter.Parent := PnlFoot;
+  Frm.MemoFooter.Align := alClient;
   Frm.MemoFooter.ScrollBars := ssVertical;
   Frm.AttachEditContextMenu(Frm.MemoFooter);
-  Inc(Y, Frm.MemoFooter.Height + FF_SPLIT_EQUAL_PARTS_GAP);
+
+  Frm.BindHalfSplit(HostInject, PnlHead, PnlFoot);
+  Inc(Y, GrpInject.Height + FfPx(12));
 
   Frm.LblHint2 := TLabel.Create(SB);
   Frm.LblHint2.Parent := SB;
   Frm.LblHint2.Left := M;
   Frm.LblHint2.Top := Y;
-  Frm.LblHint2.Width := Max(200, SB.ClientWidth - 2 * M);
+  Frm.LblHint2.Width := W;
   Frm.LblHint2.Anchors := [akLeft, akTop, akRight];
   Frm.LblHint2.WordWrap := True;
+  StyleLbl(Frm.LblHint2);
+  Frm.LblHint2.Font.Color := $00666666;
   Frm.LblHint2.Caption := TrText('Tip: press ESC to cancel.') + ' ' +
     TrText('You can drag and drop the source file into this window.');
 
-  Frm.FreezeStackLayout(SB, FF_SPLIT_EQUAL_PARTS_GAP);
+  Frm.FreezeStackLayout(SB, FfPx(12));
   Frm.Visible := True;
   Frm.ReflowStack;
+  Frm.BindHalfSplit(HostInject, PnlHead, PnlFoot);
 end;
 
 procedure TfrmMain.SplitEqualPartsTabConfirm(Sender: TObject);
@@ -33027,15 +33686,63 @@ begin
       pnlCheck.Width := W + 1;
   end;
   if Assigned(lblTimeDesc) then
-  begin
     lblTimeDesc.Caption := TrText('Lines/Time:');
-    if Assigned(pnlCheck) then
-      lblTimeDesc.Left := pnlCheck.Left + pnlCheck.Width + 6;
-    if Assigned(lblInfoFileTime) then
-      lblInfoFileTime.Left := lblTimeDesc.Left + lblTimeDesc.Width + 5;
-  end;
   if Assigned(edtGoToLine) then
     edtGoToLine.BoundLabel.Caption := TrText('Line:');
+  if Assigned(pnlFileButtons) then
+    pnlFileButtons.OnResize := FileInfoRowResize;
+  LayoutFileInfoRow;
+end;
+
+procedure TfrmMain.LayoutFileInfoRow;
+var
+  RightEdge, DescWidth, Gap: Integer;
+begin
+  if not Assigned(pnlFileButtons) or not Assigned(pnlCheck) or
+    not Assigned(lblTimeDesc) or not Assigned(lblInfoFileTime) then Exit;
+
+  Gap := FfPx(5);
+  RightEdge := pnlFileButtons.ClientWidth - Gap;
+  if Assigned(pnlTopButtons) and pnlTopButtons.Visible then
+    RightEdge := Min(RightEdge, pnlTopButtons.Left - Gap);
+  if Assigned(edtGoToLine) and edtGoToLine.Visible then
+  begin
+    RightEdge := Min(RightEdge, edtGoToLine.Left - Gap);
+    if edtGoToLine.BoundLabel.Active and
+      Assigned(edtGoToLine.BoundLabel.FTheLabel) and
+      (edtGoToLine.BoundLabel.FTheLabel.Parent = pnlFileButtons) and
+      (edtGoToLine.BoundLabel.FTheLabel.Left < edtGoToLine.Left) then
+      RightEdge := Min(RightEdge, edtGoToLine.BoundLabel.FTheLabel.Left - Gap);
+  end;
+
+  lblTimeDesc.AutoSize := False;
+  lblTimeDesc.EllipsisPosition := epEndEllipsis;
+  lblTimeDesc.ParentShowHint := False;
+  lblTimeDesc.ShowHint := True;
+  lblTimeDesc.Hint := lblTimeDesc.Caption;
+  lblTimeDesc.Left := pnlCheck.Left + pnlCheck.Width + Gap;
+  DescWidth := FFMeasureTextWidth(lblTimeDesc.Font, lblTimeDesc.Caption) + 2;
+  lblTimeDesc.Width := Max(0, Min(DescWidth, RightEdge - lblTimeDesc.Left));
+
+  lblInfoFileTime.AutoSize := False;
+  lblInfoFileTime.EllipsisPosition := epEndEllipsis;
+  lblInfoFileTime.ParentShowHint := False;
+  lblInfoFileTime.ShowHint := True;
+  lblInfoFileTime.Hint := lblInfoFileTime.Caption;
+  lblInfoFileTime.Left := lblTimeDesc.Left + lblTimeDesc.Width + Gap;
+  lblInfoFileTime.Width := Max(0, RightEdge - lblInfoFileTime.Left);
+end;
+
+procedure TfrmMain.FileInfoRowResize(Sender: TObject);
+begin
+  LayoutFileInfoRow;
+end;
+
+procedure TfrmMain.SetFileInfoCaption(const ACaption: string);
+begin
+  if not Assigned(lblInfoFileTime) then Exit;
+  lblInfoFileTime.Caption := ACaption;
+  lblInfoFileTime.Hint := ACaption;
 end;
 
 procedure TfrmMain.RelocalizeHostedToolTabs;
@@ -34223,6 +34930,7 @@ begin
     ScrollBarHorizontal.Position := 0;
   end;
   CloseFileStreams;
+  FInstantOpenStartTick := 0;
   if AppUiUpdatesAllowed and Assigned(ListView1) and
      (ListView1.Handle <> 0) and IsWindow(ListView1.Handle) then
     ListView1.Refresh;
@@ -34390,6 +35098,9 @@ end;
 function TfrmMain.VerticalScrollMaxOffset(const AScrollExtent: Int64): Int64;
 begin
   Result := AScrollExtent - VisibleItems;
+  { Linhas JSON expandidas ocupam varias linhas da lista: permitir rolar ate a ultima linha. }
+  if FJsonSeenExpanded and (Offset >= Result) and JsonPreviewEligible then
+    Result := AScrollExtent - 1;
   if Result < 0 then Result := 0;
 end;
 
@@ -34412,7 +35123,7 @@ begin
   else if AOffset >= AMaxOffset then
     Result := SBMax
   else
-    Result := Integer((Int64(AOffset) * SBMax) div AMaxOffset);
+    Result := Integer(ScaleInt64Ratio(AOffset, SBMax, AMaxOffset));
 end;
 
 function TfrmMain.VerticalOffsetFromBarPos(const ABarPos: Integer; const AMaxOffset: Int64): Int64;
@@ -34434,7 +35145,7 @@ begin
   else if ABarPos >= SBMax then
     Result := AMaxOffset
   else
-    Result := (Int64(ABarPos) * AMaxOffset) div SBMax;
+    Result := ScaleInt64Ratio(ABarPos, AMaxOffset, SBMax);
 end;
 
 procedure TfrmMain.SyncVerticalScrollBarRange;
@@ -34729,6 +35440,28 @@ begin
   Result := True;
 end;
 
+function TfrmMain.LogSeverityColors(const S: string; ALineIdx: Int64;
+  ASelected: Boolean; var Bk, Fg: TColor): Boolean;
+var
+  Severity: TLogSeverity;
+begin
+  Result := False;
+  if (not PrefShowLogSeverity) or FCsvMode or ASelected or (ALineIdx < 0) or
+     IsBookmarked(ALineIdx) or
+     (FTailActive and (FTailHighlightFromLine > 0) and
+      (ALineIdx >= FTailHighlightFromLine)) or
+     ((ALineIdx = FLastFoundLine) and (FLastFoundMatchLen > 0)) then Exit;
+  Severity := DetectLogSeverity(S);
+  case Severity of
+    lsWarning: Bk := TColor($00DDF2FF);
+    lsError: Bk := TColor($00E5E5FF);
+  else
+    Exit;
+  end;
+  Fg := clBlack;
+  Result := True;
+end;
+
 procedure TfrmMain.PaintListViewContentCellForced(ACanvas: TCanvas; Item: TListItem;
   const ALineIdx: Int64);
 var
@@ -34781,6 +35514,12 @@ begin
     ACanvas.Font.Color := FF_BOOKMARK_ROW_FG;
   end
   else if ListRowSoftSelection(Self, Item, ALineIdx, Bk, Fg) then
+  begin
+    ACanvas.Brush.Color := Bk;
+    ACanvas.Font.Color := Fg;
+  end
+  else if LogSeverityColors(S, ALineIdx,
+    ListViewItemIndexIsSelected(ListView1, Item.Index), Bk, Fg) then
   begin
     ACanvas.Brush.Color := Bk;
     ACanvas.Font.Color := Fg;
@@ -35180,7 +35919,10 @@ begin
   else
     NewMax := Integer(MaxOff);
   SafeSetScrollBarMax(ScrollBarVertical, NewMax);
-  UpdateExternalScrollBarsForWordWrap;
+  { During progressive indexing, Max changes every timer tick — re-running word-wrap
+    scroll sync toggles the horizontal bar and causes visible flicker. }
+  if not (Assigned(FProgressiveIndex) and (not FProgressiveCountFinished)) then
+    UpdateExternalScrollBarsForWordWrap;
 end;
 
 procedure TfrmMain.ScrollBarVerticalScroll(Sender: TObject;
@@ -35661,6 +36403,8 @@ begin
   FreeAndNil(FRecentFilesLastOpened);
   FreeAndNil(FRecentFiles);
   FreeAndNil(FOpenTabsMru);
+  FreeAndNil(FJsonFmtCache);
+  FreeAndNil(FJsonSrcCache);
   FreeAndNil(FLangMru);
   FreeAndNil(FLangPopupCodes);
   FreeAndNil(FClosedTabs);
@@ -35723,12 +36467,19 @@ var
   fileSize: Int64;
   PathKeep: string;
 begin
+  if FProgressiveWriteActive then
+  begin
+    FastFileMessageBox(PChar(TrText('Another edit or undo is still in progress. Please wait.')),
+      APPLICATION_NAME, MB_OK or MB_ICONINFORMATION);
+    Exit;
+  end;
   if (FSearchCommandLoadPath <> '') and
     not SameFileName(ExpandFileName(CurrentEffectiveFilePath), FSearchCommandLoadPath) then
     ClearSearchCommandLoad;
   HideWorkflowNextSteps;
   SetOperationStatus(fssLoading, Tr('status.file_reading', 'Reading file...'));
   FFreshFileRead := True;
+  FInstantOpenStartTick := 0;
   FastFileWatchdogClearCancelRequest;
   FastFileWatchdogBeginHeavyOp('BeginRead');
   try
@@ -35801,10 +36552,19 @@ begin
 
       if ShouldOpenWithInstantZeroScan(fileSize) then
       begin
-        { Menu "sempre instantaneo" ou "forcar Zero Scan": abertura sem indexar. }
-        CleanupFastFileLineIndexFiles;
-        RememberInstantOpenTimer(False);
-        finishFileNameRead(TrText('Instant Open (Zero Scan)'), 2000000000, fileSize);
+        { Auto: cache de indice valido, senao Instant Open (estimativa + ExactCount).
+          Force Zero Scan / Always Instant: mesmo Instant Open — sem TReadFileThread
+          paralelo e sem indice progressivo na abertura (evita travar em 1%,
+          status fora de ordem e linhas sobrepostas na ListView). }
+        if (FOpenFilePolicy = fopAuto) and (not FForceZeroScan) and
+           TryOpenWithValidLineIndexCache(fFileName, fileSize) then
+          { Aberto com o cache de indice. }
+        else
+        begin
+          CleanupFastFileLineIndexFiles;
+          RememberInstantOpenTimer(False);
+          finishFileNameRead(TrText('Instant Open (Zero Scan)'), 2000000000, fileSize);
+        end;
       end
       else
       begin
@@ -35923,6 +36683,7 @@ begin
   UpdateInfoPanels;
   CaptureOpenFileDiskSnapshot;
   FFileReloadInProgress := False;
+  StartZeroScanExactCountIfNeeded;
   SyncReadViewUiAfterFileLoad;
   if isChecked then
   begin
@@ -38221,6 +38982,7 @@ begin
           if UseSmoothProgress then
             TfrmSmoothLoading.UpdateProgress(100);
           RecordDeleteUndos(ToDelete, SavedLineTexts);
+          LogDeleteHistory(FileName, ToDelete, SavedLineTexts);
           if Assigned(FCheckedLines) then
           begin
             for i := ToDelete.Count - 1 downto 0 do
@@ -38255,6 +39017,7 @@ begin
         TfrmSmoothLoading.UpdateProgress(100);
 
       RecordDeleteUndos(ToDelete, SavedLineTexts);
+      LogDeleteHistory(FileName, ToDelete, SavedLineTexts);
       if Assigned(FCheckedLines) then
       begin
         for i := ToDelete.Count - 1 downto 0 do
@@ -38732,7 +39495,7 @@ end; *)
 begin
   sw.Stop;
   mainForm.showInfoStatus(Format(TrText(TIME_TO_DELETELINES), [TimerResult]));
-  mainForm.lblInfoFileTime.Caption := mainForm.StatusPanelAt(0).Text;
+  mainForm.SetFileInfoCaption(mainForm.StatusPanelAt(0).Text);
   mainForm.ShowStatusOK;
   Synchronize(mainForm.BeginRead);
 end;
@@ -39123,7 +39886,7 @@ begin
       sw.Stop;
       //showInfoStatus(Format('Saved file %s from %d temp files generated.', [ffilename, totalFiles]));
       showInfoStatus(Format(ELAPSEDTIME, [FormatMillisecondsToDateTime(sw.ElapsedMilliseconds)]));
-      frmMain.lblInfoFileTime.Caption := frmMain.StatusPanelAt(0).Text;
+      frmMain.SetFileInfoCaption(frmMain.StatusPanelAt(0).Text);
       FreeAndNil(sw);
     end;
   finally
@@ -39441,7 +40204,7 @@ begin
       sw.Stop;
       //showInfoStatus(Format('Total generated files: %d of file %s', [totalFiles, fileName]));
       showInfoStatus(Format(ELAPSEDTIME, [FormatMillisecondsToDateTime(sw.ElapsedMilliseconds)]));
-      frmMain.lblInfoFileTime.Caption := frmMain.StatusPanelAt(0).Text;
+      frmMain.SetFileInfoCaption(frmMain.StatusPanelAt(0).Text);
       FreeAndNil(sw);
     end;
   finally
@@ -39520,7 +40283,7 @@ begin
       end;
       sw.Stop;
       showInfoStatus(Format(ELAPSEDTIME, [FormatMillisecondsToDateTime(sw.ElapsedMilliseconds)]));
-      mainForm.lblInfoFileTime.Caption := mainForm.StatusPanelAt(0).Text;
+      mainForm.SetFileInfoCaption(mainForm.StatusPanelAt(0).Text);
     finally
       FreeAndNil(sw);
     end;
@@ -39547,7 +40310,7 @@ begin
     splitFileByLines(newTextFileName, spnFromSplitByLine.Value, spnToSplitByLine.Value);
     sw.Stop;
     showInfoStatus(Format(ELAPSEDTIME, [FormatMillisecondsToDateTime(sw.ElapsedMilliseconds)]));
-    mainForm.lblInfoFileTime.Caption := mainForm.StatusPanelAt(0).Text;
+    mainForm.SetFileInfoCaption(mainForm.StatusPanelAt(0).Text);
   finally
     FreeAndNil(sw);
   end;
@@ -39715,7 +40478,7 @@ begin
     end; //end with clFiles do
     sw.Stop;
     showInfoStatus(Format(ELAPSEDTIME, [FormatMillisecondsToDateTime(sw.ElapsedMilliseconds)]));
-    mainForm.lblInfoFileTime.Caption := mainForm.StatusPanelAt(0).Text;
+    mainForm.SetFileInfoCaption(mainForm.StatusPanelAt(0).Text);
   finally
     FreeAndNil(sw);
   end;
@@ -39936,11 +40699,14 @@ var
   Offs: array of Int64;
   IdxBuf, FileBuf, Piece: AnsiString;
   Enc, S: string;
+  SplitStarts, SplitLens: array of Integer;
 begin
   Count := VisibleItems;
   if Count <= 0 then Count := 1;
   if (FCacheOffset = Offset) and (FCacheCount = Count) and (Length(FCacheLines) >= Count) then
     Exit; // cache is already valid for this page
+  SetLength(SplitStarts, Count);
+  SetLength(SplitLens, Count);
   FCacheOffset := Offset;
   FCacheCount := Count;
   if Length(FCacheLines) < Count then
@@ -40036,6 +40802,71 @@ begin
                 FCacheLines[I] := '';
               if (FCacheLines[I] = '') and (FFindOccSeedLine = BaseLine + I) then
                 FCacheLines[I] := FFindOccSeedText;
+            end;
+          end;
+          Exit;
+        end;
+      end;
+    end;
+  end;
+
+  { Indice esparso (checkpoints): uma resolucao da 1a linha + uma leitura em bloco,
+    em vez de varrer desde o checkpoint para cada linha visivel. }
+  if Assigned(FCkptFileStream) and (not Assigned(FIndexFileStream)) and Assigned(FSourceFileStream) and
+     (not UsesProportionalZeroScanScroll) and (not FFilterActive) and (FCsvSortStream = nil) then
+  begin
+    BaseLine := FileLine0AtView(Offset);
+    if (BaseLine >= 0) and ResolveLineByteBounds(BaseLine, StartOff, EndOff) and (StartOff > 0) then
+    begin
+      ToRead := Int64(MAX_LINE_LEN_DISPLAY) * Count;
+      if ToRead > 8 * 1024 * 1024 then ToRead := 8 * 1024 * 1024;
+      if StartOff - 1 + ToRead > SourceFileSize64 then
+        ToRead := SourceFileSize64 - (StartOff - 1);
+      if ToRead > 0 then
+      begin
+        SetLength(FileBuf, ToRead);
+        FileStreamSeek64(FSourceFileStream, StartOff - 1, Word(soFromBeginning));
+        N := FSourceFileStream.Read(Pointer(FileBuf)^, Integer(ToRead));
+        SetLength(FileBuf, N);
+        P0 := 1;
+        L := 0;
+        for P1 := 1 to N do
+          if (FileBuf[P1] = AnsiChar(FSourceLineTermByte)) and (L < Count) then
+          begin
+            SplitStarts[L] := P0;
+            SplitLens[L] := P1 - P0 + 1;
+            Inc(L);
+            P0 := P1 + 1;
+          end;
+        if (L < Count) and (P0 <= N) then
+        begin
+          SplitStarts[L] := P0;
+          SplitLens[L] := N - P0 + 1;
+          Inc(L);
+        end;
+        if (L >= Count) or (StartOff - 1 + N >= SourceFileSize64) then
+        begin
+          Enc := EffectiveDisplayEncoding;
+          if (Enc = '') or SameText(Enc, 'Unknown') then
+            Enc := FDetectedEncoding;
+          for I := 0 to Count - 1 do
+          begin
+            if I >= L then
+              FCacheLines[I] := ''
+            else
+            begin
+              PieceLen := SplitLens[I];
+              if PieceLen > MAX_LINE_LEN_DISPLAY then
+                PieceLen := MAX_LINE_LEN_DISPLAY;
+              SetString(Piece, PAnsiChar(@FileBuf[SplitStarts[I]]), PieceLen);
+              S := DisplayTextFromFileBytes(Piece, Enc);
+              if (S <> '') and (S[1] = #$FEFF) then
+                Delete(S, 1, 1);
+              PieceLen := Length(S);
+              while (PieceLen > 0) and (S[PieceLen] in [#10, #13]) do
+                Dec(PieceLen);
+              SetLength(S, PieceLen);
+              FCacheLines[I] := S;
             end;
           end;
           Exit;
@@ -41929,6 +42760,12 @@ end;
 
 procedure TfrmMain.ActionClearExecute(Sender: TObject);
 begin
+  if FProgressiveWriteActive then
+  begin
+    FastFileMessageBox(PChar(TrText('Another edit or undo is still in progress. Please wait.')),
+      APPLICATION_NAME, MB_OK or MB_ICONINFORMATION);
+    Exit;
+  end;
   SaveCurrentSession;
   EmptyObjects;
 end;
@@ -42258,6 +43095,13 @@ end;
 procedure TfrmMain.FormCloseQuery(Sender: TObject; var CanClose: Boolean);
 begin
   { gravacao no proprio ficheiro: sair a meio deixaria o ficheiro misto }
+  if FProgressiveWriteActive then
+  begin
+    CanClose := False;
+    MessageBoxTrInfo(TrText('Another edit or undo is still in progress. Please wait.'),
+      APPLICATION_NAME);
+    Exit;
+  end;
   if FAnonBusy then
   begin
     CanClose := False;
@@ -42606,6 +43450,12 @@ begin
   begin
     FLastStatusCount := totalLines;
     StatusPanelAt(7).Text := Format(FTrLinesFormat, [totalLines]);
+    if Assigned(FProgressiveIndex) and (not FProgressiveCountFinished) then
+      StatusPanelAt(7).Text := StatusPanelAt(7).Text + ' ' +
+        Format(TrText('ZeroScan.StillLoading'), [ProgressiveIndexProgressPct])
+    else if ZeroScanExactCountActive then
+      StatusPanelAt(7).Text := StatusPanelAt(7).Text + ' ' +
+        Format(TrText('ZeroScan.StillLoading'), [ZeroScanExactCountProgressPct]);
     { First/Last/Next step etc. dependem de ListviewIsEmpty (totalLines). }
     UpdateListViewLineToolsEnabled;
   end;
@@ -42633,7 +43483,18 @@ begin
     end;
   end;
   UpdateEolStatusPanel;
-  LayoutStatusBarPanels;
+  { Progressive: Lines panel text changes every tick; full panel re-layout makes
+    the ListView client width jitter and the horizontal bar flicker. Layout once. }
+  if Assigned(FProgressiveIndex) and (not FProgressiveCountFinished) then
+  begin
+    if not FProgressiveStatusLaidOut then
+    begin
+      LayoutStatusBarPanels;
+      FProgressiveStatusLaidOut := True;
+    end;
+  end
+  else
+    LayoutStatusBarPanels;
 end;
 
 procedure TfrmMain.ApplyOperationTimerMemoLook;
@@ -43052,9 +43913,36 @@ begin
   FLastReadElapsedStr := '';
   FLastReadTimerLines := 0;
   FLastReadThreads := 0;
+  FInstantOpenStartTick := GetTickCount;
   { Instant Open skips RememberFileReadTimer; still honour the toolbar toggle. }
   if FFreshFileRead and FShowAssistantPanel then
     AssistantOfferAfterActivity('read', TrText('Instant Open (Zero Scan)'));
+end;
+
+procedure TfrmMain.FinalizeInstantOpenTimerIfPending(const ALines: Int64);
+var
+  ElapsedMs: DWORD;
+  ElapsedStr, TimerLine: string;
+  Lines: Int64;
+begin
+  { Emit Automatic-style "Time to read..." when Instant Open (+ ExactCount) finishes.
+    Never finalize while ExactCount is still running — that emitted "0 ms" and
+    cleared the tick so the real completion never logged a time. }
+  if FInstantOpenStartTick = 0 then Exit;
+  if ZeroScanExactCountActive then Exit;
+  ElapsedMs := GetTickCount - FInstantOpenStartTick;
+  FInstantOpenStartTick := 0;
+  if ElapsedMs < 1 then
+    ElapsedMs := 1;
+  ElapsedStr := FormatMillisecondsToDateTime(Integer(ElapsedMs));
+  Lines := ALines;
+  if Lines < 1 then
+    Lines := totalLines;
+  if Lines < 1 then
+    Lines := 0;
+  RememberFileReadTimer(ElapsedStr, Lines, 0);
+  TimerLine := FileTimerCaption(1, ElapsedStr, Lines, 0);
+  AppendOperationTimerLog(TimerLine);
 end;
 
 function TfrmMain.FileTimerCaption(AKind: Integer; const AElapsed: string; ALines: Int64;
@@ -43085,7 +43973,7 @@ begin
   S := FileTimerCaption(FLastFileTimerKind, FLastReadElapsedStr, FLastReadTimerLines,
     FLastReadThreads);
   if S = '' then Exit;
-  lblInfoFileTime.Caption := S;
+  SetFileInfoCaption(S);
 end;
 
 procedure TfrmMain.RetranslateOperationTimerLog;
@@ -43148,8 +44036,7 @@ begin
     end;
     RedrawWindow(mmTimer.Handle, nil, 0, RDW_INVALIDATE or RDW_UPDATENOW or RDW_ERASE);
   end;
-  if Assigned(lblInfoFileTime) then
-    lblInfoFileTime.Caption := LogLine;
+  SetFileInfoCaption(LogLine);
   EnsureTopFileQuickActions;
 end;
 
@@ -43219,8 +44106,7 @@ begin
     mmTimer.Items.Clear;
     RedrawWindow(mmTimer.Handle, nil, 0, RDW_INVALIDATE or RDW_UPDATENOW or RDW_ERASE);
   end;
-  if Assigned(lblInfoFileTime) then
-    lblInfoFileTime.Caption := '';
+  SetFileInfoCaption('');
 end;
 
 procedure TfrmMain.btnTopTimerClearClick(Sender: TObject);
@@ -43593,7 +44479,7 @@ var
     if isChecked then SelectText := 'CHECK' else SelectText := 'LIST';
     if FFastVisualWordWrap then WrapText := TrText('ON') else WrapText := TrText('OFF');
     if FShowWhitespaceMarks then MarksText := TrText('ON') else MarksText := TrText('OFF');
-    { Still 6 double-space segments for HitTestStatusModeSegment. }
+    { First 6 double-space segments stay clickable; Open: is display-only. }
     try
       Result := Format(TrText('StatusBar.ModeCompact'),
         [CsvModeText, WrapText, TailText, FilterText, MarksText, SelectText]);
@@ -43601,6 +44487,7 @@ var
       Result := Format('Mode:%s  Wrap:%s  Tail:%s  Fil:%s  Mk:%s  %s',
         [CsvModeText, WrapText, TailText, FilterText, MarksText, SelectText]);
     end;
+    Result := Result + '  ' + Format(TrText('Open:%s'), [OpenPolicyStatusCaption]);
   end;
 
 begin
@@ -44068,7 +44955,10 @@ begin
       TfrmAgentWorkspace(FAgentHosted).FitTexts
     else if Assigned(pgMain) and (pgMain.ActivePage = FAgentHubTab) and
       Assigned(FAgentHubHosted) and (FAgentHubHosted is TfrmAgentHubWorkspace) then
-      TfrmAgentHubWorkspace(FAgentHubHosted).FitTexts;
+      TfrmAgentHubWorkspace(FAgentHubHosted).FitTexts
+    else if Assigned(pgMain) and (pgMain.ActivePage = FSourceLabTab) and
+      Assigned(FSourceLabHosted) and (FSourceLabHosted is TfrmSourceLabWorkspace) then
+      TfrmSourceLabWorkspace(FSourceLabHosted).FitTexts;
   except
     FUIScaleApplying := False;
   end;
@@ -44801,6 +45691,20 @@ begin
   UpdateStatusBar(Tr('status.system_ready', 'System Ready'), iaRight);
   RunDeferredFindAfterIndexIfNeeded;
   RunDeferredFilterAfterIndexIfNeeded;
+  { Zero Scan estimado: conta as linhas exatas em 2.o plano (sem overlay);
+    read-only ate terminar e indicador "ainda carregando" no painel de linhas. }
+  StartZeroScanExactCountIfNeeded;
+  { Instant Open: always show the Instant label now. If ExactCount is running,
+    keep FInstantOpenStartTick until it finishes (Finalize there). Do NOT re-arm
+    the tick to GetTickCount here — that produced "Time to read: 0". }
+  if FLastFileTimerKind in [2, 3] then
+  begin
+    AppendOperationTimerLog(timer);
+    if not ZeroScanExactCountActive then
+      FinalizeInstantOpenTimerIfPending(totalLines);
+  end
+  else
+    AppendOperationTimerLog(timer);
   if FSearchCommandLoadPath <> '' then
   begin
     if not Assigned(FSourceFileStream) or
@@ -44823,11 +45727,20 @@ begin
     if FFreshFileRead then
       ShowWorkflowNextSteps;
   end;
-  AppendOperationTimerLog(timer);
 end;
 
 procedure TfrmMain.CloseFileStreams;
 begin
+  StopZeroScanExactCount;
+  { Do NOT clear FInstantOpenStartTick here: finishFileNameRead → OpenFileStreams
+    → CloseFileStreams runs after RememberInstantOpenTimer and was wiping the
+    tick so ExactCount never emitted "Time to read...". }
+  if Assigned(FProgressiveTimer) then
+    FProgressiveTimer.Enabled := False;
+  if Assigned(FProgressiveIndex) and Assigned(FFindThread) then
+    CancelBgSearch;
+  FreeAndNil(FProgressiveIndex);
+  FProgressiveCountFinished := False;
   FDeferredFindAfterIndex := False;
   FDeferredFilterAfterIndex := False;
   if FAssistantPendingExportFiltered then
@@ -44859,6 +45772,284 @@ begin
   end;
   if AppUiUpdatesAllowed then
     try ApplySessionReadOnlyUi; except end;
+end;
+
+procedure TfrmMain.StartProgressiveLineIndex;
+var
+  IndexPath: string;
+begin
+  if not Assigned(FSourceFileStream) then
+    raise EInvalidOpException.Create('A source file must be open before indexing');
+  if Assigned(FProgressiveIndex) then
+    raise EInvalidOpException.Create('Progressive indexing is already active');
+  StopZeroScanExactCount;
+  IndexPath := FastFileScratchTempPath('progressive');
+  FProgressiveIndex := TProgressiveLineIndex.Create(CurrentEffectiveFilePath,
+    IndexPath, EncodedLineScanKindOf(FDetectedEncoding));
+  try
+    if not FProgressiveIndex.MatchesSourceHandle(FSourceFileStream.Handle) then
+      raise EReadError.Create('The open file changed before progressive indexing started');
+    if Assigned(FIndexFileStream) then FreeAndNil(FIndexFileStream);
+    if Assigned(FCkptFileStream) then FreeAndNil(FCkptFileStream);
+    FZeroScanMode := False;
+    FZeroScanEstimatedLines := False;
+    FProgressiveCountFinished := False;
+    FProgressiveLastBytes := -1;
+    FProgressiveLastLines := -1;
+    FProgressiveIndexStartTick := GetTickCount;
+    FProgressiveLastScrollSyncTick := 0;
+    FProgressiveStatusLaidOut := False;
+    { Stable line-col width while totalLines climbs (avoids H-scroll flicker). }
+    FProgressiveLineColSample := SourceFileSize64 div 40;
+    if FProgressiveLineColSample < 9999 then
+      FProgressiveLineColSample := 9999;
+    if FProgressiveLineColSample > 999999999 then
+      FProgressiveLineColSample := 999999999;
+    FLineColWidthSampleCached := -1;
+    totalLines := 0;
+    totalCharacters := SourceFileSize64;
+    ItemCount := VisibleItems;
+    if ItemCount < 1 then
+      ItemCount := 1;
+    Offset := 0;
+    InvalidateLineCache;
+    if not Assigned(FProgressiveTimer) then
+    begin
+      FProgressiveTimer := TTimer.Create(Self);
+      FProgressiveTimer.Enabled := False;
+      FProgressiveTimer.Interval := 150;
+      FProgressiveTimer.OnTimer := ProgressiveIndexTimer;
+    end;
+    if Assigned(ListView1) then
+      ListView1Resize(ListView1);
+    UpdateListViewLineColumnAutoWidth;
+    ApplySessionReadOnlyUi;
+    FProgressiveTimer.Enabled := True;
+    ProgressiveIndexTimer(FProgressiveTimer);
+  except
+    CloseFileStreams;
+    raise;
+  end;
+end;
+
+procedure TfrmMain.ProgressiveIndexTimer(Sender: TObject);
+var
+  Snap: TProgressiveIndexSnapshot;
+  ErrorText: string;
+  E: EReadError;
+  OldSuppress: Boolean;
+  OldLines, NewLines, NewItemCount, ViewFirst, ViewLast, EstLines, FileSz: Int64;
+  NeedViewportInvalidate: Boolean;
+  JustFinished, BytesOnly: Boolean;
+  ElapsedMs: DWORD;
+  ElapsedStr: string;
+  TimerLine: string;
+  NowTick: DWORD;
+  NeedScrollSync: Boolean;
+begin
+  if not Assigned(FProgressiveIndex) then Exit;
+  Snap := FProgressiveIndex.Snapshot;
+  if Snap.Status in [pisFailed, pisCancelled] then
+  begin
+    ErrorText := Snap.ErrorText;
+    if ErrorText = '' then ErrorText := 'Progressive indexing was cancelled';
+    if FProgressivePostEditReload then
+    begin
+      FProgressivePostEditReload := False;
+      FProgressiveWriteActive := False;
+      FFileReloadInProgress := False;
+    end;
+    CloseFileStreams;
+    E := EReadError.Create(ErrorText);
+    try
+      ReportFastFileException('ProgressiveLineIndex', E, True);
+    finally
+      E.Free;
+    end;
+    Exit;
+  end;
+  if (Snap.BytesRead = FProgressiveLastBytes) and
+     (Snap.CompletedLines = FProgressiveLastLines) and
+     ((Snap.Status <> pisComplete) or FProgressiveCountFinished) then Exit;
+
+  { Bytes-only progress: update % + scroll extent without ListView/source I/O
+    (that contention made Zero Scan ~3x slower than Automatic). }
+  BytesOnly := (Snap.CompletedLines = FProgressiveLastLines) and
+    (Snap.Status <> pisComplete) and (FProgressiveLastLines >= 0);
+  if BytesOnly then
+  begin
+    FProgressiveLastBytes := Snap.BytesRead;
+    FileSz := SourceFileSize64;
+    if FileSz <= 0 then
+      FileSz := totalCharacters;
+    NewItemCount := Snap.CompletedLines;
+    if (Snap.BytesRead > 0) and (Snap.CompletedLines > 0) and
+       (FileSz > Snap.BytesRead) then
+    begin
+      EstLines := (Snap.CompletedLines * FileSz) div Snap.BytesRead;
+      if EstLines > NewItemCount then
+        NewItemCount := EstLines;
+    end;
+    if NewItemCount <= High(Int64) - VisibleItems then
+      Inc(NewItemCount, VisibleItems);
+    if NewItemCount < 1 then
+      NewItemCount := 1;
+    if NewItemCount <> ItemCount then
+    begin
+      ItemCount := NewItemCount;
+      NowTick := GetTickCount;
+      if (FProgressiveLastScrollSyncTick = 0) or
+         (NowTick - FProgressiveLastScrollSyncTick >= 400) then
+      begin
+        FProgressiveLastScrollSyncTick := NowTick;
+        OldSuppress := FSuppressScrollBarChange;
+        FSuppressScrollBarChange := True;
+        try
+          SyncVerticalScrollBarRange;
+        finally
+          FSuppressScrollBarChange := OldSuppress;
+        end;
+      end;
+    end;
+    RefreshZeroScanLoadingStatusBar;
+    Exit;
+  end;
+
+  OldLines := FProgressiveLastLines;
+  if OldLines < 0 then
+    OldLines := 0;
+  FProgressiveLastBytes := Snap.BytesRead;
+  FProgressiveLastLines := Snap.CompletedLines;
+  NewLines := Snap.CompletedLines;
+  JustFinished := (Snap.Status = pisComplete) and (not FProgressiveCountFinished);
+  totalLines := NewLines;
+  FProgressiveCountFinished := Snap.Status = pisComplete;
+  NewItemCount := totalLines;
+  if not FProgressiveCountFinished then
+  begin
+    { Keep Page Down usable while indexing: extrapolate total from bytes so
+      ItemCount is not stuck on the first 64KB paint. }
+    FileSz := SourceFileSize64;
+    if FileSz <= 0 then
+      FileSz := totalCharacters;
+    if (Snap.BytesRead > 0) and (NewLines > 0) and (FileSz > Snap.BytesRead) then
+    begin
+      EstLines := (NewLines * FileSz) div Snap.BytesRead;
+      if EstLines < NewLines then
+        EstLines := NewLines;
+      NewItemCount := EstLines;
+    end;
+    if NewItemCount <= High(Int64) - VisibleItems then
+      Inc(NewItemCount, VisibleItems);
+  end;
+  if NewItemCount < 1 then
+    NewItemCount := 1;
+  ItemCount := NewItemCount;
+  if FProgressiveCountFinished then
+  begin
+    FProgressiveTimer.Enabled := False;
+    if Offset > VerticalScrollMaxOffset(ItemCount) then
+      Offset := VerticalScrollMaxOffset(ItemCount);
+  end;
+  { Invalidate cache/viewport only when newly completed lines intersect the
+    visible page, or when the scan just finished — avoids full-list flicker. }
+  ViewFirst := Offset;
+  ViewLast := Offset + VisibleItems;
+  NeedViewportInvalidate := JustFinished or
+    ((NewLines <> OldLines) and (NewLines > ViewFirst) and (OldLines < ViewLast));
+  if NeedViewportInvalidate then
+    InvalidateLineCache;
+  { Throttle vertical range sync while indexing (Max changes continuously). }
+  NowTick := GetTickCount;
+  NeedScrollSync := JustFinished or (FProgressiveLastScrollSyncTick = 0) or
+    (NowTick - FProgressiveLastScrollSyncTick >= 400);
+  if NeedScrollSync then
+  begin
+    FProgressiveLastScrollSyncTick := NowTick;
+    OldSuppress := FSuppressScrollBarChange;
+    FSuppressScrollBarChange := True;
+    try
+      SyncVerticalScrollBarRange;
+      if Assigned(ScrollBarVertical) then
+        SafeSetScrollBarPosition(ScrollBarVertical,
+          VerticalBarPosFromOffset(Offset, VerticalScrollMaxOffset(ItemCount)));
+    finally
+      FSuppressScrollBarChange := OldSuppress;
+    end;
+  end;
+  FLastStatusCount := -1;
+  UpdateInfoPanels;
+  if FProgressiveCountFinished then
+  begin
+    if JustFinished and (not FFileSessionReadOnly) then
+      UpdateStatusBar(Tr('status.system_ready', 'System Ready'), iaRight)
+    else
+      RefreshZeroScanLoadingStatusBar;
+  end
+  else
+    RefreshZeroScanLoadingStatusBar;
+  if NeedViewportInvalidate and Assigned(ListView1) and ListView1.HandleAllocated then
+    InvalidateRect(ListView1.Handle, nil, False);
+  if JustFinished then
+  begin
+    FProgressiveLineColSample := 0;
+    FLineColWidthSampleCached := -1;
+    UpdateListViewLineColumnAutoWidth;
+    UpdateExternalScrollBarsForWordWrap;
+    LayoutStatusBarPanels;
+    ApplySessionReadOnlyUi;
+    { Same timer-log format as automatic SmoothLoading when indexing finishes.
+      Skip post-edit reindex (already logged on the original open). }
+    if (not FProgressivePostEditReload) and (FProgressiveIndexStartTick <> 0) then
+    begin
+      ElapsedMs := GetTickCount - FProgressiveIndexStartTick;
+      if ElapsedMs > DWORD(MaxInt) then
+        ElapsedMs := DWORD(MaxInt);
+      ElapsedStr := FormatMillisecondsToDateTime(Integer(ElapsedMs));
+      { Avoid a second AssistantOffer: RememberInstantOpenTimer already ran. }
+      FLastFileTimerKind := 1;
+      FLastReadElapsedStr := ElapsedStr;
+      FLastReadTimerLines := NewLines;
+      FLastReadThreads := 0;
+      TimerLine := FileTimerCaption(1, ElapsedStr, NewLines, 0);
+      AppendOperationTimerLog(TimerLine);
+      FProgressiveIndexStartTick := 0;
+    end;
+  end;
+  if FProgressiveCountFinished and FProgressivePostEditReload then
+  begin
+    FProgressivePostEditReload := False;
+    FProgressiveWriteActive := False;
+    FFileReloadInProgress := False;
+    CaptureOpenFileDiskSnapshot;
+    ApplyPostEditLineRestoreIfPending;
+  end;
+end;
+
+procedure TfrmMain.FinishProgressiveEdit(const AFileName: string; const ALine: Int64);
+begin
+  try
+    if not SameFileName(ExpandFileName(CurrentEffectiveFilePath),
+      ExpandFileName(AFileName)) then
+    begin
+      FPendingEditUndo := False;
+      raise EInvalidOpException.Create('The active file changed during the edit');
+    end;
+    ReopenFileStreamsOnly(AFileName, False);
+    if not Assigned(FSourceFileStream) then
+      raise EReadError.Create('Unable to reopen the edited file');
+    SchedulePostEditLineRestore(otEdit, ALine);
+    FProgressivePostEditReload := True;
+    StartProgressiveLineIndex;
+  except
+    on E: Exception do
+    begin
+      FProgressivePostEditReload := False;
+      FProgressiveWriteActive := False;
+      FFileReloadInProgress := False;
+      ReportFastFileException('ProgressiveEdit.Reload', E, True);
+    end;
+  end;
 end;
 
 procedure TfrmMain.RegisterActiveIndexReadThread(AThread: TThread);
@@ -45204,6 +46395,22 @@ begin
   AEndEx1 := 0;
   if not Assigned(FSourceFileStream) then Exit;
 
+  if Assigned(FProgressiveIndex) then
+  begin
+    if LineIndex < 0 then Exit;
+    case FProgressiveIndex.GetLineState(LineIndex, StartOffset, EndOffset) of
+      plsComplete, plsPartial:
+        begin
+          if (StartOffset = High(Int64)) or (EndOffset = High(Int64)) then
+            raise ERangeError.Create('Line offset exceeds the supported range');
+          AStart1 := StartOffset + 1;
+          AEndEx1 := EndOffset + 1;
+          Result := True;
+        end;
+    end;
+    Exit;
+  end;
+
   try
     { Zero Scan proporcional: prioridade sobre temp.txt/ckpt (evita SubItems vazios). }
     if UsesProportionalZeroScanScroll then
@@ -45447,6 +46654,7 @@ begin
       Result := Result + ' ' + Format(TrText('[Line preview limited to %s bytes for performance; file line total %s bytes.]'),
         [UnUtils.FormatNumber(MAX_LINE_LEN_DISPLAY), UnUtils.FormatNumber(FullLineLen)]);
   except
+    if Assigned(FProgressiveIndex) then raise;
     Result := '';
     ATrailingLineBreaks := '';
   end;
@@ -45536,6 +46744,9 @@ begin
   FDetectedEol := DetectLineEndingFromFile(fFileName);
   ClearUndoRedo;
   ClearAllBookmarks;
+  FLastFoundLine := -1;
+  FLastFoundFilePos := 0;
+  FFindMatchSelection := False;
   totalLines := 0;
   ItemCount := 0;
   ListView1.Items.Count := 0;
@@ -45611,12 +46822,42 @@ var
   Cells: TStringList;
   I: Integer;
   LinePrefix: string;
+  Start0, End0: Int64;
+  ProgressiveState: TProgressiveLineState;
 begin
   if not Assigned(FSourceFileStream) then Exit;
 
   LinePrefix := FTrLinePrefix;
   if LinePrefix = '' then
     LinePrefix := TrText('Line:');
+
+  if Assigned(FProgressiveIndex) then
+  begin
+    Index := RawFileLineIndexFromListRow(Item.Index);
+    if Index < 0 then Exit;
+    ProgressiveState := FProgressiveIndex.GetLineState(Index, Start0, End0);
+    case ProgressiveState of
+      plsPending:
+        begin
+          Item.Caption := '';
+          LineContent := TrText('ZeroScan.LinePending');
+        end;
+      plsBeyondEnd:
+        begin
+          Item.Caption := '';
+          LineContent := '';
+        end;
+    else
+      Item.Caption := LinePrefix + ' ' + FormatFloat('#,', Index + 1);
+      LineContent := GetLineContent(Index);
+    end;
+    if Item.SubItems.Count = 0 then
+      Item.SubItems.Add(LineContent)
+    else
+      Item.SubItems[0] := LineContent;
+    Item.ImageIndex := -1;
+    Exit;
+  end;
 
   // Pre-populate page cache on first item request for this page
   if (not FFilterActive) and (Item.Index = 0) then
@@ -45630,7 +46871,7 @@ begin
   end
   else
   begin
-    Index := FileLine0AtView(Offset + Item.Index) + 1;
+    Index := RawFileLineIndexFromListRow(Item.Index - JsonRowSkipFor(Item.Index)) + 1;
     RealLine := Item.Index;
   end;
 
@@ -46880,7 +48121,9 @@ begin
     ClearLineActionHover;
 
   if Message.Msg = WM_PAINT then
+  begin
     BeginLineActionPaintCache;
+  end;
 
   if Message.Msg = WM_MOUSEWHEEL then
   begin
@@ -46912,6 +48155,7 @@ begin
     ApplyListViewNativeStyles
   else if Message.Msg = WM_PAINT then
   begin
+    DrawLogJsonOverlay;
     if FFindMatchSelection and (FLastFoundMatchLen > 0) then
     begin
       if UpdateFindMatchSelectionRects then
@@ -47403,7 +48647,10 @@ begin
     TfrmAgentWorkspace(FAgentHosted).FitTexts
   else if Assigned(pgMain) and (pgMain.ActivePage = FAgentHubTab) and
     Assigned(FAgentHubHosted) and (FAgentHubHosted is TfrmAgentHubWorkspace) then
-    TfrmAgentHubWorkspace(FAgentHubHosted).FitTexts;
+    TfrmAgentHubWorkspace(FAgentHubHosted).FitTexts
+  else if Assigned(pgMain) and (pgMain.ActivePage = FSourceLabTab) and
+    Assigned(FSourceLabHosted) and (FSourceLabHosted is TfrmSourceLabWorkspace) then
+    TfrmSourceLabWorkspace(FSourceLabHosted).FitTexts;
   if ARelayoutAssistant and FastFileAssistantPanelVisible then
     RelayoutFastFileAssistantAfterDock;
 end;
@@ -47469,6 +48716,7 @@ begin
   LayoutViewEncodingCombo;
   LayoutZoomCombo;
   LayoutReadToolbarQuickButtons;
+  LayoutFileInfoRow;
   if isChecked and Assigned(FCheckListBox) and FFastVisualWordWrap then
     FCheckListBox.Invalidate;
   RefreshIdleLogoWorkspaceLayout;
@@ -47478,6 +48726,11 @@ begin
   SyncFindOccSplitter;
   SyncFilterSplitterVisible;
   SyncBookmarkSplitter;
+  { Recent Files: column widths only (never chrome/Populate on resize). }
+  if (not FStartupFormShow) and (not FRecentFilesLayoutPending) and
+     Assigned(pgMain) and Assigned(tabRecentFiles) and
+     (pgMain.ActivePage = tabRecentFiles) and Assigned(lvRecentFiles) then
+    LayoutRecentFilesColumns(lvRecentFiles);
 end;
 
 procedure TfrmMain.RefreshIdleLogoWorkspaceLayout;
@@ -47585,6 +48838,14 @@ function TfrmMain.LineColumnWidthSampleLine: Int64;
 var
   FileMax: Int64;
 begin
+  { While progressive indexing grows totalLines digit-by-digit, freeze the sample
+    so col0/col1 do not keep relayouting (horizontal scrollbar flicker). }
+  if Assigned(FProgressiveIndex) and (not FProgressiveCountFinished) and
+     (FProgressiveLineColSample > 0) then
+  begin
+    Result := FProgressiveLineColSample;
+    Exit;
+  end;
   FileMax := totalLines + CsvDataStartLine;
   if FileMax < 1 then
     FileMax := Int64(Offset) + Max(Int64(VisibleItems), Int64(1)) + CsvDataStartLine;
@@ -48338,18 +49599,9 @@ var
 begin
   Result := 0;
   if ARow < 0 then Exit;
-  if FFilterActive then
-  begin
-    R := FilteredIndexToReal(ARow);
-    if R >= 0 then
-      Result := R + 1;
-  end
-  else
-  begin
-    R := FileLine0AtView(Int64(Offset) + ARow);
-    if R >= 0 then
-      Result := R + 1;
-  end;
+  R := RawFileLineIndexFromListRow(ARow - JsonRowSkipFor(ARow));
+  if R >= 0 then
+    Result := R + 1;
 end;
 
 function TfrmMain.FindCsvSortView(const AFileLine0: Int64): Int64;
@@ -48519,6 +49771,17 @@ begin
     AssistantOfferAfterActivity('csv_sort', Format(TrText('Csv.SortDone'), [Cap, Way]));
 end;
 
+function TfrmMain.OpenPolicyStatusCaption: string;
+begin
+  { Prefer Force Zero Scan / Always Instant; else Index or Automatic. }
+  if FForceZeroScan or (FOpenFilePolicy = fopAlwaysInstant) then
+    Result := TrText('OpenStatus.ZeroScan')
+  else if FOpenFilePolicy = fopAlwaysIndex then
+    Result := TrText('OpenStatus.Index')
+  else
+    Result := TrText('OpenStatus.Automatic');
+end;
+
 function TfrmMain.BuildStatusModeText: string;
 var
   CsvModeText, TailText, FilterText, SelectText, WrapText, MarksText: string;
@@ -48545,6 +49808,8 @@ begin
 
   Result := Format(TrText('Mode:%s  Wrap:%s  Tail:%s  Filter:%s  Marks:%s  Reading:%s'),
     [CsvModeText, WrapText, TailText, FilterText, MarksText, SelectText]);
+  { Append open policy (segment 6; display-only — not toggled by status click). }
+  Result := Result + '  ' + Format(TrText('Open:%s'), [OpenPolicyStatusCaption]);
 end;
 
 function TfrmMain.CurrentSessionFileName: string;
@@ -48958,9 +50223,30 @@ var
   MergeDeletes: TList;
   InsertAfter: Boolean;
   FindSelStart, FindSelLen: Integer;
+  ProgressiveEdit: Boolean;
+  Start0, End0: Int64;
+  Identity: TByHandleFileInformation;
+  EditRaw: RawByteString;
 begin
   if ListviewIsEmpty then Exit;
-  if not EnsureWritableSession then Exit;
+  ProgressiveEdit := Assigned(FProgressiveIndex);
+  if ProgressiveEdit then
+  begin
+    if FFileSessionReadOnly or
+       (PosBMH(SessionReadOnlyCaptionSuffix, edtFileName.Text) > 0) or
+       (AInitialOp <> otEdit) then
+    begin
+      EnsureWritableSession;
+      Exit;
+    end;
+    if UndoRedoBusy or (not FProgressiveCountFinished) then
+    begin
+      FastFileMessageBox(PChar(TrText('Another edit or undo is still in progress. Please wait.')),
+        APPLICATION_NAME, MB_OK or MB_ICONINFORMATION);
+      Exit;
+    end;
+  end
+  else if not EnsureWritableSession then Exit;
   if TryStartAutoIndexForMutation then Exit;
   AppendAfterEof := False;
   InsertAfter := AInsertAfter and (AInitialOp = otInsert);
@@ -48987,7 +50273,7 @@ begin
   MaxPhys := totalLines;
   { Com indice largo, totalLines ja e a contagem certa. O varrimento por
     octeto 0A conta o U+0A0D do UTF-16 como se fosse outra linha. }
-  if (not HasLineSearchIndex) and Assigned(FSourceFileStream) and
+  if (not Assigned(FProgressiveIndex)) and (not HasLineSearchIndex) and Assigned(FSourceFileStream) and
      (SourceFileSize64 > 0) and (SourceFileSize64 <= ZERO_SCAN_FULL_COUNT_MAX) then
     MaxPhys := CountPhysicalLinesInOpenFile
   else if UsesProportionalZeroScanScroll and Assigned(FSourceFileStream) and
@@ -49006,7 +50292,30 @@ begin
   end
   else
   begin
-    OriginalContent := GetLineContent(LineIdx);
+    if ProgressiveEdit then
+    begin
+      if not FProgressiveIndex.TryGetEditableLineBounds(LineIdx, FDetectedEncoding,
+        Start0, End0, Identity) then
+        raise EArgumentOutOfRangeException.Create('The edited line does not exist');
+      if End0 - Start0 > MAX_LINE_LEN_DISPLAY then
+      begin
+        FastFileMessageBox(PChar(TrText('This line is too long to edit safely in this editor.')),
+          APPLICATION_NAME, MB_OK or MB_ICONINFORMATION);
+        Exit;
+      end;
+      if not Assigned(FSourceFileStream) or
+         not FProgressiveIndex.MatchesSourceHandle(FSourceFileStream.Handle) then
+        raise EReadError.Create('The open source does not match the progressive index');
+      SetLength(EditRaw, Integer(End0 - Start0));
+      if Length(EditRaw) > 0 then
+      begin
+        FileStreamSeek64(FSourceFileStream, Start0, Word(soFromBeginning));
+        FSourceFileStream.ReadBuffer(EditRaw[1], Length(EditRaw));
+      end;
+      OriginalContent := FileBytesToUnicodeText(EditRaw, FDetectedEncoding);
+    end;
+    if not ProgressiveEdit then
+      OriginalContent := GetLineContent(LineIdx);
     CurrentContent := OriginalContent;
     Op := AInitialOp;
     { Ultima linha vazia (ficheiro termina em EOL): editar = escrever nela. }
@@ -49083,10 +50392,20 @@ begin
         LineEditorProvideLine, LineEditorProvideCount) then
         Exit;
     end
+    else if ProgressiveEdit then
+    begin
+      if not TfrmLineEditor.Execute(Op, LineNum, CurrentContent, True,
+        nil, nil, nil, False, FindSelStart, FindSelLen) then Exit;
+      if (Pos(#13, CurrentContent) > 0) or (Pos(#10, CurrentContent) > 0) then
+      begin
+        FastFileMessageBox(PChar(TrText('Editing multiple lines is not available yet.')),
+          APPLICATION_NAME, MB_OK or MB_ICONINFORMATION);
+        Exit;
+      end;
+    end
     else if not TfrmLineEditor.Execute(Op, LineNum, CurrentContent, False,
       LineEditorProvideLine, LineEditorProvideCount, MergeDeletes, InsertAfter,
-      FindSelStart, FindSelLen) then
-      Exit;
+      FindSelStart, FindSelLen) then Exit;
 
     if MergeDeletes.Count > 0 then
     begin
@@ -49118,6 +50437,7 @@ end;
 function TfrmMain.LineEditorProvideCount: Int64;
 begin
   Result := totalLines;
+  if Assigned(FProgressiveIndex) then Exit;
   if Assigned(FSourceFileStream) and (SourceFileSize64 > 0) and
      (SourceFileSize64 <= ZERO_SCAN_FULL_COUNT_MAX) then
     Result := CountPhysicalLinesInOpenFile
@@ -49218,6 +50538,7 @@ begin
         Exit;
       end;
       RecordDeleteUndos(ToDelete, SavedTexts);
+      LogDeleteHistory(Path, ToDelete, SavedTexts);
     finally
       SavedTexts.Free;
       ToDelete.Free;
@@ -49493,7 +50814,23 @@ begin
   end;
 end;
 
+function TfrmMain.JsonRowSkipFor(const RowIdx: Integer): Integer;
+begin
+  Result := 0;
+  if (RowIdx >= 0) and (not FJsonRowMapBuilding) and JsonPreviewEligible then
+  begin
+    EnsureJsonRowMap;
+    if RowIdx < Length(FJsonRowSkip) then
+      Result := FJsonRowSkip[RowIdx];
+  end;
+end;
+
 function TfrmMain.FileLineIndexFromListRow(const RowIdx: Integer): Int64;
+begin
+  Result := RawFileLineIndexFromListRow(RowIdx - JsonRowSkipFor(RowIdx));
+end;
+
+function TfrmMain.RawFileLineIndexFromListRow(const RowIdx: Integer): Int64;
 var
   R: Int64;
 begin
@@ -50033,6 +51370,12 @@ begin
   { Zero Scan proportional scroll may not know the true last line yet. }
   if UsesProportionalZeroScanScroll then Exit;
   if FFilterActive then Exit;
+  if Assigned(FProgressiveIndex) and (not FProgressiveCountFinished) then
+  begin
+    Line0 := FileLineIndexFromListRow(ARow);
+    Result := (Line0 < 0) or (Line0 >= ItemCount);
+    Exit;
+  end;
   if totalLines <= 0 then
   begin
     Result := True;
@@ -50415,6 +51758,7 @@ begin
   else
   begin
     if not Assigned(ListView1) then Exit;
+    FListViewAnchorIndex := AHitRow;
     if FHasSelection then
     begin
       FHasSelection := False;
@@ -50986,7 +52330,12 @@ end;
 
 function TfrmMain.SessionBlocksMutation: Boolean;
 begin
-  Result := FFileSessionReadOnly;
+  { Progressive index only blocks while still scanning; when complete, edits
+    use the progressive bounds path (see ActionEditLine). ExactCount also
+    keeps the session read-only until the real line total is known. }
+  Result := FFileSessionReadOnly or
+    (Assigned(FProgressiveIndex) and (not FProgressiveCountFinished)) or
+    FProgressiveWriteActive or ZeroScanExactCountActive;
   if (not Result) and (Trim(edtFileName.Text) <> '') then
     Result := PosBMH(SessionReadOnlyCaptionSuffix, edtFileName.Text) > 0;
 end;
@@ -50995,6 +52344,24 @@ function TfrmMain.EnsureWritableSession: Boolean;
 begin
   Result := not SessionBlocksMutation;
   if Result then Exit;
+  if FProgressiveWriteActive then
+  begin
+    FastFileMessageBox(PChar(TrText('Another edit or undo is still in progress. Please wait.')),
+      APPLICATION_NAME, MB_OK or MB_ICONINFORMATION);
+    Exit;
+  end;
+  if Assigned(FProgressiveIndex) and (not FProgressiveCountFinished) then
+  begin
+    FastFileMessageBox(PChar(TrText('ZeroScan.CountingReadOnly')),
+      PChar(TrText('Read-only')), MB_OK or MB_ICONINFORMATION);
+    Exit;
+  end;
+  if ZeroScanExactCountActive and (not FFileSessionReadOnly) then
+  begin
+    FastFileMessageBox(PChar(TrText('ZeroScan.CountingReadOnly')),
+      PChar(TrText('Read-only')), MB_OK or MB_ICONINFORMATION);
+    Exit;
+  end;
   FastFileMessageBox(
     PChar(TrText('Read-only session is enabled. Turn it off in Options to edit or save the file.')),
     PChar(TrText('Read-only')),
@@ -51002,8 +52369,13 @@ begin
 end;
 
 procedure TfrmMain.ApplySessionReadOnlyUi;
+var
+  CountingBusy: Boolean;
 begin
-  if FFileSessionReadOnly and Assigned(FSourceFileStream) then
+  CountingBusy := ZeroScanExactCountActive or
+    (Assigned(FProgressiveIndex) and (not FProgressiveCountFinished));
+  if (FFileSessionReadOnly or CountingBusy) and
+     Assigned(FSourceFileStream) then
   begin
     if Assigned(btnEditFile) then btnEditFile.Enabled := False;
     if Assigned(btnDeleteLines) then btnDeleteLines.Enabled := False;
@@ -51011,7 +52383,10 @@ begin
     if Assigned(btnSplitFiles) then btnSplitFiles.Enabled := False;
     if Assigned(FBtnTopExport) then FBtnTopExport.Enabled := False;
     if Assigned(FBtnTopFileOptions) then FBtnTopFileOptions.Enabled := False;
-    UpdateStatusBar(TrText('Read-only session'), iaRight);
+    if FFileSessionReadOnly then
+      UpdateStatusBar(TrText('Read-only session'), iaRight)
+    else
+      RefreshZeroScanLoadingStatusBar;
   end
   else if Assigned(FSourceFileStream) then
   begin
@@ -51058,6 +52433,9 @@ begin
   OldDefaultPPI := DefaultUIScalePPI;
   if not TfrmUserPrefs.Execute(ShowWorkflowWizardNow) then Exit;
   SaveUserPrefs(IniName);
+  SyncLogViewMenuChecks;
+  if Assigned(ListView1) then
+    ListView1.Invalidate;
   if not PrefShowWorkflowWizard then
     HideWorkflowNextSteps;
   if ShowWorkflowWizardNow then
@@ -51132,6 +52510,10 @@ begin
     ((not AByteOnlyMode) and (ADirection >= 0));
   FBlockIndexPath := ABlockIndexPath;
   FLineTermByte := LineTermByteForFile(AFileName);
+  FProgressiveUnitBytes := 0;
+  if Assigned(AOwner) and Assigned(AOwner.FProgressiveIndex) then
+    FProgressiveUnitBytes := EncodedLineUnitBytes(
+      EncodedLineScanKindOf(ResolveTextEncoding(AFileName, AOwner.EffectiveDisplayEncoding)));
   FAvgBytesPerLine := AAvgBytesPerLine;
   if FAvgBytesPerLine < 1 then FAvgBytesPerLine := 1;
   FEstimatedTotalLines := AEstimatedTotalLines;
@@ -51564,6 +52946,9 @@ begin
           if FoundBaseAbs < FStartPos then
             StartIndex := Integer(FStartPos - FoundBaseAbs);
           FoundIdx := BMH_FindFirst(@WorkBuf[0], Length(WorkBuf), StartIndex);
+          while (FoundIdx >= 0) and (FProgressiveUnitBytes > 1) and
+            (((FoundBaseAbs + FoundIdx) mod FProgressiveUnitBytes) <> 0) do
+            FoundIdx := BMH_FindFirst(@WorkBuf[0], Length(WorkBuf), FoundIdx + 1);
           if NeedLen > 1 then
           begin
             TailLen := NeedLen - 1;
@@ -51586,6 +52971,9 @@ begin
           if FoundBaseAbs < FStartPos then
             StartIndex := Integer(FStartPos - FoundBaseAbs);
           FoundIdx := BMH_FindFirst(P, BytesRead, StartIndex);
+          while (FoundIdx >= 0) and (FProgressiveUnitBytes > 1) and
+            (((FoundBaseAbs + FoundIdx) mod FProgressiveUnitBytes) <> 0) do
+            FoundIdx := BMH_FindFirst(P, BytesRead, FoundIdx + 1);
           if NeedLen > 1 then
           begin
             TailLen := NeedLen - 1;
@@ -51822,6 +53210,9 @@ begin
         StartIndex := 0;
         if FoundBaseAbs < FStartPos then StartIndex := Integer(FStartPos - FoundBaseAbs);
         FoundIdx := BMH_FindFirst(@WorkBuf[0], Length(WorkBuf), StartIndex);
+        while (FoundIdx >= 0) and (FProgressiveUnitBytes > 1) and
+          (((FoundBaseAbs + FoundIdx) mod FProgressiveUnitBytes) <> 0) do
+          FoundIdx := BMH_FindFirst(@WorkBuf[0], Length(WorkBuf), FoundIdx + 1);
         if FoundIdx >= 0 then begin
           CandidateAbs := FoundBaseAbs + FoundIdx;
           FFoundPos := CandidateAbs;
@@ -51861,6 +53252,13 @@ begin
       // backward: scan blocks in reverse, find last match before FStartPos
       FLastFindProgressPos := -1;
       CurPos := FStartPos;
+      if FProgressiveUnitBytes > 0 then
+      begin
+        if FileSize - CurPos < NeedLen then
+          CurPos := FileSize
+        else
+          Inc(CurPos, NeedLen);
+      end;
       while (not ShouldStop) and (CurPos > 0) and (not FFound) do
       begin
         ReadSize := Length(BufRaw);
@@ -51877,7 +53275,13 @@ begin
         while True do begin
           J := BMH_FindFirst(@WorkBuf[0], Length(WorkBuf), FoundIdx);
           if J < 0 then Break;
-          if (CurPos - ReadSize + J) < FStartPos then
+          if FProgressiveUnitBytes > 0 then
+          begin
+            if ((CurPos - ReadSize + J) <= FStartPos) and
+              (((CurPos - ReadSize + J) mod FProgressiveUnitBytes) = 0) then
+              CandidateAbs := CurPos - ReadSize + J;
+          end
+          else if (CurPos - ReadSize + J) < FStartPos then
             CandidateAbs := CurPos - ReadSize + J;
           FoundIdx := J + 1;
         end;
@@ -52894,8 +54298,20 @@ var
   ScanRead, ScanI: Integer;
   ScanRemaining: Integer;
   ScanPos: Int64;
+  Start0, End0: Int64;
 begin
   Result := -1;
+
+  if Assigned(FProgressiveIndex) then
+  begin
+    if FProgressiveIndex.TryGetLineBounds(LineIndex, Start0, End0) then
+    begin
+      if Start0 = High(Int64) then
+        raise ERangeError.Create('Line offset exceeds the supported range');
+      Result := Start0 + 1;
+    end;
+    Exit;
+  end;
 
   if UsesProportionalZeroScanScroll then
   begin
@@ -52995,7 +54411,7 @@ end;
 
 function TfrmMain.CountPhysicalLinesUpToByte1Based(const Byte1Based: Int64): Int64;
 var
-  Target0: Int64;
+  Target0, Line0: Int64;
   Pos0: Int64;
   ReadN: Integer;
   Buf: array of Byte;
@@ -53003,6 +54419,13 @@ var
 begin
   Result := 1;
   if (Byte1Based < 1) or (not Assigned(FSourceFileStream)) then Exit;
+  if Assigned(FProgressiveIndex) then
+  begin
+    if not FProgressiveIndex.TryGetLineForByte(Byte1Based - 1, Line0) then
+      raise EInvalidOpException.Create('The requested byte has not been indexed');
+    Result := Line0 + 1;
+    Exit;
+  end;
   Target0 := Byte1Based - 1;
   if Target0 <= 0 then Exit;
   Pos0 := 0;
@@ -53108,11 +54531,27 @@ end;
 function TfrmMain.LineStartByte1BasedOnOrBefore(const Byte1Based: Int64): Int64;
 var
   ScanFrom0, ReadN, I: Integer;
-  EndPos0, ScanLen: Int64;
+  EndPos0, ScanLen, Line0, Start0, End0: Int64;
   Buf: array[0..65535] of Byte;
 begin
   Result := 1;
   if (Byte1Based < 1) or (not Assigned(FSourceFileStream)) then Exit;
+  if Assigned(FProgressiveIndex) then
+  begin
+    if not FProgressiveIndex.TryGetLineForByte(Byte1Based - 1, Line0) then
+      raise EInvalidOpException.Create('The requested byte has not been indexed');
+    case FProgressiveIndex.GetLineState(Line0, Start0, End0) of
+      plsComplete, plsPartial:
+        begin
+          if Start0 = High(Int64) then
+            raise ERangeError.Create('Line offset exceeds the supported range');
+          Result := Start0 + 1;
+          Exit;
+        end;
+    else
+      raise EReadError.Create('Indexed byte has no line bounds');
+    end;
+  end;
   if Byte1Based = 1 then Exit;
   EndPos0 := Byte1Based - 1;
   ScanFrom0 := EndPos0 - BACK_SCAN;
@@ -53137,11 +54576,26 @@ end;
 function TfrmMain.PhysicalByteOffset1BasedForPhysicalLine1Based(const ALine1Based: Int64): Int64;
 var
   FileSize1, Hint1, CurLine, Target, Pos0: Int64;
+  Start0, End0: Int64;
   ReadN, I: Integer;
   Buf: array of Byte;
 begin
   Result := 1;
   if (ALine1Based < 1) or (not Assigned(FSourceFileStream)) then Exit;
+  if Assigned(FProgressiveIndex) then
+  begin
+    case FProgressiveIndex.GetLineState(ALine1Based - 1, Start0, End0) of
+      plsComplete, plsPartial:
+        begin
+          if Start0 = High(Int64) then
+            raise ERangeError.Create('Line offset exceeds the supported range');
+          Result := Start0 + 1;
+          Exit;
+        end;
+    else
+      raise EInvalidOpException.Create('The requested line has not been indexed');
+    end;
+  end;
   if HasLineSearchIndex then
   begin
     Result := GetLineStartOffset(ALine1Based - 1);
@@ -53246,9 +54700,21 @@ end;
 procedure TfrmMain.GotoFileEndZeroScan;
 var
   FileSize1, LastStartByte, EstLine1: Int64;
+  ExactDone: Boolean;
+
+  function SafeMulDiv64(const A, B, C: Int64): Int64;
+  begin
+    { (A * B) / C without overflowing A*B when C > 0. }
+    if (C <= 0) or (A <= 0) or (B <= 0) then
+      Result := 0
+    else
+      Result := (A div C) * B + ((A mod C) * B) div C;
+  end;
+
 begin
   if (not Assigned(FSourceFileStream)) or ListviewIsEmpty then Exit;
   if not UsesProportionalZeroScanScroll then Exit;
+  ExactDone := (not FZeroScanEstimatedLines) and (FZeroScanPhysicalLineCount > 0);
   { Ja descoberto: so scroll ao fim da barra (cache invalido se byte 1). }
   if (FZeroScanPhysicalLineCount > 0) and (FZeroScanEndLineStartByte > 1) and
      (SourceFileSize64 > 0) and
@@ -53261,15 +54727,49 @@ begin
   end;
   FileSize1 := SourceFileSize64;
   if FileSize1 < 1 then Exit;
+
+  { ExactCount already finished: never overwrite the real total with a broken
+    proportional estimate (~line 1, byte 1). }
+  if ExactDone then
+  begin
+    EstLine1 := FZeroScanPhysicalLineCount;
+    if (totalLines > 0) and (EstLine1 > totalLines) then
+      EstLine1 := totalLines;
+    LastStartByte := LineStartByte1BasedOnOrBefore(FileSize1);
+    if (LastStartByte <= 1) and (FileSize1 > BACK_SCAN) then
+      LastStartByte := FileSize1;
+    if LastStartByte < 1 then
+      LastStartByte := 1;
+    FZeroScanEndLineStartByte := LastStartByte;
+    ApplyZeroScanScrollToViewportEnd(EstLine1);
+    UpdateStatusBar(Format(TrText('ZeroScan.LastLineCached'),
+      [EstLine1, UnUtils.FormatNumber(LastStartByte)]), iaRight);
+    Exit;
+  end;
+
   LastStartByte := LineStartByte1BasedOnOrBefore(FileSize1);
+  if (LastStartByte <= 1) and (FileSize1 > BACK_SCAN) then
+  begin
+    { Seek/read failed near EOF — still jump to list end; do not claim line 1. }
+    if totalLines > 0 then
+      EstLine1 := totalLines
+    else
+      EstLine1 := 1;
+    ApplyZeroScanScrollToViewportEnd(EstLine1);
+    UpdateStatusBar(Format(TrText('ZeroScan.LastLineApprox'),
+      [EstLine1, UnUtils.FormatNumber(FileSize1)]), iaRight);
+    Exit;
+  end;
   if totalLines > 0 then
-    EstLine1 := 1 + ((LastStartByte - 1) * totalLines) div FileSize1
+    EstLine1 := 1 + SafeMulDiv64(LastStartByte - 1, totalLines, FileSize1)
   else
     EstLine1 := 1;
   if EstLine1 < 1 then EstLine1 := 1;
   if (totalLines > 0) and (EstLine1 > totalLines) then
     EstLine1 := totalLines;
-  FZeroScanPhysicalLineCount := EstLine1;
+  { Keep a better physical count if ExactCount / discovery already found more. }
+  if EstLine1 > FZeroScanPhysicalLineCount then
+    FZeroScanPhysicalLineCount := EstLine1;
   FZeroScanEndLineStartByte := LastStartByte;
   ApplyZeroScanScrollToViewportEnd(EstLine1);
   UpdateStatusBar(Format(TrText('ZeroScan.LastLineApprox'),
@@ -53310,7 +54810,7 @@ begin
     Result := 1;
     Exit;
   end;
-  if HasLineSearchIndex then
+  if Assigned(FProgressiveIndex) or HasLineSearchIndex then
   begin
     Result := AListLine0 + 1;
     Exit;
@@ -54043,6 +55543,163 @@ begin
   end;
 end;
 
+function TfrmMain.ZeroScanExactCountActive: Boolean;
+begin
+  Result := Assigned(FZeroScanExactCount);
+end;
+
+function TfrmMain.ZeroScanExactCountProgressPct: Integer;
+var
+  Snap: TZeroScanExactCountSnapshot;
+begin
+  Result := 0;
+  if not Assigned(FZeroScanExactCount) then Exit;
+  Snap := FZeroScanExactCount.Snapshot;
+  if Snap.BytesTotal <= 0 then Exit;
+  Result := Integer((Snap.BytesRead * 100) div Snap.BytesTotal);
+  { Large files stay at 0% for a long time with integer division — show 1% once
+    any bytes are scanned so the status bar reflects activity. }
+  if (Result <= 0) and (Snap.BytesRead > 0) then
+    Result := 1;
+  if Result < 0 then Result := 0;
+  if Result > 99 then Result := 99;
+end;
+
+procedure TfrmMain.StartZeroScanExactCountIfNeeded;
+var
+  Path: string;
+begin
+  { Contagem exata em 2.o plano so no Zero Scan com total estimado. Sem overlay
+    de carregamento: a ListView ja mostra o ficheiro e continua alimentando as
+    paginas; ao terminar, a estimativa e substituida pelo total real. }
+  if Assigned(FZeroScanExactCount) then Exit;
+  if (not UsesProportionalZeroScanScroll) or (not FZeroScanEstimatedLines) then Exit;
+  if (not Assigned(FSourceFileStream)) or FTailActive then Exit;
+  Path := CurrentEffectiveFilePath;
+  if (Path = '') or SameText(Path, SELECTTEXT) or (not FileExists(Path)) then Exit;
+  { Ensure Instant Open wall-clock is running for the ExactCount phase. }
+  if (FLastFileTimerKind in [2, 3]) and (FInstantOpenStartTick = 0) then
+    FInstantOpenStartTick := GetTickCount;
+  FZeroScanExactCount := TZeroScanExactCountThread.Create(Path,
+    EncodedLineScanKindOf(FDetectedEncoding), SourceFileSize64);
+  if not Assigned(FZeroScanExactCountTimer) then
+  begin
+    FZeroScanExactCountTimer := TTimer.Create(Self);
+    FZeroScanExactCountTimer.Enabled := False;
+    FZeroScanExactCountTimer.Interval := 200;
+    FZeroScanExactCountTimer.OnTimer := ZeroScanExactCountTimerTick;
+  end;
+  FZeroScanExactCountTimer.Enabled := True;
+  FLastStatusCount := -1;
+  if AppUiUpdatesAllowed then
+  begin
+    UpdateInfoPanels;
+    ApplySessionReadOnlyUi;
+  end;
+end;
+
+procedure TfrmMain.StopZeroScanExactCount;
+begin
+  if Assigned(FZeroScanExactCountTimer) then
+    FZeroScanExactCountTimer.Enabled := False;
+  if Assigned(FZeroScanExactCount) then
+  begin
+    FZeroScanExactCount.Terminate;
+    { Destroy espera a thread; ela sai no maximo apos o bloco de 4 MB atual. }
+    FreeAndNil(FZeroScanExactCount);
+  end;
+end;
+
+procedure TfrmMain.ZeroScanExactCountTimerTick(Sender: TObject);
+var
+  Snap: TZeroScanExactCountSnapshot;
+  SamePath: Boolean;
+  CurPath: string;
+  FinalLines: Int64;
+begin
+  if not Assigned(FZeroScanExactCount) then
+  begin
+    if Assigned(FZeroScanExactCountTimer) then
+      FZeroScanExactCountTimer.Enabled := False;
+    Exit;
+  end;
+  Snap := FZeroScanExactCount.Snapshot;
+  if Snap.Status = zcsRunning then
+  begin
+    { Forca o painel de total e a barra de status com a percentagem. }
+    FLastStatusCount := -1;
+    UpdateInfoPanels;
+    RefreshZeroScanLoadingStatusBar;
+    Exit;
+  end;
+  FZeroScanExactCountTimer.Enabled := False;
+  CurPath := CurrentEffectiveFilePath;
+  SamePath := (CurPath <> '') and (not SameText(CurPath, SELECTTEXT)) and
+    SameFileName(ExpandFileName(CurPath), ExpandFileName(FZeroScanExactCount.Path));
+  FinalLines := totalLines;
+  if (Snap.Status = zcsComplete) and SamePath then
+    FinalLines := Snap.LineCount;
+  FreeAndNil(FZeroScanExactCount);
+  if (Snap.Status = zcsComplete) and SamePath then
+    CommitZeroScanExactLineCount(Snap.LineCount)
+  else if Snap.Status = zcsFailed then
+    LogFastFileException('ZeroScanExactCount', Snap.ErrorText);
+  { ExactCount gone — Finalize is allowed now (guard checks Active). }
+  FinalizeInstantOpenTimerIfPending(FinalLines);
+  FLastStatusCount := -1;
+  UpdateInfoPanels;
+  ApplySessionReadOnlyUi;
+  if not FFileSessionReadOnly then
+    UpdateStatusBar(Tr('status.system_ready', 'System Ready'), iaRight);
+end;
+
+procedure TfrmMain.CommitZeroScanExactLineCount(const APhysicalLines: Int64);
+var
+  N: Int64;
+  OldSuppress: Boolean;
+begin
+  if HasLineSearchIndex or (not UsesProportionalZeroScanScroll) or
+     (not FZeroScanEstimatedLines) then Exit;
+  N := APhysicalLines;
+  if N < 1 then N := 1;
+  FZeroScanPhysicalLineCount := N;
+  FZeroScanEstimatedLines := False;
+  FZeroScanEndLineStartByte := 0;
+  FZeroScanEndScrollOffset := 0;
+  totalLines := N;
+  if FCsvMode and FCsvHasHeader and FCsvHideHeaderRow and (not FFilterActive) then
+    ItemCount := Max(0, totalLines - 1)
+  else
+    ItemCount := totalLines;
+  if Assigned(FSourceFileStream) and (SourceFileSize64 > 0) and (totalLines > 0) then
+  begin
+    FZeroScanBytesPerItem := (SourceFileSize64 + totalLines - 1) div totalLines;
+    if FZeroScanBytesPerItem < 1 then
+      FZeroScanBytesPerItem := 1;
+  end;
+  if Offset > VerticalScrollMaxOffset(ItemCount) then
+    Offset := VerticalScrollMaxOffset(ItemCount);
+  InvalidateLineCache;
+  OldSuppress := FSuppressScrollBarChange;
+  FSuppressScrollBarChange := True;
+  try
+    SyncVerticalScrollBarRange;
+    if Assigned(ScrollBarVertical) then
+      SafeSetScrollBarPosition(ScrollBarVertical,
+        VerticalBarPosFromOffset(Offset, VerticalScrollMaxOffset(ItemCount)));
+  finally
+    FSuppressScrollBarChange := OldSuppress;
+  end;
+  FLastStatusCount := -1;
+  UpdateInfoPanels;
+  if AppUiUpdatesAllowed and Assigned(ListView1) and ListView1.HandleAllocated then
+  begin
+    try ListView1.Refresh; except end;
+  end;
+  if isChecked then
+    showChecked;
+end;
+
 function TfrmMain.ListViewScrollExtent: Int64;
 var
   MaxLineIdx: Int64;
@@ -54068,15 +55725,154 @@ begin
     Result := False;
     Exit;
   end;
-  if FForceZeroScan then
+  { Force Zero Scan / Always Instant → Instant Open + ExactCount (no 2nd indexer). }
+  if FForceZeroScan or (FOpenFilePolicy = fopAlwaysInstant) then
   begin
     Result := True;
     Exit;
   end;
-  { Automatico: indexa sempre, qualquer que seja o tamanho, para o total de linhas
-    ser exacto. MaxGbFileIndexed e a lista InstantFallbackFiles ja nao levam ao
-    Zero Scan; so as escolhas explicitas do menu (sempre instantaneo / forcar). }
-  Result := FOpenFilePolicy = fopAlwaysInstant;
+  if FOpenFilePolicy = fopAlwaysIndex then
+  begin
+    Result := False;
+    Exit;
+  end;
+  { Automatic: Instant only above the configured GB limit (default 9999 ≈ never);
+    otherwise SmoothLoading full index — matches View toggle OFF. }
+  Result := AFileSize >= MaxBytesFileIndexed;
+end;
+
+function TfrmMain.UsesProgressiveInstantOpen: Boolean;
+begin
+  { Progressive dense index only when Zero Scan is explicitly on. }
+  Result := FForceZeroScan or (FOpenFilePolicy = fopAlwaysInstant);
+end;
+
+function TfrmMain.ProgressiveIndexProgressPct: Integer;
+var
+  Total: Int64;
+begin
+  Result := 0;
+  if not Assigned(FProgressiveIndex) then Exit;
+  Total := totalCharacters;
+  if Total <= 0 then
+    Total := SourceFileSize64;
+  if Total <= 0 then Exit;
+  if FProgressiveLastBytes <= 0 then Exit;
+  Result := Integer((FProgressiveLastBytes * 100) div Total);
+  { Large files stay at 0% for a long time with integer division — show 1% once
+    any bytes are scanned so the status bar reflects activity. }
+  if (Result <= 0) and (FProgressiveLastBytes > 0) then
+    Result := 1;
+  if Result < 0 then Result := 0;
+  if Result > 99 then Result := 99;
+  if FProgressiveCountFinished then
+    Result := 100;
+end;
+
+procedure TfrmMain.RefreshZeroScanLoadingStatusBar;
+begin
+  if not AppUiUpdatesAllowed then Exit;
+  if Assigned(FProgressiveIndex) and (not FProgressiveCountFinished) then
+    UpdateStatusBar(Format(TrText('ZeroScan.StillLoading'),
+      [ProgressiveIndexProgressPct]), iaRight)
+  else if ZeroScanExactCountActive then
+    UpdateStatusBar(Format(TrText('ZeroScan.StillLoading'),
+      [ZeroScanExactCountProgressPct]), iaRight);
+end;
+
+procedure TfrmMain.StartInstantOpenWithProgressiveIndex(const AFileName: string;
+  const AFileSize: Int64; const ATimerLabel: string);
+begin
+  { Instant Open without SmoothLoading: open streams + ListView immediately,
+    then build a real progressive line index in the background. }
+  StopZeroScanExactCount;
+  FFileReloadInProgress := False;
+  if TfrmSmoothLoading.HeavyFileMutateHoldActive then
+  begin
+    ReleaseKeepReadTab;
+    Exit;
+  end;
+  if Assigned(pgMain) and Assigned(tabReadFile) and tabReadFile.TabVisible and
+     (pgMain.ActivePage = tabReadFile) then
+    FKeepReadTabAfterLoad := True;
+  fFileName := AFileName;
+  if (Trim(fFileName) = '') and Assigned(edtFileName) then
+    fFileName := CurrentEffectiveFilePath;
+  edtFileName.Text := fFileName;
+  ApplySessionReadOnlyFilenameDecoration;
+  SyncReadFileF5Button;
+  OpenFileStreams(fFileName, False);
+  if AFileSize > 0 then
+    FSourceFileSize := AFileSize;
+  FDetectedEncoding := DetectFileEncoding(fFileName);
+  FDetectedEol := DetectLineEndingFromFile(fFileName);
+  UpdateEolStatusPanel;
+  SelectDetectedViewEncoding;
+  if Assigned(comboViewEncoding) then
+  begin
+    comboViewEncoding.Enabled := True;
+    comboViewEncoding.BringToFront;
+    LayoutViewEncodingCombo;
+  end;
+  if FFreshFileRead then
+  begin
+    ClearUndoRedo;
+    FPostEditRestoreLine := -1;
+    isChecked := False;
+    FCheckListDisplayOffset := -1;
+    isAllChecked := False;
+  end;
+  ClearAllBookmarks;
+  if FTailActive then StopTailFollowMode;
+  FTailSessionFirstLine := -1;
+  if FFilterActive then ClearFilter;
+  AddToRecentFiles(fFileName);
+  FLastFoundLine := -1;
+  FLastFoundFilePos := 0;
+  FZeroScanMode := False;
+  FZeroScanEstimatedLines := False;
+  FZeroScanPhysicalLineCount := 0;
+  FZeroScanEndLineStartByte := 0;
+  FZeroScanEndScrollOffset := 0;
+  totalCharacters := SourceFileSize64;
+  if totalCharacters <= 0 then
+    totalCharacters := AFileSize;
+  StartProgressiveLineIndex;
+  SyncListViewViewportAfterFileLoad;
+  SyncReadViewUiAfterFileLoad;
+  ApplySessionReadOnlyUi;
+  if Assigned(trkFiles) then
+    tableTempFiles(trkFiles.Position);
+  UpdateInfoPanels;
+  CaptureOpenFileDiskSnapshot;
+  { Do not overwrite with System Ready while progressive indexing is running. }
+  RefreshZeroScanLoadingStatusBar;
+  if FSearchCommandLoadPath <> '' then
+  begin
+    if not Assigned(FSourceFileStream) or
+      not SameFileName(ExpandFileName(fFileName), FSearchCommandLoadPath) then
+    begin
+      ClearSearchCommandLoad;
+      raise ESearchCommand.Create(TrText('SearchCmd.Failed'));
+    end;
+    FSearchCommandLoadPath := '';
+  end;
+  if AssistantHostHasPendingChain then
+  begin
+    ReleaseKeepReadTab;
+    AssistantHostNotifyReadFinished(Trim(fFileName));
+  end
+  else
+  begin
+    if FKeepReadTabAfterLoad and HandleAllocated then
+      ScheduleKeepReadTab;
+    if FFreshFileRead then
+      ShowWorkflowNextSteps;
+  end;
+  { Caption only for now; elapsed time is appended when progressive indexing
+    finishes (same log format as automatic mode). }
+  if Trim(ATimerLabel) <> '' then
+    SetFileInfoCaption(ATimerLabel);
 end;
 
 function TfrmMain.EffectiveFindCaseSensitive(const S: string): Boolean;
@@ -54150,6 +55946,18 @@ var
 begin
   { True = caller deve sair (indexacao iniciada, cancelado ou impossivel).
     False = continuar (ja tem indice, ou busca por bytes sem indexar). }
+  if Assigned(FProgressiveIndex) then
+  begin
+    Result := True;
+    if not FProgressiveCountFinished then
+      UpdateStatusBar(TrText('Updating line index...'), iaRight)
+    else if AContinueFindWhenDone then
+      Result := False
+    else
+      FastFileMessageBox(PChar(TrText('Filter is not available with the progressive index yet.')),
+        PChar(TrText('Filter')), MB_OK or MB_ICONINFORMATION);
+    Exit;
+  end;
   if HasLineSearchIndex then
   begin
     Result := False;
@@ -54283,7 +56091,17 @@ begin
   if (not Assigned(FSourceFileStream)) or ListviewIsEmpty then Exit;
   FileSize1 := SourceFileSize64;
   Line0 := -1;
-  if Assigned(FIndexFileStream) and (totalLines > 0) then
+  if Assigned(FProgressiveIndex) then
+  begin
+    if (AFilePos0Based < 0) or (AFilePos0Based >= FileSize1) then Exit;
+    Line0 := Line0BasedForFileByte1Based(AFilePos0Based + 1);
+    if Line0 < 0 then
+    begin
+      UpdateStatusBar(TrText('This position is still being indexed.'), iaRight);
+      Exit;
+    end;
+  end
+  else if Assigned(FIndexFileStream) and (totalLines > 0) then
     Line0 := Line0BasedForFileByte1Based(AFilePos0Based + 1);
   if Line0 < 0 then
   begin
@@ -54300,7 +56118,8 @@ begin
   FLastFoundFilePos := AFilePos0Based;
   FLastFoundLine := Line0;
   gotoLineWithAnchor(Line0, 4);
-  if FFindByteOnlyActive or UsesProportionalZeroScanScroll then
+  if (not Assigned(FProgressiveIndex)) and
+     (FFindByteOnlyActive or UsesProportionalZeroScanScroll) then
     StatusFmt := Format(TrText('Found at byte %s (~line %d)'),
       [UnUtils.FormatNumber(AFilePos0Based + 1), Line0 + 1])
   else
@@ -54504,7 +56323,15 @@ var
   FileSize1: Int64;
 begin
   Result := -1;
-  if (Byte1Based < 1) or (not Assigned(FSourceFileStream)) or (totalLines < 1) then Exit;
+  if (Byte1Based < 1) or (not Assigned(FSourceFileStream)) then Exit;
+  if Assigned(FProgressiveIndex) then
+  begin
+    if FProgressiveIndex.TryGetLineForByte(Byte1Based - 1, Mid) and
+       (Mid < totalLines) then
+      Result := Mid;
+    Exit;
+  end;
+  if totalLines < 1 then Exit;
   if Assigned(FIndexFileStream) or Assigned(FCkptFileStream) then
   begin
     Lo := 0;
@@ -54601,7 +56428,7 @@ begin
   FLastFoundMatchLen := 0;
   FLastFoundCol := 0;
   LineStart := GetLineStartOffset(Line0);
-  if LineStart > 0 then
+  if (LineStart > 0) and (B >= LineStart) and (B - LineStart <= MaxInt) then
   begin
     MatchStart := Integer((B - 1) - (LineStart - 1));
     LineTxt := GetLineContent(Line0);
@@ -54633,6 +56460,7 @@ var
   AvgB: Int64;
   EstLines: Int64;
   StartPos: Int64;
+  SearchEncoding: string;
 begin
   { Single-flight while a worker is alive. After Cancel, FFindCancelPending is
     cleared and F3/Shift+F3 may start again (resume from last position). }
@@ -54664,6 +56492,40 @@ begin
       FastFileMessageBox(PChar(TrText('Please read the file first.')), PChar(TrText('Search')), MB_OK or MB_ICONWARNING);
       Exit;
     end;
+    if Assigned(FProgressiveIndex) and (ADirection < 0) and
+       (AStartPos <= 0) and (FLastFoundLine >= 0) and
+       (FLastFoundFilePos = 0) then
+    begin
+      FastFileMessageBox(PChar(TrText('Text not found.')), PChar(TrText('Search')),
+        MB_OK or MB_ICONINFORMATION);
+      if FFindMatchSelection then
+      begin
+        FFindMatchSelection := False;
+        FHasSelection := False;
+        if Assigned(ListView1) then ListView1.Repaint;
+        if Assigned(FCheckListBox) then FCheckListBox.Invalidate;
+      end;
+      UpdateStatusBar(TrText('Not found'), iaRight);
+      Exit;
+    end;
+    if Assigned(FProgressiveIndex) then
+    begin
+      if not FProgressiveCountFinished then
+      begin
+        UpdateStatusBar(TrText('Updating line index...'), iaRight);
+        Exit;
+      end;
+      SearchEncoding := ResolveTextEncoding(CurrentEffectiveFilePath, EffectiveDisplayEncoding);
+      if (not FFindCaseSensitive) and
+         ((EncodedLineScanKindOf(SearchEncoding) <> elskByte) or
+          EncodingNeedsWideCompare(SearchEncoding, FFindText)) then
+      begin
+        FastFileMessageBox(
+          PChar(TrText('This search is not available with the progressive index yet.')),
+          PChar(TrText('Search')), MB_OK or MB_ICONINFORMATION);
+        Exit;
+      end;
+    end;
     ByteOnly := not HasLineSearchIndex;
     StartPos := AStartPos;
     if (ADirection >= 0) and (StartPos <= 0) and (FLastFoundFilePos > 0) then
@@ -54686,7 +56548,7 @@ begin
       EstLines := totalLines;
       if EstLines < 1 then EstLines := 1;
       BlockPath := '';
-      if FileExists(ZeroScanBlockIndexPath) then
+      if (not Assigned(FProgressiveIndex)) and FileExists(ZeroScanBlockIndexPath) then
         BlockPath := ZeroScanBlockIndexPath;
       FFindThread := TFindInFileThread.Create(Self, CurrentEffectiveFilePath, '', FFindText,
         FFindCaseSensitive, StartPos, ADirection, FFindSearchId, False, '', 0,
@@ -54723,9 +56585,10 @@ end;
 
 procedure TfrmMain.FindThreadDone(const AFound: Boolean; const ALineIndex: Int64; const AFilePos: Int64; const ASearchId: Integer; const AErrorMsg: string);
 var
-  LineStart: Int64;
-  MatchStart: Integer;
-  LineTxt: string;
+  LineStart, FoundLine: Int64;
+  MatchStart, ComboIdx: Integer;
+  LineTxt, PrefixText, DisplayEncoding: string;
+  PrefixBytes: AnsiString;
 begin
   // Discard stale results from a previous (cancelled) search — do not nil a newer FFindThread.
   if ASearchId <> FFindSearchId then Exit;
@@ -54751,7 +56614,20 @@ begin
     UpdateStatusBar(TrText('Not found'), iaRight);
     Exit;
   end;
-  if (ALineIndex = FLastFoundLine) and (AFilePos = FLastFoundFilePos) and (not FFindAutoRetry) then begin
+  FoundLine := ALineIndex;
+  if Assigned(FProgressiveIndex) then
+  begin
+    FoundLine := Line0BasedForFileByte1Based(AFilePos + 1);
+    if FoundLine < 0 then
+    begin
+      FFindByteOnlyActive := False;
+      FastFileMessageBox(PChar(TrText('Could not resolve line for that byte position.')),
+        PChar(TrText('Search')), MB_OK or MB_ICONERROR);
+      Exit;
+    end;
+    FFindByteOnlyActive := False;
+  end;
+  if (FoundLine = FLastFoundLine) and (AFilePos = FLastFoundFilePos) and (not FFindAutoRetry) then begin
     FFindAutoRetry := True;
     if FLastFindDirection >= 0 then
       StartFindFromPos(AFilePos + 1, +1)
@@ -54761,7 +56637,7 @@ begin
     end;
     Exit;
   end;
-  if FFilterActive and (FilteredIndexForRealLine(ALineIndex) < 0) then begin
+  if FFilterActive and (FilteredIndexForRealLine(FoundLine) < 0) then begin
     Inc(FFilterFindSkips);
     if FFilterFindSkips > totalLines then begin
       FFilterFindSkips := 0;
@@ -54779,22 +56655,55 @@ begin
     Exit;
   end;
   FFilterFindSkips := 0;
-  FLastFoundLine := ALineIndex;
+  FLastFoundLine := FoundLine;
   FLastFoundFilePos := AFilePos;
   FLastFoundMatchLen := 0;
   FLastFoundCol := 0;
   if not FFindByteOnlyActive then
   begin
-    LineStart := GetLineStartOffset(ALineIndex);
-    if LineStart > 0 then
+    LineStart := GetLineStartOffset(FoundLine);
+    if (LineStart > 0) and (AFilePos >= LineStart - 1) and
+       (AFilePos - (LineStart - 1) <= MaxInt) then
     begin
       MatchStart := Integer(AFilePos - (LineStart - 1));
-      LineTxt := GetLineContent(ALineIndex);
+      LineTxt := GetLineContent(FoundLine);
       if Length(FFindText) > 0 then
       begin
         FLastFoundMatchLen := Length(FFindText);
-        FLastFoundCol := AlignMatchColInLineText(LineTxt, FFindText, MatchStart,
-          FFindCaseSensitive);
+        if Assigned(FProgressiveIndex) then
+        begin
+          FLastFoundCol := -1;
+          if MatchStart <= MAX_LINE_LEN_DISPLAY then
+          begin
+            SetLength(PrefixBytes, MatchStart);
+            if MatchStart > 0 then
+            begin
+              FileStreamSeek64(FSourceFileStream, LineStart - 1, Word(soFromBeginning));
+              FSourceFileStream.ReadBuffer(PrefixBytes[1], MatchStart);
+            end;
+            ComboIdx := 0;
+            if Assigned(comboViewEncoding) then
+              ComboIdx := comboViewEncoding.ItemIndex;
+            DisplayEncoding := ResolveLineDisplayEncoding(EffectiveDisplayEncoding,
+              FDetectedEncoding, ComboIdx);
+            PrefixText := FileBytesToUnicodeText(PrefixBytes, DisplayEncoding);
+            if (PrefixText <> '') and (PrefixText[1] = #$FEFF) then
+              Delete(PrefixText, 1, 1);
+            FLastFoundCol := Length(PrefixText);
+            PrefixText := Copy(LineTxt, FLastFoundCol + 1, FLastFoundMatchLen);
+            if not FFindCaseSensitive then
+              PrefixText := UnicodeUpperCaseW(PrefixText);
+            if FFindCaseSensitive then
+            begin
+              if PrefixText <> FFindText then FLastFoundCol := -1;
+            end
+            else if PrefixText <> UnicodeUpperCaseW(FFindText) then
+              FLastFoundCol := -1;
+          end;
+        end
+        else
+          FLastFoundCol := AlignMatchColInLineText(LineTxt, FFindText, MatchStart,
+            FFindCaseSensitive);
         if (FLastFoundCol < 0) or (FLastFoundCol + FLastFoundMatchLen > Length(LineTxt)) then
           FLastFoundMatchLen := 0;
       end
@@ -54802,14 +56711,20 @@ begin
         FLastFoundCol := MatchStart;
     end;
   end;
+  if Assigned(FProgressiveIndex) then
+  begin
+    OfferFindOccurrencesAfterHit;
+    OfferAssistantAfterFind;
+    RefreshOwnerDataListViewViewport;
+  end;
   if FFindByteOnlyActive then
   begin
-    ScrollToFileBytePos(AFilePos, ALineIndex);
+    ScrollToFileBytePos(AFilePos, FoundLine);
     FFindByteOnlyActive := False;
   end
-  else if (ALineIndex >= 0) and (ALineIndex < totalLines) then
+  else if (FoundLine >= 0) and (FoundLine < totalLines) then
   begin
-    gotoLineWithAnchor(ALineIndex, 4);
+    gotoLineWithAnchor(FoundLine, 4);
     if isChecked and Assigned(FCheckListBox) then
     begin
       if FCheckListBox.CanFocus then
@@ -54817,15 +56732,19 @@ begin
     end
     else if ListView1.CanFocus then
       ListView1.SetFocus;
-    UpdateStatusBar(Format(TrText('Found at line %d'), [ALineIndex + 1]), iaRight);
+    UpdateStatusBar(Format(TrText('Found at line %d'), [FoundLine + 1]), iaRight);
   end;
   ApplyFindMatchSelection;
   CalculateFontMetrics;
-  RefreshOwnerDataListViewViewport;
+  if not Assigned(FProgressiveIndex) then
+    RefreshOwnerDataListViewViewport;
   if isChecked and Assigned(FCheckListBox) then
     FCheckListBox.Invalidate;
-  OfferFindOccurrencesAfterHit;
-  OfferAssistantAfterFind;
+  if not Assigned(FProgressiveIndex) then
+  begin
+    OfferFindOccurrencesAfterHit;
+    OfferAssistantAfterFind;
+  end;
 end;
 
 function TfrmMain.WrapColAvailWidth: Integer;
@@ -55293,7 +57212,9 @@ begin
     begin
       Bk := FF_ROW_SEL_BG;
       Fg := clWindowText;
-    end;
+    end
+    else
+      LogSeverityColors(S, LineIdx, IsSel, Bk, Fg);
     Sender.Canvas.Font.Assign(ListView1.Font);
     Sender.Canvas.Brush.Style := bsSolid;
     Sender.Canvas.Brush.Color := Bk;
@@ -56662,6 +58583,8 @@ begin
   end;
 
   RawLine := BuildLineTextForMarksDisplay(LineIdx);
+  if (not IsSel) and (not IsBookmarked(LineIdx)) then
+    LogSeverityColors(RawLine, LineIdx, IsSel, Bk, Fg);
   Skip := ListViewHorizTextSkipChars;
   if Skip > 0 then
   begin
@@ -59195,6 +61118,12 @@ end;
 
 function TfrmMain.ApplyEditWithUndo(const AOp: TOperationType; const ALine: Int64;
   const AOldContent, ANewContent: String; const AQuietFinish: Boolean = False): Boolean;
+var
+  Edits: TProgressiveTextEdits;
+  Params: TProgressiveEditParams;
+  Raw, RoundTrip: RawByteString;
+  FileName, DisplayEncoding: string;
+  ComboIdx: Integer;
 begin
   { Edicao assincrona (TEditFileThread): evita RunEditWait na UI thread, que congelava
     o formulario em ficheiros grandes. Undo e RefreshFile ficam em FinishThread. }
@@ -59205,8 +61134,69 @@ begin
       APPLICATION_NAME, MB_OK or MB_ICONINFORMATION);
     Exit;
   end;
-  if not EnsureWritableSession then Exit;
+  if not Assigned(FProgressiveIndex) then
+    if not EnsureWritableSession then Exit;
   if not EnsureOpenFileNotStaleForMutate then Exit;
+  if Assigned(FProgressiveIndex) then
+  begin
+    if FFileSessionReadOnly or
+       (PosBMH(SessionReadOnlyCaptionSuffix, edtFileName.Text) > 0) or
+       (AOp <> otEdit) or not FProgressiveCountFinished then
+    begin
+      EnsureWritableSession;
+      Exit;
+    end;
+    ComboIdx := 0;
+    if Assigned(comboViewEncoding) then ComboIdx := comboViewEncoding.ItemIndex;
+    DisplayEncoding := ResolveLineDisplayEncoding(EffectiveDisplayEncoding,
+      FDetectedEncoding, ComboIdx);
+    if not SameTextEncodingFamily(DisplayEncoding, FDetectedEncoding) then
+      raise EConvertError.Create('The view encoding differs from the source encoding');
+    if not Assigned(FSourceFileStream) then
+      raise EReadError.Create('The source file is not open');
+    if not FProgressiveIndex.MatchesSourceHandle(FSourceFileStream.Handle) then
+      raise EReadError.Create('The open source does not match the progressive index');
+    SetLength(Edits, 1);
+    Edits[0].Line0 := ALine - 1;
+    Edits[0].Text := ANewContent;
+    Params.Ranges := PrepareProgressiveTextEdits(FProgressiveIndex,
+      FDetectedEncoding, Edits, Params.Identity);
+    if Params.Ranges[0].End0 - Params.Ranges[0].Start0 > MAX_LINE_LEN_DISPLAY then
+      raise ERangeError.Create('The edited line is too long for this editor');
+    SetLength(Raw, Integer(Params.Ranges[0].End0 - Params.Ranges[0].Start0));
+    if Length(Raw) > 0 then
+    begin
+      FileStreamSeek64(FSourceFileStream, Params.Ranges[0].Start0, Word(soFromBeginning));
+      FSourceFileStream.ReadBuffer(Raw[1], Length(Raw));
+    end;
+    RoundTrip := UnicodeTextToFileBytes(AOldContent, FDetectedEncoding);
+    if (FileBytesToUnicodeText(Raw, FDetectedEncoding) <> AOldContent) or
+       (RoundTrip <> Raw) then
+      raise EConvertError.Create('The displayed line does not match the original bytes');
+    Params.OldContent := AOldContent;
+    FileName := CurrentEffectiveFilePath;
+    FPendingEditUndo := True;
+    FPendingEditUndoOp := AOp;
+    FPendingEditUndoLine := ALine;
+    FPendingEditUndoOld := AOldContent;
+    FPendingEditUndoNew := ANewContent;
+    FProgressiveWriteActive := True;
+    FFileReloadInProgress := True;
+    try
+      CloseFileStreams;
+      TEditFileThread.Create(FileName, AOp, ALine, ANewContent,
+        True, True, True, AQuietFinish, False, nil, 1, 0, @Params);
+      Result := True;
+    except
+      on E: Exception do
+      begin
+        CommitPendingEditUndoIfNeeded(False);
+        FinishProgressiveEdit(FileName, ALine);
+        ReportFastFileException('ProgressiveEdit.Start', E, True);
+      end;
+    end;
+    Exit;
+  end;
   FPendingEditUndo := True;
   FPendingEditUndoOp := AOp;
   FPendingEditUndoLine := ALine;
@@ -59226,6 +61216,20 @@ begin
   if ToDelete.Count <> SavedTexts.Count then Exit;
   for i := ToDelete.Count - 1 downto 0 do
     RecordForUndo(otDelete, ToDelete.Items[i], SavedTexts[i], '');
+end;
+
+procedure TfrmMain.LogDeleteHistory(const AFileName: string; const ToDelete: TInt64List;
+  const SavedTexts: TStringList);
+var
+  i: Integer;
+begin
+  if (ToDelete = nil) or (ToDelete.Count = 0) then Exit;
+  if (ToDelete.Count > 200) or (SavedTexts = nil) or (SavedTexts.Count <> ToDelete.Count) then
+    FFHistoryAppendBatchDelete(AFileName, ToDelete.Items[0], ToDelete.Count)
+  else
+    for i := 0 to ToDelete.Count - 1 do
+      FFHistoryAppendLineOp(AFileName, 'DEL', ToDelete.Items[i], SavedTexts[i], '');
+  NotifyHistoryTouched(AFileName);
 end;
 
 procedure TfrmMain.DoUndo;
@@ -60266,13 +62270,19 @@ end;
 
 procedure TfrmMain.WMPopulateRecentFilesDeferred(var Msg: TMessage);
 begin
-  { Kept for any late PostMessage(445); startup path fills synchronously now. }
+  { Cheap settle pass: never rebuild the list/icons here (startup cost). }
   if csDestroying in ComponentState then Exit;
+  if FApplicationClosing or FRecentFilesLayoutPending or FStartupFormShow then Exit;
   try
-    WireRecentFilesTabEvents;
-    LocalizeRecentFilesTab;
-    PopulateRecentFilesTab;
-    ScheduleMainTabStripSkinRefresh;
+    if not FRecentFilesVisualReady then
+    begin
+      if not FRecentFilesTabWired then
+        WireRecentFilesTabEvents;
+      LocalizeRecentFilesTab; { Apply only when VisualReady is still false }
+    end
+    else if Assigned(lvRecentFiles) then
+      LayoutRecentFilesColumns(lvRecentFiles);
+    LayoutRecentFilesBottomBar;
   except
   end;
 end;
@@ -66058,7 +68068,15 @@ begin
     FRecentFoldersBtnNext.Hint := TrText('BookmarkBar.PageNextHint');
 
   LayoutRecentFilesBottomBar;
-  FRecentFilesVisualReady := True;
+  { Latch only when chrome + list actually laid out. Otherwise a deferred
+    WM_USER+445 (or next Localize) retries after ClientWidth is final. }
+  if FRecentFilesChromeReady then
+  begin
+    Comp := RecentFilesTabFind('lvRecentFiles');
+    if Assigned(Comp) and (Comp is TListView) and
+       (TListView(Comp).ClientWidth >= FfPx(200)) then
+      FRecentFilesVisualReady := True;
+  end;
 end;
 
 procedure TfrmMain.UpdateRecentFilesTabEmptyState;
@@ -67205,7 +69223,15 @@ begin
   end;
   ShowMruListPopup(Self, Title, MruMoreCaption('RecentFiles.More'), FRecentFiles, W, P,
     RecentMruListPick, TrText('RecentFiles.MoreHint'),
-    RecentMruShowProperties, RecentMruRemoveFromList, nil, RecentMruClearAll);
+    RecentMruShowProperties, RecentMruRemoveFromList, nil, RecentMruClearAll,
+    0, nil, nil, RecentMruBrowseNewFile);
+end;
+
+procedure TfrmMain.RecentMruBrowseNewFile(Sender: TObject);
+begin
+  { Popup "Recent files": open a file that is not in the MRU list, reusing the
+    regular browse flow (dialog + load into the view). }
+  miOpenFileClick(Self);
 end;
 
 procedure TfrmMain.RecentMruClearAll(Sender: TObject);
@@ -67439,6 +69465,7 @@ const
     '  Ctrl+Alt+G ......... AI agent on files' + CRLF +
     '  Ctrl+Alt+U ......... AI diagnosis (read-only)' + CRLF +
     '  Ctrl+Alt+E ......... Python macro' + CRLF +
+    '  Ctrl+Alt+B ......... Source Lab (generate / validate / fix)' + CRLF +
     '  Ctrl+Alt+D ......... Anonymize selected lines' + CRLF +
     MK_HELP_ASSISTANT + CRLF +
     '  (Hover toolbar buttons for the same shortcuts in hints.)' + CRLF + CRLF +
@@ -67963,6 +69990,11 @@ begin
       Ord('E'), Ord('e'):
         begin
           miScriptEngineClick(Self);
+          Key := 0; Exit;
+        end;
+      Ord('B'), Ord('b'):
+        begin
+          miSourceLabClick(Self);
           Key := 0; Exit;
         end;
       Ord('S'), Ord('s'):
@@ -68567,8 +70599,8 @@ begin
   SyncFindCasePolicyMenu;
   SyncFilterPolicyMenus;
   ApplySegmentHeavyOpsUiState;
-  if Assigned(FMenuForceZeroScan) then
-    FMenuForceZeroScan.Checked := FForceZeroScan;
+  { FormShow builds the status bar before prefs load; refresh Open: after INI. }
+  UpdateInfoPanels;
 end;
 
 procedure TfrmMain.SaveSmartSearchPrefs;
@@ -68645,32 +70677,42 @@ end;
 procedure TfrmMain.SyncOpenFilePolicyMenu;
 begin
   if Assigned(FMenuOpenPolicyAuto) then
-    FMenuOpenPolicyAuto.Checked := FOpenFilePolicy = fopAuto;
+    FMenuOpenPolicyAuto.Checked := (FOpenFilePolicy = fopAuto) and (not FForceZeroScan);
   if Assigned(FMenuOpenPolicyIndex) then
     FMenuOpenPolicyIndex.Checked := FOpenFilePolicy = fopAlwaysIndex;
   if Assigned(FMenuOpenPolicyInstant) then
-    FMenuOpenPolicyInstant.Checked := FOpenFilePolicy = fopAlwaysInstant;
+    FMenuOpenPolicyInstant.Checked :=
+      (FOpenFilePolicy = fopAlwaysInstant) or FForceZeroScan;
+  if Assigned(FMenuForceZeroScan) then
+    FMenuForceZeroScan.Checked :=
+      FForceZeroScan or (FOpenFilePolicy = fopAlwaysInstant);
 end;
 
 procedure TfrmMain.miOpenPolicyAutoClick(Sender: TObject);
 begin
   FOpenFilePolicy := fopAuto;
+  FForceZeroScan := False;
   SyncOpenFilePolicyMenu;
   SaveSmartSearchPrefs;
+  UpdateInfoPanels;
 end;
 
 procedure TfrmMain.miOpenPolicyIndexClick(Sender: TObject);
 begin
   FOpenFilePolicy := fopAlwaysIndex;
+  FForceZeroScan := False;
   SyncOpenFilePolicyMenu;
   SaveSmartSearchPrefs;
+  UpdateInfoPanels;
 end;
 
 procedure TfrmMain.miOpenPolicyInstantClick(Sender: TObject);
 begin
   FOpenFilePolicy := fopAlwaysInstant;
+  FForceZeroScan := True;
   SyncOpenFilePolicyMenu;
   SaveSmartSearchPrefs;
+  UpdateInfoPanels;
 end;
 
 procedure TfrmMain.HandleReadIndexFailure(const AFileName, AErrorDetail: string);
@@ -68710,6 +70752,7 @@ begin
   StopScriptEngineProcess;
   CleanupFastFileLineIndexFiles;
   RememberInstantOpenTimer(True);
+  { Index failure → Instant Open; ExactCount runs from finishFileNameRead. }
   finishFileNameRead(TrText('Open.InstantRetry.Status'), 2000000000, FileSize1);
 end;
 
@@ -68908,11 +70951,24 @@ begin
 end;
 
 procedure TfrmMain.miForceZeroScanClick(Sender: TObject);
+var
+  WantZeroScan: Boolean;
 begin
-  FForceZeroScan := not FForceZeroScan;
-  if Assigned(FMenuForceZeroScan) then
-    FMenuForceZeroScan.Checked := FForceZeroScan;
+  { Last View item is the Zero Scan ↔ Automatic interchange switch. }
+  WantZeroScan := not (FForceZeroScan or (FOpenFilePolicy = fopAlwaysInstant));
+  if WantZeroScan then
+  begin
+    FForceZeroScan := True;
+    FOpenFilePolicy := fopAlwaysInstant;
+  end
+  else
+  begin
+    FForceZeroScan := False;
+    FOpenFilePolicy := fopAuto;
+  end;
+  SyncOpenFilePolicyMenu;
   SaveSmartSearchPrefs;
+  UpdateInfoPanels;
 end;
 
 end.

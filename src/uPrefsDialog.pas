@@ -40,6 +40,8 @@ type
     FEdtUIScale: TEdit;
     FLblUIScaleHint: TLabel;
     FChkShowWorkflowWizard: TCheckBox;
+    FChkShowLogSeverity: TCheckBox;
+    FChkShowJsonPreview: TCheckBox;
     FBtnShowWorkflowWizardNow: TButton;
     FShowWorkflowWizardNow: Boolean;
     FGrpAgent: TGroupBox;
@@ -252,7 +254,7 @@ begin
 
   FGrpDisplay := TGroupBox.Create(Self);
   FGrpDisplay.Parent := FScroll;
-  FGrpDisplay.SetBounds(L, 456, W, 124);
+  FGrpDisplay.SetBounds(L, 456, W, 172);
 
   FLblUIScale := TLabel.Create(Self);
   FLblUIScale.Parent := FGrpDisplay;
@@ -267,9 +269,15 @@ begin
   FChkShowWorkflowWizard := TCheckBox.Create(Self);
   FChkShowWorkflowWizard.Parent := FGrpDisplay;
   FChkShowWorkflowWizard.SetBounds(12, 64, W - 24, 20);
+  FChkShowLogSeverity := TCheckBox.Create(Self);
+  FChkShowLogSeverity.Parent := FGrpDisplay;
+  FChkShowLogSeverity.SetBounds(12, 88, W - 24, 20);
+  FChkShowJsonPreview := TCheckBox.Create(Self);
+  FChkShowJsonPreview.Parent := FGrpDisplay;
+  FChkShowJsonPreview.SetBounds(12, 112, W - 24, 20);
   FBtnShowWorkflowWizardNow := TButton.Create(Self);
   FBtnShowWorkflowWizardNow.Parent := FGrpDisplay;
-  FBtnShowWorkflowWizardNow.SetBounds(12, 90, 180, 26);
+  FBtnShowWorkflowWizardNow.SetBounds(12, 138, 180, 26);
   FBtnShowWorkflowWizardNow.OnClick := btnShowWorkflowWizardNowClick;
 
   FGrpAgent := TGroupBox.Create(Self);
@@ -600,9 +608,11 @@ begin
   Y := FGrpHints.Top + FGrpHints.Height + GAP;
   FGrpHistory.SetBounds(L, Y, W, FGrpHistory.Height);
   Y := FGrpHistory.Top + FGrpHistory.Height + GAP;
-  FGrpDisplay.SetBounds(L, Y, W, 124);
+  FGrpDisplay.SetBounds(L, Y, W, 172);
   FChkShowWorkflowWizard.SetBounds(12, 64, W - 24, 20);
-  FBtnShowWorkflowWizardNow.SetBounds(12, 90, Min(ShowNowW, W - 40), 28);
+  FChkShowLogSeverity.SetBounds(12, 88, W - 24, 20);
+  FChkShowJsonPreview.SetBounds(12, 112, W - 24, 20);
+  FBtnShowWorkflowWizardNow.SetBounds(12, 138, Min(ShowNowW, W - 40), 28);
   Y := FGrpDisplay.Top + FGrpDisplay.Height + GAP;
   FGrpAgent.SetBounds(L, Y, W, FGrpAgent.Height);
   Y := FGrpAgent.Top + FGrpAgent.Height + GAP;
@@ -655,6 +665,8 @@ begin
   FLblUIScaleHint.Caption := Format(TrText('Prefs.DefaultUIScalePPIHint'),
     [MIN_UI_SCALE_PPI, MAX_UI_SCALE_PPI]);
   FChkShowWorkflowWizard.Caption := TrText('WorkflowWizard.Pref.Show');
+  FChkShowLogSeverity.Caption := Tr('Log.SeverityHighlight', 'Highlight log severity');
+  FChkShowJsonPreview.Caption := Tr('Log.JsonPreview', 'JSON preview (read-only)');
   FBtnShowWorkflowWizardNow.Caption := TrText('WorkflowWizard.ShowNow');
   FGrpAgent.Caption := TrText('Prefs.Section.Agent');
   FLblAgentSecs.Caption := TrText('Prefs.AgentDecisionSeconds');
@@ -718,6 +730,8 @@ begin
   FEdtHistExcerpt.Text := IntToStr(V.HistoryLineExcerptMax);
   FEdtUIScale.Text := IntToStr(V.DefaultUIScalePPI);
   FChkShowWorkflowWizard.Checked := V.ShowWorkflowWizard;
+  FChkShowLogSeverity.Checked := V.ShowLogSeverity;
+  FChkShowJsonPreview.Checked := V.ShowJsonPreview;
   FEdtAgentSecs.Text := IntToStr(V.AgentDecisionSeconds);
   FEdtAgentSample.Text := IntToStr(V.AgentSampleLines);
   FEdtPythonMacroSample.Text := IntToStr(V.PythonMacroSampleLines);
@@ -831,6 +845,8 @@ begin
   if not ParseField(FEdtUIScale, 0, MAX_UI_SCALE_PPI,
     DEF_UI_SCALE_PPI, TrText('Prefs.DefaultUIScalePPI'), V.DefaultUIScalePPI) then Exit;
   V.ShowWorkflowWizard := FChkShowWorkflowWizard.Checked;
+  V.ShowLogSeverity := FChkShowLogSeverity.Checked;
+  V.ShowJsonPreview := FChkShowJsonPreview.Checked;
   if (V.DefaultUIScalePPI > 0) and (V.DefaultUIScalePPI < MIN_UI_SCALE_PPI) then
   begin
     MessageDlg(Format(TrText('Prefs.OutOfRange'),

@@ -62,7 +62,7 @@ Use o tom de `FastFile-Professional-Features.md` (não o texto inflamado da apre
 
 **Audience**
 
-> Built for analysts, DBAs, developers, and support teams: atomic writes, session history, Python macros, an AI agent that writes only after you accept, AI diagnosis that only reads, data anonymization with preview, and a 30-language UI with RTL for Arabic and Hebrew.
+> Built for analysts, DBAs, developers, and support teams: atomic writes, session history, Python macros, an AI agent that writes only after you accept, AI diagnosis that only reads, AI Developer that generates source and checks syntax without running it, data anonymization with preview, and a 30-language UI with RTL for Arabic and Hebrew.
 
 **Proof chip (exemplo verificável da galeria)**
 
@@ -76,7 +76,8 @@ Use o tom de `FastFile-Professional-Features.md` (não o texto inflamado da apre
 
 - **AI diagnosis** — read-only review of files/folders.  
 - **AI agent** — proposes edits; nothing is written until the user accepts.  
-- (Se o site ainda destacar Chat SQL / RAG antigos, manter só se o build 3.0.5.274 ainda expuser isso na UI; caso contrário, priorizar agent + diagnosis + Talk with AI nos prints novos.)
+- **AI Developer** (Ctrl+Alt+B) — wizard tab: open file, selected lines, or extra files; pick a language; generate with AI; validate syntax; fix with AI. The code is never executed. Save or export writes the draft; the open production file stays unchanged until then. Languages: Python, JavaScript, TypeScript, React, Java, Go, C#, PHP, C, C++, JSON, HTML, SQL, Pascal, Other.  
+- (Se o site ainda destacar Chat SQL / RAG antigos, manter só se o build atual ainda expuser isso na UI; caso contrário, priorizar agent + diagnosis + AI Developer + Talk with AI.)
 
 ---
 
@@ -135,6 +136,7 @@ Texto longo: secção correspondente em `FastFile-Professional-Features.md`.
 | 28 | `28-tail-macro.png` | Tail mode | Follow growing files with macros / Talk with AI |
 | 29 | `29-ai-diagnosis.png` | AI diagnosis | Read-only review; does not change files |
 | 30 | `30-ai-agent.png` | AI agent | Proposals first — write only after accept |
+| — | `39-ai-developer.png` (ainda sem print) | AI Developer | Generate, validate, and fix source — syntax check only |
 | 31 | `31-extract-frequent-strings.png` | Extract Frequent Strings | Count lines/words/cells without full RAM load |
 | 32 | `32-delete-duplicate-lines.png` | Delete Duplicate Lines | Keep first key (whole line or CSV column) |
 | 33 | `33-anonymize.png` | Anonymize | Preview Original vs Anonymized before commit |

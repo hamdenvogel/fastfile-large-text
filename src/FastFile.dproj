@@ -91,12 +91,16 @@ $(PostBuildEvent)]]></PostBuildEvent>
         <DCCReference Include="UnConsts.pas"/>
         <DCCReference Include="uFileOpenPolicy.pas"/>
         <DCCReference Include="uPosBMH.pas"/>
+        <DCCReference Include="uInt64Scale.pas"/>
         <DCCReference Include="uFastLineSearch.pas"/>
+        <DCCReference Include="uLogSeverity.pas"/>
+        <DCCReference Include="uLogJsonPreview.pas"/>
         <DCCReference Include="UnConsumerAI.pas"/>
         <DCCReference Include="UnConsumerDialog.pas"/>
         <DCCReference Include="uTemporaryFileStream.pas"/>
         <DCCReference Include="uZeroScanBlockIndex.pas"/>
         <DCCReference Include="uLineIndexScan.pas"/>
+        <DCCReference Include="uZeroScanExactCount.pas"/>
         <DCCReference Include="uFastLineEdit.pas"/>
         <DCCReference Include="uSmoothLoading.pas">
             <Form>frmSmoothLoadingForm</Form>
@@ -144,6 +148,7 @@ $(PostBuildEvent)]]></PostBuildEvent>
         <DCCReference Include="uAgentDiscovery.pas"/>
         <DCCReference Include="uAgentHub.pas"/>
         <DCCReference Include="uAgentHubWorkspace.pas"/>
+        <DCCReference Include="uSourceLabWorkspace.pas"/>
         <DCCReference Include="uFolderPickDlg.pas"/>
         <DCCReference Include="uFastFileAssistantHost.pas"/>
         <DCCReference Include="uFastFileAssistantMap.pas"/>

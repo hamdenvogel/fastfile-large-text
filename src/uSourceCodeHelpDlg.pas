@@ -38,13 +38,14 @@ const
   SECTIONS: array[0..5] of string = ('SrcHelp.Sec.Where', 'SrcHelp.Sec.Generate', 'SrcHelp.Sec.Validate',
     'SrcHelp.Sec.Fix', 'SrcHelp.Sec.Status', 'SrcHelp.Sec.Limits');
   SEC_STATUS = 4;
-  WHERE_ITEMS: array[0..2] of string = ('SrcHelp.Where.Assistant', 'SrcHelp.Where.Agent',
-    'SrcHelp.Where.Card');
-  GEN_ITEMS: array[0..10] of string = ('SrcHelp.Gen.Js', 'SrcHelp.Gen.Ts', 'SrcHelp.Gen.React',
-    'SrcHelp.Gen.Py', 'SrcHelp.Gen.Java', 'SrcHelp.Gen.Cs', 'SrcHelp.Gen.Go', 'SrcHelp.Gen.Pas',
-    'SrcHelp.Gen.Other', 'SrcHelp.Gen.Data', 'SrcHelp.Gen.Docs');
-  VAL_ITEMS: array[0..6] of string = ('SrcHelp.Val.How', 'SrcHelp.Val.Py', 'SrcHelp.Val.Js',
-    'SrcHelp.Val.Native', 'SrcHelp.Val.Java', 'SrcHelp.Val.Go', 'SrcHelp.Val.Cs');
+  WHERE_ITEMS: array[0..3] of string = ('SrcHelp.Where.Assistant', 'SrcHelp.Where.SourceLab',
+    'SrcHelp.Where.Agent', 'SrcHelp.Where.Card');
+  GEN_ITEMS: array[0..12] of string = ('SrcHelp.Gen.Js', 'SrcHelp.Gen.Ts', 'SrcHelp.Gen.React',
+    'SrcHelp.Gen.Py', 'SrcHelp.Gen.Java', 'SrcHelp.Gen.Cs', 'SrcHelp.Gen.Go', 'SrcHelp.Gen.Php',
+    'SrcHelp.Gen.Cpp', 'SrcHelp.Gen.Pas', 'SrcHelp.Gen.Other', 'SrcHelp.Gen.Data', 'SrcHelp.Gen.Docs');
+  VAL_ITEMS: array[0..8] of string = ('SrcHelp.Val.How', 'SrcHelp.Val.Py', 'SrcHelp.Val.Js',
+    'SrcHelp.Val.Native', 'SrcHelp.Val.Java', 'SrcHelp.Val.Go', 'SrcHelp.Val.Cs',
+    'SrcHelp.Val.Php', 'SrcHelp.Val.Cpp');
   FIX_ITEMS: array[0..1] of string = ('SrcHelp.Fix.Auto', 'SrcHelp.Fix.Manual');
   LIM_ITEMS: array[0..2] of string = ('SrcHelp.Lim.NoRun', 'SrcHelp.Lim.NotValidated',
     'SrcHelp.Lim.SingleFile');
@@ -175,6 +176,8 @@ begin
           AddToolStatus(stkJavac);
           AddToolStatus(stkGofmt);
           AddToolStatus(stkCsc);
+          AddToolStatus(stkPhp);
+          AddToolStatus(stkCpp);
         end;
       5: AddItems(LIM_ITEMS);
     end;

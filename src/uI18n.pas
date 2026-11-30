@@ -142,9 +142,11 @@ function PeekStartupLanguage: TAppLanguage; forward;
 procedure CreateTranslationTables; forward;
 procedure FillTranslationDataBody; forward;
 procedure AddActionLimitTranslations; forward;
+procedure AddSplitEqualPartsUiTranslations; forward;
 procedure AddListViewNavToolsTranslations; forward;
 procedure AddSearchDockTranslations; forward;
 procedure AddSessionTabsUiTranslations; forward;
+procedure AddZeroScanProgressiveUiTranslations; forward;
 
 function PutNVAllowed(Table: TStringList): Boolean;
 var
@@ -3113,6 +3115,48 @@ begin
   PutNV(GTextRomanian, 'ZeroScan.DiscoveringLastLine', 'Se localizeaz'#259' ultima linie (num'#259'rare linii noi '#238'n fi'#537'ier, a'#537'tepta'#539'i)...');
   PutNV(GTextHungarian, 'ZeroScan.DiscoveringLastLine', 'Utols'#243' sor keres'#233'se (sort'#246'r'#233'sek sz'#225'mol'#225'sa a f'#225'jlban, k'#233'rem v'#225'rjon)...');
   PutNV(GTextCzech, 'ZeroScan.DiscoveringLastLine', 'Hled'#225'n'#237' posledn'#237' '#345'#'#345'dky (po'#269#237't'#225'n'#237' konc'#367' '#345'#'#345'dk'#367' v souboru, '#269'ekejte)...');
+  PutNV(GTextEnglish, 'ZeroScan.CountingLines', '(still loading: counting lines... %d%%)');
+  PutNV(GTextPortuguese, 'ZeroScan.CountingLines', '(ainda carregando: contando linhas... %d%%)');
+  PutNV(GTextPortuguesePT, 'ZeroScan.CountingLines', '(ainda a carregar: a contar linhas... %d%%)');
+  PutNV(GTextSpanish, 'ZeroScan.CountingLines', '(cargando todav'#237'a: contando l'#237'neas... %d%%)');
+  PutNV(GTextFrench, 'ZeroScan.CountingLines', '(chargement en cours : comptage des lignes... %d%%)');
+  PutNV(GTextGerman, 'ZeroScan.CountingLines', '(wird noch geladen: Zeilen werden gez'#228'hlt... %d%%)');
+  PutNV(GTextItalian, 'ZeroScan.CountingLines', '(ancora in caricamento: conteggio righe... %d%%)');
+  PutNV(GTextPolish, 'ZeroScan.CountingLines', '(wci'#261#380' wczytywanie: liczenie linii... %d%%)');
+  PutNV(GTextRomanian, 'ZeroScan.CountingLines', '('#238'nc'#259' se '#238'ncarc'#259': num'#259'rare linii... %d%%)');
+  PutNV(GTextHungarian, 'ZeroScan.CountingLines', '(m'#233'g t'#246'lt'#337'dik: sorok sz'#225'mol'#225'sa... %d%%)');
+  PutNV(GTextCzech, 'ZeroScan.CountingLines', '(st'#225'le se na'#269#237't'#225': po'#269#237't'#225'n'#237' '#345#225'dk'#367'... %d%%)');
+  PutNV(GTextJapanese, 'ZeroScan.CountingLines', '（読み込み中：行数をカウント中... %d%%）');
+  PutNV(GTextChineseSimplified, 'ZeroScan.CountingLines', '（仍在加载：正在统计行数... %d%%）');
+  PutNV(GTextChineseTraditional, 'ZeroScan.CountingLines', '（仍在載入：正在計算行數... %d%%）');
+  PutNV(GTextEnglish, 'ZeroScan.CountingStatus', 'Counting lines...');
+  PutNV(GTextPortuguese, 'ZeroScan.CountingStatus', 'Contando linhas...');
+  PutNV(GTextPortuguesePT, 'ZeroScan.CountingStatus', 'A contar linhas...');
+  PutNV(GTextSpanish, 'ZeroScan.CountingStatus', 'Contando l'#237'neas...');
+  PutNV(GTextFrench, 'ZeroScan.CountingStatus', 'Comptage des lignes...');
+  PutNV(GTextGerman, 'ZeroScan.CountingStatus', 'Zeilen werden gez'#228'hlt...');
+  PutNV(GTextItalian, 'ZeroScan.CountingStatus', 'Conteggio righe...');
+  PutNV(GTextPolish, 'ZeroScan.CountingStatus', 'Liczenie linii...');
+  PutNV(GTextRomanian, 'ZeroScan.CountingStatus', 'Num'#259'rare linii...');
+  PutNV(GTextHungarian, 'ZeroScan.CountingStatus', 'Sorok sz'#225'mol'#225'sa...');
+  PutNV(GTextCzech, 'ZeroScan.CountingStatus', 'Po'#269#237't'#225'n'#237' '#345#225'dk'#367'...');
+  PutNV(GTextJapanese, 'ZeroScan.CountingStatus', '行数をカウント中...');
+  PutNV(GTextChineseSimplified, 'ZeroScan.CountingStatus', '正在统计行数...');
+  PutNV(GTextChineseTraditional, 'ZeroScan.CountingStatus', '正在計算行數...');
+  PutNV(GTextEnglish, 'ZeroScan.CountingReadOnly', 'The exact line count is still running. The file is read-only until it finishes.');
+  PutNV(GTextPortuguese, 'ZeroScan.CountingReadOnly', 'A contagem exata de linhas ainda est'#225' em andamento. O arquivo fica somente leitura at'#233' terminar.');
+  PutNV(GTextPortuguesePT, 'ZeroScan.CountingReadOnly', 'A contagem exata de linhas ainda est'#225' em curso. O ficheiro fica apenas de leitura at'#233' terminar.');
+  PutNV(GTextSpanish, 'ZeroScan.CountingReadOnly', 'El recuento exacto de l'#237'neas sigue en curso. El archivo es de solo lectura hasta que termine.');
+  PutNV(GTextFrench, 'ZeroScan.CountingReadOnly', 'Le comptage exact des lignes est toujours en cours. Le fichier est en lecture seule jusqu'''#224' la fin.');
+  PutNV(GTextGerman, 'ZeroScan.CountingReadOnly', 'Die genaue Zeilenz'#228'hlung l'#228'uft noch. Die Datei ist schreibgesch'#252'tzt, bis sie abgeschlossen ist.');
+  PutNV(GTextItalian, 'ZeroScan.CountingReadOnly', 'Il conteggio esatto delle righe '#232' ancora in corso. Il file '#232' in sola lettura fino al termine.');
+  PutNV(GTextPolish, 'ZeroScan.CountingReadOnly', 'Dok'#322'adne liczenie linii wci'#261#380' trwa. Plik jest tylko do odczytu do zako'#324'czenia.');
+  PutNV(GTextRomanian, 'ZeroScan.CountingReadOnly', 'Num'#259'rarea exact'#259' a liniilor este '#238'nc'#259' '#238'n curs. Fi'#537'ierul este doar '#238'n citire p'#226'n'#259' la final.');
+  PutNV(GTextHungarian, 'ZeroScan.CountingReadOnly', 'A pontos sorsz'#225'mol'#225's m'#233'g fut. A f'#225'jl '#237'r'#225'sv'#233'dett, am'#237'g be nem fejez'#337'dik.');
+  PutNV(GTextCzech, 'ZeroScan.CountingReadOnly', 'P'#345'esn'#233' po'#269#237't'#225'n'#237' '#345#225'dk'#367' st'#225'le prob'#237'h'#225'. Soubor je jen pro '#269'ten'#237', dokud neskon'#269#237'.');
+  PutNV(GTextJapanese, 'ZeroScan.CountingReadOnly', '正確な行数のカウントが進行中です。完了するまでファイルは読み取り専用です。');
+  PutNV(GTextChineseSimplified, 'ZeroScan.CountingReadOnly', '精确行数统计仍在进行中。完成前文件为只读。');
+  PutNV(GTextChineseTraditional, 'ZeroScan.CountingReadOnly', '精確行數統計仍在進行中。完成前檔案為唯讀。');
   PutNV(GTextEnglish, 'ZeroScan.LastLineApprox', 'End of file (~line %d, byte %s); proportional estimate)');
   PutNV(GTextChineseSimplified, 'ZeroScan.LastLineApprox', '文件结束 (~第 %d 行，第 %s 字节；比例估计)');
   PutNV(GTextChineseTraditional, 'ZeroScan.LastLineApprox', '檔案結尾（~第 %d 行，位元 %s）；比例估計）');
@@ -32391,6 +32435,22 @@ begin
     '清除搜索',
     '清除搜尋');
   Set14(
+    'MRU.OpenNewFile',
+    'Open a file not in the recent list',
+    'Abrir um arquivo fora da lista de recentes',
+    'Abrir un archivo que no esté en la lista de recientes',
+    'Ouvrir un fichier absent de la liste des fichiers récents',
+    'Eine Datei öffnen, die nicht in der Liste der zuletzt verwendeten Dateien steht',
+    'Apri un file non presente nell''elenco dei file recenti',
+    'Otwórz plik spoza listy ostatnich plików',
+    'Abrir um ficheiro fora da lista de ficheiros recentes',
+    'Deschide un fișier care nu se află în lista fișierelor recente',
+    'Nyisson meg egy fájlt a legutóbbi fájlok listáján kívülről',
+    'Otevřít soubor, který není v seznamu posledních souborů',
+    '最近使ったファイルの一覧にないファイルを開く',
+    '打开最近文件列表之外的文件',
+    '開啟最近使用清單中沒有的檔案');
+  Set14(
     'MRU.FindNoMatch',
     '(no matches)',
     '(nenhum item corresponde)',
@@ -49528,7 +49588,7 @@ procedure AddSourceCodeHelpTranslations;
       '- JavaScript (.js, .mjs, .cjs), JSX (.jsx)' + #13#10 +
       '- TypeScript (.ts), TSX / React (.tsx)' + #13#10 +
       '- JSON (.json), HTML (.html, .htm), SQL (.sql): ' + ABuiltIn + #13#10 +
-      '- Java (.java), Go (.go), C# (.cs): ' + AInstalled + #13#10 +
+      '- Java (.java), Go (.go), C# (.cs), PHP (.php), C/C++ (.c, .cpp): ' + AInstalled + #13#10 +
       AChat;
   end;
 
@@ -49964,34 +50024,34 @@ begin
     It('Delphi / Pascal (.pas, .dpr, .inc)', '单元、类、过程和函数。', '创建一个 Delphi 单元，其中包含格式化电话号码的函数'),
     It('Delphi / Pascal (.pas, .dpr, .inc)', '單元、類別、程序和函式。', '建立一個 Delphi 單元，其中包含格式化電話號碼的函式'));
   Set14('SrcHelp.Gen.Other',
-    It('C / C++, Rust, PHP, Ruby, Kotlin, Swift', 'Generated the same way (.cpp, .c, .rs, .php, .rb, .kt, .swift), but not ' +
-      'validated yet.', 'write a C++ function that reverses a string'),
-    It('C / C++, Rust, PHP, Ruby, Kotlin, Swift', 'Gerados da mesma forma (.cpp, .c, .rs, .php, .rb, .kt, .swift), mas ainda ' +
-      'sem validação.', 'escreva uma função C++ que inverte uma string'),
-    It('C / C++, Rust, PHP, Ruby, Kotlin, Swift', 'Se generan igual (.cpp, .c, .rs, .php, .rb, .kt, .swift), pero aún no se ' +
-      'validan.', 'escribe una función C++ que invierta una cadena'),
-    It('C / C++, Rust, PHP, Ruby, Kotlin, Swift', 'Générés de la même façon (.cpp, .c, .rs, .php, .rb, .kt, .swift), mais pas ' +
-      'encore validés.', 'écris une fonction C++ qui inverse une chaîne'),
-    It('C / C++, Rust, PHP, Ruby, Kotlin, Swift', 'Werden genauso erzeugt (.cpp, .c, .rs, .php, .rb, .kt, .swift), aber noch ' +
-      'nicht geprüft.', 'schreibe eine C++-Funktion, die eine Zeichenkette umkehrt'),
-    It('C / C++, Rust, PHP, Ruby, Kotlin, Swift', 'Generati allo stesso modo (.cpp, .c, .rs, .php, .rb, .kt, .swift), ma non ' +
-      'ancora convalidati.', 'scrivi una funzione C++ che inverte una stringa'),
-    It('C / C++, Rust, PHP, Ruby, Kotlin, Swift', 'Generowane tak samo (.cpp, .c, .rs, .php, .rb, .kt, .swift), ale jeszcze ' +
-      'niesprawdzane.', 'napisz funkcję C++, która odwraca ciąg znaków'),
-    It('C / C++, Rust, PHP, Ruby, Kotlin, Swift', 'Gerados da mesma forma (.cpp, .c, .rs, .php, .rb, .kt, .swift), mas ainda ' +
-      'sem validação.', 'escreva uma função C++ que inverte uma string'),
-    It('C / C++, Rust, PHP, Ruby, Kotlin, Swift', 'Generate la fel (.cpp, .c, .rs, .php, .rb, .kt, .swift), dar încă ' +
-      'nevalidate.', 'scrie o funcție C++ care inversează un șir'),
-    It('C / C++, Rust, PHP, Ruby, Kotlin, Swift', 'Ugyanígy jönnek létre (.cpp, .c, .rs, .php, .rb, .kt, .swift), de ' +
-      'ellenőrzés még nincs.', 'írj egy C++ függvényt, amely megfordít egy karakterláncot'),
-    It('C / C++, Rust, PHP, Ruby, Kotlin, Swift', 'Generují se stejně (.cpp, .c, .rs, .php, .rb, .kt, .swift), ale zatím se ' +
-      'neověřují.', 'napiš funkci C++, která obrátí řetězec'),
-    It('C / C++, Rust, PHP, Ruby, Kotlin, Swift', '同じ方法で生成できます (.cpp, .c, .rs, .php, .rb, .kt, .swift) が、' +
-      '検証にはまだ対応していません。', '文字列を反転する C++ 関数を書いて'),
-    It('C / C++, Rust, PHP, Ruby, Kotlin, Swift', '生成方式相同（.cpp、.c、.rs、.php、.rb、.kt、.swift），但暂不支持验证。',
-      '编写一个反转字符串的 C++ 函数'),
-    It('C / C++, Rust, PHP, Ruby, Kotlin, Swift', '產生方式相同（.cpp、.c、.rs、.php、.rb、.kt、.swift），但尚不支援驗證。',
-      '撰寫一個反轉字串的 C++ 函式'));
+    It('Rust, Ruby, Kotlin, Swift', 'Generated the same way (.rs, .rb, .kt, .swift), but not validated yet.',
+      'write a Rust function that reverses a string'),
+    It('Rust, Ruby, Kotlin, Swift', 'Gerados da mesma forma (.rs, .rb, .kt, .swift), mas ainda sem validação.',
+      'escreva uma função Rust que inverte uma string'),
+    It('Rust, Ruby, Kotlin, Swift', 'Se generan igual (.rs, .rb, .kt, .swift), pero aún no se validan.',
+      'escribe una función Rust que invierta una cadena'),
+    It('Rust, Ruby, Kotlin, Swift', 'Générés de la même façon (.rs, .rb, .kt, .swift), mais pas encore validés.',
+      'écris une fonction Rust qui inverse une chaîne'),
+    It('Rust, Ruby, Kotlin, Swift', 'Werden genauso erzeugt (.rs, .rb, .kt, .swift), aber noch nicht geprüft.',
+      'schreibe eine Rust-Funktion, die eine Zeichenkette umkehrt'),
+    It('Rust, Ruby, Kotlin, Swift', 'Generati allo stesso modo (.rs, .rb, .kt, .swift), ma non ancora convalidati.',
+      'scrivi una funzione Rust che inverte una stringa'),
+    It('Rust, Ruby, Kotlin, Swift', 'Generowane tak samo (.rs, .rb, .kt, .swift), ale jeszcze niesprawdzane.',
+      'napisz funkcję Rust, która odwraca ciąg znaków'),
+    It('Rust, Ruby, Kotlin, Swift', 'Gerados da mesma forma (.rs, .rb, .kt, .swift), mas ainda sem validação.',
+      'escreva uma função Rust que inverte uma string'),
+    It('Rust, Ruby, Kotlin, Swift', 'Generate la fel (.rs, .rb, .kt, .swift), dar încă nevalidate.',
+      'scrie o funcție Rust care inversează un șir'),
+    It('Rust, Ruby, Kotlin, Swift', 'Ugyanígy jönnek létre (.rs, .rb, .kt, .swift), de ellenőrzés még nincs.',
+      'írj egy Rust függvényt, amely megfordít egy karakterláncot'),
+    It('Rust, Ruby, Kotlin, Swift', 'Generují se stejně (.rs, .rb, .kt, .swift), ale zatím se neověřují.',
+      'napiš funkci Rust, která obrátí řetězec'),
+    It('Rust, Ruby, Kotlin, Swift', '同じ方法で生成できます (.rs, .rb, .kt, .swift) が、検証にはまだ対応していません。',
+      '文字列を反転する Rust 関数を書いて'),
+    It('Rust, Ruby, Kotlin, Swift', '生成方式相同（.rs、.rb、.kt、.swift），但暂不支持验证。',
+      '编写一个反转字符串的 Rust 函数'),
+    It('Rust, Ruby, Kotlin, Swift', '產生方式相同（.rs、.rb、.kt、.swift），但尚不支援驗證。',
+      '撰寫一個反轉字串的 Rust 函式'));
   Set14('SrcHelp.Gen.Data',
     It('SQL, JSON, HTML, Markdown, TXT', 'Scripts, configuration files, pages and texts. Write the extension (.sql, .json, ' +
       '.html, .md, .txt) in the request.', 'generate a .sql script that creates the customers table with id, name and e-mail'),
@@ -50384,30 +50444,20 @@ begin
     It('執行和建置', '程式碼從不執行，FastFile 也不建置專案（沒有 package.json、tsconfig、Maven、npm install、測試或格式化）。' +
       '每次要求建立一個檔案。', ''));
   Set14('SrcHelp.Lim.NotValidated',
-    It('Languages without validation', 'C / C++, Rust, PHP, Ruby, Kotlin, Swift and Delphi / Pascal are generated but not ' +
-      'validated yet.', ''),
-    It('Linguagens sem validação', 'C / C++, Rust, PHP, Ruby, Kotlin, Swift e Delphi / Pascal são gerados, mas ainda não são ' +
-      'validados.', ''),
-    It('Lenguajes sin validación', 'C / C++, Rust, PHP, Ruby, Kotlin, Swift y Delphi / Pascal se generan, pero aún no se ' +
-      'validan.', ''),
-    It('Langages sans validation', 'C / C++, Rust, PHP, Ruby, Kotlin, Swift et Delphi / Pascal sont générés mais pas encore ' +
-      'validés.', ''),
-    It('Sprachen ohne Prüfung', 'C / C++, Rust, PHP, Ruby, Kotlin, Swift und Delphi / Pascal werden erzeugt, aber noch nicht ' +
-      'geprüft.', ''),
-    It('Linguaggi senza convalida', 'C / C++, Rust, PHP, Ruby, Kotlin, Swift e Delphi / Pascal vengono generati ma non ancora ' +
-      'convalidati.', ''),
-    It('Języki bez walidacji', 'C / C++, Rust, PHP, Ruby, Kotlin, Swift i Delphi / Pascal są generowane, ale jeszcze nie ' +
-      'sprawdzane.', ''),
-    It('Linguagens sem validação', 'C / C++, Rust, PHP, Ruby, Kotlin, Swift e Delphi / Pascal são gerados, mas ainda não são ' +
-      'validados.', ''),
-    It('Limbaje fără validare', 'C / C++, Rust, PHP, Ruby, Kotlin, Swift și Delphi / Pascal sunt generate, dar încă nu sunt ' +
-      'validate.', ''),
-    It('Nyelvek ellenőrzés nélkül', 'A C / C++, Rust, PHP, Ruby, Kotlin, Swift és Delphi / Pascal fájlok létrehozhatók, de ' +
-      'ellenőrzésük még nincs.', ''),
-    It('Jazyky bez ověření', 'C / C++, Rust, PHP, Ruby, Kotlin, Swift a Delphi / Pascal se generují, ale zatím se neověřují.', ''),
-    It('検証未対応の言語', 'C / C++、Rust、PHP、Ruby、Kotlin、Swift、Delphi / Pascal は生成できますが、検証にはまだ対応していません。', ''),
-    It('不支持验证的语言', 'C / C++、Rust、PHP、Ruby、Kotlin、Swift 和 Delphi / Pascal 可以生成，但暂不支持验证。', ''),
-    It('不支援驗證的語言', 'C / C++、Rust、PHP、Ruby、Kotlin、Swift 和 Delphi / Pascal 可以產生，但尚不支援驗證。', ''));
+    It('Languages without validation', 'Rust, Ruby, Kotlin, Swift and Delphi / Pascal are generated but not validated yet.', ''),
+    It('Linguagens sem validação', 'Rust, Ruby, Kotlin, Swift e Delphi / Pascal são gerados, mas ainda não são validados.', ''),
+    It('Lenguajes sin validación', 'Rust, Ruby, Kotlin, Swift y Delphi / Pascal se generan, pero aún no se validan.', ''),
+    It('Langages sans validation', 'Rust, Ruby, Kotlin, Swift et Delphi / Pascal sont générés mais pas encore validés.', ''),
+    It('Sprachen ohne Prüfung', 'Rust, Ruby, Kotlin, Swift und Delphi / Pascal werden erzeugt, aber noch nicht geprüft.', ''),
+    It('Linguaggi senza convalida', 'Rust, Ruby, Kotlin, Swift e Delphi / Pascal vengono generati ma non ancora convalidati.', ''),
+    It('Języki bez walidacji', 'Rust, Ruby, Kotlin, Swift i Delphi / Pascal są generowane, ale jeszcze nie sprawdzane.', ''),
+    It('Linguagens sem validação', 'Rust, Ruby, Kotlin, Swift e Delphi / Pascal são gerados, mas ainda não são validados.', ''),
+    It('Limbaje fără validare', 'Rust, Ruby, Kotlin, Swift și Delphi / Pascal sunt generate, dar încă nu sunt validate.', ''),
+    It('Nyelvek ellenőrzés nélkül', 'A Rust, Ruby, Kotlin, Swift és Delphi / Pascal fájlok létrehozhatók, de ellenőrzésük még nincs.', ''),
+    It('Jazyky bez ověření', 'Rust, Ruby, Kotlin, Swift a Delphi / Pascal se generují, ale zatím se neověřují.', ''),
+    It('検証未対応の言語', 'Rust、Ruby、Kotlin、Swift、Delphi / Pascal は生成できますが、検証にはまだ対応していません。', ''),
+    It('不支持验证的语言', 'Rust、Ruby、Kotlin、Swift 和 Delphi / Pascal 可以生成，但暂不支持验证。', ''),
+    It('不支援驗證的語言', 'Rust、Ruby、Kotlin、Swift 和 Delphi / Pascal 可以產生，但尚不支援驗證。', ''));
   Set14('SrcHelp.Lim.SingleFile',
     It('One file at a time', 'Java and C# are checked alone, so references to other classes of your project can show up as ' +
       'errors. JSON / HTML / SQL checks are structural only.', ''),
@@ -50869,75 +50919,75 @@ begin
 
   { ---- replaced Assistant keys (validate hint, language list, missing companion) ---- }
   Set14('Assistant.ValidateHint',
-    'Check the syntax of the source (Python, JS/TS/React, JSON, HTML, SQL, Java, Go, C#). It is never run.',
-    'Verificar a sintaxe do fonte (Python, JS/TS/React, JSON, HTML, SQL, Java, Go, C#). Não é executado.',
-    'Comprobar la sintaxis del fuente (Python, JS/TS/React, JSON, HTML, SQL, Java, Go, C#). No se ejecuta.',
-    'Vérifier la syntaxe du source (Python, JS/TS/React, JSON, HTML, SQL, Java, Go, C#). Il n''est jamais exécuté.',
-    'Syntax des Quellcodes prüfen (Python, JS/TS/React, JSON, HTML, SQL, Java, Go, C#). Er wird nie ausgeführt.',
-    'Controlla la sintassi del sorgente (Python, JS/TS/React, JSON, HTML, SQL, Java, Go, C#). Non viene mai eseguito.',
-    'Sprawdź składnię źródła (Python, JS/TS/React, JSON, HTML, SQL, Java, Go, C#). Nigdy nie jest uruchamiane.',
-    'Verificar a sintaxe do fonte (Python, JS/TS/React, JSON, HTML, SQL, Java, Go, C#). Nunca é executado.',
-    'Verifică sintaxa sursei (Python, JS/TS/React, JSON, HTML, SQL, Java, Go, C#). Nu este rulată niciodată.',
-    'A forrás szintaxisának ellenőrzése (Python, JS/TS/React, JSON, HTML, SQL, Java, Go, C#). Sosem futtatja.',
-    'Zkontrolovat syntaxi zdroje (Python, JS/TS/React, JSON, HTML, SQL, Java, Go, C#). Nikdy se nespouští.',
-    'ソース（Python、JS/TS/React、JSON、HTML、SQL、Java、Go、C#）の構文をチェックします。実行はしません。',
-    '检查源代码语法（Python、JS/TS/React、JSON、HTML、SQL、Java、Go、C#）。从不运行。',
-    '檢查原始碼語法（Python、JS/TS/React、JSON、HTML、SQL、Java、Go、C#）。從不執行。');
+    'Check the syntax of the source (Python, JS/TS/React, JSON, HTML, SQL, Java, Go, C#, PHP, C/C++). It is never run.',
+    'Verificar a sintaxe do fonte (Python, JS/TS/React, JSON, HTML, SQL, Java, Go, C#, PHP, C/C++). Não é executado.',
+    'Comprobar la sintaxis del fuente (Python, JS/TS/React, JSON, HTML, SQL, Java, Go, C#, PHP, C/C++). No se ejecuta.',
+    'Vérifier la syntaxe du source (Python, JS/TS/React, JSON, HTML, SQL, Java, Go, C#, PHP, C/C++). Il n''est jamais exécuté.',
+    'Syntax des Quellcodes prüfen (Python, JS/TS/React, JSON, HTML, SQL, Java, Go, C#, PHP, C/C++). Er wird nie ausgeführt.',
+    'Controlla la sintassi del sorgente (Python, JS/TS/React, JSON, HTML, SQL, Java, Go, C#, PHP, C/C++). Non viene mai eseguito.',
+    'Sprawdź składnię źródła (Python, JS/TS/React, JSON, HTML, SQL, Java, Go, C#, PHP, C/C++). Nigdy nie jest uruchamiane.',
+    'Verificar a sintaxe do fonte (Python, JS/TS/React, JSON, HTML, SQL, Java, Go, C#, PHP, C/C++). Nunca é executado.',
+    'Verifică sintaxa sursei (Python, JS/TS/React, JSON, HTML, SQL, Java, Go, C#, PHP, C/C++). Nu este rulată niciodată.',
+    'A forrás szintaxisának ellenőrzése (Python, JS/TS/React, JSON, HTML, SQL, Java, Go, C#, PHP, C/C++). Sosem futtatja.',
+    'Zkontrolovat syntaxi zdroje (Python, JS/TS/React, JSON, HTML, SQL, Java, Go, C#, PHP, C/C++). Nikdy se nespouští.',
+    'ソース（Python、JS/TS/React、JSON、HTML、SQL、Java、Go、C#、PHP、C/C++）の構文をチェックします。実行はしません。',
+    '检查源代码语法（Python、JS/TS/React、JSON、HTML、SQL、Java、Go、C#、PHP、C/C++）。从不运行。',
+    '檢查原始碼語法（Python、JS/TS/React、JSON、HTML、SQL、Java、Go、C#、PHP、C/C++）。從不執行。');
   Set14('Assistant.Validate.SupportedLanguages',
     SupLang('Languages validated (syntax only; the code is never run):', 'built into FastFile',
-      'with javac / gofmt / csc installed on this PC (otherwise FastFile says which one is missing)',
-      'In the chat: ask to validate a path, or "load source to validate" to pick the file. The "</> Code: learn more" ' +
-      'button explains everything.'),
+      'with javac / gofmt / csc / php / gcc|cl installed on this PC (otherwise FastFile says which one is missing)',
+      'In the chat or AI Developer (Ctrl+Alt+B): ask to validate a path, or "load source to validate" to pick the file. ' +
+      'The "</> Code: learn more" button explains everything.'),
     SupLang('Linguagens validadas (só sintaxe; o código nunca é executado):', 'verificação interna do FastFile',
-      'com javac / gofmt / csc instalados neste computador (senão, o FastFile informa qual está faltando)',
-      'No chat: peça para validar um caminho, ou "carregar o fonte pra validar" para escolher o arquivo. O botão ' +
-      '"</> Código: saiba mais" explica tudo.'),
+      'com javac / gofmt / csc / php / gcc|cl instalados neste computador (senão, o FastFile informa qual está faltando)',
+      'No chat ou no Desenvolvedor IA (Ctrl+Alt+B): peça para validar um caminho, ou "carregar o fonte pra validar". ' +
+      'O botão "</> Código: saiba mais" explica tudo.'),
     SupLang('Lenguajes validados (solo sintaxis; el código nunca se ejecuta):', 'verificación interna de FastFile',
-      'con javac / gofmt / csc instalados en este equipo (si no, FastFile indica cuál falta)',
-      'En el chat: pida validar una ruta, o "cargar el fuente para validar" para elegir el archivo. El botón ' +
-      '"</> Código: más info" lo explica todo.'),
+      'con javac / gofmt / csc / php / gcc|cl instalados en este equipo (si no, FastFile indica cuál falta)',
+      'En el chat o el Desarrollador IA (Ctrl+Alt+B): pida validar una ruta, o "cargar el fuente para validar". ' +
+      'El botón "</> Código: más info" lo explica todo.'),
     SupLang('Langages validés (syntaxe uniquement ; le code n''est jamais exécuté) :', 'vérification intégrée à FastFile',
-      'avec javac / gofmt / csc installés sur cet ordinateur (sinon FastFile indique lequel manque)',
-      'Dans le chat : demandez de valider un chemin, ou « charger le source pour valider » pour choisir le fichier. ' +
+      'avec javac / gofmt / csc / php / gcc|cl installés sur cet ordinateur (sinon FastFile indique lequel manque)',
+      'Dans le chat ou le Développeur IA (Ctrl+Alt+B) : demandez de valider un chemin, ou « charger le source pour valider ». ' +
       'Le bouton « </> Code : en savoir plus » explique tout.'),
     SupLang('Geprüfte Sprachen (nur Syntax; der Code wird nie ausgeführt):', 'in FastFile integriert',
-      'mit auf diesem PC installiertem javac / gofmt / csc (sonst meldet FastFile, was fehlt)',
-      'Im Chat: einen Pfad prüfen lassen oder „Quelldatei zum Prüfen laden“, um die Datei zu wählen. Die Schaltfläche ' +
+      'mit auf diesem PC installiertem javac / gofmt / csc / php / gcc|cl (sonst meldet FastFile, was fehlt)',
+      'Im Chat oder KI-Entwickler (Ctrl+Alt+B): einen Pfad prüfen lassen oder „Quelldatei zum Prüfen laden“. Die Schaltfläche ' +
       '„</> Code: mehr erfahren“ erklärt alles.'),
     SupLang('Linguaggi convalidati (solo sintassi; il codice non viene mai eseguito):', 'controllo integrato in FastFile',
-      'con javac / gofmt / csc installati su questo computer (altrimenti FastFile indica quale manca)',
-      'In chat: chiedi di convalidare un percorso, o "carica il sorgente da validare" per scegliere il file. Il pulsante ' +
-      '"</> Codice: scopri di più" spiega tutto.'),
+      'con javac / gofmt / csc / php / gcc|cl installati su questo computer (altrimenti FastFile indica quale manca)',
+      'In chat o Sviluppatore IA (Ctrl+Alt+B): chiedi di convalidare un percorso, o "carica il sorgente da validare". ' +
+      'Il pulsante "</> Codice: scopri di più" spiega tutto.'),
     SupLang('Sprawdzane języki (tylko składnia; kod nigdy nie jest uruchamiany):', 'wbudowane w FastFile',
-      'gdy na tym komputerze są javac / gofmt / csc (w przeciwnym razie FastFile informuje, czego brakuje)',
-      'Na czacie: poproś o sprawdzenie ścieżki lub „załaduj źródło do walidacji”, aby wybrać plik. Przycisk ' +
-      '„</> Kod: dowiedz się więcej” wyjaśnia wszystko.'),
+      'gdy na tym komputerze są javac / gofmt / csc / php / gcc|cl (w przeciwnym razie FastFile informuje, czego brakuje)',
+      'Na czacie lub w Programista AI (Ctrl+Alt+B): poproś o sprawdzenie ścieżki lub „załaduj źródło do walidacji”. ' +
+      'Przycisk „</> Kod: dowiedz się więcej” wyjaśnia wszystko.'),
     SupLang('Linguagens validadas (só sintaxe; o código nunca é executado):', 'verificação interna do FastFile',
-      'com javac / gofmt / csc instalados neste computador (caso contrário, o FastFile indica qual falta)',
-      'No chat: peça para validar um caminho, ou "carregar o fonte para validar" para escolher o ficheiro. O botão ' +
-      '"</> Código: saber mais" explica tudo.'),
+      'com javac / gofmt / csc / php / gcc|cl instalados neste computador (caso contrário, o FastFile indica qual falta)',
+      'No chat ou no Programador IA (Ctrl+Alt+B): peça para validar um caminho, ou "carregar o fonte para validar". ' +
+      'O botão "</> Código: saber mais" explica tudo.'),
     SupLang('Limbaje validate (doar sintaxa; codul nu este rulat niciodată):', 'verificare integrată în FastFile',
-      'cu javac / gofmt / csc instalate pe acest computer (altfel FastFile anunță ce lipsește)',
-      'În chat: cereți validarea unei căi sau „încarcă sursa pentru validare” pentru a alege fișierul. Butonul ' +
-      '„</> Cod: află mai multe” explică totul.'),
+      'cu javac / gofmt / csc / php / gcc|cl instalate pe acest computer (altfel FastFile anunță ce lipsește)',
+      'În chat sau Dezvoltator IA (Ctrl+Alt+B): cereți validarea unei căi sau „încarcă sursa pentru validare”. ' +
+      'Butonul „</> Cod: află mai multe” explică totul.'),
     SupLang('Ellenőrzött nyelvek (csak szintaxis; a kód sosem fut le):', 'a FastFile beépített ellenőrzése',
-      'ha a javac / gofmt / csc telepítve van ezen a gépen (különben a FastFile jelzi, mi hiányzik)',
-      'A chatben: kérje egy útvonal ellenőrzését, vagy „forrás betöltése ellenőrzéshez” a fájl kiválasztásához. A ' +
-      '„</> Kód: további információ” gomb mindent elmagyaráz.'),
+      'ha a javac / gofmt / csc / php / gcc|cl telepítve van ezen a gépen (különben a FastFile jelzi, mi hiányzik)',
+      'A chatben vagy az MI fejlesztőben (Ctrl+Alt+B): kérje egy útvonal ellenőrzését, vagy „forrás betöltése ellenőrzéshez”. ' +
+      'A „</> Kód: további információ” gomb mindent elmagyaráz.'),
     SupLang('Ověřované jazyky (jen syntaxe; kód se nikdy nespouští):', 'vestavěná kontrola FastFile',
-      's javac / gofmt / csc nainstalovanými na tomto počítači (jinak FastFile oznámí, co chybí)',
-      'V chatu: požádejte o ověření cesty, nebo „načíst zdroj k ověření“ pro výběr souboru. Tlačítko ' +
+      's javac / gofmt / csc / php / gcc|cl nainstalovanými na tomto počítači (jinak FastFile oznámí, co chybí)',
+      'V chatu nebo AI vývojáři (Ctrl+Alt+B): požádejte o ověření cesty, nebo „načíst zdroj k ověření“. Tlačítko ' +
       '„</> Kód: více informací“ vše vysvětlí.'),
     SupLang('検証できる言語（構文のみ。コードは実行されません）:', 'FastFile に内蔵',
-      'この PC に javac / gofmt / csc がインストールされている場合（ない場合は不足しているツールを表示）',
-      'チャット: パスの検証を依頼するか、「検証するためにソースを読み込む」でファイルを選択してください。' +
+      'この PC に javac / gofmt / csc / php / gcc|cl がインストールされている場合（ない場合は不足しているツールを表示）',
+      'チャットまたは AI デベロッパー (Ctrl+Alt+B): パスの検証を依頼するか、「検証するためにソースを読み込む」でファイルを選択。' +
       '「</> コード: 詳しく」ボタンで詳細を確認できます。'),
     SupLang('可验证的语言（仅语法；从不运行代码）：', 'FastFile 内置检查',
-      '需在本机安装 javac / gofmt / csc（否则 FastFile 会提示缺少哪一个）',
-      '聊天：请求验证某个路径，或“加载源以验证”来选择文件。“</> 代码：了解更多”按钮会详细说明。'),
+      '需在本机安装 javac / gofmt / csc / php / gcc|cl（否则 FastFile 会提示缺少哪一个）',
+      '聊天或 AI 开发者 (Ctrl+Alt+B)：请求验证某个路径，或“加载源以验证”来选择文件。“</> 代码：了解更多”会详细说明。'),
     SupLang('可驗證的語言（僅語法；從不執行程式碼）：', 'FastFile 內建檢查',
-      '需在本機安裝 javac / gofmt / csc（否則 FastFile 會提示缺少哪一個）',
-      '聊天：要求驗證某個路徑，或「載入原始碼以驗證」來選擇檔案。「</> 程式碼：了解更多」按鈕會詳細說明。'));
+      '需在本機安裝 javac / gofmt / csc / php / gcc|cl（否則 FastFile 會提示缺少哪一個）',
+      '聊天或 AI 開發者 (Ctrl+Alt+B)：要求驗證某個路徑，或「載入原始碼以驗證」。「</> 程式碼：了解更多」會詳細說明。'));
   Set14('Assistant.Validate.ExeMissing',
     'Cannot validate this file: the validator %s is not available on this computer (it was not found and could not be ' +
       'downloaded). Check the internet connection and try again; the rest of FastFile keeps working normally.',
@@ -50965,6 +51015,465 @@ begin
       'インターネット接続を確認して再試行してください。FastFile のその他の機能は通常どおり動作します。',
     '无法验证此文件：此计算机上没有验证工具 %s（未找到且无法下载）。请检查网络连接后重试；FastFile 的其他功能仍可正常使用。',
     '無法驗證此檔案：此電腦上沒有驗證工具 %s（找不到且無法下載）。請檢查網路連線後重試；FastFile 的其他功能仍可正常使用。');
+
+  { ---- PHP / C/C++ validation (Source Lab + Assistant) ---- }
+  Set14('SrcHelp.Gen.Php',
+    It('PHP (.php)', 'Scripts, classes and functions.', 'create a PHP function that validates an e-mail address'),
+    It('PHP (.php)', 'Scripts, classes e funções.', 'crie uma função PHP que valida um endereço de e-mail'),
+    It('PHP (.php)', 'Scripts, clases y funciones.', 'crea una función PHP que valide una dirección de correo'),
+    It('PHP (.php)', 'Scripts, classes et fonctions.', 'crée une fonction PHP qui valide une adresse e-mail'),
+    It('PHP (.php)', 'Skripte, Klassen und Funktionen.', 'erstelle eine PHP-Funktion, die eine E-Mail-Adresse prüft'),
+    It('PHP (.php)', 'Script, classi e funzioni.', 'crea una funzione PHP che convalida un indirizzo e-mail'),
+    It('PHP (.php)', 'Skrypty, klasy i funkcje.', 'utwórz funkcję PHP sprawdzającą adres e-mail'),
+    It('PHP (.php)', 'Scripts, classes e funções.', 'crie uma função PHP que valida um endereço de e-mail'),
+    It('PHP (.php)', 'Scripturi, clase și funcții.', 'creează o funcție PHP care validează un e-mail'),
+    It('PHP (.php)', 'Szkriptek, osztályok és függvények.', 'hozz létre egy e-mail címet ellenőrző PHP függvényt'),
+    It('PHP (.php)', 'Skripty, třídy a funkce.', 'vytvoř funkci PHP, která ověří e-mailovou adresu'),
+    It('PHP (.php)', 'スクリプト、クラス、関数。', 'メールアドレスを検証する PHP 関数を作成して'),
+    It('PHP (.php)', '脚本、类和函数。', '创建一个验证电子邮件地址的 PHP 函数'),
+    It('PHP (.php)', '指令碼、類別和函式。', '建立一個驗證電子郵件地址的 PHP 函式'));
+  Set14('SrcHelp.Gen.Cpp',
+    It('C / C++ (.c, .cpp)', 'Functions and programs. Validated with gcc/g++ or MSVC cl when installed.',
+      'write a C++ function that reverses a string'),
+    It('C / C++ (.c, .cpp)', 'Funções e programas. Validados com gcc/g++ ou MSVC cl quando instalados.',
+      'escreva uma função C++ que inverte uma string'),
+    It('C / C++ (.c, .cpp)', 'Funciones y programas. Se validan con gcc/g++ o MSVC cl si están instalados.',
+      'escribe una función C++ que invierta una cadena'),
+    It('C / C++ (.c, .cpp)', 'Fonctions et programmes. Validés avec gcc/g++ ou MSVC cl s''ils sont installés.',
+      'écris une fonction C++ qui inverse une chaîne'),
+    It('C / C++ (.c, .cpp)', 'Funktionen und Programme. Mit gcc/g++ oder MSVC cl geprüft, falls installiert.',
+      'schreibe eine C++-Funktion, die eine Zeichenkette umkehrt'),
+    It('C / C++ (.c, .cpp)', 'Funzioni e programmi. Convalidati con gcc/g++ o MSVC cl se installati.',
+      'scrivi una funzione C++ che inverte una stringa'),
+    It('C / C++ (.c, .cpp)', 'Funkcje i programy. Sprawdzane przez gcc/g++ lub MSVC cl, jeśli są zainstalowane.',
+      'napisz funkcję C++, która odwraca ciąg'),
+    It('C / C++ (.c, .cpp)', 'Funções e programas. Validados com gcc/g++ ou MSVC cl quando instalados.',
+      'escreva uma função C++ que inverte uma string'),
+    It('C / C++ (.c, .cpp)', 'Funcții și programe. Validate cu gcc/g++ sau MSVC cl dacă sunt instalate.',
+      'scrie o funcție C++ care inversează un șir'),
+    It('C / C++ (.c, .cpp)', 'Függvények és programok. gcc/g++ vagy MSVC cl ellenőrzi, ha telepítve van.',
+      'írj egy C++ függvényt, amely megfordít egy karakterláncot'),
+    It('C / C++ (.c, .cpp)', 'Funkce a programy. Ověřují se přes gcc/g++ nebo MSVC cl, pokud jsou nainstalovány.',
+      'napiš funkci C++, která obrátí řetězec'),
+    It('C / C++ (.c, .cpp)', '関数とプログラム。インストール済みなら gcc/g++ または MSVC cl で検証します。',
+      '文字列を反転する C++ 関数を書いて'),
+    It('C / C++ (.c, .cpp)', '函数和程序。若已安装，则用 gcc/g++ 或 MSVC cl 验证。', '编写一个反转字符串的 C++ 函数'),
+    It('C / C++ (.c, .cpp)', '函式與程式。若已安裝，則以 gcc/g++ 或 MSVC cl 驗證。', '撰寫一個反轉字串的 C++ 函式'));
+  Set14('SrcHelp.Where.SourceLab',
+    It('AI Developer (Ctrl+Alt+B)', 'Dedicated wizard tab: pick the open file, selected lines or extra files, choose a language, ' +
+      'generate with AI, validate and fix.', 'create a Java class Product with name and price'),
+    It('Desenvolvedor IA (Ctrl+Alt+B)', 'Aba-assistente dedicada: arquivo aberto, linhas selecionadas ou arquivos extras, ' +
+      'escolha a linguagem, gere com IA, valide e corrija.', 'crie uma classe Java Produto com nome e preço'),
+    It('Desarrollador IA (Ctrl+Alt+B)', 'Pestaña asistente: archivo abierto, líneas seleccionadas o archivos extra, elija ' +
+      'el lenguaje, genere con IA, valide y corrija.', 'crea una clase Java Producto con nombre y precio'),
+    It('Développeur IA (Ctrl+Alt+B)', 'Onglet assistant : fichier ouvert, lignes sélectionnées ou fichiers supplémentaires, ' +
+      'choisissez le langage, générez avec l''IA, validez et corrigez.', 'crée une classe Java Produit avec nom et prix'),
+    It('KI-Entwickler (Ctrl+Alt+B)', 'Eigener Assistent: geöffnete Datei, markierte Zeilen oder Extra-Dateien, Sprache wählen, ' +
+      'mit KI erzeugen, prüfen und korrigieren.', 'erstelle eine Java-Klasse Produkt mit Name und Preis'),
+    It('Sviluppatore IA (Ctrl+Alt+B)', 'Scheda dedicata: file aperto, righe selezionate o file extra, scegli il linguaggio, ' +
+      'genera con l''IA, convalida e correggi.', 'crea una classe Java Prodotto con nome e prezzo'),
+    It('Programista AI (Ctrl+Alt+B)', 'Dedykowana zakładka: otwarty plik, zaznaczone wiersze lub dodatkowe pliki, wybierz ' +
+      'język, generuj z AI, sprawdzaj i poprawiaj.', 'utwórz klasę Java Produkt z nazwą i ceną'),
+    It('Programador IA (Ctrl+Alt+B)', 'Separador dedicado: ficheiro aberto, linhas selecionadas ou ficheiros extra, ' +
+      'escolha a linguagem, gere com IA, valide e corrija.', 'crie uma classe Java Produto com nome e preço'),
+    It('Dezvoltator IA (Ctrl+Alt+B)', 'Filă dedicată: fișierul deschis, linii selectate sau fișiere extra, alegeți limbajul, ' +
+      'generați cu IA, validați și corectați.', 'creează o clasă Java Produs cu nume și preț'),
+    It('MI fejlesztő (Ctrl+Alt+B)', 'Dedikált varázsló: nyitott fájl, kijelölt sorok vagy extra fájlok, nyelv választása, ' +
+      'MI-generálás, ellenőrzés és javítás.', 'hozz létre egy Product Java osztályt névvel és árral'),
+    It('AI vývojář (Ctrl+Alt+B)', 'Vyhrazená karta: otevřený soubor, vybrané řádky nebo další soubory, jazyk, generování ' +
+      'AI, ověření a oprava.', 'vytvoř třídu Java Produkt se jménem a cenou'),
+    It('AI デベロッパー (Ctrl+Alt+B)', '専用ウィザード: 開いているファイル、選択行、または追加ファイルを選び、言語を指定して AI で生成・検証・修正。',
+      '名前と価格を持つ Java の Product クラスを作成して'),
+    It('AI 开发者 (Ctrl+Alt+B)', '专用向导选项卡：打开的文件、所选行或额外文件，选择语言，用 AI 生成、验证并修复。',
+      '创建一个包含名称和价格的 Java 类 Product'),
+    It('AI 開發者 (Ctrl+Alt+B)', '專用精靈分頁：開啟的檔案、選取的列或其他檔案，選擇語言，以 AI 產生、驗證並修正。',
+      '建立一個包含名稱和價格的 Java 類別 Product'));
+  Set14('SrcHelp.Val.Php',
+    It('PHP (.php)', 'Uses php -l from the PHP installation on this PC (PATH, PHP_HOME, XAMPP, Laragon…). Syntax only.', ''),
+    It('PHP (.php)', 'Usa php -l da instalação PHP neste computador (PATH, PHP_HOME, XAMPP, Laragon…). Só sintaxe.', ''),
+    It('PHP (.php)', 'Usa php -l de la instalación de PHP en este equipo (PATH, PHP_HOME, XAMPP, Laragon…). Solo sintaxis.', ''),
+    It('PHP (.php)', 'Utilise php -l de l''installation PHP (PATH, PHP_HOME, XAMPP, Laragon…). Syntaxe uniquement.', ''),
+    It('PHP (.php)', 'Verwendet php -l der PHP-Installation (PATH, PHP_HOME, XAMPP, Laragon…). Nur Syntax.', ''),
+    It('PHP (.php)', 'Usa php -l dell''installazione PHP (PATH, PHP_HOME, XAMPP, Laragon…). Solo sintassi.', ''),
+    It('PHP (.php)', 'Używa php -l z instalacji PHP (PATH, PHP_HOME, XAMPP, Laragon…). Tylko składnia.', ''),
+    It('PHP (.php)', 'Usa php -l da instalação PHP neste computador (PATH, PHP_HOME, XAMPP, Laragon…). Só sintaxe.', ''),
+    It('PHP (.php)', 'Folosește php -l din instalarea PHP (PATH, PHP_HOME, XAMPP, Laragon…). Doar sintaxa.', ''),
+    It('PHP (.php)', 'A gépen lévő PHP php -l parancsát használja (PATH, PHP_HOME, XAMPP, Laragon…). Csak szintaxis.', ''),
+    It('PHP (.php)', 'Používá php -l z instalace PHP (PATH, PHP_HOME, XAMPP, Laragon…). Pouze syntaxe.', ''),
+    It('PHP (.php)', 'この PC の PHP の php -l を使用します（PATH、PHP_HOME、XAMPP、Laragon など）。構文のみ。', ''),
+    It('PHP (.php)', '使用本机 PHP 的 php -l（PATH、PHP_HOME、XAMPP、Laragon 等）。仅语法。', ''),
+    It('PHP (.php)', '使用本機 PHP 的 php -l（PATH、PHP_HOME、XAMPP、Laragon 等）。僅語法。', ''));
+  Set14('SrcHelp.Val.Cpp',
+    It('C / C++ (.c, .cpp, …)', 'Uses gcc/g++ -fsyntax-only or MSVC cl /Zs when installed. Headers outside the file may fail.', ''),
+    It('C / C++ (.c, .cpp, …)', 'Usa gcc/g++ -fsyntax-only ou MSVC cl /Zs quando instalados. Headers fora do arquivo podem falhar.', ''),
+    It('C / C++ (.c, .cpp, …)', 'Usa gcc/g++ -fsyntax-only o MSVC cl /Zs si están instalados. Los headers externos pueden fallar.', ''),
+    It('C / C++ (.c, .cpp, …)', 'Utilise gcc/g++ -fsyntax-only ou MSVC cl /Zs s''ils sont installés. Les en-têtes externes peuvent échouer.', ''),
+    It('C / C++ (.c, .cpp, …)', 'Verwendet gcc/g++ -fsyntax-only oder MSVC cl /Zs. Externe Header können scheitern.', ''),
+    It('C / C++ (.c, .cpp, …)', 'Usa gcc/g++ -fsyntax-only o MSVC cl /Zs se installati. Gli header esterni possono fallire.', ''),
+    It('C / C++ (.c, .cpp, …)', 'Używa gcc/g++ -fsyntax-only lub MSVC cl /Zs. Zewnętrzne nagłówki mogą zawieść.', ''),
+    It('C / C++ (.c, .cpp, …)', 'Usa gcc/g++ -fsyntax-only ou MSVC cl /Zs quando instalados. Headers externos podem falhar.', ''),
+    It('C / C++ (.c, .cpp, …)', 'Folosește gcc/g++ -fsyntax-only sau MSVC cl /Zs. Headerele externe pot eșua.', ''),
+    It('C / C++ (.c, .cpp, …)', 'gcc/g++ -fsyntax-only vagy MSVC cl /Zs. Külső headerek meghiúsulhatnak.', ''),
+    It('C / C++ (.c, .cpp, …)', 'Používá gcc/g++ -fsyntax-only nebo MSVC cl /Zs. Externí hlavičky mohou selhat.', ''),
+    It('C / C++ (.c, .cpp, …)', 'gcc/g++ -fsyntax-only または MSVC cl /Zs を使用。ファイル外のヘッダーは失敗することがあります。', ''),
+    It('C / C++ (.c, .cpp, …)', '使用 gcc/g++ -fsyntax-only 或 MSVC cl /Zs。文件外的头文件可能导致失败。', ''),
+    It('C / C++ (.c, .cpp, …)', '使用 gcc/g++ -fsyntax-only 或 MSVC cl /Zs。檔案外的標頭可能導致失敗。', ''));
+  Set14('SrcVal.Php.Scope',
+    'php -l checks syntax only (the script is never executed).',
+    'php -l verifica só a sintaxe (o script nunca é executado).',
+    'php -l comprueba solo la sintaxis (el script nunca se ejecuta).',
+    'php -l vérifie uniquement la syntaxe (le script n''est jamais exécuté).',
+    'php -l prüft nur die Syntax (das Skript wird nie ausgeführt).',
+    'php -l controlla solo la sintassi (lo script non viene mai eseguito).',
+    'php -l sprawdza tylko składnię (skrypt nigdy nie jest uruchamiany).',
+    'php -l verifica só a sintaxe (o script nunca é executado).',
+    'php -l verifică doar sintaxa (scriptul nu este rulat niciodată).',
+    'A php -l csak a szintaxist ellenőrzi (a szkript sosem fut le).',
+    'php -l kontroluje jen syntaxi (skript se nikdy nespouští).',
+    'php -l は構文のみをチェックします（スクリプトは実行されません）。',
+    'php -l 仅检查语法（从不执行脚本）。',
+    'php -l 僅檢查語法（從不執行指令碼）。');
+  Set14('SrcVal.Cpp.Scope',
+    'Syntax check only (-fsyntax-only / /Zs). No linking; external headers may be reported missing.',
+    'Só verificação de sintaxe (-fsyntax-only / /Zs). Sem link; headers externos podem aparecer como ausentes.',
+    'Solo comprobación de sintaxis (-fsyntax-only / /Zs). Sin enlace; los headers externos pueden faltar.',
+    'Vérification de syntaxe uniquement (-fsyntax-only / /Zs). Pas d''édition de liens ; les en-têtes externes peuvent manquer.',
+    'Nur Syntaxprüfung (-fsyntax-only / /Zs). Kein Linken; externe Header können fehlen.',
+    'Solo controllo sintassi (-fsyntax-only / /Zs). Nessun linking; gli header esterni possono risultare mancanti.',
+    'Tylko składnia (-fsyntax-only / /Zs). Bez linkowania; zewnętrzne nagłówki mogą być zgłoszone jako brakujące.',
+    'Só verificação de sintaxe (-fsyntax-only / /Zs). Sem link; headers externos podem aparecer como ausentes.',
+    'Doar verificare de sintaxă (-fsyntax-only / /Zs). Fără linking; headerele externe pot lipsi.',
+    'Csak szintaxis (-fsyntax-only / /Zs). Nincs linkelés; a külső headerek hiányozhatnak.',
+    'Jen kontrola syntaxe (-fsyntax-only / /Zs). Bez linkování; externí hlavičky mohou chybět.',
+    '構文チェックのみ（-fsyntax-only / /Zs）。リンクなし。外部ヘッダーは見つからないと報告されることがあります。',
+    '仅语法检查（-fsyntax-only / /Zs）。不链接；外部头文件可能被报告为缺失。',
+    '僅語法檢查（-fsyntax-only / /Zs）。不進行連結；外部標頭可能被回報為缺少。');
+  Set14('SrcVal.Tool.MissingPhp',
+    'Cannot validate this PHP file: php.exe was not found on this computer.',
+    'Não é possível validar este arquivo PHP: php.exe não foi encontrado neste computador.',
+    'No es posible validar este archivo PHP: no se encontró php.exe en este equipo.',
+    'Impossible de valider ce fichier PHP : php.exe est introuvable sur cet ordinateur.',
+    'Diese PHP-Datei kann nicht geprüft werden: php.exe wurde nicht gefunden.',
+    'Impossibile convalidare questo file PHP: php.exe non è stato trovato.',
+    'Nie można sprawdzić tego pliku PHP: nie znaleziono php.exe.',
+    'Não é possível validar este ficheiro PHP: php.exe não foi encontrado neste computador.',
+    'Acest fișier PHP nu poate fi validat: php.exe nu a fost găsit.',
+    'Ez a PHP-fájl nem ellenőrizhető: a php.exe nem található.',
+    'Tento soubor PHP nelze ověřit: php.exe nebyl nalezen.',
+    'この PHP ファイルは検証できません: php.exe が見つかりません。',
+    '无法验证此 PHP 文件：未找到 php.exe。',
+    '無法驗證此 PHP 檔案：找不到 php.exe。');
+  Set14('SrcVal.Tool.MissingCpp',
+    'Cannot validate this C/C++ file: gcc/g++ or MSVC cl.exe was not found on this computer.',
+    'Não é possível validar este arquivo C/C++: gcc/g++ ou MSVC cl.exe não foi encontrado.',
+    'No es posible validar este archivo C/C++: no se encontró gcc/g++ ni MSVC cl.exe.',
+    'Impossible de valider ce fichier C/C++ : gcc/g++ ou MSVC cl.exe est introuvable.',
+    'Diese C/C++-Datei kann nicht geprüft werden: gcc/g++ oder MSVC cl.exe wurde nicht gefunden.',
+    'Impossibile convalidare questo file C/C++: gcc/g++ o MSVC cl.exe non è stato trovato.',
+    'Nie można sprawdzić tego pliku C/C++: nie znaleziono gcc/g++ ani MSVC cl.exe.',
+    'Não é possível validar este ficheiro C/C++: gcc/g++ ou MSVC cl.exe não foi encontrado.',
+    'Acest fișier C/C++ nu poate fi validat: gcc/g++ sau MSVC cl.exe nu a fost găsit.',
+    'Ez a C/C++ fájl nem ellenőrizhető: a gcc/g++ vagy MSVC cl.exe nem található.',
+    'Tento soubor C/C++ nelze ověřit: gcc/g++ nebo MSVC cl.exe nebyl nalezen.',
+    'この C/C++ ファイルは検証できません: gcc/g++ または MSVC cl.exe が見つかりません。',
+    '无法验证此 C/C++ 文件：未找到 gcc/g++ 或 MSVC cl.exe。',
+    '無法驗證此 C/C++ 檔案：找不到 gcc/g++ 或 MSVC cl.exe。');
+  Set14('SrcVal.Tool.InstallPhp',
+    'To enable it: install PHP and add php.exe to PATH (or set PHP_HOME).',
+    'Para habilitar: instale o PHP e adicione o php.exe ao PATH (ou defina PHP_HOME).',
+    'Para habilitarlo: instale PHP y añada php.exe al PATH (o defina PHP_HOME).',
+    'Pour l''activer : installez PHP et ajoutez php.exe au PATH (ou définissez PHP_HOME).',
+    'Zum Aktivieren: PHP installieren und php.exe zu PATH hinzufügen (oder PHP_HOME setzen).',
+    'Per abilitarlo: installa PHP e aggiungi php.exe al PATH (o imposta PHP_HOME).',
+    'Aby to włączyć: zainstaluj PHP i dodaj php.exe do PATH (lub ustaw PHP_HOME).',
+    'Para ativar: instale o PHP e adicione o php.exe ao PATH (ou defina PHP_HOME).',
+    'Pentru activare: instalați PHP și adăugați php.exe în PATH (sau setați PHP_HOME).',
+    'Engedélyezéshez telepítse a PHP-t, és adja a php.exe-t a PATH-hoz (vagy állítsa be a PHP_HOME-ot).',
+    'Pro zapnutí nainstalujte PHP a přidejte php.exe do PATH (nebo nastavte PHP_HOME).',
+    '有効にするには: PHP をインストールし、php.exe を PATH に追加（または PHP_HOME を設定）してください。',
+    '启用方法：安装 PHP，并将 php.exe 加入 PATH（或设置 PHP_HOME）。',
+    '啟用方法：安裝 PHP，並將 php.exe 加入 PATH（或設定 PHP_HOME）。');
+  Set14('SrcVal.Tool.InstallCpp',
+    'To enable it: install MinGW-w64 / MSYS2 (g++) or Visual Studio Build Tools (cl.exe).',
+    'Para habilitar: instale MinGW-w64 / MSYS2 (g++) ou Visual Studio Build Tools (cl.exe).',
+    'Para habilitarlo: instale MinGW-w64 / MSYS2 (g++) o Visual Studio Build Tools (cl.exe).',
+    'Pour l''activer : installez MinGW-w64 / MSYS2 (g++) ou Visual Studio Build Tools (cl.exe).',
+    'Zum Aktivieren: MinGW-w64 / MSYS2 (g++) oder Visual Studio Build Tools (cl.exe) installieren.',
+    'Per abilitarlo: installa MinGW-w64 / MSYS2 (g++) o Visual Studio Build Tools (cl.exe).',
+    'Aby to włączyć: zainstaluj MinGW-w64 / MSYS2 (g++) lub Visual Studio Build Tools (cl.exe).',
+    'Para ativar: instale MinGW-w64 / MSYS2 (g++) ou Visual Studio Build Tools (cl.exe).',
+    'Pentru activare: instalați MinGW-w64 / MSYS2 (g++) sau Visual Studio Build Tools (cl.exe).',
+    'Engedélyezéshez telepítse a MinGW-w64 / MSYS2 (g++) vagy a Visual Studio Build Tools (cl.exe) csomagot.',
+    'Pro zapnutí nainstalujte MinGW-w64 / MSYS2 (g++) nebo Visual Studio Build Tools (cl.exe).',
+    '有効にするには: MinGW-w64 / MSYS2 (g++) または Visual Studio Build Tools (cl.exe) をインストールしてください。',
+    '启用方法：安装 MinGW-w64 / MSYS2 (g++) 或 Visual Studio Build Tools (cl.exe)。',
+    '啟用方法：安裝 MinGW-w64 / MSYS2 (g++) 或 Visual Studio Build Tools (cl.exe)。');
+end;
+
+procedure AddSourceLabTranslations;
+  procedure Set14(const K: string;
+    const EN, PT, ES, FR, DE, IT, PL, PTPT, RO, HU, CZ, JA, ZHCN, ZHTW: string);
+  begin
+    PutNV(GTextEnglish, K, EN);
+    PutNV(GTextPortuguese, K, PT);
+    PutNV(GTextSpanish, K, ES);
+    PutNV(GTextFrench, K, FR);
+    PutNV(GTextGerman, K, DE);
+    PutNV(GTextItalian, K, IT);
+    PutNV(GTextPolish, K, PL);
+    PutNV(GTextPortuguesePT, K, PTPT);
+    PutNV(GTextRomanian, K, RO);
+    PutNV(GTextHungarian, K, HU);
+    PutNV(GTextCzech, K, CZ);
+    PutNV(GTextJapanese, K, JA);
+    PutNV(GTextChineseSimplified, K, ZHCN);
+    PutNV(GTextChineseTraditional, K, ZHTW);
+  end;
+begin
+  Set14('Toolbar.SourceLab',
+    'AI Developer', 'Desenvolvedor IA', 'Desarrollador IA', 'Développeur IA', 'KI-Entwickler',
+    'Sviluppatore IA', 'Programista AI', 'Programador IA', 'Dezvoltator IA', 'MI fejlesztő',
+    'AI vývojář', 'AI デベロッパー', 'AI 开发者', 'AI 開發者');
+  Set14('Toolbar.SourceLabHint',
+    'AI Developer: generate, validate and fix code with AI (Ctrl+Alt+B)',
+    'Desenvolvedor IA: gerar, validar e corrigir código com IA (Ctrl+Alt+B)',
+    'Desarrollador IA: generar, validar y corregir código con IA (Ctrl+Alt+B)',
+    'Développeur IA : générer, valider et corriger le code avec l''IA (Ctrl+Alt+B)',
+    'KI-Entwickler: mit KI Code erzeugen, prüfen und korrigieren (Ctrl+Alt+B)',
+    'Sviluppatore IA: genera, convalida e correggi codice con l''IA (Ctrl+Alt+B)',
+    'Programista AI: generuj, sprawdzaj i poprawiaj kod z AI (Ctrl+Alt+B)',
+    'Programador IA: gerar, validar e corrigir código com IA (Ctrl+Alt+B)',
+    'Dezvoltator IA: generați, validați și corectați cod cu IA (Ctrl+Alt+B)',
+    'MI fejlesztő: kód generálása, ellenőrzése és javítása MI-vel (Ctrl+Alt+B)',
+    'AI vývojář: generovat, ověřit a opravit kód pomocí AI (Ctrl+Alt+B)',
+    'AI デベロッパー: AI でコードを生成・検証・修正 (Ctrl+Alt+B)',
+    'AI 开发者：用 AI 生成、验证和修复代码 (Ctrl+Alt+B)',
+    'AI 開發者：以 AI 產生、驗證與修正程式碼 (Ctrl+Alt+B)');
+  Set14('SrcLab.TabCaption',
+    'AI Developer', 'Desenvolvedor IA', 'Desarrollador IA', 'Développeur IA', 'KI-Entwickler',
+    'Sviluppatore IA', 'Programista AI', 'Programador IA', 'Dezvoltator IA', 'MI fejlesztő',
+    'AI vývojář', 'AI デベロッパー', 'AI 开发者', 'AI 開發者');
+  Set14('SrcLab.Guide',
+    '1) Choose the source  2) Pick a language  3) Ask the AI  4) Validate / fix  5) Save or export',
+    '1) Escolha a origem  2) Escolha a linguagem  3) Peça à IA  4) Valide / corrija  5) Grave ou exporte',
+    '1) Elija el origen  2) Elija el lenguaje  3) Pida a la IA  4) Valide / corrija  5) Guarde o exporte',
+    '1) Choisissez la source  2) Choisissez le langage  3) Demandez à l''IA  4) Validez / corrigez  5) Enregistrez',
+    '1) Quelle wählen  2) Sprache wählen  3) KI fragen  4) Prüfen / korrigieren  5) Speichern oder exportieren',
+    '1) Scegli l''origine  2) Scegli il linguaggio  3) Chiedi all''IA  4) Convalida / correggi  5) Salva o esporta',
+    '1) Wybierz źródło  2) Wybierz język  3) Poproś AI  4) Sprawdź / popraw  5) Zapisz lub eksportuj',
+    '1) Escolha a origem  2) Escolha a linguagem  3) Peça à IA  4) Valide / corrija  5) Grave ou exporte',
+    '1) Alegeți sursa  2) Alegeți limbajul  3) Cereți IA  4) Validați / corectați  5) Salvați sau exportați',
+    '1) Forrás választása  2) Nyelv  3) Kérés az MI-hez  4) Ellenőrzés / javítás  5) Mentés vagy export',
+    '1) Zvolte zdroj  2) Zvolte jazyk  3) Požádejte AI  4) Ověřte / opravte  5) Uložte nebo exportujte',
+    '1) ソースを選ぶ  2) 言語を選ぶ  3) AI に依頼  4) 検証 / 修正  5) 保存または書き出し',
+    '1) 选择来源  2) 选择语言  3) 向 AI 提问  4) 验证 / 修复  5) 保存或导出',
+    '1) 選擇來源  2) 選擇語言  3) 向 AI 提問  4) 驗證 / 修正  5) 儲存或匯出');
+  Set14('SrcLab.Sec.Source', 'Source', 'Origem', 'Origen', 'Source', 'Quelle', 'Origine', 'Źródło',
+    'Origem', 'Sursă', 'Forrás', 'Zdroj', 'ソース', '来源', '來源');
+  Set14('SrcLab.Source.OpenFile',
+    'Open file (path bar / Read File)', 'Arquivo aberto (barra de caminho / Ler arquivo)',
+    'Archivo abierto (barra de ruta / Leer archivo)', 'Fichier ouvert (barre de chemin / Lire)',
+    'Geöffnete Datei (Pfadleiste / Lesen)', 'File aperto (barra percorso / Leggi)',
+    'Otwarty plik (pasek ścieżki / Odczyt)', 'Ficheiro aberto (barra de caminho / Ler)',
+    'Fișier deschis (bara de cale / Citește)', 'Nyitott fájl (útvonalsáv / Olvasás)',
+    'Otevřený soubor (pruh cesty / Číst)', '開いているファイル（パス欄 / 読み取り）',
+    '已打开的文件（路径栏 / 读取）', '已開啟的檔案（路徑列 / 讀取）');
+  Set14('SrcLab.Source.SelectedLines',
+    'Selected / checked lines (like Python macro)', 'Linhas selecionadas / marcadas (como a macro Python)',
+    'Líneas seleccionadas / marcadas (como la macro Python)', 'Lignes sélectionnées / cochées (comme la macro Python)',
+    'Ausgewählte / markierte Zeilen (wie Python-Makro)', 'Righe selezionate / spuntate (come la macro Python)',
+    'Zaznaczone / oznaczone wiersze (jak makro Python)', 'Linhas selecionadas / marcadas (como a macro Python)',
+    'Linii selectate / bifate (ca macroul Python)', 'Kijelölt / bejelölt sorok (mint a Python-makró)',
+    'Vybrané / zaškrtnuté řádky (jako Python makro)', '選択 / チェックした行（Python マクロと同様）',
+    '所选 / 勾选的行（类似 Python 宏）', '選取 / 勾選的列（類似 Python 巨集）');
+  Set14('SrcLab.Source.ExtraFiles',
+    'One or more external files', 'Um ou mais arquivos externos', 'Uno o más archivos externos',
+    'Un ou plusieurs fichiers externes', 'Eine oder mehrere externe Dateien', 'Uno o più file esterni',
+    'Jeden lub więcej plików zewnętrznych', 'Um ou mais ficheiros externos', 'Unul sau mai multe fișiere externe',
+    'Egy vagy több külső fájl', 'Jeden nebo více externích souborů', '1 つ以上の外部ファイル',
+    '一个或多个外部文件', '一個或多個外部檔案');
+  Set14('SrcLab.Sec.Language', 'Language', 'Linguagem', 'Lenguaje', 'Langage', 'Sprache', 'Linguaggio',
+    'Język', 'Linguagem', 'Limbaj', 'Nyelv', 'Jazyk', '言語', '语言', '語言');
+  Set14('SrcLab.Sec.Prompt', 'Ask the AI', 'Peça à IA', 'Pida a la IA', 'Demandez à l''IA', 'KI fragen',
+    'Chiedi all''IA', 'Poproś AI', 'Peça à IA', 'Cereți IA', 'Kérés az MI-hez', 'Požádejte AI',
+    'AI に依頼', '向 AI 提问', '向 AI 提問');
+  Set14('SrcLab.Sec.Editor', 'Generated source', 'Fonte gerado', 'Código generado', 'Source généré',
+    'Erzeugter Quellcode', 'Sorgente generato', 'Wygenerowany kod', 'Fonte gerado', 'Cod generat',
+    'Generált forrás', 'Vygenerovaný zdroj', '生成されたソース', '生成的源代码', '產生的原始碼');
+  Set14('SrcLab.Sec.EditorLang',
+    'Generated source written in %s',
+    'Fonte gerada escrita em %s',
+    'Código generado escrito en %s',
+    'Source générée écrite en %s',
+    'Erzeugter Quellcode in %s',
+    'Sorgente generato scritto in %s',
+    'Wygenerowany kod w języku %s',
+    'Fonte gerada escrita em %s',
+    'Cod generat scris în %s',
+    'Generált forráskód %s nyelven',
+    'Vygenerovaný zdroj v jazyce %s',
+    '%s で生成されたソース',
+    '用 %s 生成的源代码',
+    '以 %s 產生的原始碼');
+  Set14('SrcLab.Sec.Log', 'Log', 'Log', 'Registro', 'Journal', 'Protokoll', 'Log', 'Dziennik',
+    'Registo', 'Jurnal', 'Napló', 'Protokol', 'ログ', '日志', '記錄');
+  Set14('SrcLab.Btn.AddFiles', 'Add…', 'Adicionar…', 'Añadir…', 'Ajouter…', 'Hinzufügen…',
+    'Aggiungi…', 'Dodaj…', 'Adicionar…', 'Adaugă…', 'Hozzáadás…', 'Přidat…', '追加…', '添加…', '新增…');
+  Set14('SrcLab.Btn.Remove', 'Remove', 'Remover', 'Quitar', 'Retirer', 'Entfernen', 'Rimuovi',
+    'Usuń', 'Remover', 'Elimină', 'Eltávolítás', 'Odebrat', '削除', '移除', '移除');
+  Set14('SrcLab.Btn.Clear', 'Clear', 'Limpar', 'Vaciar', 'Vider', 'Leeren', 'Svuota', 'Wyczyść',
+    'Limpar', 'Golește', 'Törlés', 'Vymazat', 'クリア', '清除', '清除');
+  Set14('SrcLab.Btn.Generate', 'Generate with AI', 'Gerar com a IA', 'Generar con la IA', 'Générer avec l''IA',
+    'Mit KI erzeugen', 'Genera con l''IA', 'Generuj z AI', 'Gerar com a IA', 'Generează cu IA',
+    'Generálás MI-vel', 'Generovat pomocí AI', 'AI で生成', '用 AI 生成', '用 AI 產生');
+  Set14('SrcLab.Btn.Validate', 'Validate syntax', 'Validar sintaxe', 'Validar sintaxis', 'Valider la syntaxe',
+    'Syntax prüfen', 'Convalida sintassi', 'Sprawdź składnię', 'Validar sintaxe', 'Validează sintaxa',
+    'Szintaxis ellenőrzése', 'Ověřit syntaxi', '構文を検証', '验证语法', '驗證語法');
+  Set14('SrcLab.Btn.Fix', 'Fix with AI', 'Corrigir com a IA', 'Corregir con la IA', 'Corriger avec l''IA',
+    'Mit KI korrigieren', 'Correggi con l''IA', 'Popraw z AI', 'Corrigir com a IA', 'Corectează cu IA',
+    'Javítás MI-vel', 'Opravit pomocí AI', 'AI で修正', '用 AI 修复', '用 AI 修正');
+  Set14('SrcLab.Btn.Help', 'Learn more', 'Saiba mais', 'Más info', 'En savoir plus', 'Mehr erfahren',
+    'Scopri di più', 'Więcej', 'Saiba mais', 'Aflați mai mult', 'Tudjon meg többet', 'Více informací',
+    '詳しく', '了解更多', '瞭解更多');
+  Set14('SrcLab.Btn.ClearPrompt', 'Clear prompt', 'Limpar pedido', 'Vaciar pedido', 'Effacer la demande',
+    'Anfrage leeren', 'Svuota richiesta', 'Wyczyść prośbę', 'Limpar pedido', 'Golește cererea',
+    'Kérés törlése', 'Vymazat požadavek', '依頼をクリア', '清除请求', '清除要求');
+  Set14('SrcLab.Btn.Save', 'Save', 'Gravar', 'Guardar', 'Enregistrer', 'Speichern', 'Salva', 'Zapisz',
+    'Gravar', 'Salvează', 'Mentés', 'Uložit', '保存', '保存', '儲存');
+  Set14('SrcLab.Btn.Export', 'Export…', 'Exportar…', 'Exportar…', 'Exporter…', 'Exportieren…',
+    'Esporta…', 'Eksportuj…', 'Exportar…', 'Exportă…', 'Export…', 'Exportovat…', '書き出し…', '导出…', '匯出…');
+  Set14('SrcLab.Btn.OpenFolder', 'Open folder', 'Abrir pasta', 'Abrir carpeta', 'Ouvrir le dossier',
+    'Ordner öffnen', 'Apri cartella', 'Otwórz folder', 'Abrir pasta', 'Deschide folderul',
+    'Mappa megnyitása', 'Otevřít složku', 'フォルダーを開く', '打开文件夹', '開啟資料夾');
+  Set14('SrcLab.Btn.Copy', 'Copy', 'Copiar', 'Copiar', 'Copier', 'Kopieren', 'Copia', 'Kopiuj',
+    'Copiar', 'Copiază', 'Másolás', 'Kopírovat', 'コピー', '复制', '複製');
+  Set14('SrcLab.Btn.Indent',
+    'Adjust indent', 'Ajustar indentação', 'Ajustar sangría', 'Ajuster l''indentation',
+    'Einzug anpassen', 'Regola rientro', 'Dopasuj wcięcia', 'Ajustar indentação',
+    'Ajustează indentarea', 'Behúzás igazítása', 'Upravit odsazení', 'インデント調整',
+    '调整缩进', '調整縮排');
+  Set14('SrcLab.Status.Ready', 'Ready', 'Pronto', 'Listo', 'Prêt', 'Bereit', 'Pronto', 'Gotowe',
+    'Pronto', 'Gata', 'Kész', 'Připraveno', '準備完了', '就绪', '就緒');
+  Set14('SrcLab.Status.Working', 'Working…', 'A trabalhar…', 'Trabajando…', 'En cours…', 'Arbeitet…',
+    'In corso…', 'Praca…', 'A trabalhar…', 'În lucru…', 'Folyamatban…', 'Pracuje…', '処理中…', '处理中…', '處理中…');
+  Set14('SrcLab.Status.Valid', 'Syntax OK', 'Sintaxe OK', 'Sintaxis OK', 'Syntaxe OK', 'Syntax OK',
+    'Sintassi OK', 'Składnia OK', 'Sintaxe OK', 'Sintaxă OK', 'Szintaxis OK', 'Syntaxe OK',
+    '構文 OK', '语法正确', '語法正確');
+  Set14('SrcLab.Status.Invalid', 'Validation failed', 'Validação falhou', 'Validación fallida',
+    'Validation échouée', 'Prüfung fehlgeschlagen', 'Convalida non riuscita', 'Walidacja nieudana',
+    'Validação falhou', 'Validare eșuată', 'Sikertelen ellenőrzés', 'Ověření selhalo',
+    '検証失敗', '验证失败', '驗證失敗');
+  Set14('SrcLab.Status.Saved', 'Saved', 'Gravado', 'Guardado', 'Enregistré', 'Gespeichert', 'Salvato',
+    'Zapisano', 'Gravado', 'Salvat', 'Mentve', 'Uloženo', '保存済み', '已保存', '已儲存');
+  Set14('SrcLab.Err.EmptyPrompt',
+    'Describe what you want the AI to generate.',
+    'Descreva o que a IA deve gerar.',
+    'Describa lo que la IA debe generar.',
+    'Décrivez ce que l''IA doit générer.',
+    'Beschreiben Sie, was die KI erzeugen soll.',
+    'Descrivi cosa deve generare l''IA.',
+    'Opisz, co AI ma wygenerować.',
+    'Descreva o que a IA deve gerar.',
+    'Descrieți ce trebuie să genereze IA.',
+    'Írja le, mit generáljon az MI.',
+    'Popište, co má AI vygenerovat.',
+    'AI に生成してほしい内容を書いてください。',
+    '请描述希望 AI 生成的内容。',
+    '請描述希望 AI 產生的內容。');
+  Set14('SrcLab.Err.EmptyCode',
+    'There is no source in the editor yet.',
+    'Ainda não há fonte no editor.',
+    'Aún no hay código en el editor.',
+    'Il n''y a pas encore de source dans l''éditeur.',
+    'Im Editor ist noch kein Quellcode.',
+    'Non c''è ancora codice nell''editor.',
+    'W edytorze nie ma jeszcze kodu.',
+    'Ainda não há fonte no editor.',
+    'Nu există încă cod în editor.',
+    'Még nincs forráskód a szerkesztőben.',
+    'Ve editoru zatím není žádný zdroj.',
+    'エディターにまだソースがありません。',
+    '编辑器中还没有源代码。',
+    '編輯器中還沒有原始碼。');
+  Set14('SrcLab.Err.NoValidator',
+    'No validator is available for this path.',
+    'Nenhum validador disponível para este caminho.',
+    'No hay validador disponible para esta ruta.',
+    'Aucun validateur disponible pour ce chemin.',
+    'Für diesen Pfad ist kein Prüfer verfügbar.',
+    'Nessun validatore disponibile per questo percorso.',
+    'Brak walidatora dla tej ścieżki.',
+    'Nenhum validador disponível para este caminho.',
+    'Niciun validator disponibil pentru această cale.',
+    'Nincs elérhető ellenőrző ehhez az útvonalhoz.',
+    'Pro tuto cestu není k dispozici žádný validátor.',
+    'このパス用の検証ツールがありません。',
+    '此路径没有可用的验证器。',
+    '此路徑沒有可用的驗證器。');
+  Set14('SrcLab.Log.Lang', 'Language: %s', 'Linguagem: %s', 'Lenguaje: %s', 'Langage : %s',
+    'Sprache: %s', 'Linguaggio: %s', 'Język: %s', 'Linguagem: %s', 'Limbaj: %s', 'Nyelv: %s',
+    'Jazyk: %s', '言語: %s', '语言：%s', '語言：%s');
+  Set14('SrcLab.Log.Generating', 'Generating with AI…', 'A gerar com a IA…', 'Generando con la IA…',
+    'Génération avec l''IA…', 'Erzeugen mit KI…', 'Generazione con l''IA…', 'Generowanie z AI…',
+    'A gerar com a IA…', 'Se generează cu IA…', 'Generálás MI-vel…', 'Generování pomocí AI…',
+    'AI で生成中…', '正在用 AI 生成…', '正在用 AI 產生…');
+  Set14('SrcLab.Log.Generated', 'Generation finished.', 'Geração concluída.', 'Generación terminada.',
+    'Génération terminée.', 'Erzeugung abgeschlossen.', 'Generazione completata.', 'Generowanie zakończone.',
+    'Geração concluída.', 'Generare finalizată.', 'Generálás kész.', 'Generování dokončeno.',
+    '生成が完了しました。', '生成完成。', '產生完成。');
+  Set14('SrcLab.Log.Validating', 'Validating %s…', 'A validar %s…', 'Validando %s…', 'Validation de %s…',
+    'Prüfe %s…', 'Convalida di %s…', 'Sprawdzanie %s…', 'A validar %s…', 'Se validează %s…',
+    '%s ellenőrzése…', 'Ověřování %s…', '%s を検証中…', '正在验证 %s…', '正在驗證 %s…');
+  Set14('SrcLab.Log.ValidateOk', 'Validation OK.', 'Validação OK.', 'Validación OK.', 'Validation OK.',
+    'Prüfung OK.', 'Convalida OK.', 'Walidacja OK.', 'Validação OK.', 'Validare OK.',
+    'Ellenőrzés OK.', 'Ověření OK.', '検証 OK。', '验证通过。', '驗證通過。');
+  Set14('SrcLab.Log.ValidateFail', 'Validation failed:', 'Validação falhou:', 'Validación fallida:',
+    'Échec de la validation :', 'Prüfung fehlgeschlagen:', 'Convalida non riuscita:',
+    'Walidacja nieudana:', 'Validação falhou:', 'Validare eșuată:', 'Sikertelen ellenőrzés:',
+    'Ověření selhalo:', '検証失敗:', '验证失败：', '驗證失敗：');
+  Set14('SrcLab.Log.Fixing', 'Asking AI to fix…', 'A pedir correção à IA…', 'Pidiendo corrección a la IA…',
+    'Demande de correction à l''IA…', 'KI um Korrektur bitten…', 'Richiesta di correzione all''IA…',
+    'Proszenie AI o poprawkę…', 'A pedir correção à IA…', 'Se cere corectare IA…',
+    'Javítás kérése az MI-től…', 'Žádost AI o opravu…', 'AI に修正を依頼中…', '正在请求 AI 修复…', '正在請求 AI 修正…');
+  Set14('SrcLab.Log.Fixed', 'Fix applied.', 'Correção aplicada.', 'Corrección aplicada.',
+    'Correction appliquée.', 'Korrektur übernommen.', 'Correzione applicata.', 'Poprawka zastosowana.',
+    'Correção aplicada.', 'Corecție aplicată.', 'Javítás alkalmazva.', 'Oprava použita.',
+    '修正を適用しました。', '已应用修复。', '已套用修正。');
+  Set14('SrcLab.Log.AlreadyValid', 'Already valid — nothing to fix.',
+    'Já está válido — nada a corrigir.', 'Ya es válido — nada que corregir.',
+    'Déjà valide — rien à corriger.', 'Bereits gültig — nichts zu korrigieren.',
+    'Già valido — niente da correggere.', 'Już poprawny — nic do poprawy.',
+    'Já está válido — nada a corrigir.', 'Deja valid — nimic de corectat.',
+    'Már érvényes — nincs mit javítani.', 'Již je platný — není co opravovat.',
+    'すでに有効です — 修正不要。', '已经有效 — 无需修复。', '已經有效 — 無需修正。');
+  Set14('SrcLab.Log.Saved', 'Saved: %s', 'Gravado: %s', 'Guardado: %s', 'Enregistré : %s',
+    'Gespeichert: %s', 'Salvato: %s', 'Zapisano: %s', 'Gravado: %s', 'Salvat: %s',
+    'Mentve: %s', 'Uloženo: %s', '保存しました: %s', '已保存：%s', '已儲存：%s');
+  Set14('SrcLab.Log.Exported', 'Exported: %s', 'Exportado: %s', 'Exportado: %s', 'Exporté : %s',
+    'Exportiert: %s', 'Esportato: %s', 'Wyeksportowano: %s', 'Exportado: %s', 'Exportat: %s',
+    'Exportálva: %s', 'Exportováno: %s', '書き出しました: %s', '已导出：%s', '已匯出：%s');
+  Set14('SrcLab.Log.AIFailed', 'AI failed:', 'IA falhou:', 'La IA falló:', 'Échec de l''IA :',
+    'KI fehlgeschlagen:', 'IA non riuscita:', 'AI nie powiodło się:', 'IA falhou:',
+    'IA a eșuat:', 'MI sikertelen:', 'AI selhala:', 'AI 失敗:', 'AI 失败：', 'AI 失敗：');
+  Set14('SrcLab.Log.EmptyAI', 'AI returned an empty answer.', 'A IA devolveu uma resposta vazia.',
+    'La IA devolvió una respuesta vacía.', 'L''IA a renvoyé une réponse vide.',
+    'Die KI lieferte eine leere Antwort.', 'L''IA ha restituito una risposta vuota.',
+    'AI zwróciło pustą odpowiedź.', 'A IA devolveu uma resposta vazia.',
+    'IA a returnat un răspuns gol.', 'Az MI üres választ adott.', 'AI vrátila prázdnou odpověď.',
+    'AI が空の応答を返しました。', 'AI 返回了空答复。', 'AI 傳回了空白回覆。');
+  Set14('SrcLab.Log.IndentAdjusted',
+    'Indentation adjusted.', 'Indentação ajustada.', 'Sangría ajustada.', 'Indentation ajustée.',
+    'Einzug angepasst.', 'Rientro regolato.', 'Wcięcia dopasowane.', 'Indentação ajustada.',
+    'Indentare ajustată.', 'Behúzás igazítva.', 'Odsazení upraveno.', 'インデントを調整しました。',
+    '已调整缩进。', '已調整縮排。');
+  Set14('SrcLab.Log.IndentUnchanged',
+    'Indentation already looks fine.', 'A indentação já parece adequada.',
+    'La sangría ya parece correcta.', 'L''indentation semble déjà correcte.',
+    'Einzug sieht bereits in Ordnung aus.', 'Il rientro sembra già a posto.',
+    'Wcięcia wyglądają już dobrze.', 'A indentação já parece adequada.',
+    'Indentarea pare deja în regulă.', 'A behúzás már rendben van.',
+    'Odsazení už vypadá v pořádku.', 'インデントはすでに適切です。',
+    '缩进看起来已经合适。', '縮排看起來已經合適。');
 end;
 
 procedure AddAgentDescribeMacroTranslations;
@@ -56647,6 +57156,78 @@ begin
     PutNV(GExtraTables[GPopulatingExtraLanguage], K, V);
 end;
 
+procedure AddLogSeverityTranslations;
+const
+  K = 'Log.SeverityHighlight';
+begin
+  PutNV(GEnglish, K, 'Highlight log severity');
+  PutNV(GPortuguese, K, 'Destacar severidade dos logs');
+  PutNV(GSpanish, K, 'Resaltar gravedad de los registros');
+  PutNV(GFrench, K, 'Surligner la gravité des journaux');
+  PutNV(GGerman, K, 'Protokollschwere hervorheben');
+  PutNV(GItalian, K, 'Evidenzia gravità dei log');
+  PutNV(GPolish, K, 'Wyróżnij poziom dziennika');
+  PutNV(GPortuguesePT, K, 'Destacar gravidade dos registos');
+  PutNV(GRomanian, K, 'Evidențiază severitatea jurnalului');
+  PutNV(GHungarian, K, 'Napló súlyosságának kiemelése');
+  PutNV(GCzech, K, 'Zvýraznit závažnost v protokolu');
+  PutNV(GJapanese, K, 'ログの重大度を強調');
+  PutNV(GChineseSimplified, K, '突出显示日志严重级别');
+  PutNV(GChineseTraditional, K, '醒目顯示日誌嚴重程度');
+  PutNV(GArabic, K, 'تمييز خطورة السجل');
+  PutNV(GHebrew, K, 'הדגשת חומרת היומן');
+  PutNV(GExtraTables[alHindi], K, 'लॉग की गंभीरता हाइलाइट करें');
+  PutNV(GExtraTables[alRussian], K, 'Выделять важность сообщений журнала');
+  PutNV(GExtraTables[alKorean], K, '로그 심각도 강조');
+  PutNV(GExtraTables[alDutch], K, 'Logernst markeren');
+  PutNV(GExtraTables[alTurkish], K, 'Günlük önem derecesini vurgula');
+  PutNV(GExtraTables[alUkrainian], K, 'Виділяти важливість записів журналу');
+  PutNV(GExtraTables[alThai], K, 'เน้นระดับความรุนแรงของบันทึก');
+  PutNV(GExtraTables[alGreek], K, 'Επισήμανση σοβαρότητας καταγραφής');
+  PutNV(GExtraTables[alNorwegian], K, 'Marker alvorlighetsgrad i logg');
+  PutNV(GExtraTables[alSwedish], K, 'Markera allvarlighetsgrad i loggen');
+  PutNV(GExtraTables[alDanish], K, 'Fremhæv alvorlighed i loggen');
+  PutNV(GExtraTables[alIcelandic], K, 'Auðkenna alvarleika annála');
+  PutNV(GExtraTables[alFinnish], K, 'Korosta lokin vakavuustaso');
+  PutNV(GExtraTables[alVietnamese], K, 'Làm nổi bật mức độ nghiêm trọng của nhật ký');
+end;
+
+procedure AddLogJsonPreviewTranslations;
+const
+  K = 'Log.JsonPreview';
+begin
+  PutNV(GEnglish, K, 'JSON preview (read-only)');
+  PutNV(GPortuguese, K, 'Pré-visualizar JSON (somente leitura)');
+  PutNV(GSpanish, K, 'Vista previa JSON (solo lectura)');
+  PutNV(GFrench, K, 'Aperçu JSON (lecture seule)');
+  PutNV(GGerman, K, 'JSON-Vorschau (schreibgeschützt)');
+  PutNV(GItalian, K, 'Anteprima JSON (sola lettura)');
+  PutNV(GPolish, K, 'Podgląd JSON (tylko do odczytu)');
+  PutNV(GPortuguesePT, K, 'Pré-visualizar JSON (só leitura)');
+  PutNV(GRomanian, K, 'Previzualizare JSON (doar citire)');
+  PutNV(GHungarian, K, 'JSON-előnézet (csak olvasható)');
+  PutNV(GCzech, K, 'Náhled JSON (pouze pro čtení)');
+  PutNV(GJapanese, K, 'JSON プレビュー（読み取り専用）');
+  PutNV(GChineseSimplified, K, 'JSON 预览（只读）');
+  PutNV(GChineseTraditional, K, 'JSON 預覽（唯讀）');
+  PutNV(GArabic, K, 'معاينة JSON (للقراءة فقط)');
+  PutNV(GHebrew, K, 'תצוגה מקדימה של JSON (קריאה בלבד)');
+  PutNV(GExtraTables[alHindi], K, 'JSON पूर्वावलोकन (केवल पढ़ने के लिए)');
+  PutNV(GExtraTables[alRussian], K, 'Просмотр JSON (только чтение)');
+  PutNV(GExtraTables[alKorean], K, 'JSON 미리 보기 (읽기 전용)');
+  PutNV(GExtraTables[alDutch], K, 'JSON-voorbeeld (alleen lezen)');
+  PutNV(GExtraTables[alTurkish], K, 'JSON önizlemesi (salt okunur)');
+  PutNV(GExtraTables[alUkrainian], K, 'Перегляд JSON (лише читання)');
+  PutNV(GExtraTables[alThai], K, 'ตัวอย่าง JSON (อ่านอย่างเดียว)');
+  PutNV(GExtraTables[alGreek], K, 'Προεπισκόπηση JSON (μόνο για ανάγνωση)');
+  PutNV(GExtraTables[alNorwegian], K, 'JSON-forhåndsvisning (skrivebeskyttet)');
+  PutNV(GExtraTables[alSwedish], K, 'JSON-förhandsvisning (skrivskyddad)');
+  PutNV(GExtraTables[alDanish], K, 'JSON-forhåndsvisning (skrivebeskyttet)');
+  PutNV(GExtraTables[alIcelandic], K, 'Forskoðun JSON (skrifvarið)');
+  PutNV(GExtraTables[alFinnish], K, 'JSON-esikatselu (vain luku)');
+  PutNV(GExtraTables[alVietnamese], K, 'Xem trước JSON (chỉ đọc)');
+end;
+
 procedure AddExtraLanguageOptionTranslations;
   procedure Set16(const K: string;
     const EN, PT, ES, FR, DE, IT, PL, PTPT, RO, HU, CZ, JA, ZHCN, ZHTW, AR, HE: string);
@@ -56711,6 +57292,232 @@ begin
   Set16('language.option.vietnamese',
     'Vietnamese', 'Vietnamita', 'Vietnamita', 'Vietnamien', 'Vietnamesisch', 'Vietnamita', 'Wietnamski',
     'Vietnamita', 'Vietnameză', 'Vietnámi', 'Vietnamština', 'ベトナム語', '越南语', '越南語', 'الفيتنامية', 'וייטנאמית');
+end;
+
+procedure AddZeroScanProgressiveUiTranslations;
+  procedure Put30Text(const K, EN, PT, ES, FR, DE, IT, PL, PTPT, RO, HU, CZ,
+    JA, ZHCN, ZHTW, AR, HE, HI, RU, KO, NL, TR, UK, TH, EL, NB, SV, DA, ISL, FI,
+    VI: string);
+  begin
+    PutNV(GTextEnglish, K, EN);
+    PutNV(GTextPortuguese, K, PT);
+    PutNV(GTextSpanish, K, ES);
+    PutNV(GTextFrench, K, FR);
+    PutNV(GTextGerman, K, DE);
+    PutNV(GTextItalian, K, IT);
+    PutNV(GTextPolish, K, PL);
+    PutNV(GTextPortuguesePT, K, PTPT);
+    PutNV(GTextRomanian, K, RO);
+    PutNV(GTextHungarian, K, HU);
+    PutNV(GTextCzech, K, CZ);
+    PutNV(GTextJapanese, K, JA);
+    PutNV(GTextChineseSimplified, K, ZHCN);
+    PutNV(GTextChineseTraditional, K, ZHTW);
+    PutNV(GTextArabic, K, AR);
+    PutNV(GTextHebrew, K, HE);
+    PutNV(GExtraTextTables[alHindi], K, HI);
+    PutNV(GExtraTextTables[alRussian], K, RU);
+    PutNV(GExtraTextTables[alKorean], K, KO);
+    PutNV(GExtraTextTables[alDutch], K, NL);
+    PutNV(GExtraTextTables[alTurkish], K, TR);
+    PutNV(GExtraTextTables[alUkrainian], K, UK);
+    PutNV(GExtraTextTables[alThai], K, TH);
+    PutNV(GExtraTextTables[alGreek], K, EL);
+    PutNV(GExtraTextTables[alNorwegian], K, NB);
+    PutNV(GExtraTextTables[alSwedish], K, SV);
+    PutNV(GExtraTextTables[alDanish], K, DA);
+    PutNV(GExtraTextTables[alIcelandic], K, ISL);
+    PutNV(GExtraTextTables[alFinnish], K, FI);
+    PutNV(GExtraTextTables[alVietnamese], K, VI);
+  end;
+begin
+  { Status bar + lines panel while Instant Open / progressive index runs. }
+  Put30Text('ZeroScan.StillLoading',
+    'Still loading: indexing lines... %d%%',
+    'Ainda carregando: indexando linhas... %d%%',
+    'Aún cargando: indexando líneas... %d%%',
+    'Chargement en cours : indexation des lignes... %d%%',
+    'Noch am Laden: Zeilen werden indexiert... %d%%',
+    'Ancora in caricamento: indicizzazione righe... %d%%',
+    'Wciąż wczytywanie: indeksowanie linii... %d%%',
+    'Ainda a carregar: a indexar linhas... %d%%',
+    'Încă se încarcă: indexare linii... %d%%',
+    'Még töltődik: sorok indexelése... %d%%',
+    'Stále se načítá: indexování řádků... %d%%',
+    '読み込み中：行をインデックスしています... %d%%',
+    '仍在加载：正在为行建立索引... %d%%',
+    '仍在載入：正在為行建立索引... %d%%',
+    'ما زال التحميل جارياً: جارٍ فهرسة الأسطر... %d%%',
+    'עדיין בטעינה: מאנדקס שורות... %d%%',
+    'अभी लोड हो रहा है: पंक्तियाँ अनुक्रमित की जा रही हैं... %d%%',
+    'Ещё загружается: индексация строк... %d%%',
+    '아직 로드 중: 줄 인덱싱 중... %d%%',
+    'Nog bezig met laden: regels indexeren... %d%%',
+    'Hâlâ yükleniyor: satırlar dizini oluşturuluyor... %d%%',
+    'Ще завантажується: індексація рядків... %d%%',
+    'ยังโหลดอยู่: กำลังจัดทำดัชนีบรรทัด... %d%%',
+    'Ακόμα φόρτωση: ευρετηρίαση γραμμών... %d%%',
+    'Laster fortsatt: indekserer linjer... %d%%',
+    'Laddar fortfarande: indexerar rader... %d%%',
+    'Indlæser stadig: indekserer linjer... %d%%',
+    'Enn að hlaða: vísar línur... %d%%',
+    'Ladataan edelleen: rivien indeksointi... %d%%',
+    'Vẫn đang tải: đang lập chỉ mục dòng... %d%%');
+  Put30Text('ZeroScan.LinePending',
+    'Loading...',
+    'Carregando...',
+    'Cargando...',
+    'Chargement...',
+    'Wird geladen...',
+    'Caricamento...',
+    'Wczytywanie...',
+    'A carregar...',
+    'Se încarcă...',
+    'Betöltés...',
+    'Načítání...',
+    '読み込み中...',
+    '加载中...',
+    '載入中...',
+    'جارٍ التحميل...',
+    'טוען...',
+    'लोड हो रहा है...',
+    'Загрузка...',
+    '로드 중...',
+    'Laden...',
+    'Yükleniyor...',
+    'Завантаження...',
+    'กำลังโหลด...',
+    'Φόρτωση...',
+    'Laster...',
+    'Laddar...',
+    'Indlæser...',
+    'Hleður...',
+    'Ladataan...',
+    'Đang tải...');
+  Put30Text('Open:%s',
+    'Open:%s',
+    'Abrir:%s',
+    'Abrir:%s',
+    'Ouvrir : %s',
+    'Öffnen:%s',
+    'Apri:%s',
+    'Otwórz:%s',
+    'Abrir:%s',
+    'Deschidere:%s',
+    'Megnyitás:%s',
+    'Otevřít:%s',
+    '開く:%s',
+    '打开:%s',
+    '開啟:%s',
+    'فتح:%s',
+    'פתיחה:%s',
+    'खोलें:%s',
+    'Откр.:%s',
+    '열기:%s',
+    'Openen:%s',
+    'Aç:%s',
+    'Відкр.:%s',
+    'เปิด:%s',
+    'Άνοιγμα:%s',
+    'Åpne:%s',
+    'Öppna:%s',
+    'Åbn:%s',
+    'Opna:%s',
+    'Avaa:%s',
+    'Mở:%s');
+  Put30Text('OpenStatus.ZeroScan',
+    'Zero Scan',
+    'Zero Scan',
+    'Zero Scan',
+    'Zero Scan',
+    'Zero Scan',
+    'Zero Scan',
+    'Zero Scan',
+    'Zero Scan',
+    'Zero Scan',
+    'Zero Scan',
+    'Zero Scan',
+    'Zero Scan',
+    'Zero Scan',
+    'Zero Scan',
+    'Zero Scan',
+    'Zero Scan',
+    'Zero Scan',
+    'Zero Scan',
+    'Zero Scan',
+    'Zero Scan',
+    'Zero Scan',
+    'Zero Scan',
+    'Zero Scan',
+    'Zero Scan',
+    'Zero Scan',
+    'Zero Scan',
+    'Zero Scan',
+    'Zero Scan',
+    'Zero Scan',
+    'Zero Scan');
+  Put30Text('OpenStatus.Automatic',
+    'Automatic',
+    'Automático',
+    'Automático',
+    'Automatique',
+    'Automatisch',
+    'Automatico',
+    'Automatyczny',
+    'Automático',
+    'Automat',
+    'Automatikus',
+    'Automaticky',
+    '自動',
+    '自动',
+    '自動',
+    'تلقائي',
+    'אוטומטי',
+    'स्वचालित',
+    'Авто',
+    '자동',
+    'Automatisch',
+    'Otomatik',
+    'Авто',
+    'อัตโนมัติ',
+    'Αυτόματο',
+    'Automatisk',
+    'Automatisk',
+    'Automatisk',
+    'Sjálfvirkt',
+    'Automaattinen',
+    'Tự động');
+  Put30Text('OpenStatus.Index',
+    'Index',
+    'Índice',
+    'Índice',
+    'Index',
+    'Index',
+    'Indice',
+    'Indeks',
+    'Índice',
+    'Index',
+    'Index',
+    'Index',
+    'インデックス',
+    '索引',
+    '索引',
+    'فهرس',
+    'אינדקס',
+    'अनुक्रमणिका',
+    'Индекс',
+    '인덱스',
+    'Index',
+    'Dizin',
+    'Індекс',
+    'ดัชนี',
+    'Ευρετήριο',
+    'Indeks',
+    'Index',
+    'Indeks',
+    'Atriði',
+    'Indeksi',
+    'Chỉ mục');
 end;
 
 procedure AddSessionTabsUiTranslations;
@@ -57734,6 +58541,7 @@ begin
   AddAgentWorkspaceTranslations;
   AddAICapabilitiesTranslations;
   AddSourceCodeHelpTranslations;
+  AddSourceLabTranslations;
   AddAgentDescribeMacroTranslations;
   AddAgentHubTranslations;
   AddFolderPickTranslations;
@@ -57750,6 +58558,7 @@ begin
   AddReadThreadCountTranslations;
   AddSplitByLinesPreviewTranslations;
   AddActionLimitTranslations;
+  AddSplitEqualPartsUiTranslations;
   AddListViewNavToolsTranslations;
   AddSearchDockTranslations;
   AddRtlLanguageOptionTranslations;
@@ -57768,6 +58577,10 @@ begin
       GPopulatingExtraLanguage := L;
       AddExtraTranslations(AppLanguageCode(L), PutExtra);
     end;
+  AddLogSeverityTranslations;
+  AddLogJsonPreviewTranslations;
+  { After AR/HE/Extra tables exist so PutNV reaches all 30 languages. }
+  AddZeroScanProgressiveUiTranslations;
   PutNV(GTextEnglish,
     '  Ctrl+Shift+H ....... Compare / merge + session history (two-file diff, journal)',
     '  Ctrl+Shift+H ....... Compare / merge + session history (two-file diff, session log)');
@@ -58353,6 +59166,56 @@ begin
     'すべての一致をコピー (%d 件)',
     '复制全部匹配项（%d）',
     '複製全部相符項目（%d）');
+end;
+
+procedure AddSplitEqualPartsUiTranslations;
+  procedure Set14(const K: string;
+    const EN, PT, ES, FR, DE, IT, PL, PTPT, RO, HU, CZ, JA, ZHCN, ZHTW: string);
+  begin
+    PutNV(GTextEnglish, K, EN);
+    PutNV(GTextPortuguese, K, PT);
+    PutNV(GTextSpanish, K, ES);
+    PutNV(GTextFrench, K, FR);
+    PutNV(GTextGerman, K, DE);
+    PutNV(GTextItalian, K, IT);
+    PutNV(GTextPolish, K, PL);
+    PutNV(GTextPortuguesePT, K, PTPT);
+    PutNV(GTextRomanian, K, RO);
+    PutNV(GTextHungarian, K, HU);
+    PutNV(GTextCzech, K, CZ);
+    PutNV(GTextJapanese, K, JA);
+    PutNV(GTextChineseSimplified, K, ZHCN);
+    PutNV(GTextChineseTraditional, K, ZHTW);
+  end;
+begin
+  Set14('SplitEqualParts.Guide',
+    '1) Choose the source file  2) Set how many parts  3) Optional header/footer  4) Confirm',
+    '1) Escolha o arquivo de origem  2) Defina o número de partes  3) Cabeçalho/rodapé opcional  4) Confirme',
+    '1) Elija el archivo de origen  2) Defina el número de partes  3) Encabezado/pie opcional  4) Confirme',
+    '1) Choisissez le fichier source  2) Définissez le nombre de parties  3) En-tête/pied optionnel  4) Confirmez',
+    '1) Quelldatei wählen  2) Anzahl der Teile festlegen  3) Optional Kopf-/Fußzeile  4) Bestätigen',
+    '1) Scegli il file di origine  2) Imposta il numero di parti  3) Intestazione/piè opzionale  4) Conferma',
+    '1) Wybierz plik źródłowy  2) Ustaw liczbę części  3) Opcjonalny nagłówek/stopka  4) Potwierdź',
+    '1) Escolha o ficheiro de origem  2) Defina o número de partes  3) Cabeçalho/rodapé opcional  4) Confirme',
+    '1) Alegeți fișierul sursă  2) Setați numărul de părți  3) Antet/subsol opțional  4) Confirmați',
+    '1) Forrásfájl választása  2) Részek számának megadása  3) Opcionális fejléc/lábléc  4) Megerősítés',
+    '1) Zvolte zdrojový soubor  2) Nastavte počet částí  3) Volitelné záhlaví/zápatí  4) Potvrďte',
+    '1) ソースファイルを選ぶ  2) 分割数を設定  3) 任意のヘッダー/フッター  4) 確認',
+    '1) 选择源文件  2) 设置份数  3) 可选页眉/页脚  4) 确认',
+    '1) 選擇來源檔案  2) 設定份數  3) 選用頁首/頁尾  4) 確認');
+  Set14('SplitEqualParts.Sec.Source',
+    'Source & parts', 'Origem e partes', 'Origen y partes', 'Source et parties',
+    'Quelle & Teile', 'Origine e parti', 'Źródło i części', 'Origem e partes',
+    'Sursă și părți', 'Forrás és részek', 'Zdroj a části', 'ソースと分割数',
+    '来源与份数', '來源與份數');
+  Set14('SplitEqualParts.Sec.Inject',
+    'Header & footer (optional)', 'Cabeçalho e rodapé (opcional)',
+    'Encabezado y pie (opcional)', 'En-tête et pied (facultatif)',
+    'Kopf- und Fußzeile (optional)', 'Intestazione e piè (facoltativo)',
+    'Nagłówek i stopka (opcjonalnie)', 'Cabeçalho e rodapé (opcional)',
+    'Antet și subsol (opțional)', 'Fejléc és lábléc (nem kötelező)',
+    'Záhlaví a zápatí (volitelné)', 'ヘッダーとフッター（任意）',
+    '页眉与页脚（可选）', '頁首與頁尾（選用）');
 end;
 
 procedure AddListViewNavToolsTranslations;

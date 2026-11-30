@@ -7,6 +7,13 @@
 
 ---
 
+## ★ Interno — Edição rápida GB+ (crescimento 1× I/O) (28/11/2026)
+
+- **`uFastLineEdit`:** crescimento (`Delta>0`) usa **shift com diário mínimo** (só a zona editada; truncate restaura); encolher escolhe shift/rewrite por custo; blocos **64 MB** (Win64) + `FILE_FLAG_SEQUENTIAL_SCAN`; índice do sufixo por **offsets deslocados** quando o nº de terminadores na zona não muda; telemetria `suffix`/`journal`/`mbps` no log `[EditFast]`.
+- **`uLineIndexScan`:** `EmitShiftedTail` para copiar o resto do índice sem reler o ficheiro.
+- **Fast path:** com `temp_ckpt` válido, remove `temp_blk.idx` em vez de recusar a edição rápida.
+- **Testes:** `tests/agent/FastEditTest` (correcção + `bench N`); bench 1 GB: replace alongado na linha 1 ≈ 3,5 s (mode=shift, journal≈73 B) vs rewrite completo antigo.
+
 ## ★ FastFile 3.0.5.280 (atual) — Ribbon, sessão, seleção suave e UTF-16 (24/11/2026)
 
 - UTF-16 LE: exibição e gravação com quebras reais; linha em branco final editável; Ctrl+V sem colar duas vezes.

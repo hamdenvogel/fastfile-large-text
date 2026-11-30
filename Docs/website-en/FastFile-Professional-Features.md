@@ -6,7 +6,7 @@
 
 **FastFile Professional** is a native Windows desktop product for multi-gigabyte logs, CSV/TSV exports, SQL dumps, and other production extracts. It does not load the whole file into RAM. A compact **line-offset index** and **memory-mapped I/O (MMF)** let you open, scroll, search, and edit only the windows you need — so a very large file can stay responsive on a normal workstation.
 
-It is aimed at **analysts, DBAs, developers, and support teams**: **atomic writes** (temp file, then swap), a full **session history**, **Python macros**, an **AI agent that writes only after you accept**, **AI diagnosis** that only reads, **data anonymization** with preview and undo, and a **30-language** UI with **RTL** for Arabic and Hebrew.
+It is aimed at **analysts, DBAs, developers, and support teams**: **atomic writes** (temp file, then swap), a full **session history**, **Python macros**, an **AI agent that writes only after you accept**, **AI diagnosis** that only reads, **AI Developer** that generates source and checks syntax without running it, **data anonymization** with preview and undo, and a **30-language** UI with **RTL** for Arabic and Hebrew.
 
 In the gallery below, a **165,062-line** CSV opens in about **131–144 ms** on one read thread — the same path that scales well past what fits in memory.
 
@@ -19,7 +19,7 @@ Site-ready chips / hero badges (short labels). Use as-is on cards, comparison ro
 | Topic | One-line meaning |
 |---|---|
 | **TB / GB Files — Full Edition** | Open, scroll, search, and edit multi-gigabyte (and larger) text without loading the whole file into RAM |
-| **Strong AI Support** | AI diagnosis (read-only) + AI agent (proposals first; write only after you accept) |
+| **Strong AI Support** | AI diagnosis (read-only) + AI agent (proposals first; write only after you accept) + AI Developer (generate, validate syntax, fix — never runs the code) |
 | **Full Python Integration** | `transform(line, ctx)` macros, Script Examples, preview, Tail macros on growing files |
 | **30 Languages — Fully Translated** | Complete UI in 30 languages, including Arabic and Hebrew with RTL chrome |
 | **MMF + Line Index Engine** | Memory-mapped I/O and a compact line-offset index for the visible window only |
@@ -48,7 +48,7 @@ Site-ready chips / hero badges (short labels). Use as-is on cards, comparison ro
 | Edit without risking a half-written original | Background work, **atomic rewrite**, undo / session log, recoverable mid-edit path |
 | Search and narrow the view | Find, Filter, Bookmarks, built-in **glob/grep**, segmented heavy ops for large replaces |
 | Split, merge, compare | Equal parts, Split by lines / pattern, Merge files, Merge lines, Compare / merge + history |
-| Automate and ask | Python `transform(line, ctx)`, Tail macros, **AI agent** (proposals first), **AI diagnosis** (read-only) |
+| Automate and ask | Python `transform(line, ctx)`, Tail macros, **AI agent** (proposals first), **AI diagnosis** (read-only), **AI Developer** (generate and syntax-check) |
 | Prepare shareable data | **Anonymize** with consistent keys, header options, column rules, estimated undo size |
 | Work in your language | **30 UI languages**, recent-language picker with flags, **RTL chrome** with LTR file text |
 
@@ -63,7 +63,7 @@ Most editors try to own the entire buffer. FastFile owns the **index and the vis
 - **Search in one place** — Occurrences, Filter, Bookmarks, and glob/grep stay inside the app; grep can mark hits or search only marked lines.
 - **Toolbar file tools** — Merge files, Equal parts, Split files, Merge lines, Pattern/Regex, Extract Frequent Strings, Delete Duplicate Lines.
 - **Python on the open lines** — Script Examples beside the editor; all visible or selected/checked lines; Tail can transform new lines as they arrive.
-- **Clear AI roles** — Diagnosis explains; the agent proposes. You choose the sources; nothing is written until you accept.
+- **Clear AI roles** — Diagnosis explains and never writes. The agent proposes; nothing is written until you accept. AI Developer drafts source in its own editor, validates syntax, and does not run the code.
 - **Anonymize with a preview** — Numbers, dates, emails, codes, and names, side by side, before commit.
 - **Session and history** — Save/load, read-only session, before/after on changes, exportable history.
 - **CSV / Column mode** — Delimited files as a grid; optional AI help on column layout.
@@ -302,6 +302,37 @@ With **Tail** on, Read File follows a growing file. Tail macro examples and Talk
 ![AI agent tab with sources, prompt, and Answer](images/30-ai-agent.png)
 
 **AI agent (Ctrl+Alt+G)** — add sources, send a request, review Answer / Proposed edits / Revised prompt / Files found. Proposals stay proposals until you accept. Only selected sources are in scope.
+
+---
+
+## AI Developer
+
+No gallery print yet. Use the copy below when the screenshot is added (suggested file `39-ai-developer.png`, English UI, Notes Plastic).
+
+**AI Developer (Ctrl+Alt+B)** is a wizard tab for generating source with AI, then checking and fixing it. The strip at the top is the whole flow: choose the source, pick a language, ask the AI, validate or fix, then save or export.
+
+**Source** is the file already open (path bar / Read File), the selected or checked lines (same idea as a Python macro), or one or more external files. The tab also works when no file is open.
+
+**Language:** Python, JavaScript, TypeScript, React, Java, Go, C#, PHP, C, C++, JSON, HTML, SQL, Pascal, or Other.
+
+**Ask the AI**, then **Generate with AI**. The draft appears under **Generated source**. **Validate syntax** checks that draft only — PHP uses `php -l`; C/C++ uses `gcc/g++ -fsyntax-only` or MSVC `cl /Zs` when those tools are installed. **Fix with AI** sends the validator report back and replaces the draft. The code is never executed.
+
+**Save** writes a new file under the app folder (`fastfile_assistant`). It does not overwrite the open production file. **Export…** asks for a path. **Copy**, **Adjust indent**, and **Open folder** stay on the editor. The **Log** records generate, validate, fix, and save.
+
+This is a third AI role. Diagnosis only reads existing files. The agent proposes edits and writes only after you accept. AI Developer drafts new source in its own editor and does not change the open production file until you save or export.
+
+Site fields for this screen:
+
+| Field | English |
+|---|---|
+| Eyebrow | AI Developer |
+| Caption | Generate, validate, and fix source — syntax check only |
+| Hint | Open to see language, prompt, and generated source. |
+| Alt | FastFile — AI Developer tab generating and validating source |
+| Summary | AI Developer (Ctrl+Alt+B) — pick the open file, selected lines, or extra files, choose a language, and generate source with AI. Validate syntax, then Fix with AI. Save or export when the draft is ready. The code is never executed. |
+| Detail 1 | Languages from Python and JavaScript through Java, Go, C#, PHP, C/C++, JSON, HTML, SQL, and Pascal. |
+| Detail 2 | Works with the open file, selected lines, extra files, or with no file open. |
+| Detail 3 | Validation is syntax only. You choose Save or Export; the open production file stays unchanged until then. |
 
 ---
 
