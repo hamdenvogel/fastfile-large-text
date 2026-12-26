@@ -70975,7 +70975,7 @@ const
     '  Ctrl+Alt+G ......... AI agent on files' + CRLF +
     '  Ctrl+Alt+U ......... AI diagnosis (read-only)' + CRLF +
     '  Ctrl+Alt+E ......... Python macro' + CRLF +
-    '  Ctrl+Alt+B ......... Source Lab (generate / validate / fix)' + CRLF +
+    '  Ctrl+Alt+B ......... AI Developer (generate / validate / fix)' + CRLF +
     '  Ctrl+Alt+D ......... Anonymize selected lines' + CRLF +
     MK_HELP_ASSISTANT + CRLF +
     '  (Hover toolbar buttons for the same shortcuts in hints.)' + CRLF + CRLF +
@@ -71079,7 +71079,7 @@ begin
       'ZERO SCAN / INSTANT OPEN (View: Force Zero Scan; or file >= ' +
       IntToStr(GetMaxGbFileIndexed) + ' GB)' + CRLF +
       FF_HELP_DIALOG_SEP + CRLF +
-      '  Opens huge files without building temp.txt first. Scroll uses estimated line count until you index.' + CRLF +
+      '  Opens huge files without building temp.txt first. Scroll uses an estimated line count until the exact count finishes in the background.' + CRLF +
       '  Ctrl+F / Ctrl+H: dialog YES = build line index (exact lines); NO = search by bytes (~line in status); CANCEL = abort.' + CRLF +
       '  Ctrl+G: goes to physical line by scanning the file (byte-accurate position). Ctrl+Shift+G: go to byte offset.' + CRLF +
       '  Shift+End: discovers last physical line (regressive list scan; files >256 MB count LF in background with progress).' + CRLF +
@@ -71094,6 +71094,7 @@ begin
     HelpBody := StringReplace(HelpBody, MK_HELP_VERSION,
       'Version ' + APPLICATION_VERSION, [rfReplaceAll]);
     HelpBody := StringReplace(HelpBody, MK_HELP_RECENT,
+      TrText('FF_HELP.RecentFeaturesBlock11') + #13#10 +
       TrText('FF_HELP.RecentFeaturesBlock10') + #13#10 +
       TrText('FF_HELP.RecentFeaturesBlock9') + #13#10 +
       TrText('FF_HELP.RecentFeaturesBlock8') + #13#10 +

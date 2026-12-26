@@ -3,7 +3,7 @@
 **Nome curto deste ficheiro:** `DOC_ZS_ATALHOS.md` (alias de `DOC_ZERO_SCAN_ATALHOS_E_FUNCIONALIDADES.md`)
 
 **Documento de referência para utilizadores e QA**  
-Versão de referência: **`3.0.5.274`** (FastFile 3.0.5; Search Dock acordeão / Mais / RTL / navegação após Último **v3.0.5.270–274**; 30 idiomas **v3.0.5.269**; guia mais baixo e ícone de Ler **v3.0.5.266–268**; 28 idiomas e próximos passos **v3.0.5.262–265**; 22 idiomas e Preferências **v3.0.5.255–261**; RTL e Partes iguais **v3.0.5.250–254**; limites/regex **v3.0.5.245–249**; glob/grep **v3.0.5.240–244**; diagnóstico IA **v3.0.5.233–239**; agente IA **v3.0.5.226–232**; Find/Bookmarks **v3.0.5.211–225**; FilterBar v3.0.5.100, Zero Scan `2.1.7.25+`)
+Versão de referência: **`3.0.5.290`** (FastFile 3.0.5; contagem exata, IA, arquivos gigantes e receitas **v3.0.5.281–290**; UTF-16, ribbon e seleção suave **v3.0.5.275–280**; Search Dock acordeão / Mais / RTL / navegação após Último **v3.0.5.270–274**; 30 idiomas **v3.0.5.269**; guia mais baixo e ícone de Ler **v3.0.5.266–268**; 28 idiomas e próximos passos **v3.0.5.262–265**; 22 idiomas e Preferências **v3.0.5.255–261**; RTL e Partes iguais **v3.0.5.250–254**; limites/regex **v3.0.5.245–249**; glob/grep **v3.0.5.240–244**; diagnóstico IA **v3.0.5.233–239**; agente IA **v3.0.5.226–232**; Find/Bookmarks **v3.0.5.211–225**; FilterBar v3.0.5.100, Zero Scan `2.1.7.25+`)
 Ambiente: Delphi 7 / Win32 · Delphi 10.4.2 / Win64  
 Código principal: `MainUnit.pas`, `uSmoothLoading.pas`, `uLineIndexScan.pas`, `uFastFileAssistant.pas`
 
@@ -39,7 +39,8 @@ Código principal: `MainUnit.pas`, `uSmoothLoading.pas`, `uLineIndexScan.pas`, `
 19. [Ocorrências, marcadores, editor de linha e histórico de sessão (v3.0.5.211+)](#19-novidades-3-0-5-225)
 20. [glob / grep, IA no modal e arquivos gigantes (v3.0.5.240–243)](#20-glob-grep)  
 21. [Barras, limites, Dividir por linhas e regex (v3.0.5.245–249)](#21-limites-regex)  
-22. [Direita para a esquerda e Partes iguais na barra (v3.0.5.250–254)](#22-bidi-partes)
+22. [Direita para a esquerda e Partes iguais na barra (v3.0.5.250–254)](#22-bidi-partes)  
+23. [Contagem exata, IA, arquivos gigantes e receitas (v3.0.5.281–290)](#23-gigantes-receitas)
 
 ---
 
@@ -106,6 +107,21 @@ Estes tetos limitam o que entra em memória numa ação da interface. Não mudam
 | Árabe ou hebraico | Espelha formulários, diálogos e controles. O texto do arquivo e de cada célula continua da esquerda para a direita. A ordem das colunas da lista é só visual: o número da linha fica à direita. Não muda índice, varredura nem Instant Open. |
 | Lista de idiomas | Bandeira ao lado do nome. O menu alarga para o nome não ficar cortado. |
 | **Ctrl+Shift+P** / botão **Partes iguais** | Abre a aba Dividir arquivo em partes iguais. O botão fica na barra, logo depois de Mesclar arquivos. A divisão em partes iguais continua a percorrer o arquivo; não monta o arquivo inteiro como lista. |
+
+---
+
+## 23. Contagem exata, IA, arquivos gigantes e receitas (v3.0.5.281–290) {#23-gigantes-receitas}
+
+| Entrada | Comportamento com Zero Scan |
+|---|---|
+| Abertura instantânea | Conta as linhas exatas em segundo plano e mostra o percentual. O arquivo fica somente leitura até terminar. |
+| **Ctrl+Alt+B** | Desenvolvedor IA: gera fonte e valida a sintaxe, sem executar o código. Funciona também sem arquivo aberto. |
+| **Ctrl+Alt+E** → **Receitas...** | Guarda e reabre macros Python, com parâmetros `# @param`. Sem índice válido, a prévia usa as primeiras linhas; com índice, usa início, meio e fim. A execução completa lê o arquivo uma vez, do início ao fim, e grava em um arquivo novo. |
+| **Ctrl+Alt+G** / **Ctrl+Alt+U** | Histórico das execuções. Contagens de log e de dados pessoais em streaming, sem limite de tempo; repetidas, não releem o arquivo que não mudou. **Pausar prazo** no agente; **Retomar** e **Comparar pastas** no diagnóstico. |
+| **F7** / **F8** em Comparar | Diferença anterior / próxima na faixa atual. |
+| Exportar, mesclar após a linha N | Usam o índice só se ele descreve o arquivo atual. Sem índice válido, exportar lê desde o início; mesclar pede F5. |
+
+Ajuda F1: **`FF_HELP.RecentFeaturesBlock11`** (30 idiomas).
 
 ---
 
@@ -692,6 +708,7 @@ Garantir que o modo indexado **não** regrediu (ver também §0).
 | 2026-09-09 | **v3.0.5.136–137:** §18 Validar fonte (Python/JS/JSX/TS/TSX); chat carregar/validar; `DOC_ASSISTENTE_IA_VALIDAR_FONTE.md`; `CodeCheck.exe`. |
 | 2026-09-16 | **v3.0.5.210:** 14 idiomas UI (JA + zh-CN/zh-TW); lazy-load i18n; Version History / F1 / docs sync. |
 | 2026-10-22 | **v3.0.5.233–239:** §19.8 edição rápida + Extrair + índice paralelo Win64; §19.9 código-fonte, perfil/alvos/macro do agente, «O que posso fazer?», Diagnóstico IA (Ctrl+Alt+U); F1 `FF_HELP.RecentFeaturesBlock3`. |
+| 2026-12-26 | **v3.0.5.281–290:** §23 contagem exata na abertura instantânea; Desenvolvedor IA (Ctrl+Alt+B); histórico das execuções de IA; SQL com join; índices conferidos e edição recuperável; varreduras paralelas; F7/F8 em Comparar; receitas de macro Python; F1 `FF_HELP.RecentFeaturesBlock11` (30 idiomas). |
 | 2026-11-24 | **v3.0.5.275–280:** UTF-16 LE round-trip; ribbon ON suave; Recent Files com sessão; Fechar todas; seleção/marcadores suaves; zoom por aba; Shift+intervalo; F1 `FF_HELP.RecentFeaturesBlock10` (30 idiomas). |
 | 2026-11-18 | **v3.0.5.270–274:** Search Dock em acordeão; Mais só com painéis; diálogos RTL clicáveis; navegação First/página após Último; F1 `FF_HELP.RecentFeaturesBlock9` (30 idiomas). |
 | 2026-11-04 | **v3.0.5.269:** finlandês e vietnamita (30 idiomas). |

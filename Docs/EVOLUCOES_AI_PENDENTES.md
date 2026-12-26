@@ -1,7 +1,7 @@
 # Evoluções pendentes: Agente IA e Diagnóstico IA
 
 **Data:** 26 de dezembro de 2026
-**Versão de referência:** FastFile Professional 3.0.5.280
+**Versão de referência:** FastFile Professional 3.0.5.290
 **Natureza:** o que ficou de fora depois da implementação do histórico, mais a prioridade de arquivos gigantes. Não é especificação de build.
 **Andamento:** atualizar este checklist a cada item concluído.
 

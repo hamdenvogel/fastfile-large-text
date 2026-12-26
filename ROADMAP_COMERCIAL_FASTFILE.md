@@ -1,10 +1,14 @@
 # FastFile Professional - Roadmap comercial
 
-**Versao atual: 3.0.5.280 (24/11/2026).**
+**Versao atual: 3.0.5.290 (26/12/2026).**
 
 O documento completo e mantido em
 [src/ROADMAP_COMERCIAL_FASTFILE.md](src/ROADMAP_COMERCIAL_FASTFILE.md).
-As entregas internas **3.0.5.275-280** cobrem UTF-16 LE fiável, toggles da
+As entregas internas **3.0.5.281-290** cobrem a contagem exata na abertura
+instantânea, o Desenvolvedor IA, o histórico das execuções de IA, as contagens
+locais de log e privacidade, o SQL com join, a proteção de arquivos gigantes,
+as varreduras paralelas, F7/F8 em Comparar e as receitas de macro Python.
+**3.0.5.275-280** cobrem UTF-16 LE fiável, toggles da
 ribbon com face ON suave, coluna de sessão em Recent Files, Fechar todas,
 seleção/marcadores suaves, zoom por aba e Shift+intervalo. **3.0.5.270-274**
 cobrem o Search Dock em acordeão, o menu **Mais** só com painéis abertos,

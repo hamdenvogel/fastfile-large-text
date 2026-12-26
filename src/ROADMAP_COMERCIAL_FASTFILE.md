@@ -4,12 +4,31 @@
 
 > **Guia Cursor (limpeza AppData):** `GuiaLimpezaCursorAppData.md` nesta pasta, ou `Documentos\GuiaLimpezaCursorAppData.md`. Use `Ctrl+P` e digite `GuiaLimpeza`. Evite abrir `CURSOR_APPDATA_LIMPEZA.md` por link do chat (erro "Unable to resolve resource").
 
-**Data:** 24 de novembro de 2026  
+**Data:** 26 de dezembro de 2026  
 **Projeto:** FastFile (Delphi 7 / Delphi 10.4.2 Win64) — editor de arquivos de texto enormes (GB+)  
-**Versão atual:** **3.0.5.280** — UTF-16 LE fiável, ribbon ON suave, Recent Files com sessão, Fechar todas, seleção/marcadores suaves, zoom por aba e Shift+intervalo; interface em **30 idiomas**.  
+**Versão atual:** **3.0.5.290** — receitas de macro Python, histórico das execuções de IA, Desenvolvedor IA, SQL com join, varreduras paralelas e proteção de arquivos gigantes; interface em **30 idiomas**.  
 **Objetivo deste documento:** consolidar sugestões técnicas, de UX e de negócio para tornar o FastFile um produto comercialmente competitivo.
 
 ---
+
+## ★ Actualização 3.0.5.290 (26/12/2026)
+
+Entrega incremental após **3.0.5.280**. O foco continua no CRUD de arquivos de qualquer tamanho, com eficiência, rapidez e qualidade.
+
+| Trilha interna | Entrega |
+|---|---|
+| **3.0.5.281** | Edição rápida em arquivos de GB, com blocos maiores e índice atualizado sem reler o resto. |
+| **3.0.5.282** | Contagem exata na abertura instantânea; severidade do log; prévia de JSON. |
+| **3.0.5.283** | Desenvolvedor IA (Ctrl+Alt+B); validação de PHP e C/C++. |
+| **3.0.5.284** | Histórico das execuções de IA; achado clicável; Continuar no Agente IA. |
+| **3.0.5.285** | Contagens locais de log e privacidade; Comparar pastas; Retomar; SQL com join; Pausar prazo; servidor de IA próprio. |
+| **3.0.5.286** | Índice esparso ou antigo conferido antes do uso; edição que aumenta o arquivo com recuperação completa. |
+| **3.0.5.287** | Leitor em blocos paralelos; SQL sem cabeçalho e em log web; números longos exatos. |
+| **3.0.5.288** | Totais por bloco para contagens repetidas. |
+| **3.0.5.289** | F7/F8 em Comparar; restaurar linha pelo histórico; formatos regionais. |
+| **3.0.5.290** | Receitas de macro Python com parâmetros; motor 6; sync de versão, F1 (`FF_HELP.RecentFeaturesBlock11`) e documentação. |
+
+**Internacionalização:** o bloco F1 novo está traduzido nos **30 idiomas**. O modelo de IA padrão não mudou. Velocidade medida em arquivos de até 4 GB; 50 e 200 GB ainda não foram medidos.
 
 ## ★ Actualização 3.0.5.280 (24/11/2026)
 

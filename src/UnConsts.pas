@@ -10,7 +10,7 @@ const
   APPLICATION_NAME = 'FastFile';
   APPLICATION_EDITION = 'Professional';
   APPLICATION_DISPLAY_NAME = APPLICATION_NAME + ' ' + APPLICATION_EDITION;
-  APPLICATION_VERSION = '3.0.5.280';
+  APPLICATION_VERSION = '3.0.5.290';
   APPLICATION_FULLNAME = 'Professional editor for huge text files';
   APPLICATION_DEVELOPER = 'Copyright (c) 2025 - 2026, Hamden Vogel.' + #13#10 + 'All rights reserved.';
   ASKIN_INI = 'ASkin.ini';
@@ -463,7 +463,101 @@ const
     '*******************************************************'#13#10 +
     ''#13#10 +
     '-------------------------------------------------------'#13#10 +
-    '  v3.0.5.280  (2026-11-24)  (current)'#13#10 +
+    '  v3.0.5.290  (2026-12-26)  (current)'#13#10 +
+    '-------------------------------------------------------'#13#10 +
+    '  Python macro recipes and safer full runs:'#13#10 +
+    '    Keep a macro as a recipe: description, search, duplicate, export'#13#10 +
+    '      and import. Opening a recipe never runs it.'#13#10 +
+    '    Constants marked with "# @param" are asked before use.'#13#10 +
+    '    The full result goes to a file you choose, under its final name'#13#10 +
+    '      only when complete; cancel leaves no partial file. A changed'#13#10 +
+    '      source file is reported before the run.'#13#10 +
+    '    Fix: a macro with a pattern such as [^0-9] could write a file'#13#10 +
+    '      different from its preview on full runs.'#13#10 +
+    '    Script engine 6 reads front to back in blocks (faster on files'#13#10 +
+    '      above 2 GB) and keeps encoding and line breaks.'#13#10 +
+    '    F1 and all 30 UI languages updated.'#13#10 +
+    ''#13#10 +
+    '-------------------------------------------------------'#13#10 +
+    '  v3.0.5.289  (2026-12-26)  (internal)'#13#10 +
+    '-------------------------------------------------------'#13#10 +
+    '  Compare, session history and regional formats:'#13#10 +
+    '    F7 / F8 go to the previous / next difference, with a map of the'#13#10 +
+    '      current range.'#13#10 +
+    '    Session history restores the previous state of a line.'#13#10 +
+    '    Merge files shows numbered steps; regional formats for dates,'#13#10 +
+    '      times and thousands separators in Preferences.'#13#10 +
+    ''#13#10 +
+    '-------------------------------------------------------'#13#10 +
+    '  v3.0.5.288  (2026-12-26)  (internal)'#13#10 +
+    '-------------------------------------------------------'#13#10 +
+    '  Repeated counts without rereading the file:'#13#10 +
+    '    Block totals keep log, privacy and text counts of unchanged'#13#10 +
+    '      files; a log that only grew is read from its last line break.'#13#10 +
+    '    Only numbers, positions and hashes are stored.'#13#10 +
+    ''#13#10 +
+    '-------------------------------------------------------'#13#10 +
+    '  v3.0.5.287  (2026-12-25)  (internal)'#13#10 +
+    '-------------------------------------------------------'#13#10 +
+    '  Faster scans and SQL on giant files:'#13#10 +
+    '    Parallel block reader for text count, log, privacy and SQL;'#13#10 +
+    '      log and privacy scans no longer stop at 2 minutes.'#13#10 +
+    '    SQL reads files without a header and web access logs, and'#13#10 +
+    '      compares long numbers (CNPJ, card, keys) exactly.'#13#10 +
+    ''#13#10 +
+    '-------------------------------------------------------'#13#10 +
+    '  v3.0.5.286  (2026-12-25)  (internal)'#13#10 +
+    '-------------------------------------------------------'#13#10 +
+    '  Giant files: no wrong line, no damaged file:'#13#10 +
+    '    Sparse and outdated line indexes are checked before use in'#13#10 +
+    '      exports, merges, Tail macros and the AI agent.'#13#10 +
+    '    Edits that make a file longer are fully recoverable.'#13#10 +
+    '    Lines above 16 MB are cut with a notice in scans and SQL.'#13#10 +
+    ''#13#10 +
+    '-------------------------------------------------------'#13#10 +
+    '  v3.0.5.285  (2026-12-24)  (internal)'#13#10 +
+    '-------------------------------------------------------'#13#10 +
+    '  AI diagnosis and AI agent, local work first:'#13#10 +
+    '    ERROR/WARN and personal data counts with masked samples;'#13#10 +
+    '      compare two folders; resume only the missing specialists.'#13#10 +
+    '    SQL joins two CSV files with a preview. Pause time stops the'#13#10 +
+    '      countdown while the proposed edits are read.'#13#10 +
+    '    Own AI server / Ollama and agent limits in Preferences.'#13#10 +
+    ''#13#10 +
+    '-------------------------------------------------------'#13#10 +
+    '  v3.0.5.284  (2026-12-23)  (internal)'#13#10 +
+    '-------------------------------------------------------'#13#10 +
+    '  AI run history and clickable findings:'#13#10 +
+    '    History of runs in AI agent and AI diagnosis: view, restore the'#13#10 +
+    '      request, export and clear.'#13#10 +
+    '    A finding opens the file at its line; Continue in AI agent'#13#10 +
+    '      carries the sources and a ready request.'#13#10 +
+    ''#13#10 +
+    '-------------------------------------------------------'#13#10 +
+    '  v3.0.5.283  (2026-11-30)  (internal)'#13#10 +
+    '-------------------------------------------------------'#13#10 +
+    '  AI Developer (Ctrl+Alt+B):'#13#10 +
+    '    Generate source with AI, validate the syntax and fix it; the'#13#10 +
+    '      code is never executed.'#13#10 +
+    '    PHP and C/C++ syntax checks with the tools on this PC.'#13#10 +
+    ''#13#10 +
+    '-------------------------------------------------------'#13#10 +
+    '  v3.0.5.282  (2026-11-30)  (internal)'#13#10 +
+    '-------------------------------------------------------'#13#10 +
+    '  Instant Open exact count and log view:'#13#10 +
+    '    Exact line count in the background with percentage; the file is'#13#10 +
+    '      read-only until it finishes.'#13#10 +
+    '    Log severity colors and a read-only JSON preview.'#13#10 +
+    ''#13#10 +
+    '-------------------------------------------------------'#13#10 +
+    '  v3.0.5.281  (2026-11-28)  (internal)'#13#10 +
+    '-------------------------------------------------------'#13#10 +
+    '  Faster line edits on GB files:'#13#10 +
+    '    Larger blocks and a line index updated without rereading the'#13#10 +
+    '      rest of the file.'#13#10 +
+    ''#13#10 +
+    '-------------------------------------------------------'#13#10 +
+    '  v3.0.5.280  (2026-11-24)'#13#10 +
     '-------------------------------------------------------'#13#10 +
     '  Ribbon, Recent Files, tabs, soft selection and UTF-16:'#13#10 +
     '    UTF-16 LE files display and save with correct line breaks;'#13#10 +

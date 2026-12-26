@@ -1143,6 +1143,294 @@ _HE.update({
         "להציג תצוגה מקדימה של המתכון \"%s\" על %s? קוד המאקרו ירוץ רק על דגימה של עד 200 שורות. הקובץ אינו משתנה, והרצה על כל השורות דורשת אישור נוסף.",
 })
 
+_AR.update({
+    "RECENT UPDATES (v3.0.5.281 – v3.0.5.290)":
+        "التحديثات الأخيرة (v3.0.5.281 – v3.0.5.290)",
+    "Giant files: an edit that makes the file longer can be undone after a failure;":
+        "الملفات العملاقة: يمكن التراجع عن تعديل يزيد حجم الملف بعد حدوث عطل؛",
+    "exports, merges and the AI agent no longer trust an outdated line index.":
+        "ولم تعد عمليات التصدير والدمج ووكيل الذكاء الاصطناعي تعتمد على فهرس أسطر قديم.",
+    "Instant Open counts the exact lines in the background and shows the percentage.":
+        "يحسب الفتح الفوري عدد الأسطر الدقيق في الخلفية ويعرض النسبة المئوية.",
+    "AI Developer (Ctrl+Alt+B) generates source code and checks its syntax without running it.":
+        "مطور الذكاء الاصطناعي (Ctrl+Alt+B) ينشئ الشيفرة المصدرية ويتحقق من صياغتها دون تشغيلها.",
+    "AI agent and AI diagnosis keep a run history. Clicking a finding opens the file at its line.":
+        "يحتفظ وكيل الذكاء الاصطناعي وتشخيص الذكاء الاصطناعي بسجل التشغيل. النقر على نتيجة يفتح الملف عند سطرها.",
+    "AI diagnosis counts ERROR/WARN lines and personal data, compares two folders and can be resumed.":
+        "يحصي تشخيص الذكاء الاصطناعي أسطر ERROR/WARN والبيانات الشخصية، ويقارن مجلدين، ويمكن استئنافه.",
+    "SQL joins two CSV files and reads web access logs. Long numbers are compared exactly.":
+        "يربط SQL ملفي CSV ويقرأ سجلات الوصول إلى الويب. تُقارن الأرقام الطويلة بدقة تامة.",
+    "Pause time stops the countdown while you read the proposed edits.":
+        "إيقاف المهلة مؤقتًا يوقف العد التنازلي أثناء قراءة التعديلات المقترحة.",
+    "Python macros can be saved as recipes with parameters. The full result goes to a new file.":
+        "يمكن حفظ وحدات ماكرو Python كوصفات ذات معلمات. تُكتب النتيجة الكاملة في ملف جديد.",
+    "Compare: F7 and F8 go to the previous and the next difference;":
+        "المقارنة: ينتقل F7 وF8 إلى الاختلاف السابق والتالي؛",
+    "the session history can restore the previous state of a line.":
+        "ويمكن لسجل الجلسة استعادة الحالة السابقة لسطر.",
+    "Preferences: your own AI server, regional formats and log severity colors.":
+        "التفضيلات: خادم ذكاء اصطناعي خاص بك، والتنسيقات الإقليمية، وألوان خطورة السجل.",
+    "Ctrl+Alt+A toggles the FastFile AI Assistant (v3.0.5.290). Natural-language ops + compose: generate Word/RTF/DOCX/ODT/PDF summaries and source (.py/.js/.ts/.go/.java/...). Files go to fastfile_assistant\\ (not fastfile_temp). Clear/Copy reply buttons. Safety lock blocks malware, disk format, OS shell, and dangerous extensions. count_matching_lines counts contains/partial matches locally (AI-first). Ask to open the Nth Recent Files entry. Local tools when possible (filter+export, replace, split). Ctrl+L opens the docked FilterBar (MRU 20). Status bar Mode/Wrap/Tail/Filter click toggles. SQL and file-content questions stay in the Assistant (Ctrl+Alt+A); Python engines run in the background. With focus in the panel: Ctrl+H/L/F, Ctrl+Shift+L/Q, Ctrl+Z/Y, Ctrl+C/V. UI languages: 30 (incl. Japanese, Chinese Simplified/Traditional). Optional startup (ASkin.ini: AssistantShowOnStartup). AssistantLog=1 appends Assistant.log.":
+        "Ctrl+Alt+A يُظهر مساعد FastFile للذكاء الاصطناعي أو يخفيه (v3.0.5.290). عمليات باللغة الطبيعية وإنشاء: ملخصات Word/RTF/DOCX/ODT/PDF وشيفرة مصدرية (.py/.js/.ts/.go/.java/...). تُحفظ الملفات في fastfile_assistant\\ (وليس fastfile_temp). زرّا مسح الرد ونسخه. يمنع قفل الأمان البرمجيات الخبيثة وتهيئة القرص وأوامر النظام والامتدادات الخطرة. يحصي count_matching_lines التطابقات الجزئية محليًا (AI-first). يمكنك طلب فتح الملف رقم N من الملفات الأخيرة. تُستخدم الأدوات المحلية عند الإمكان (تصفية+تصدير، استبدال، تقسيم). Ctrl+L يفتح FilterBar المثبت (MRU 20). انقر Mode/Wrap/Tail/Filter في شريط الحالة للتبديل. تبقى أسئلة SQL ومحتوى الملف في المساعد (Ctrl+Alt+A)، وتعمل محركات Python في الخلفية. عند التركيز على اللوحة: Ctrl+H/L/F، Ctrl+Shift+L/Q، Ctrl+Z/Y، Ctrl+C/V. لغات الواجهة: 30 (منها اليابانية والصينية المبسطة/التقليدية). الظهور عند بدء التشغيل اختياري (ASkin.ini: AssistantShowOnStartup). AssistantLog=1 يضيف إلى Assistant.log.",
+    "Representative sample: %d of %d source-file lines":
+        "عينة ممثلة: %d من %d من أسطر الملف المصدر",
+    "Representative sample: %d of %d selected rows":
+        "عينة ممثلة: %d من %d من الأسطر المحددة",
+    "Cancel the running search / filter (Esc)":
+        "إلغاء البحث / التصفية الجارية (Esc)",
+    "Copying filtered lines...":
+        "جارٍ نسخ الأسطر المصفاة...",
+    "Filtering file...":
+        "جارٍ تصفية الملف...",
+    "Searching in file...":
+        "جارٍ البحث في الملف...",
+    "Finding all occurrences...":
+        "جارٍ البحث عن كل التطابقات...",
+    "UTF-16 LE files display and save with correct line breaks;":
+        "تُعرض ملفات UTF-16 LE وتُحفظ بفواصل أسطر صحيحة؛",
+    "the trailing blank line stays editable and paste is not doubled.":
+        "يبقى السطر الفارغ الأخير قابلاً للتحرير ولا يتكرر اللصق.",
+    "Main ribbon toggles use a soft ON face with a check mark;":
+        "تستخدم أزرار التبديل في الشريط الرئيسي مظهر تشغيل هادئًا مع علامة صح؛",
+    "click again closes that tab; tiles stay square.":
+        "النقر مرة أخرى يغلق علامة التبويب؛ وتبقى المربعات بشكلها.",
+    "Recent Files shows a Saved session column and opens from the toolbar.":
+        "تعرض الملفات الأخيرة عمود الجلسة المحفوظة وتُفتح من شريط الأدوات.",
+    "Close all is on the tab menu; soft selection and soft bookmarks keep readable text.":
+        "إغلاق الكل موجود في قائمة علامات التبويب؛ ويبقى النص مقروءًا مع التحديد والإشارات بألوان هادئة.",
+    "Ctrl+wheel zooms only the active tab; Shift+click selects a range":
+        "Ctrl+عجلة الفأرة يكبّر علامة التبويب النشطة فقط؛ وShift+نقر يحدد نطاقًا",
+    "in the list and the checklist.":
+        "في القائمة وفي قائمة الاختيار.",
+    "Right to left: Arabic and Hebrew mirror forms, dialogs and controls":
+        "من اليمين إلى اليسار: تعكس العربية والعبرية النماذج ومربعات الحوار وعناصر التحكم",
+    "built in code. File text stays left to right.":
+        "المنشأة في الشيفرة. ويبقى نص الملف من اليسار إلى اليمين.",
+    "The interface has 16 languages. Arabic and Hebrew are fully translated.":
+        "تتوفر الواجهة بـ 16 لغة. العربية والعبرية مترجمتان بالكامل.",
+    "The language list shows a flag beside each name.":
+        "تعرض قائمة اللغات علمًا بجانب كل اسم.",
+    "In Arabic and Hebrew the file-list columns read from the right.":
+        "في العربية والعبرية تُقرأ أعمدة قائمة الملف من اليمين.",
+    "The line number sits on the right. Text in each cell stays left to right.":
+        "يظهر رقم السطر على اليمين. ويبقى النص في كل خلية من اليسار إلى اليمين.",
+    "The language menu widens so a name is not cut off.":
+        "تتسع قائمة اللغات حتى لا يُقتطع أي اسم.",
+    "Equal parts is on the toolbar, right after Merge files (Ctrl+Shift+P).":
+        "الأجزاء المتساوية موجودة في شريط الأدوات بعد دمج الملفات مباشرة (Ctrl+Shift+P).",
+    "It opens Split file into equal parts.":
+        "ويفتح تقسيم الملف إلى أجزاء متساوية.",
+    "Hide the hit list (keeps the Find panel open)":
+        "إخفاء قائمة النتائج (تبقى لوحة البحث مفتوحة)",
+    "Show the hit list":
+        "إظهار قائمة النتائج",
+    "In this mode, define N in \"Equal parts count\" and the app keeps full lines.":
+        "في هذا الوضع، حدد N في \"عدد الأجزاء المتساوية\" وسيحافظ التطبيق على الأسطر كاملة.",
+    "Instant Open (Zero Scan) in %s. Total lines: %d.":
+        "الفتح الفوري (Zero Scan) خلال %s. إجمالي الأسطر: %d.",
+    "Python macro sample lines":
+        "أسطر عينة ماكرو Python",
+    "Samples are spread across selected rows, or across the whole file when nothing is selected.":
+        "تُوزّع العينات على الأسطر المحددة، أو على الملف كله إذا لم يُحدد شيء.",
+    "No session saved for this file yet. After you open it, use Session → Save session now (Ctrl+Alt+S).":
+        "لا توجد جلسة محفوظة لهذا الملف بعد. بعد فتحه، استخدم الجلسة ← حفظ الجلسة الآن (Ctrl+Alt+S).",
+    "\"%s\" has a saved session. Open the file to restore cursor, bookmarks and filters.":
+        "للملف \"%s\" جلسة محفوظة. افتح الملف لاستعادة المؤشر والإشارات المرجعية وعوامل التصفية.",
+    "Remaining: ~%s":
+        "المتبقي: ~%s",
+    "Files: %d / %d":
+        "الملفات: %d / %d",
+    "Matches: %d":
+        "التطابقات: %d",
+    "%d file(s) found":
+        "عدد الملفات التي عُثر عليها: %d",
+    "Listing files in the selected sources...":
+        "جارٍ سرد الملفات في المصادر المحددة...",
+    "Searching files (glob / grep)...":
+        "جارٍ البحث في الملفات (glob / grep)...",
+    "Added %d lines to the selection; %d selected in total.":
+        "أُضيف %d من الأسطر إلى التحديد؛ الإجمالي المحدد: %d.",
+    "Invalid range. Enter one or more ranges between 1 and %d, for example 5-20; 200-400.":
+        "نطاق غير صالح. أدخل نطاقًا واحدًا أو أكثر بين 1 و%d، مثل 5-20; 200-400.",
+    "Line numbers are omitted because the selection exceeds %d lines.":
+        "حُذفت أرقام الأسطر لأن التحديد يتجاوز %d من الأسطر.",
+    "Select lines by range...":
+        "تحديد الأسطر حسب النطاق...",
+    "Enter one or more 1-based line ranges from 1 to %d (for example 5-20; 200-400). Separate ranges with ; or ,. Existing selections are preserved.":
+        "أدخل نطاق أسطر واحدًا أو أكثر من 1 إلى %d (مثل 5-20; 200-400). افصل بين النطاقات بـ ; أو ,. يُحتفظ بالتحديدات الحالية.",
+    "Select lines by range":
+        "تحديد الأسطر حسب النطاق",
+    "Rust, Ruby, Kotlin, Swift":
+        "Rust، Ruby، Kotlin، Swift",
+    "Generated the same way (.rs, .rb, .kt, .swift), but not validated yet.":
+        "تُنشأ بالطريقة نفسها (.rs, .rb, .kt, .swift)، لكن لا يُتحقق منها بعد.",
+    "write a Rust function that reverses a string":
+        "اكتب دالة Rust تعكس سلسلة نصية",
+    "Rust, Ruby, Kotlin, Swift and Delphi / Pascal are generated but not validated yet.":
+        "تُنشأ شيفرات Rust وRuby وKotlin وSwift وDelphi / Pascal لكن لا يُتحقق منها بعد.",
+    "Close all %d open tabs?":
+        "هل تريد إغلاق كل علامات التبويب المفتوحة (%d)؟",
+    "%d tab(s) from the last session were restored.":
+        "عدد علامات التبويب المستعادة من الجلسة السابقة: %d.",
+    "RECENT UPDATES (v3.0.5.275 – v3.0.5.280)":
+        "التحديثات الأخيرة (v3.0.5.275 – v3.0.5.280)",
+    "RECENT FEATURES (v3.0.5.250 – v3.0.5.254)":
+        "RECENT FEATURES (v3.0.5.250 – v3.0.5.254)",
+})
+
+_HE.update({
+    "RECENT UPDATES (v3.0.5.281 – v3.0.5.290)":
+        "עדכונים אחרונים (v3.0.5.281 – v3.0.5.290)",
+    "Giant files: an edit that makes the file longer can be undone after a failure;":
+        "קבצי ענק: אפשר לבטל לאחר תקלה עריכה שמאריכה את הקובץ;",
+    "exports, merges and the AI agent no longer trust an outdated line index.":
+        "ייצוא, מיזוג וסוכן הבינה המלאכותית אינם מסתמכים עוד על אינדקס שורות לא מעודכן.",
+    "Instant Open counts the exact lines in the background and shows the percentage.":
+        "הפתיחה המיידית סופרת את מספר השורות המדויק ברקע ומציגה את האחוז.",
+    "AI Developer (Ctrl+Alt+B) generates source code and checks its syntax without running it.":
+        "מפתח AI (Ctrl+Alt+B) יוצר קוד מקור ובודק את התחביר בלי להריץ אותו.",
+    "AI agent and AI diagnosis keep a run history. Clicking a finding opens the file at its line.":
+        "סוכן הבינה המלאכותית ואבחון AI שומרים היסטוריית הרצות. לחיצה על ממצא פותחת את הקובץ בשורה שלו.",
+    "AI diagnosis counts ERROR/WARN lines and personal data, compares two folders and can be resumed.":
+        "אבחון AI סופר שורות ERROR/WARN ונתונים אישיים, משווה שתי תיקיות וניתן להמשיך אותו.",
+    "SQL joins two CSV files and reads web access logs. Long numbers are compared exactly.":
+        "SQL מצליב שני קובצי CSV וקורא יומני גישה לאינטרנט. מספרים ארוכים מושווים במדויק.",
+    "Pause time stops the countdown while you read the proposed edits.":
+        "השהיית הזמן עוצרת את הספירה לאחור בזמן קריאת העריכות המוצעות.",
+    "Python macros can be saved as recipes with parameters. The full result goes to a new file.":
+        "אפשר לשמור פקודות מאקרו של Python כמתכונים עם פרמטרים. התוצאה המלאה נכתבת לקובץ חדש.",
+    "Compare: F7 and F8 go to the previous and the next difference;":
+        "השוואה: F7 ו-F8 עוברים להבדל הקודם ולהבדל הבא;",
+    "the session history can restore the previous state of a line.":
+        "היסטוריית ההפעלה יכולה לשחזר את המצב הקודם של שורה.",
+    "Preferences: your own AI server, regional formats and log severity colors.":
+        "העדפות: שרת AI משלך, תבניות אזוריות וצבעים לחומרת היומן.",
+    "Ctrl+Alt+A toggles the FastFile AI Assistant (v3.0.5.290). Natural-language ops + compose: generate Word/RTF/DOCX/ODT/PDF summaries and source (.py/.js/.ts/.go/.java/...). Files go to fastfile_assistant\\ (not fastfile_temp). Clear/Copy reply buttons. Safety lock blocks malware, disk format, OS shell, and dangerous extensions. count_matching_lines counts contains/partial matches locally (AI-first). Ask to open the Nth Recent Files entry. Local tools when possible (filter+export, replace, split). Ctrl+L opens the docked FilterBar (MRU 20). Status bar Mode/Wrap/Tail/Filter click toggles. SQL and file-content questions stay in the Assistant (Ctrl+Alt+A); Python engines run in the background. With focus in the panel: Ctrl+H/L/F, Ctrl+Shift+L/Q, Ctrl+Z/Y, Ctrl+C/V. UI languages: 30 (incl. Japanese, Chinese Simplified/Traditional). Optional startup (ASkin.ini: AssistantShowOnStartup). AssistantLog=1 appends Assistant.log.":
+        "Ctrl+Alt+A מציג או מסתיר את עוזר ה-AI של FastFile (v3.0.5.290). פעולות בשפה טבעית ויצירה: סיכומי Word/RTF/DOCX/ODT/PDF וקוד מקור (.py/.js/.ts/.go/.java/...). הקבצים נשמרים ב-fastfile_assistant\\ (לא ב-fastfile_temp). לחצני ניקוי והעתקה של התשובה. נעילת הבטיחות חוסמת תוכנות זדוניות, אתחול דיסק, מעטפת מערכת הפעלה וסיומות מסוכנות. count_matching_lines סופר התאמות חלקיות באופן מקומי (AI-first). אפשר לבקש לפתוח את הקובץ ה-N ברשימת הקבצים האחרונים. כלים מקומיים כשאפשר (סינון+ייצוא, החלפה, פיצול). Ctrl+L פותח את FilterBar המעוגן (MRU 20). לחיצה על Mode/Wrap/Tail/Filter בשורת המצב מחליפה מצב. שאלות SQL ושאלות על תוכן הקובץ נשארות בעוזר (Ctrl+Alt+A); מנועי Python פועלים ברקע. כשהמיקוד בלוח: Ctrl+H/L/F, Ctrl+Shift+L/Q, Ctrl+Z/Y, Ctrl+C/V. שפות ממשק: 30 (כולל יפנית וסינית מפושטת/מסורתית). הצגה בהפעלה היא אופציונלית (ASkin.ini: AssistantShowOnStartup). AssistantLog=1 מוסיף ל-Assistant.log.",
+    "Representative sample: %d of %d source-file lines":
+        "דגימה מייצגת: %d מתוך %d שורות של קובץ המקור",
+    "Representative sample: %d of %d selected rows":
+        "דגימה מייצגת: %d מתוך %d שורות שנבחרו",
+    "Cancel the running search / filter (Esc)":
+        "ביטול החיפוש / הסינון הפעיל (Esc)",
+    "Copying filtered lines...":
+        "מעתיק שורות מסוננות...",
+    "Filtering file...":
+        "מסנן את הקובץ...",
+    "Searching in file...":
+        "מחפש בקובץ...",
+    "Finding all occurrences...":
+        "מחפש את כל המופעים...",
+    "UTF-16 LE files display and save with correct line breaks;":
+        "קובצי UTF-16 LE מוצגים ונשמרים עם מעברי שורה נכונים;",
+    "the trailing blank line stays editable and paste is not doubled.":
+        "השורה הריקה האחרונה נשארת ניתנת לעריכה וההדבקה אינה מוכפלת.",
+    "Main ribbon toggles use a soft ON face with a check mark;":
+        "לחצני המתג ברצועה הראשית מוצגים במצב פעיל עדין עם סימן וי;",
+    "click again closes that tab; tiles stay square.":
+        "לחיצה נוספת סוגרת את הלשונית; האריחים נשארים מרובעים.",
+    "Recent Files shows a Saved session column and opens from the toolbar.":
+        "הקבצים האחרונים מציגים עמודת הפעלה שמורה ונפתחים מסרגל הכלים.",
+    "Close all is on the tab menu; soft selection and soft bookmarks keep readable text.":
+        "סגירת הכול נמצאת בתפריט הלשוניות; הבחירה והסימניות בצבע עדין שומרות על טקסט קריא.",
+    "Ctrl+wheel zooms only the active tab; Shift+click selects a range":
+        "Ctrl+גלגלת מגדיל רק את הלשונית הפעילה; Shift+לחיצה בוחר טווח",
+    "in the list and the checklist.":
+        "ברשימה וברשימת הסימון.",
+    "Right to left: Arabic and Hebrew mirror forms, dialogs and controls":
+        "מימין לשמאל: בערבית ובעברית מתהפכים הטפסים, תיבות הדו-שיח והפקדים",
+    "built in code. File text stays left to right.":
+        "שנבנים בקוד. טקסט הקובץ נשאר משמאל לימין.",
+    "The interface has 16 languages. Arabic and Hebrew are fully translated.":
+        "הממשק כולל 16 שפות. הערבית והעברית מתורגמות במלואן.",
+    "The language list shows a flag beside each name.":
+        "רשימת השפות מציגה דגל ליד כל שם.",
+    "In Arabic and Hebrew the file-list columns read from the right.":
+        "בערבית ובעברית עמודות רשימת הקובץ נקראות מימין.",
+    "The line number sits on the right. Text in each cell stays left to right.":
+        "מספר השורה מופיע מימין. הטקסט בכל תא נשאר משמאל לימין.",
+    "The language menu widens so a name is not cut off.":
+        "תפריט השפות מתרחב כדי ששם לא ייחתך.",
+    "Equal parts is on the toolbar, right after Merge files (Ctrl+Shift+P).":
+        "חלקים שווים נמצא בסרגל הכלים, מיד אחרי מיזוג קבצים (Ctrl+Shift+P).",
+    "It opens Split file into equal parts.":
+        "הוא פותח את פיצול הקובץ לחלקים שווים.",
+    "Hide the hit list (keeps the Find panel open)":
+        "הסתרת רשימת התוצאות (לוח החיפוש נשאר פתוח)",
+    "Show the hit list":
+        "הצגת רשימת התוצאות",
+    "In this mode, define N in \"Equal parts count\" and the app keeps full lines.":
+        "במצב זה, יש להגדיר את N ב\"מספר חלקים שווים\" והיישום ישמור על שורות שלמות.",
+    "Instant Open (Zero Scan) in %s. Total lines: %d.":
+        "פתיחה מיידית (Zero Scan) תוך %s. סך השורות: %d.",
+    "Python macro sample lines":
+        "שורות דגימה למאקרו Python",
+    "Samples are spread across selected rows, or across the whole file when nothing is selected.":
+        "הדגימות מפוזרות בין השורות שנבחרו, או על פני כל הקובץ כשלא נבחר דבר.",
+    "No session saved for this file yet. After you open it, use Session → Save session now (Ctrl+Alt+S).":
+        "עדיין לא נשמרה הפעלה לקובץ זה. לאחר פתיחתו, יש להשתמש בהפעלה ← שמירת ההפעלה כעת (Ctrl+Alt+S).",
+    "\"%s\" has a saved session. Open the file to restore cursor, bookmarks and filters.":
+        "לקובץ \"%s\" יש הפעלה שמורה. פתיחת הקובץ תשחזר את הסמן, הסימניות והמסננים.",
+    "Remaining: ~%s":
+        "נותרו: ~%s",
+    "Files: %d / %d":
+        "קבצים: %d / %d",
+    "Matches: %d":
+        "התאמות: %d",
+    "%d file(s) found":
+        "נמצאו %d קבצים",
+    "Listing files in the selected sources...":
+        "מציג את הקבצים במקורות שנבחרו...",
+    "Searching files (glob / grep)...":
+        "מחפש בקבצים (glob / grep)...",
+    "Added %d lines to the selection; %d selected in total.":
+        "נוספו %d שורות לבחירה; סך הכול נבחרו %d.",
+    "Invalid range. Enter one or more ranges between 1 and %d, for example 5-20; 200-400.":
+        "טווח לא תקין. יש להזין טווח אחד או יותר בין 1 ל-%d, לדוגמה 5-20; 200-400.",
+    "Line numbers are omitted because the selection exceeds %d lines.":
+        "מספרי השורות הושמטו כי הבחירה חורגת מ-%d שורות.",
+    "Select lines by range...":
+        "בחירת שורות לפי טווח...",
+    "Enter one or more 1-based line ranges from 1 to %d (for example 5-20; 200-400). Separate ranges with ; or ,. Existing selections are preserved.":
+        "יש להזין טווח שורות אחד או יותר מ-1 עד %d (לדוגמה 5-20; 200-400). יש להפריד בין טווחים ב-; או ב-,. הבחירות הקיימות נשמרות.",
+    "Select lines by range":
+        "בחירת שורות לפי טווח",
+    "Rust, Ruby, Kotlin, Swift":
+        "Rust, Ruby, Kotlin, Swift",
+    "Generated the same way (.rs, .rb, .kt, .swift), but not validated yet.":
+        "נוצרים באותה דרך (.rs, .rb, .kt, .swift), אך עדיין אינם נבדקים.",
+    "write a Rust function that reverses a string":
+        "כתוב פונקציית Rust שהופכת מחרוזת",
+    "Rust, Ruby, Kotlin, Swift and Delphi / Pascal are generated but not validated yet.":
+        "קוד Rust, Ruby, Kotlin, Swift ו-Delphi / Pascal נוצר אך עדיין אינו נבדק.",
+    "Close all %d open tabs?":
+        "לסגור את כל %d הלשוניות הפתוחות?",
+    "%d tab(s) from the last session were restored.":
+        "שוחזרו %d לשוניות מההפעלה הקודמת.",
+    "RECENT UPDATES (v3.0.5.275 – v3.0.5.280)":
+        "עדכונים אחרונים (v3.0.5.275 – v3.0.5.280)",
+    "RECENT FEATURES (v3.0.5.250 – v3.0.5.254)":
+        "RECENT FEATURES (v3.0.5.250 – v3.0.5.254)",
+})
+
+# Keys that differ only in letter case share one runtime entry: keep them equal.
+_AR.update({
+    "OK": "موافق",
+    "Ok": "موافق",
+    "Replace": "استبدال",
+    "replace": "استبدال",
+})
+
+# Keys that differ only in letter case share one runtime entry: keep them equal.
+_HE.update({
+    "OK": "אישור",
+    "Ok": "אישור",
+    "Replace": "החלפה",
+    "replace": "החלפה",
+    "Case Sensitive": "רגיש לרישיות",
+    "Case sensitive": "רגיש לרישיות",
+})
+
 OVERRIDES = {
     "ar": {**_AR, **_NAMES_AR},
     "he": {**_HE, **_NAMES_HE},

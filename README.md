@@ -23,15 +23,16 @@ scrolls as smoothly as a 10 KB one.
 - **Edit safely** – line editing, batch delete, atomic writes (temp file + swap) and a session log.
 - **File tools** – split, merge, compare (line diff engine) and extract parts of a file.
 - **Navigation** – bookmarks, go to line, filtered views, zoom.
-- **Python macros** – run scripts against the open file through the built-in script engine.
+- **Python macros** – run scripts against the open file through the built-in script engine. Keep a macro as a recipe with parameters, preview it on lines from the beginning, middle and end, and write the full result to a new file.
 - **AI assistant** – ask questions about the file content (optional Python companion).
-- **AI agent on files** (Ctrl+Alt+G) – describe a request in plain words or SQL (`SELECT … GROUP BY / SUM / COUNT`, `UPDATE`, `DELETE`…) over one or many files; every change is shown as a proposal and only written after you accept it, within a configurable time limit. It can profile each file, follow which files you named, and run a Python macro on each line after a preview.
-- **AI diagnosis** (Ctrl+Alt+U) – read-only review of files and folders (inventory, structure, content, SQL, privacy, actions). Edits stay on the AI agent.
+- **AI agent on files** (Ctrl+Alt+G) – describe a request in plain words or SQL (`SELECT … GROUP BY / SUM / COUNT`, `UPDATE`, `DELETE`…) over one or many files; every change is shown as a proposal and only written after you accept it, within a configurable time limit. It can profile each file, follow which files you named, join two CSV files with SQL (preview only), and run a Python macro on each line after a preview. **Pause time** stops the countdown while you read, and a run history keeps requests, tools and decisions.
+- **AI diagnosis** (Ctrl+Alt+U) – read-only review of files and folders (inventory, structure, content, SQL, privacy, actions). FastFile itself counts ERROR/WARN lines and personal data, compares two folders without AI, opens a finding at its line and resumes an interrupted run. Edits stay on the AI agent.
+- **Your own AI server** – Preferences accepts an internal gateway or a local Ollama address for every AI request.
 - **AI Developer** (Ctrl+Alt+B) – wizard tab to generate source with AI. Pick the open file, selected or checked lines, or extra files, choose a language (Python, JavaScript, TypeScript, React, Java, Go, C#, PHP, C, C++, JSON, HTML, SQL, Pascal, or Other), then generate, validate syntax, and fix. Validation never runs the code. Save or export writes the draft; the open production file stays unchanged until then.
 - **Fast line edit** – insert, replace and delete on large files through the existing line index, with a recovery log that restores the file if the app stops mid-edit, and a before/after preview of the lines that change.
   Fast-path indexed byte-encoded replacements update the original file directly. Same-size batches save only the edited spans in the recovery file; changing a line's byte length requires moving and saving the following bytes for recovery, which can require substantial time and free space. Small files, other encodings and paths without a valid index may still use the full-file fallback.
 - **Anonymize data** (Ctrl+Alt+D) – replace private values with fake ones of the same type and length, with preview and undo.
-- **Session history details** – before/after of every change, field-by-field compare, export to TXT/CSV/JSON.
+- **Session history details** – before/after of every change, field-by-field compare, restore the previous state of a line, export to TXT/CSV/JSON.
 - **Source check** – JSON, HTML and SQL inside FastFile; Java, Go and C# with the compiler already on this PC.
 - **Regex examples** – Filter and the line editor show a few patterns and can ask the AI for one. The proposal is not run until you use it.
 - **Recent languages** – the language list keeps the ones you used first. Type to search. The list closes while the new language loads. Each name has a country flag.
@@ -41,7 +42,7 @@ scrolls as smoothly as a 10 KB one.
 - **Unicode localization** – Hindi, Russian, Korean, Dutch, Turkish, Ukrainian, Thai, Greek, Norwegian, Swedish, Danish and Icelandic use left-to-right layouts. Translation catalogs are generated offline with checks for missing entries, format parameters and separators.
 - **Skinnable UI** – AlphaSkins themes and adjustable UI scaling (PPI) for high-DPI monitors.
 
-Current version: **FastFile Professional 3.0.5.280** (2026-11-24) — see [src/CHANGELOG_IMPLEMENTACOES.md](src/CHANGELOG_IMPLEMENTACOES.md).
+Current version: **FastFile Professional 3.0.5.290** (2026-12-26) — see [src/CHANGELOG_IMPLEMENTACOES.md](src/CHANGELOG_IMPLEMENTACOES.md).
 
 ## glob / grep quick start
 
@@ -80,7 +81,10 @@ Entries **.262–.265** add Thai, Greek, Norwegian, Swedish, Danish and Icelandi
 and next steps that follow the current activity, with more follow-up actions.
 Entries **.275–.280** cover UTF-16 LE round-trips, soft ribbon toggles, Recent
 Files session column, Close all tabs, soft selection/bookmarks, per-tab
-Ctrl+wheel zoom and Shift+click range selection.
+Ctrl+wheel zoom and Shift+click range selection. Entries **.281–.290** cover
+the exact line count in Instant Open, AI Developer, AI run history, local log
+and privacy counts, SQL joins, checked line indexes and recoverable edits on
+giant files, parallel scans, F7/F8 in Compare and Python macro recipes.
 
 ## Requirements
 

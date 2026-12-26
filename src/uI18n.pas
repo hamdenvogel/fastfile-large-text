@@ -29638,77 +29638,92 @@ procedure AddCommonTranslationsHelpAssistantBlock;
   end;
 
 begin
-  Set14(
-    'FF_HELP.AssistantBlock',
-    '  Ctrl+Alt+A toggles the FastFile AI Assistant (v3.0.5.254). Natural-language ops + compose: ' +
-    'generate Word/RTF/DOCX/ODT/PDF summaries and source (.py/.js/.ts/.go/.java/...). ' +
-    'Files go to fastfile_assistant\ (not fastfile_temp). Clear/Copy reply buttons. ' +
-    'Safety lock blocks malware, disk format, OS shell, and dangerous extensions. ' +
-    'count_matching_lines counts contains/partial matches locally (AI-first). ' +
-    'Ask to open the Nth Recent Files entry. Local tools when possible (filter+export, replace, split). ' +
-    'Ctrl+L opens the docked FilterBar (MRU 20). Status bar Mode/Wrap/Tail/Filter click toggles. ' +
-    'SQL and file-content questions stay in the Assistant (Ctrl+Alt+A); Python engines run in the background. ' +
-    'With focus in the panel: Ctrl+H/L/F, Ctrl+Shift+L/Q, Ctrl+Z/Y, Ctrl+C/V. ' +
-    'UI languages: 14 (incl. Japanese, Chinese Simplified/Traditional). Optional startup (ASkin.ini: AssistantShowOnStartup). AssistantLog=1 appends Assistant.log.',
-    '  Ctrl+Alt+A abre/fecha o Assistente IA (v3.0.5.254). Operações + compose: gerar resumos Word/RTF/DOCX/ODT/PDF e código (.py/.js/.ts/.go/.java/...). Ficheiros em fastfile_assistant' +
-      '\ (não fastfile_temp). Botoes Limpar/Copiar. Trava: sem virus/malware, formatar disco, shell do SO nem .exe/.bat/.vbs. count_matching_lines conta ocorrências contains/parcial local' +
-      'mente (AI-first). Abrir o N.o ficheiro dos recentes. Comandos locais (filtrar+exportar, substituir, dividir). Ctrl+L abre a FilterBar dockada (MRU 20). Status Mode/Wrap/Tail/Filter' +
-      ': clique para toggle. Perguntas SQL e sobre o arquivo ficam no Assistente (Ctrl+Alt+A); os motores Python rodam em segundo plano. Foco no painel: Ctrl+H/L/F, Ctrl+Shift+L/Q, Ctrl+Z' +
-      '/Y, Ctrl+C/V. UI em 14 idiomas (incl. japonês e chinês simplificado/tradicional). Arranque opcional (ASkin.ini). AssistantLog=1.',
-    '  Ctrl+Alt+A muestra/oculta el Asistente IA (v3.0.5.254). Operaciones + compose: resúmenes Word/RTF/DOCX/ODT/PDF y código (.py/.js/.ts/.go/.java/...). Archivos en fastfile_assistan' +
-      't\ (no fastfile_temp). Botones Limpiar/Copiar. Bloqueo: sin malware, formatear disco, shell ni .exe/.bat/.vbs. count_matching_lines cuenta coincidencias contains/parcial en local (' +
-      'AI-first). Ctrl+L abre FilterBar acoplada (MRU 20). Barra de estado Mode/Wrap/Tail/Filter: clic = toggle. Las preguntas SQL y de contenido quedan en el Asistente (Ctrl+Alt+A); los ' +
-      'motores Python corren en segundo plano. Foco en el panel: Ctrl+H/L/F, Ctrl+Shift+L/Q, Ctrl+Z/Y, Ctrl+C/V. Idiomas de UI: 14 (incl. japones y chino simplificado/tradicional). Inicio' +
-      ' opcional (ASkin.ini).',
-    '  Ctrl+Alt+A affiche/masque l''Assistant IA (v3.0.5.254). Opérations + compose : resumes Word/RTF/DOCX/ODT/PDF et code (.py/.js/.ts/.go/.java/...). Fichiers dans fastfile_assistant\' +
-      ' (pas fastfile_temp). Boutons Effacer/Copier. Verrou : pas de malware, formatage disque, shell ni .exe/.bat/.vbs. count_matching_lines compte contains/partiel en local (AI-first). ' +
-      'Ctrl+L ouvre la FilterBar ancrée (MRU 20). Barre d''état Mode/Wrap/Tail/Filter : clic = bascule. Les questions SQL et contenu restent dans l''Assistant (Ctrl+Alt+A) ; les moteurs Pyt' +
-      'hon tournent en arriere-plan. Focus panneau : Ctrl+H/L/F, Ctrl+Shift+L/Q, Ctrl+Z/Y, Ctrl+C/V. 14 langues d''interface (jap. + chinois simplifie/traditionnel). Démarrage optionnel (A' +
-      'Skin.ini).',
-    '  Ctrl+Alt+A schaltet den KI-Assistenten ein/aus (v3.0.5.254). Betrieb + Compose: Word/RTF/DOCX/ODT/PDF ' +
-    'und Quellcode (.py/.js/.ts/.go/.java/...). Dateien in fastfile_assistant\ (nicht fastfile_temp). ' +
-    'Leeren/Kopieren. Sperre: kein Malware, Formatieren, OS-Shell, .exe/.bat/.vbs. ' +
-    'count_matching_lines zahlt contains/teilweise lokal (AI-first). ' +
-    'Ctrl+L '#246'ffnet die angedockte FilterBar (MRU 20). Status Mode/Wrap/Tail/Filter: Klick = Umschalten. ' +
-    'SQL- und Dateiinhalt-Fragen bleiben im Assistenten (Ctrl+Alt+A); Python-Engines laufen im Hintergrund. ' +
-    'Fokus Panel: Ctrl+H/L/F, Ctrl+Shift+L/Q, Ctrl+Z/Y, Ctrl+C/V. 14 UI-Sprachen (inkl. Japanisch, Chin. vereinfacht/traditionell). Start optional (ASkin.ini).',
-    '  Ctrl+Alt+A apre/chiude l''Assistente IA (v3.0.5.254). Operazioni + compose: riepiloghi Word/RTF/DOCX/ODT/PDF ' +
-    'e codice (.py/.js/.ts/.go/.java/...). File in fastfile_assistant\ (non fastfile_temp). ' +
-    'Pulsanti Pulisci/Copia. Blocco: niente malware, format disco, shell ne .exe/.bat/.vbs. ' +
-    'count_matching_lines conta contains/parziale in locale (AI-first). ' +
-    'Ctrl+L apre la FilterBar ancorata (MRU 20). Status Mode/Wrap/Tail/Filter: clic = toggle. ' +
-    'Le domande SQL e sul file restano nell''Assistente (Ctrl+Alt+A); i motori Python restano in background. ' +
-    'Focus pannello: Ctrl+H/L/F, Ctrl+Shift+L/Q, Ctrl+Z/Y, Ctrl+C/V. 14 lingue UI (incl. giapponese e cinese semplificato/tradizionale). Avvio opzionale (ASkin.ini).',
-    '  Ctrl+Alt+A przelacza Asystenta AI (v3.0.5.254). Operacje + compose: podsumowania Word/RTF/DOCX/ODT/PDF i kod (.py/.js/.ts/.go/.java/...). Pliki w fastfile_assistant\ (nie fastfil' +
-      'e_temp). Przyciski Wyczyść/Kopiuj. Blokada: bez malware, formatowania, shell ani .exe/.bat/.vbs. count_matching_lines liczy contains/czesciowe lokalnie (AI-first). Ctrl+L otwiera d' +
-      'okowana FilterBar (MRU 20). Pasek Mode/Wrap/Tail/Filter: klik = przełącz. Pytania SQL i o treść pliku zostaja w Asystencie (Ctrl+Alt+A); silniki Python dzialaja w tle. Fokus panelu' +
-      ': Ctrl+H/L/F, Ctrl+Shift+L/Q, Ctrl+Z/Y, Ctrl+C/V. 14 jezykow UI (wl. japonski oraz chinski uproszczony/tradycyjny). Start opcjonalny (ASkin.ini).',
-    '  Ctrl+Alt+A abre/fecha o Assistente IA (v3.0.5.254). Operações + compose: resumos Word/RTF/DOCX/ODT/PDF e código (.py/.js/.ts/.go/.java/...). Ficheiros em fastfile_assistant\ (não' +
-      ' fastfile_temp). Botoes Limpar/Copiar. Trava: sem virus/malware, formatar disco, shell nem .exe/.bat/.vbs. count_matching_lines conta ocorrências contains/parcial localmente (AI-fi' +
-      'rst). Ctrl+L abre a FilterBar acoplada (MRU 20). Estado Mode/Wrap/Tail/Filter: clique = toggle. Perguntas SQL e sobre o ficheiro ficam no Assistente (Ctrl+Alt+A); os motores Python' +
-      ' correm em segundo plano. Foco no painel: Ctrl+H/L/F, Ctrl+Shift+L/Q, Ctrl+Z/Y, Ctrl+C/V. UI em 14 idiomas (incl. japonês e chinês simplificado/tradicional). Arranque opcional (ASk' +
-      'in.ini).',
-    '  Ctrl+Alt+A comuta Asistentul IA (v3.0.5.254). Operații + compose: rezumate Word/RTF/DOCX/ODT/PDF si cod (.py/.js/.ts/.go/.java/...). Fisiere in fastfile_assistant\ (nu fastfile_t' +
-      'emp). Butoane Curăţa/Copiază. Blocaj: fără malware, format disk, shell sau .exe/.bat/.vbs. count_matching_lines numara contains/parțial local (AI-first). Ctrl+L deschide FilterBar ' +
-      'andocata (MRU 20). Status Mode/Wrap/Tail/Filter: clic = toggle. Intrebarile SQL si despre fisier raman in Asistent (Ctrl+Alt+A); motoarele Python rulează in fundal. Focus panou: Ct' +
-      'rl+H/L/F, Ctrl+Shift+L/Q, Ctrl+Z/Y, Ctrl+C/V. 14 limbi UI (incl. japoneza si chineza simplificata/traditionala). Pornire optionala (ASkin.ini).',
-    '  Ctrl+Alt+A ki/be kapcsolja az AI asszisztenst (v3.0.5.254). Muveletek + compose: Word/RTF/DOCX/ODT/PDF es forraskod (.py/.js/.ts/.go/.java/...). Fájlok: fastfile_assistant\ (nem ' +
-      'fastfile_temp). Töröl/Másol gombok. Zar: nincs malware, format, shell, .exe/.bat/.vbs. count_matching_lines helyben szamol contains/részleges (AI-first). Ctrl+L megnyitja a dokkolt' +
-      ' FilterBar-t (MRU 20). Status Mode/Wrap/Tail/Filter: kattintás = kapcsol. SQL es fajltartalom kérdések az Asszisztensben maradnak (Ctrl+Alt+A); a Python motorok hatterben futnak. F' +
-      'okusz: Ctrl+H/L/F, Ctrl+Shift+L/Q, Ctrl+Z/Y, Ctrl+C/V. 14 UI nyelv (japan + egyszerusitett/hagyomanyos kinai). Inditas opcionalis (ASkin.ini).',
-    '  Ctrl+Alt+A prepne Asistenta AI (v3.0.5.254). Operace + compose: souhrny Word/RTF/DOCX/ODT/PDF a kod (.py/.js/.ts/.go/.java/...). Soubory ve fastfile_assistant\ (ne fastfile_temp)' +
-      '. Tlacitka Vymazat/Kopírovat. Zamek: bez malware, formatovani, shell ani .exe/.bat/.vbs. count_matching_lines pocita contains/castecne lokalne (AI-first). Ctrl+L otevře dokovanou F' +
-      'ilterBar (MRU 20). Status Mode/Wrap/Tail/Filter: klik = přepnout. Asistenta AI (Ctrl+Alt+A): jeden chat pro FastFile, SQL (Python) a obsah souboru. Focus panelu: Ctrl+H/L/F, Ctrl+S' +
-      'hift+L/Q, Ctrl+Z/Y, Ctrl+C/V. 14 jazyku UI (vc. japonstiny a cinstiny zjednodusene/tradicni). Volitelné při startu (ASkin.ini).',
-    'CtrlAltAはFastFile AIアシスタント（v3.0.5.254）を切り替えます。自然言語操作の構成：''Word/RTF/DOCX/ODT/PDFの要約とソース（.py/.js/.ts/.go/.java/...）を生成。ファイルはfastfile_assistant\に保存（fastfile_tempではなく）。返信のクリア/コピー ボタン。''セーフティロックはマルウェア、ディスクフォーマット、OSシェル、危険な拡張子をブロック。''count_matchin' +
-      'g_linesはローカルでcontains/部分一致をカウント（AI優先）。''N番目の最近のファイルエントリを開くように尋ねます。可能な場合はローカルツールを使用（filterexport、replace、split）。''CtrlLでドッキングされたFilterBarを開く（MRU 20）。ステータスバーのMode/Wrap/Tail/Filterクリックで切り替え。''SQLおよびファイル内容の質問はアシスタント内に留まる（CtrlAltA）；Pythonエンジンはバッ' + 'クグラウンドで実行。''パネルにフォーカスがあるとき：CtrlH/L/F、CtrlShiftL/Q、CtrlZ/Y、CtrlC/V。''オプションの起動（ASkin.ini: AssistantShowOnStartup）。UI言語は14（日本語・簡体字/繁体字中国語を含む）。AssistantLog=1でAssistant.logに追記。',
-    'CtrlAltA 切换 FastFile AI 助手 (v3.0.5.254)。自然语言操作组合：''生成 Word/RTF/DOCX/ODT/PDF 摘要以及源文件 (.py/.js/.ts/.go/.java/...)。''文件保存到 fastfile_assistant\（而不是 fastfile_temp）。清除/复制回复按钮。''安全锁阻止恶意软件、磁盘格式、操作系统命令和危险扩展。''count_matching_lines 在本地统计包含/部分匹配行（以 AI 为主）。' +
-      '''请求打开第 N 个最近文件条目。本地工具优先使用（filterexport、replace、split）。''CtrlL 打开停靠的 FilterBar（MRU 20）。状态栏模式/换行/尾随/过滤点击切换。''SQL 和文件内容问题保留在助手中 (CtrlAltA)；Python 引擎在后台运行。''聚焦面板时：CtrlH/L/F、CtrlShiftL/Q、CtrlZ/Y、CtrlC/V。''可选启动 (ASkin.ini: AssistantShowOnStartup)。界面语' +
-      '言共 14 种（含日语、简体/繁体中文）。Ass' +
-      'istantLog=1 会追加到 Assistant.log。',
-    'CtrlAltA 切換 FastFile AI 助手 (v3.0.5.254)。自然語言操作組合：''生成 Word/RTF/DOCX/ODT/PDF 摘要以及源文件 (.py/.js/.ts/.go/.java/...)。''文件會保存到 fastfile_assistant\（而非 fastfile_temp）。清除/複製回覆按鈕。''安全鎖阻止惡意軟件、磁碟格式化、操作系統命令行和危險擴展。''count_matching_lines 本地計算包含/部分匹配（以 AI 為先）。' +
-      '''可打開第 N 個最近文件條目。盡可能使用本地工具（filterexport、replace、split）。''CtrlL 打開停靠的 FilterBar（MRU 20）。狀態欄 Mode/Wrap/Tail/Filter 點擊切換。''SQL 和文件內容問題保留在助手中（CtrlAltA）；Python 引擎在後台運行。''面板焦點時：CtrlH/L/F、CtrlShiftL/Q、CtrlZ/Y、CtrlC/V。''可選啟動（ASkin.ini: AssistantShowOnSt' +
-      'artup）。介面語言共 14 種（含日語、簡體/繁體中文）。AssistantLog=1 會附加到 Assistant.log。');
+  Set14('FF_HELP.AssistantBlock',
+    '  Ctrl+Alt+A toggles the FastFile AI Assistant (v3.0.5.290). Natural-language ops + compose: generate Word/RTF/DOCX/ODT/PDF summaries and source (.py/' +
+      '.js/.ts/.go/.java/...). Files go to fastfile_assistant\ (not fastfile_temp). Clear/Copy reply buttons. Safety lock blocks malware, disk format, OS she' +
+      'll, and dangerous extensions. count_matching_lines counts contains/partial matches locally (AI-first). Ask to open the Nth Recent Files entry. Local t' +
+      'ools when possible (filter+export, replace, split). Ctrl+L opens the docked FilterBar (MRU 20). Status bar Mode/Wrap/Tail/Filter click toggles. SQL an' +
+      'd file-content questions stay in the Assistant (Ctrl+Alt+A); Python engines run in the background. With focus in the panel: Ctrl+H/L/F, Ctrl+Shift+L/Q' +
+      ', Ctrl+Z/Y, Ctrl+C/V. UI languages: 30 (incl. Japanese, Chinese Simplified/Traditional). Optional startup (ASkin.ini: AssistantShowOnStartup). Assista' +
+      'ntLog=1 appends Assistant.log.',
+    '  Ctrl+Alt+A abre/fecha o Assistente IA (v3.0.5.290). Operações + compose: gerar resumos Word/RTF/DOCX/ODT/PDF e código (.py/.js/.ts/.go/.java/...)' +
+      '. Arquivos em fastfile_assistant\ (não em fastfile_temp). Botões Limpar/Copiar. Trava: sem vírus/malware, formatar disco, shell do SO nem .exe/.bat' +
+      '/.vbs. count_matching_lines conta ocorrências contains/parcial localmente (AI-first). Abrir o N.º arquivo dos recentes. Comandos locais (filtrar+exp' +
+      'ortar, substituir, dividir). Ctrl+L abre a FilterBar encaixada (MRU 20). Status Mode/Wrap/Tail/Filter: clique para alternar. Perguntas SQL e sobre o a' +
+      'rquivo ficam no Assistente (Ctrl+Alt+A); os motores Python rodam em segundo plano. Foco no painel: Ctrl+H/L/F, Ctrl+Shift+L/Q, Ctrl+Z/Y, Ctrl+C/V. Int' +
+      'erface em 30 idiomas (incl. japonês e chinês simplificado/tradicional). Início opcional (ASkin.ini: AssistantShowOnStartup). AssistantLog=1 grava e' +
+      'm Assistant.log.',
+    '  Ctrl+Alt+A muestra/oculta el Asistente IA (v3.0.5.290). Operaciones + compose: resúmenes Word/RTF/DOCX/ODT/PDF y código (.py/.js/.ts/.go/.java/...' +
+      '). Archivos en fastfile_assistant\ (no en fastfile_temp). Botones Limpiar/Copiar. Bloqueo: sin malware, formatear disco, shell ni .exe/.bat/.vbs. coun' +
+      't_matching_lines cuenta coincidencias contains/parcial en local (AI-first). Ctrl+L abre la FilterBar acoplada (MRU 20). Barra de estado Mode/Wrap/Tail' +
+      '/Filter: clic para alternar. Las preguntas SQL y de contenido quedan en el Asistente (Ctrl+Alt+A); los motores Python se ejecutan en segundo plano. Fo' +
+      'co en el panel: Ctrl+H/L/F, Ctrl+Shift+L/Q, Ctrl+Z/Y, Ctrl+C/V. Idiomas de la interfaz: 30 (incl. japonés y chino simplificado/tradicional). Inicio o' +
+      'pcional (ASkin.ini).',
+    '  Ctrl+Alt+A affiche/masque l''Assistant IA (v3.0.5.290). Opérations + compose : résumés Word/RTF/DOCX/ODT/PDF et code (.py/.js/.ts/.go/.java/...). ' +
+      'Fichiers dans fastfile_assistant\ (pas fastfile_temp). Boutons Effacer/Copier. Verrou : pas de malware, formatage disque, shell ni .exe/.bat/.vbs. cou' +
+      'nt_matching_lines compte contains/partiel en local (AI-first). Ctrl+L ouvre la FilterBar ancrée (MRU 20). Barre d''état Mode/Wrap/Tail/Filter : clic ' +
+      '= bascule. Les questions SQL et contenu restent dans l''Assistant (Ctrl+Alt+A) ; les moteurs Python tournent en arrière-plan. Focus panneau : Ctrl+H/L' +
+      '/F, Ctrl+Shift+L/Q, Ctrl+Z/Y, Ctrl+C/V. 30 langues d''interface (dont japonais et chinois simplifié/traditionnel). Démarrage optionnel (ASkin.ini).',
+    '  Ctrl+Alt+A schaltet den KI-Assistenten ein/aus (v3.0.5.290). Betrieb + Compose: Word/RTF/DOCX/ODT/PDF und Quellcode (.py/.js/.ts/.go/.java/...). Dat' +
+      'eien in fastfile_assistant\ (nicht fastfile_temp). Leeren/Kopieren. Sperre: keine Malware, kein Formatieren, keine OS-Shell, keine .exe/.bat/.vbs. cou' +
+      'nt_matching_lines zählt contains/teilweise lokal (AI-first). Ctrl+L öffnet die angedockte FilterBar (MRU 20). Status Mode/Wrap/Tail/Filter: Klick = ' +
+      'Umschalten. SQL- und Dateiinhalt-Fragen bleiben im Assistenten (Ctrl+Alt+A); Python-Engines laufen im Hintergrund. Fokus Panel: Ctrl+H/L/F, Ctrl+Shift' +
+      '+L/Q, Ctrl+Z/Y, Ctrl+C/V. 30 UI-Sprachen (inkl. Japanisch, Chinesisch vereinfacht/traditionell). Start optional (ASkin.ini).',
+    '  Ctrl+Alt+A apre/chiude l''Assistente IA (v3.0.5.290). Operazioni + compose: riepiloghi Word/RTF/DOCX/ODT/PDF e codice (.py/.js/.ts/.go/.java/...). Fi' +
+      'le in fastfile_assistant\ (non fastfile_temp). Pulsanti Pulisci/Copia. Blocco: niente malware, formattazione del disco, shell né .exe/.bat/.vbs. coun' +
+      't_matching_lines conta contains/parziale in locale (AI-first). Ctrl+L apre la FilterBar ancorata (MRU 20). Stato Mode/Wrap/Tail/Filter: clic per alter' +
+      'nare. Le domande SQL e sul file restano nell''Assistente (Ctrl+Alt+A); i motori Python restano in background. Focus pannello: Ctrl+H/L/F, Ctrl+Shift+L/' +
+      'Q, Ctrl+Z/Y, Ctrl+C/V. 30 lingue dell''interfaccia (incl. giapponese e cinese semplificato/tradizionale). Avvio opzionale (ASkin.ini).',
+    '  Ctrl+Alt+A przełącza Asystenta AI (v3.0.5.290). Operacje + compose: podsumowania Word/RTF/DOCX/ODT/PDF i kod (.py/.js/.ts/.go/.java/...). Pliki w ' +
+      'fastfile_assistant\ (nie fastfile_temp). Przyciski Wyczyść/Kopiuj. Blokada: bez malware, formatowania, shell ani .exe/.bat/.vbs. count_matching_line' +
+      's liczy contains/częściowe lokalnie (AI-first). Ctrl+L otwiera dokowaną FilterBar (MRU 20). Pasek Mode/Wrap/Tail/Filter: klik = przełącz. Pytania' +
+      ' SQL i o treść pliku zostają w Asystencie (Ctrl+Alt+A); silniki Python działają w tle. Fokus panelu: Ctrl+H/L/F, Ctrl+Shift+L/Q, Ctrl+Z/Y, Ctrl+C' +
+      '/V. 30 języków interfejsu (w tym japoński oraz chiński uproszczony/tradycyjny). Start opcjonalny (ASkin.ini).',
+    '  Ctrl+Alt+A abre/fecha o Assistente IA (v3.0.5.290). Operações + compose: resumos Word/RTF/DOCX/ODT/PDF e código (.py/.js/.ts/.go/.java/...). Fich' +
+      'eiros em fastfile_assistant\ (não em fastfile_temp). Botões Limpar/Copiar. Bloqueio: sem vírus/malware, formatar disco, shell nem .exe/.bat/.vbs. c' +
+      'ount_matching_lines conta ocorrências contains/parcial localmente (AI-first). Ctrl+L abre a FilterBar acoplada (MRU 20). Estado Mode/Wrap/Tail/Filter' +
+      ': clique para alternar. Perguntas SQL e sobre o ficheiro ficam no Assistente (Ctrl+Alt+A); os motores Python correm em segundo plano. Foco no painel: ' +
+      'Ctrl+H/L/F, Ctrl+Shift+L/Q, Ctrl+Z/Y, Ctrl+C/V. Interface em 30 idiomas (incl. japonês e chinês simplificado/tradicional). Arranque opcional (ASkin.' +
+      'ini).',
+    '  Ctrl+Alt+A comută Asistentul IA (v3.0.5.290). Operații + compose: rezumate Word/RTF/DOCX/ODT/PDF și cod (.py/.js/.ts/.go/.java/...). Fișiere în' +
+      ' fastfile_assistant\ (nu fastfile_temp). Butoane Curăță/Copiază. Blocaj: fără malware, formatare disc, shell sau .exe/.bat/.vbs. count_matching_' +
+      'lines numără contains/parțial local (AI-first). Ctrl+L deschide FilterBar andocată (MRU 20). Stare Mode/Wrap/Tail/Filter: clic = comutare. Întreb' +
+      'ările SQL și despre fișier rămân în Asistent (Ctrl+Alt+A); motoarele Python rulează în fundal. Focus panou: Ctrl+H/L/F, Ctrl+Shift+L/Q, Ctrl+Z' +
+      '/Y, Ctrl+C/V. 30 de limbi ale interfeței (incl. japoneză și chineză simplificată/tradițională). Pornire opțională (ASkin.ini).',
+    '  Ctrl+Alt+A ki/be kapcsolja az MI-asszisztenst (v3.0.5.290). Műveletek + compose: Word/RTF/DOCX/ODT/PDF és forráskód (.py/.js/.ts/.go/.java/...).' +
+      ' Fájlok: fastfile_assistant\ (nem fastfile_temp). Töröl/Másol gombok. Zár: nincs malware, formázás, shell, .exe/.bat/.vbs. A count_matching_lin' +
+      'es helyben számol contains/részleges egyezést (AI-first). Ctrl+L megnyitja a dokkolt FilterBart (MRU 20). Állapotsor Mode/Wrap/Tail/Filter: kattin' +
+      'tás = váltás. Az SQL- és fájltartalom-kérdések az asszisztensben maradnak (Ctrl+Alt+A); a Python-motorok a háttérben futnak. Fókusz a panele' +
+      'n: Ctrl+H/L/F, Ctrl+Shift+L/Q, Ctrl+Z/Y, Ctrl+C/V. 30 felületi nyelv (köztük japán és egyszerűsített/hagyományos kínai). Az indítás opcion' +
+      'ális (ASkin.ini).',
+    '  Ctrl+Alt+A přepne Asistenta AI (v3.0.5.290). Operace + compose: souhrny Word/RTF/DOCX/ODT/PDF a kód (.py/.js/.ts/.go/.java/...). Soubory ve fastfi' +
+      'le_assistant\ (ne fastfile_temp). Tlačítka Vymazat/Kopírovat. Zámek: bez malwaru, formátování, shellu a .exe/.bat/.vbs. count_matching_lines po' +
+      'čítá contains/částečné shody lokálně (AI-first). Ctrl+L otevře dokovanou FilterBar (MRU 20). Stav Mode/Wrap/Tail/Filter: klik = přepnout. D' +
+      'otazy SQL a na obsah souboru zůstávají v Asistentovi (Ctrl+Alt+A); moduly Python běží na pozadí. Fokus panelu: Ctrl+H/L/F, Ctrl+Shift+L/Q, Ctrl' +
+      '+Z/Y, Ctrl+C/V. 30 jazyků rozhraní (vč. japonštiny a zjednodušené/tradiční čínštiny). Volitelné při startu (ASkin.ini).',
+    '  Ctrl+Alt+A で FastFile AI アシスタント (v3.0.5.290) を切り替えます。自然言語での操作と作成：Word/RTF/DOCX/ODT/PDF の要' +
+      '約とソース (.py/.js/.ts/.go/.java/...) を生成。ファイルは fastfile_assistant\ に保存（fastfile_temp ではありません）。返' +
+      '信のクリア/コピー ボタン。安全ロックはマルウェア、ディスクのフォーマット、OS シェル、危険な拡張子をブ' +
+      'ロックします。count_matching_lines は contains/部分一致をローカルで数えます（AI 優先）。N 番目の最近使ったファイ' +
+      'ルを開くよう依頼できます。可能な場合はローカルツールを使用（フィルター+エクスポート、置換、分割）。Ct' +
+      'rl+L でドッキングされた FilterBar を開きます（MRU 20）。ステータスバーの Mode/Wrap/Tail/Filter はクリックで切り替え' +
+      '。SQL とファイル内容の質問はアシスタント内に留まり (Ctrl+Alt+A)、Python エンジンはバックグラウンドで動作しま' +
+      'す。パネルにフォーカスがあるとき：Ctrl+H/L/F、Ctrl+Shift+L/Q、Ctrl+Z/Y、Ctrl+C/V。UI 言語は 30（日本語、簡体字/繁体' +
+      '字中国語を含む）。起動時の表示は任意 (ASkin.ini: AssistantShowOnStartup)。AssistantLog=1 で Assistant.log に追記します。',
+    '  Ctrl+Alt+A 切换 FastFile AI 助手 (v3.0.5.290)。自然语言操作与撰写：生成 Word/RTF/DOCX/ODT/PDF 摘要以及源代码 (.py/.js/.ts/.g' +
+      'o/.java/...)。文件保存到 fastfile_assistant\（而不是 fastfile_temp）。清除/复制回复按钮。安全锁阻止恶意软件、磁盘格' +
+      '式化、操作系统命令行和危险扩展名。count_matching_lines 在本地统计包含/部分匹配的行（AI 优先）。可要求打开第 N' +
+      ' 个最近文件。尽可能使用本地工具（筛选+导出、替换、拆分）。Ctrl+L 打开停靠的 FilterBar（MRU 20）。单击状态栏' +
+      '的 Mode/Wrap/Tail/Filter 可切换。SQL 和文件内容问题保留在助手中 (Ctrl+Alt+A)；Python 引擎在后台运行。焦点在面板中时' +
+      '：Ctrl+H/L/F、Ctrl+Shift+L/Q、Ctrl+Z/Y、Ctrl+C/V。界面语言共 30 种（含日语、简体/繁体中文）。可选随启动显示 (ASkin.ini:' +
+      ' AssistantShowOnStartup)。AssistantLog=1 会追加到 Assistant.log。',
+    '  Ctrl+Alt+A 切換 FastFile AI 助手 (v3.0.5.290)。自然語言操作與撰寫：產生 Word/RTF/DOCX/ODT/PDF 摘要以及原始碼 (.py/.js/.ts/.g' +
+      'o/.java/...)。檔案儲存到 fastfile_assistant\（而非 fastfile_temp）。清除/複製回覆按鈕。安全鎖阻止惡意軟體、磁碟格式' +
+      '化、作業系統命令列和危險副檔名。count_matching_lines 在本機計算包含/部分符合的行（AI 優先）。可要求開啟第 N ' +
+      '個最近檔案。盡可能使用本機工具（篩選+匯出、取代、分割）。Ctrl+L 開啟停駐的 FilterBar（MRU 20）。按一下狀態列' +
+      '的 Mode/Wrap/Tail/Filter 可切換。SQL 和檔案內容問題保留在助手中 (Ctrl+Alt+A)；Python 引擎在背景執行。焦點在面板中時' +
+      '：Ctrl+H/L/F、Ctrl+Shift+L/Q、Ctrl+Z/Y、Ctrl+C/V。介面語言共 30 種（含日語、簡體/繁體中文）。可選擇隨啟動顯示 (ASkin.i' +
+      'ni: AssistantShowOnStartup)。AssistantLog=1 會附加到 Assistant.log。');
 
 end;
 
@@ -29734,108 +29749,164 @@ procedure AddCommonTranslationsHelpEmEditorBlock;
   end;
 
 begin
-  Set14(
-    'FF_HELP.EmEditorBlock',
-    'TOOLS / SESSION / OPTIONS (menu reorg v2.1.7.29+)'#13#10 +
-    '---------------------------------------------------------------'#13#10 +
-    '  Tools > Filter and analysis:'#13#10 +
-    '    - View > Character Code Value: Unicode U+, decimal, UTF-8 bytes,'#13#10 +
-    '      byte offset for one character on the current line (no full scan).'#13#10 +
-    '    - Extract Frequent Strings: MMF scan; lines / words / CSV cells;'#13#10 +
-    '      bucket spill when file > 8 MB; CSV output; progress GB | MB/s | ETA.'#13#10 +
-    '    - Delete Duplicate Lines: keeps first occurrence; whole line or CSV'#13#10 +
-    '      column key; on-disk chained hash set; temp file + rename;'#13#10 +
-    '      disk-space check before write.'#13#10 +
-    '  Session: read-only session toggle; save/load session file.'#13#10 +
-    '  Options: segmented heavy-ops policy only (moved from old flat Options).',
-    'FERRAMENTAS / SESS'#227'O / OP'#199#213'ES (reorg. menu v2.1.7.29+)'#13#10 +
-    '---------------------------------------------------------------'#13#10 +
-    '  Ferramentas > Filtro e an'#225'lise:'#13#10 +
-    '    - Visualizar > Valor do c'#243'digo do caractere: Unicode U+, decimal,'#13#10 +
-    '      bytes UTF-8, offset de byte na linha actual (sem varrer o ficheiro).'#13#10 +
-    '    - Extrair strings frequentes: varredura MMF; linhas / palavras / c'#233'lulas CSV;'#13#10 +
-    '      spill por buckets se ficheiro > 8 MB; sa'#237'da CSV; progresso GB | MB/s | ETA.'#13#10 +
-    '    - Excluir linhas duplicadas: mant'#233 + 'm a 1.'#170 + ' ocorr'#234 + 'ncia; linha inteira ou coluna CSV;'#13#10 +
-    '      hash encadeado em disco; ficheiro temp + rename; confirma'#231#227'o de espa'#231'o em disco.'#13#10 +
-    '  Sess'#227'o: sess'#227'o somente leitura; gravar/carregar sess'#227'o.'#13#10 +
-    '  Op'#231#245'es: apenas pol'#237'tica de ops. segmentadas (antes no menu Op'#231#245'es plano).',
-    'HERRAMIENTAS / SESI'#211'N / OPCIONES (reorg. men'#250' v2.1.7.29+)'#13#10 +
-    '---------------------------------------------------------------'#13#10 +
-    '  Herramientas > Filtro y an'#225'lisis:'#13#10 +
-    '    - Ver > Valor del c'#243'digo de car'#225'cter: Unicode U+, decimal, bytes UTF-8,'#13#10 +
-    '      desplazamiento en la l'#237'nea actual (sin escanear todo el archivo).'#13#10 +
-    '    - Extraer cadenas frecuentes: escaneo MMF; l'#237'neas / palabras / celdas CSV;'#13#10 +
-    '      buckets si archivo > 8 MB; salida CSV; progreso GB | MB/s | ETA.'#13#10 +
-    '    - Eliminar l'#237 + 'neas duplicadas: conserva la 1.'#170 + ' aparici'#243 + 'n; l'#237 + 'nea o columna CSV;'#13#10 +
-    '      hash encadenado en disco; temp + rename; comprueba espacio en disco.'#13#10 +
-    '  Sesi'#243'n: sesi'#243'n solo lectura; guardar/cargar sesi'#243'n.'#13#10 +
-    '  Opciones: solo pol'#237'tica de ops. segmentadas.',
-    'OUTILS / SESSION / OPTIONS (r'#233'org. menu v2.1.7.29+)'#13#10 +
-    '---------------------------------------------------------------'#13#10 +
-    '  Outils > Filtre et analyse :'#13#10 +
-    '    - Affichage > Valeur du code caract'#232're : Unicode U+, d'#233'cimal, octets UTF-8,'#13#10 +
-    '      offset sur la ligne courante (pas de scan complet).'#13#10 +
-    '    - Extraire cha'#238'nes fr'#233'quentes : scan MMF ; lignes / mots / cellules CSV ;'#13#10 +
-    '      spill si fichier > 8 Mo ; CSV ; progression Go | Mo/s | ETA.'#13#10 +
-    '    - Supprimer lignes en double : garde la 1'#232 + 're occurrence ; ligne ou colonne CSV ;'#13#10 +
-    '      hash cha'#238'n'#233' sur disque ; temp + rename ; contr'#244'le espace disque.'#13#10 +
-    '  Session : lecture seule ; enregistrer/charger session.'#13#10 +
-    '  Options : politique ops. segment'#233'es uniquement.',
-    'EXTRAS / SITZUNG / OPTIONEN (Men'#252'-Reorg. v2.1.7.29+)'#13#10 +
-    '---------------------------------------------------------------'#13#10 +
-    '  Extras > Filter und Analyse:'#13#10 +
-    '    - Ansicht > Zeichencodewert: Unicode U+, Dezimal, UTF-8-Bytes,'#13#10 +
-    '      Byte-Offset in der aktuellen Zeile (kein Vollscan).'#13#10 +
-    '    - H'#228'ufige Zeichenfolgen: MMF-Scan; Zeilen/W'#246'rter/CSV-Zellen;'#13#10 +
-    '      Bucket-Spill > 8 MB; CSV-Ausgabe; Fortschritt GB | MB/s | ETA.'#13#10 +
-    '    - Doppelte Zeilen l'#246'schen: erste Vorkommen behalten; Zeile oder CSV-Spalte;'#13#10 +
-    '      verketteter Hash auf Platte; Temp + Rename; Speicherplatz-Pr'#252'fung.'#13#10 +
-    '  Sitzung: Nur-Lesen-Sitzung; Sitzung speichern/laden.'#13#10 +
-    '  Optionen: nur Richtlinie segmentierter Schwergewichts-Ops.',
-    'STRUMENTI / SESSIONE / OPZIONI (reorg. menu v2.1.7.29+)'#13#10 +
-    '---------------------------------------------------------------'#13#10 +
-    '  Strumenti > Filtro e analisi:'#13#10 +
-    '    - Visualizza > Valore codice carattere: Unicode U+, decimale, byte UTF-8,'#13#10 +
-    '      offset byte sulla riga corrente (nessuna scansione completa).'#13#10 +
-    '    - Estrai stringhe frequenti: scan MMF; righe/parole/celle CSV;'#13#10 +
-    '      bucket spill > 8 MB; output CSV; progresso GB | MB/s | ETA.'#13#10 +
-    '    - Elimina righe duplicate: mantiene la 1a occorrenza; riga o colonna CSV;'#13#10 +
-    '      hash su disco; temp + rename; controllo spazio disco.'#13#10 +
-    '  Sessione: sola lettura; salva/carica sessione.'#13#10 +
-    '  Opzioni: solo policy operazioni segmentate.',
-    'NARZĘDZIA / SESJA / OPCJE (reorg. menu v2.1.7.29+)'#13#10'---------------------------------------------------------------'#13#10'  Narzędzia > Filtr i analiza:'#13#10'    - Widok > Wartosc kodu znaku: Unicode U+, dzies' +
-      'ietnie, bajty UTF-8,'#13#10'      offset w biezacym wierszu (bez pelnego skanu).'#13#10'    - Wyodrębnij czeste lancuchy: skan MMF; wiersze/slowa/komorki CSV;'#13#10'      spill > 8 MB; CSV; postep GB | MB/s | ETA.'#13#10'  ' +
-      '  - Usuń zduplikowane wiersze: pierwsze wystapienie; wiersz lub kolumna CSV;'#13#10'      hash na dysku; temp + rename; sprawdzenie miejsca na dysku.'#13#10'  Sesja: tylko do odczytu; zapisz/wczytaj sesje.'#13#10'  Opc' +
-      'je: tylko polityka operacji segmentowanych.',
-    'FERRAMENTAS / SESS'#227'O / OP'#199#213'ES (reorg. menu v2.1.7.29+)'#13#10 +
-    '---------------------------------------------------------------'#13#10 +
-    '  Ferramentas > Filtro e an'#225'lise:'#13#10 +
-    '    - Ver > Valor do c'#243'digo do caractere: Unicode U+, decimal, bytes UTF-8,'#13#10 +
-    '      deslocamento na linha actual (sem varrer o ficheiro).'#13#10 +
-    '    - Extrair strings frequentes: varredura MMF; linhas/palavras/c'#233'lulas CSV;'#13#10 +
-    '      spill > 8 MB; CSV; progresso GB | MB/s | ETA.'#13#10 +
-    '    - Eliminar linhas duplicadas: mant'#233'm a 1.'#170' ocorr'#234'ncia; linha ou coluna CSV;'#13#10 +
-    '      hash em disco; temp + rename; confirma'#231#227'o de espa'#231'o em disco.'#13#10 +
-    '  Sess'#227'o: apenas leitura; gravar/carregar sess'#227'o.'#13#10 +
-    '  Op'#231#245'es: apenas pol'#237'tica de opera'#231#245'es segmentadas.',
-    'INSTRUMENTE / SESIUNE / OPTIUNI (reorg. meniu v2.1.7.29+)'#13#10'---------------------------------------------------------------'#13#10'  Instrumente > Filtru și analiză:'#13#10'    - Vizualizare > Valoarea codului car' +
-      'acterului: Unicode U+, zecimal, octeți UTF-8,'#13#10'      offset pe linia curentă (fără scan complet).'#13#10'    - Extrage siruri frecvente: scan MMF; linii/cuvinte/celule CSV;'#13#10'      spill > 8 MB; CSV; progres' +
-      ' GB | MB/s | ETA.'#13#10'    - Sterge linii duplicate: păstrează prima aparitie; linie sau coloana CSV;'#13#10'      hash pe disc; temp + rename; verificare spatiu pe disc.'#13#10'  Sesiune: doar citire; salvează/încar' +
-      'că sesiune.'#13#10'  Optiuni: doar politica operatiilor segmentate.',
-    'ESZKÖZÖK / MUNKAMENET / BEALLITASOK (menü reorg. v2.1.7.29+)'#13#10'---------------------------------------------------------------'#13#10'  Eszközök > Szűrés és elemzés:'#13#10'    - Nézet > Karakterkod erteke: Unicod' +
-      'e U+, tizes, UTF-8 bajtok,'#13#10'      bájt offset az aktuális sorban (nincs teljes fájl scan).'#13#10'    - Gyakori sztringek kinyerése: MMF scan; sorok/szavak/CSV cellak;'#13#10'      spill > 8 MB; CSV; progress GB ' +
-      '| MB/s | ETA.'#13#10'    - Duplikalt sorok törlése: első elofordulas megtartása; sor vagy CSV oszlop;'#13#10'      lancolt hash lemezen; temp + rename; lemezhely ellenorzes.'#13#10'  Munkamenet: csak olvashato; mentés/' +
-      'betöltés.'#13#10'  Beallitasok: csak szegmentalt nehez muveletek iranyelve.',
-    'NÁSTROJE / RELACE / MOZNOSTI (reorg. menu v2.1.7.29+)'#13#10'---------------------------------------------------------------'#13#10'  Nástroje > Filtr a analýza:'#13#10'    - Zobrazení > Hodnota kodu znaku: Unicode U+,' +
-      ' desitkove, UTF-8 bajty,'#13#10'      offset na aktualnim radku (bez plneho skenu).'#13#10'    - Extrahovat casta retezce: MMF sken; radky/slova/CSV bunky;'#13#10'      spill > 8 MB; CSV; prubeh GB | MB/s | ETA.'#13#10'    -' +
-      ' Smazat duplicitni radky: ponechá 1. výskyt; řádek nebo CSV sloupec;'#13#10'      hash na disku; temp + rename; kontrola mista na disku.'#13#10'  Relace: pouze pro čtení; uložit/načíst relaci.'#13#10'  Moznosti: pouze ' +
-      'politika segmentovanych operaci.',
-    'ツール / セッション / オプション（メニュー再編 v2.1.7.29）'#13#10 + '---------------------------------------------------------------'#13#10 + '  ツール > フィルターと分析:'#13#10 + '    - 表示 > 文字コード値：Unicode U、10進数、UTF-8バイト、現在行の1文字のバイトオフセット（全スキャンなし）。'#13#10 + '    - 頻出文字列の抽出：MMFスキャン；行/単語/CSVセル；ファイルが8 MBを超える場合はバケットスピル；CSV出力；進行状況 GB | MB/s | ETA。'#13#10 + '    - 重複行の削除：最初の出現を保持；行全体またはCSV列キー；ディスク上のチェインハッシュセット；一時ファイル名変更；書き込み前のディスク空き容量確認。'#13#10 +
-      '  セッション：読み取り専用セッショントグル；セッションファイルの保存/読み込み。'#13#10 + '  オプション：セグメント化された重演算ポリシーのみ（旧フラットオプションから移動）。',
-    '工具 / 会话 / 选项（菜单重组 v2.1.7.29）' + #13#10 + '---------------------------------------------------------------' + #13#10 + '  工具 > 筛选与分析：' + #13#10 + '    - 查看 > 字符编码值：Unicode U，十进制，UTF-8 字节，' + #13#10 + '      当前行中单个字符的字节偏移（不进行全扫描）。' + #13#10 + '    - 提取高频字符串：MMF 扫描；按行 / 单词 / CSV 单元格；' + #13#10 + '      文件 > 8 MB 时分桶溢出；CSV 输出；GB | MB/s | 预计完成时间进度。' + #13#10 + '    - 删除重复行：保留首次出现的行；整个行或 CSV 列键；' + #13#10 + '      磁盘链式哈希集合；临时文件重命名；' + #13#10 + '      写入前检查磁盘空间。' + #13#10 + '  会话：只读会话切换；保存/加载会话文件。' + #13#10 +
-    '  选项：仅分段重操作策略（从旧版平面选项中移至此处）。',
-    '工具 / 會話 / 選項（菜單重組 v2.1.7.29）' + #13#10 + '---------------------------------------------------------------' + #13#10 + '  工具 > 篩選與分析：' + #13#10 + '    - 查看 > 字元代碼值：Unicode U、十進位、UTF-8 位元組，' + #13#10 + '      當前行單一字元的位元組偏移（不進行完整掃描）。' + #13#10 + '    - 提取高頻字串：MMF 掃描；行 / 單詞 / CSV 單元格；' + #13#10 + '      當檔案大於 8 MB 時桶溢出；CSV 輸出；進度 GB | MB/s | 預計時間。' + #13#10 + '    - 刪除重複行：保留首次出現；整行或 CSV 欄位鍵；' + #13#10 + '      磁碟鏈式哈希集；臨時檔案重命名；' + #13#10 + '      寫入前進行磁碟空間檢查。' + #13#10 + '  會話：唯讀會話切換；保存/載入會話檔案。' + #13#10 +
-    '  選項：僅分段重操作策略（已從舊的平面選項移動）。');
+  Set14('FF_HELP.EmEditorBlock',
+    'TOOLS / SESSION / OPTIONS (menu reorg v2.1.7.29+)' +
+      #13#10'---------------------------------------------------------------' +
+      #13#10'  Tools > Filter and analysis:' +
+      #13#10'    - View > Character Code Value: Unicode U+, decimal, UTF-8 bytes,' +
+      #13#10'      byte offset for one character on the current line (no full scan).' +
+      #13#10'    - Extract Frequent Strings: MMF scan; lines / words / CSV cells;' +
+      #13#10'      bucket spill when file > 8 MB; CSV output; progress GB | MB/s | ETA.' +
+      #13#10'    - Delete Duplicate Lines: keeps first occurrence; whole line or CSV' +
+      #13#10'      column key; on-disk chained hash set; temp file + rename;' +
+      #13#10'      disk-space check before write.' +
+      #13#10'  Session: read-only session toggle; save/load session file.' +
+      #13#10'  Options: segmented heavy-ops policy only (moved from old flat Options).',
+    'FERRAMENTAS / SESSÃO / OPÇÕES (reorg. menu v2.1.7.29+)' +
+      #13#10'---------------------------------------------------------------' +
+      #13#10'  Ferramentas > Filtro e análise:' +
+      #13#10'    - Visualizar > Valor do código do caractere: Unicode U+, decimal,' +
+      #13#10'      bytes UTF-8, offset de byte na linha atual (sem varrer o arquivo).' +
+      #13#10'    - Extrair strings frequentes: varredura MMF; linhas / palavras / células CSV;' +
+      #13#10'      spill por buckets se arquivo > 8 MB; saída CSV; progresso GB | MB/s | ETA.' +
+      #13#10'    - Excluir linhas duplicadas: mantém a 1.ª ocorrência; linha inteira ou coluna CSV;' +
+      #13#10'      hash encadeado em disco; arquivo temp + rename; confirmação de espaço em disco.' +
+      #13#10'  Sessão: sessão somente leitura; gravar/carregar sessão.' +
+      #13#10'  Opções: apenas política de ops. segmentadas (antes no menu Opções plano).',
+    'HERRAMIENTAS / SESIÓN / OPCIONES (reorg. menú v2.1.7.29+)' +
+      #13#10'---------------------------------------------------------------' +
+      #13#10'  Herramientas > Filtro y análisis:' +
+      #13#10'    - Ver > Valor del código de carácter: Unicode U+, decimal, bytes UTF-8,' +
+      #13#10'      desplazamiento en la línea actual (sin escanear todo el archivo).' +
+      #13#10'    - Extraer cadenas frecuentes: escaneo MMF; líneas / palabras / celdas CSV;' +
+      #13#10'      buckets si archivo > 8 MB; salida CSV; progreso GB | MB/s | ETA.' +
+      #13#10'    - Eliminar líneas duplicadas: conserva la 1.ª aparición; línea o columna CSV;' +
+      #13#10'      hash encadenado en disco; temp + rename; comprueba espacio en disco.' +
+      #13#10'  Sesión: sesión solo lectura; guardar/cargar sesión.' +
+      #13#10'  Opciones: solo política de ops. segmentadas.',
+    'OUTILS / SESSION / OPTIONS (réorg. menu v2.1.7.29+)' +
+      #13#10'---------------------------------------------------------------' +
+      #13#10'  Outils > Filtre et analyse :' +
+      #13#10'    - Affichage > Valeur du code caractère : Unicode U+, décimal, octets UTF-8,' +
+      #13#10'      offset sur la ligne courante (pas de scan complet).' +
+      #13#10'    - Extraire chaînes fréquentes : scan MMF ; lignes / mots / cellules CSV ;' +
+      #13#10'      spill si fichier > 8 Mo ; CSV ; progression Go | Mo/s | ETA.' +
+      #13#10'    - Supprimer lignes en double : garde la 1ère occurrence ; ligne ou colonne CSV ;' +
+      #13#10'      hash chaîné sur disque ; temp + rename ; contrôle espace disque.' +
+      #13#10'  Session : lecture seule ; enregistrer/charger session.' +
+      #13#10'  Options : politique ops. segmentées uniquement.',
+    'EXTRAS / SITZUNG / OPTIONEN (Menü-Reorg. v2.1.7.29+)' +
+      #13#10'---------------------------------------------------------------' +
+      #13#10'  Extras > Filter und Analyse:' +
+      #13#10'    - Ansicht > Zeichencodewert: Unicode U+, Dezimal, UTF-8-Bytes,' +
+      #13#10'      Byte-Offset in der aktuellen Zeile (kein Vollscan).' +
+      #13#10'    - Häufige Zeichenfolgen: MMF-Scan; Zeilen/Wörter/CSV-Zellen;' +
+      #13#10'      Bucket-Spill > 8 MB; CSV-Ausgabe; Fortschritt GB | MB/s | ETA.' +
+      #13#10'    - Doppelte Zeilen löschen: erstes Vorkommen behalten; Zeile oder CSV-Spalte;' +
+      #13#10'      verketteter Hash auf Platte; Temp + Rename; Speicherplatz-Prüfung.' +
+      #13#10'  Sitzung: Nur-Lesen-Sitzung; Sitzung speichern/laden.' +
+      #13#10'  Optionen: nur Richtlinie segmentierter Schwergewichts-Ops.',
+    'STRUMENTI / SESSIONE / OPZIONI (reorg. menu v2.1.7.29+)' +
+      #13#10'---------------------------------------------------------------' +
+      #13#10'  Strumenti > Filtro e analisi:' +
+      #13#10'    - Visualizza > Valore codice carattere: Unicode U+, decimale, byte UTF-8,' +
+      #13#10'      offset byte sulla riga corrente (nessuna scansione completa).' +
+      #13#10'    - Estrai stringhe frequenti: scan MMF; righe/parole/celle CSV;' +
+      #13#10'      bucket spill > 8 MB; output CSV; progresso GB | MB/s | ETA.' +
+      #13#10'    - Elimina righe duplicate: mantiene la 1ª occorrenza; riga o colonna CSV;' +
+      #13#10'      hash su disco; temp + rename; controllo spazio disco.' +
+      #13#10'  Sessione: sola lettura; salva/carica sessione.' +
+      #13#10'  Opzioni: solo policy operazioni segmentate.',
+    'NARZĘDZIA / SESJA / OPCJE (reorg. menu v2.1.7.29+)' +
+      #13#10'---------------------------------------------------------------' +
+      #13#10'  Narzędzia > Filtr i analiza:' +
+      #13#10'    - Widok > Wartość kodu znaku: Unicode U+, dziesiętnie, bajty UTF-8,' +
+      #13#10'      offset w bieżącym wierszu (bez pełnego skanu).' +
+      #13#10'    - Wyodrębnij częste łańcuchy: skan MMF; wiersze/słowa/komórki CSV;' +
+      #13#10'      spill > 8 MB; CSV; postęp GB | MB/s | ETA.' +
+      #13#10'    - Usuń zduplikowane wiersze: pierwsze wystąpienie; wiersz lub kolumna CSV;' +
+      #13#10'      hash na dysku; temp + rename; sprawdzenie miejsca na dysku.' +
+      #13#10'  Sesja: tylko do odczytu; zapisz/wczytaj sesję.' +
+      #13#10'  Opcje: tylko polityka operacji segmentowanych.',
+    'FERRAMENTAS / SESSÃO / OPÇÕES (reorg. menu v2.1.7.29+)' +
+      #13#10'---------------------------------------------------------------' +
+      #13#10'  Ferramentas > Filtro e análise:' +
+      #13#10'    - Ver > Valor do código do caractere: Unicode U+, decimal, bytes UTF-8,' +
+      #13#10'      deslocamento na linha atual (sem varrer o ficheiro).' +
+      #13#10'    - Extrair strings frequentes: varredura MMF; linhas/palavras/células CSV;' +
+      #13#10'      spill > 8 MB; CSV; progresso GB | MB/s | ETA.' +
+      #13#10'    - Eliminar linhas duplicadas: mantém a 1.ª ocorrência; linha ou coluna CSV;' +
+      #13#10'      hash em disco; temp + rename; confirmação de espaço em disco.' +
+      #13#10'  Sessão: apenas leitura; gravar/carregar sessão.' +
+      #13#10'  Opções: apenas política de operações segmentadas.',
+    'INSTRUMENTE / SESIUNE / OPȚIUNI (reorg. meniu v2.1.7.29+)' +
+      #13#10'---------------------------------------------------------------' +
+      #13#10'  Instrumente > Filtru și analiză:' +
+      #13#10'    - Vizualizare > Valoarea codului caracterului: Unicode U+, zecimal, octeți UTF-8,' +
+      #13#10'      offset pe linia curentă (fără scan complet).' +
+      #13#10'    - Extrage șiruri frecvente: scan MMF; linii/cuvinte/celule CSV;' +
+      #13#10'      spill > 8 MB; CSV; progres GB | MB/s | ETA.' +
+      #13#10'    - Șterge linii duplicate: păstrează prima apariție; linie sau coloană CSV;' +
+      #13#10'      hash pe disc; temp + rename; verificare spațiu pe disc.' +
+      #13#10'  Sesiune: doar citire; salvează/încarcă sesiune.' +
+      #13#10'  Opțiuni: doar politica operațiilor segmentate.',
+    'ESZKÖZÖK / MUNKAMENET / BEÁLLÍTÁSOK (menü reorg. v2.1.7.29+)' +
+      #13#10'---------------------------------------------------------------' +
+      #13#10'  Eszközök > Szűrés és elemzés:' +
+      #13#10'    - Nézet > Karakterkód értéke: Unicode U+, tízes, UTF-8 bájtok,' +
+      #13#10'      bájt offset az aktuális sorban (nincs teljes fájl scan).' +
+      #13#10'    - Gyakori sztringek kinyerése: MMF scan; sorok/szavak/CSV cellák;' +
+      #13#10'      spill > 8 MB; CSV; progress GB | MB/s | ETA.' +
+      #13#10'    - Duplikált sorok törlése: első előfordulás megtartása; sor vagy CSV oszlop;' +
+      #13#10'      láncolt hash lemezen; temp + rename; lemezhely ellenőrzés.' +
+      #13#10'  Munkamenet: csak olvasható; mentés/betöltés.' +
+      #13#10'  Beállítások: csak szegmentált nehéz műveletek irányelve.',
+    'NÁSTROJE / RELACE / MOŽNOSTI (reorg. menu v2.1.7.29+)' +
+      #13#10'---------------------------------------------------------------' +
+      #13#10'  Nástroje > Filtr a analýza:' +
+      #13#10'    - Zobrazení > Hodnota kódu znaku: Unicode U+, desítkově, UTF-8 bajty,' +
+      #13#10'      offset na aktuálním řádku (bez plného skenu).' +
+      #13#10'    - Extrahovat časté řetězce: MMF sken; řádky/slova/CSV buňky;' +
+      #13#10'      spill > 8 MB; CSV; průběh GB | MB/s | ETA.' +
+      #13#10'    - Smazat duplicitní řádky: ponechá 1. výskyt; řádek nebo CSV sloupec;' +
+      #13#10'      hash na disku; temp + rename; kontrola místa na disku.' +
+      #13#10'  Relace: pouze pro čtení; uložit/načíst relaci.' +
+      #13#10'  Možnosti: pouze politika segmentovaných operací.',
+    'ツール / セッション / オプション（メニュー再編 v2.1.7.29+）' +
+      #13#10'---------------------------------------------------------------' +
+      #13#10'  ツール > フィルターと分析:' +
+      #13#10'    - 表示 > 文字コード値：Unicode U+、10進数、UTF-8バイト、現在行の1文字のバイトオフセット（全スキャンなし）' +
+      '。' +
+      #13#10'    - 頻出文字列の抽出：MMFスキャン；行/単語/CSVセル；ファイルが8 MBを超える場合はバケットスピル；CSV出力；' +
+      '進行状況 GB | MB/s | ETA。' +
+      #13#10'    - 重複行の削除：最初の出現を保持；行全体またはCSV列キー；ディスク上のチェインハッシュセット；一時フ' +
+      'ァイル＋名前変更；書き込み前のディスク空き容量確認。' +
+      #13#10'  セッション：読み取り専用セッショントグル；セッションファイルの保存/読み込み。' +
+      #13#10'  オプション：セグメント化された重演算ポリシーのみ（旧フラットオプションから移動）。',
+    '工具 / 会话 / 选项（菜单重组 v2.1.7.29+）' +
+      #13#10'---------------------------------------------------------------' +
+      #13#10'  工具 > 筛选与分析：' +
+      #13#10'    - 查看 > 字符编码值：Unicode U+，十进制，UTF-8 字节，' +
+      #13#10'      当前行中单个字符的字节偏移（不进行全扫描）。' +
+      #13#10'    - 提取高频字符串：MMF 扫描；按行 / 单词 / CSV 单元格；' +
+      #13#10'      文件 > 8 MB 时分桶溢出；CSV 输出；GB | MB/s | 预计完成时间进度。' +
+      #13#10'    - 删除重复行：保留首次出现的行；整个行或 CSV 列键；' +
+      #13#10'      磁盘链式哈希集合；临时文件 + 重命名；' +
+      #13#10'      写入前检查磁盘空间。' +
+      #13#10'  会话：只读会话切换；保存/加载会话文件。' +
+      #13#10'  选项：仅分段重操作策略（从旧版平面选项中移至此处）。',
+    '工具 / 會話 / 選項（菜單重組 v2.1.7.29+）' +
+      #13#10'---------------------------------------------------------------' +
+      #13#10'  工具 > 篩選與分析：' +
+      #13#10'    - 查看 > 字元代碼值：Unicode U+、十進位、UTF-8 位元組，' +
+      #13#10'      當前行單一字元的位元組偏移（不進行完整掃描）。' +
+      #13#10'    - 提取高頻字串：MMF 掃描；行 / 單詞 / CSV 單元格；' +
+      #13#10'      當檔案大於 8 MB 時桶溢出；CSV 輸出；進度 GB | MB/s | 預計時間。' +
+      #13#10'    - 刪除重複行：保留首次出現；整行或 CSV 欄位鍵；' +
+      #13#10'      磁碟鏈式哈希集；臨時檔案 + 重新命名；' +
+      #13#10'      寫入前進行磁碟空間檢查。' +
+      #13#10'  會話：唯讀會話切換；保存/載入會話檔案。' +
+      #13#10'  選項：僅分段重操作策略（已從舊的平面選項移動）。');
 end;
 
 procedure AddCommonTranslationsHelpReadPanelBlock;
@@ -29860,86 +29931,130 @@ procedure AddCommonTranslationsHelpReadPanelBlock;
   end;
 
 begin
-  Set14(
-    'FF_HELP.ReadPanelBlock',
-    'READ PANEL — COLUMN BLOCK & AUTOFILL (v3.0.2+)'#13#10 +
-    '---------------------------------------------------------------'#13#10 +
-    '  Content column (column 2): Ctrl or Alt + drag = vertical block'#13#10 +
-    '    selection; width matches your drag (copy with Ctrl+C).'#13#10 +
-    '  F11 with an active block selection: extend to full content width;'#13#10 +
-    '  F11 alone (no block): toggle full-screen view.'#13#10 +
-    '  Line # column: drag down without Ctrl/Alt = autofill blank rows'#13#10 +
-    '    (live preview; CSV mode inserts delimiter-only rows).'#13#10 +
-    '  Checkbox list: same Ctrl/Alt block rules in the text area.',
-    'PAINEL READ — BLOCO EM COLUNA E AUTOFILL (v3.0.2+)'#13#10 +
-    '---------------------------------------------------------------'#13#10 +
-    '  Coluna de conte'#250'do (coluna 2): Ctrl ou Alt + arrastar = sele'#231#227'o'#13#10 +
-    '    vertical em bloco; a largura segue o arrasto (copiar com Ctrl+C).'#13#10 +
-    '  F11 com bloco activo: estende at'#233' a largura total do conte'#250'do;'#13#10 +
-    '  F11 sozinho (sem bloco): alterna tela cheia.'#13#10 +
-    '  Coluna Linha #: arrastar para baixo sem Ctrl/Alt = autofill de linhas'#13#10 +
-    '    em branco (pr'#233'-visualiza'#231#227'o; modo CSV insere linhas s'#243' delimitadores).'#13#10 +
-    '  Lista com checkboxes: mesmas regras Ctrl/Alt na '#225'rea de texto.',
-    'PANEL READ — BLOQUE EN COLUMNA Y AUTOFILL (v3.0.2+)'#13#10 +
-    '---------------------------------------------------------------'#13#10 +
-    '  Columna de contenido (columna 2): Ctrl o Alt + arrastrar = selecci'#243'n'#13#10 +
-    '    vertical en bloque; el ancho sigue el arrastre (copiar con Ctrl+C).'#13#10 +
-    '  F11 con bloque activo: extiende hasta el ancho total del contenido;'#13#10 +
-    '  F11 solo (sin bloque): alterna pantalla completa.'#13#10 +
-    '  Columna L'#237'nea #: arrastrar hacia abajo sin Ctrl/Alt = autofill de l'#237'neas'#13#10 +
-    '    en blanco (vista previa; modo CSV inserta s'#243'lo delimitadores).'#13#10 +
-    '  Lista con casillas: mismas reglas Ctrl/Alt en el '#225'rea de texto.',
-    'PANNEAU READ — BLOC EN COLONNE ET AUTOFILL (v3.0.2+)'#13#10 +
-    '---------------------------------------------------------------'#13#10 +
-    '  Colonne contenu (colonne 2) : Ctrl ou Alt + glisser = s'#233'lection'#13#10 +
-    '    verticale en bloc ; la largeur suit le glissement (copier Ctrl+C).'#13#10 +
-    '  F11 avec bloc actif : '#233'tend jusqu'''#224' la largeur totale du contenu ;'#13#10 +
-    '  F11 seul (sans bloc) : bascule plein '#233'cran.'#13#10 +
-    '  Colonne Ligne n'#176' : glisser vers le bas sans Ctrl/Alt = autofill lignes'#13#10 +
-    '    vides (aper'#231'u ; mode CSV ins'#232're des lignes d'#233'limiteurs seuls).'#13#10 +
-    '  Liste cases : m'#234'mes r'#232'gles Ctrl/Alt dans la zone de texte.',
-    'READ-PANEL — SPALTENBLOCK & AUTOFILL (v3.0.2+)'#13#10 +
-    '---------------------------------------------------------------'#13#10 +
-    '  Inhaltsspalte (Spalte 2): Strg oder Alt + Ziehen = vertikale'#13#10 +
-    '    Blockauswahl; Breite folgt dem Zug (Kopieren mit Strg+C).'#13#10 +
-    '  F11 mit aktivem Block: bis volle Inhaltsbreite erweitern;'#13#10 +
-    '  F11 allein (ohne Block): Vollbild umschalten.'#13#10 +
-    '  Zeile #-Spalte: nach unten ziehen ohne Strg/Alt = Autofill leerer'#13#10 +
-    '    Zeilen (Live-Vorschau; CSV-Modus nur Trennzeichen-Zeilen).'#13#10 +
-    '  Checkbox-Liste: gleiche Strg/Alt-Blockregeln im Textbereich.',
-    'PANNELLO READ — BLOCCO COLONNA E AUTOFILL (v3.0.2+)'#13#10 +
-    '---------------------------------------------------------------'#13#10 +
-    '  Colonna contenuto (colonna 2): Ctrl o Alt + trascina = selezione'#13#10 +
-    '    verticale a blocchi; la larghezza segue il trascinamento (Ctrl+C).'#13#10 +
-    '  F11 con blocco attivo: estende fino all''intera larghezza contenuto;'#13#10 +
-    '  F11 da solo (senza blocco): schermo intero.'#13#10 +
-    '  Colonna Riga #: trascina gi'#249' senza Ctrl/Alt = autofill righe vuote'#13#10 +
-    '    (anteprima; modalit'#224' CSV inserisce solo delimitatori).'#13#10 +
-    '  Lista checkbox: stesse regole Ctrl/Alt nell''area testo.',
-    'PANEL READ — BLOK KOLUMNOWY I AUTOFILL (v3.0.2+)'#13#10'---------------------------------------------------------------'#13#10'  Kolumna tresci (kolumna 2): Ctrl lub Alt + przeciagniecie = pionowy'#13#10'    blok; szer' +
-      'okość zgodna z przeciagnieciem (kopiuj Ctrl+C).'#13#10'  F11 z aktywnym blokiem: rozszerz do pelnej szerokości tresci;'#13#10'  F11 sam (bez bloku): przelacz pelny ekran.'#13#10'  Kolumna Linia #: przeciągnij w dol bez' +
-      ' Ctrl/Alt = autofill pustych'#13#10'    wierszy (podgląd; tryb CSV wstawia tylko separatory).'#13#10'  Lista checkbox: te same reguly Ctrl/Alt w obszarze tekstu.',
-    'PAINEL READ — BLOCO EM COLUNA E AUTOFILL (v3.0.2+)'#13#10 +
-    '---------------------------------------------------------------'#13#10 +
-    '  Coluna de conte'#250'do (coluna 2): Ctrl ou Alt + arrastar = selec'#231#227'o'#13#10 +
-    '    vertical em bloco; a largura segue o arrasto (copiar com Ctrl+C).'#13#10 +
-    '  F11 com bloco activo: estende '#224' largura total do conte'#250'do;'#13#10 +
-    '  F11 sozinho (sem bloco): alterna ecr'#227' completo.'#13#10 +
-    '  Coluna Linha #: arrastar para baixo sem Ctrl/Alt = autofill de linhas'#13#10 +
-    '    em branco (pr'#233'-visualiza'#231#227'o; modo CSV insere linhas s'#243' delimitadores).'#13#10 +
-    '  Lista com checkboxes: mesmas regras Ctrl/Alt na '#225'rea de texto.',
-    'PANOU READ — BLOC PE COLOANA SI AUTOFILL (v3.0.2+)'#13#10'---------------------------------------------------------------'#13#10'  Coloana conținut (coloana 2): Ctrl sau Alt + tragere = selectie'#13#10'    verticala in' +
-      ' bloc; latimea urmează tragerea (copiere Ctrl+C).'#13#10'  F11 cu bloc activ: extinde până la latimea totala a continutului;'#13#10'  F11 singur (fără bloc): comuta ecran complet.'#13#10'  Coloana Linia #: trageţi in j' +
-      'os fără Ctrl/Alt = autofill linii goale'#13#10'    (previzualizare; mod CSV inserează doar delimitatori).'#13#10'  Lista checkbox: aceleasi reguli Ctrl/Alt in zona de text.',
-    'READ PANEL — OSZLOP-BLOKK ES AUTOFILL (v3.0.2+)'#13#10'---------------------------------------------------------------'#13#10'  Tartalom oszlop (2. oszlop): Ctrl vagy Alt + huzas = fuggoleges'#13#10'    blokk kijelölés' +
-      '; szelesseg koveti a huzast (másolás Ctrl+C).'#13#10'  F11 aktív blokkal: kiterjesztes a teljes tartalom szelessegere;'#13#10'  F11 egyedul (blokk nélkül): teljes kepernyo.'#13#10'  Sor # oszlop: lefele huzas Ctrl/Alt ' +
-      'nélkül = üres sorok autofill-je'#13#10'    (elonezet; CSV mód csak elválasztó sorokat szur be).'#13#10'  Jelololista: ugyanazok a Ctrl/Alt blokk szabalyok a szovegteruleten.',
-    'PANEL ČTENÍ — BLOK SLOUPCE A AUTOFILL (v3.0.2+)'#13#10'---------------------------------------------------------------'#13#10'  Sloupec obsahu (sloupec 2): Ctrl nebo Alt + tazeni = svisly blok;'#13#10'    sirka odpovíd' +
-      'á tazeni (kopírovat Ctrl+C).'#13#10'  F11 s aktivnim blokem: rozsirit na plnou sirku obsahu;'#13#10'  F11 sam (bez bloku): přepnout celou obrazovku.'#13#10'  Sloupec Řádek #: tazeni dolu bez Ctrl/Alt = autofill prázdný' +
-      'ch radku'#13#10'    (náhled; CSV režim vklada jen radky s oddelovaci).'#13#10'  Seznam checkbox: stejná pravidla Ctrl/Alt v textové oblasti.',
-    'パネルを読む — 列ブロックと自動入力 (v3.0.2)'#13#10 + '---------------------------------------------------------------'#13#10 + '  コンテンツ列（列2）：Ctrl または Alt をドラッグ = 縦ブロック選択；幅はドラッグに合わせる（CtrlC でコピー）。'#13#10 + '  ブロック選択がアクティブな状態で F11：コンテンツ幅全体に拡張；'#13#10 + '  ブロックなしで F11 単体：全画面表示を切り替え。'#13#10 + '  行番号列：Ctrl/Alt なしで下にドラッグ = 空行を自動入力（ライブプレビュー；CSV モードでは区切りのみの行を挿入）。'#13#10 + '  チェックボックスリスト：テキストエリア内で同じ Ctrl/Alt ブロックルールが適用。',
-    '阅读面板 — 列块 & 自动填充 (v3.0.2)' + #13#10 + '---------------------------------------------------------------' + #13#10 + '  内容列（第2列）：Ctrl 或 Alt 拖动 = 垂直块选择；宽度与拖动匹配（用 CtrlC 复制）。' + #13#10 + '  F11 在活动块选择时：扩展至完整内容宽度；' + #13#10 + '  单独按 F11（没有块）：切换全屏视图。' + #13#10 + '  行号列：拖动向下而不按 Ctrl/Alt = 自动填充空行（实时预览；CSV 模式插入仅分隔符的行）。' + #13#10 + '  复选框列表：在文本区域中遵循相同的 Ctrl/Alt 块规则。',
-    '閱讀面板 — 欄位區塊與自動填充 (v3.0.2)' + #13#10 + '---------------------------------------------------------------' + #13#10 + '  內容欄（欄 2）：Ctrl 或 Alt 拖曳 = 垂直區塊選取；寬度符合您的拖曳（使用 CtrlC 複製）。' + #13#10 + '  在區塊選取啟用時按 F11：擴展至全部內容寬度；' + #13#10 + '  單獨按 F11（無區塊）：切換全螢幕檢視。' + #13#10 + '  行號欄：不使用 Ctrl/Alt 向下拖曳 = 自動填滿空白列' + #13#10 + '    （即時預覽；CSV 模式插入僅有分隔符的列）。' + #13#10 + '  核取方塊清單：在文字區域中使用相同的 Ctrl/Alt 區塊規則。');
+  Set14('FF_HELP.ReadPanelBlock',
+    'READ PANEL — COLUMN BLOCK & AUTOFILL (v3.0.2+)' +
+      #13#10'---------------------------------------------------------------' +
+      #13#10'  Content column (column 2): Ctrl or Alt + drag = vertical block' +
+      #13#10'    selection; width matches your drag (copy with Ctrl+C).' +
+      #13#10'  F11 with an active block selection: extend to full content width;' +
+      #13#10'  F11 alone (no block): toggle full-screen view.' +
+      #13#10'  Line # column: drag down without Ctrl/Alt = autofill blank rows' +
+      #13#10'    (live preview; CSV mode inserts delimiter-only rows).' +
+      #13#10'  Checkbox list: same Ctrl/Alt block rules in the text area.',
+    'PAINEL READ — BLOCO EM COLUNA E AUTOFILL (v3.0.2+)' +
+      #13#10'---------------------------------------------------------------' +
+      #13#10'  Coluna de conteúdo (coluna 2): Ctrl ou Alt + arrastar = seleção' +
+      #13#10'    vertical em bloco; a largura segue o arrasto (copiar com Ctrl+C).' +
+      #13#10'  F11 com bloco ativo: estende até a largura total do conteúdo;' +
+      #13#10'  F11 sozinho (sem bloco): alterna tela cheia.' +
+      #13#10'  Coluna Linha #: arrastar para baixo sem Ctrl/Alt = autofill de linhas' +
+      #13#10'    em branco (pré-visualização; modo CSV insere linhas só delimitadores).' +
+      #13#10'  Lista com checkboxes: mesmas regras Ctrl/Alt na área de texto.',
+    'PANEL READ — BLOQUE EN COLUMNA Y AUTOFILL (v3.0.2+)' +
+      #13#10'---------------------------------------------------------------' +
+      #13#10'  Columna de contenido (columna 2): Ctrl o Alt + arrastrar = selección' +
+      #13#10'    vertical en bloque; el ancho sigue el arrastre (copiar con Ctrl+C).' +
+      #13#10'  F11 con bloque activo: extiende hasta el ancho total del contenido;' +
+      #13#10'  F11 solo (sin bloque): alterna pantalla completa.' +
+      #13#10'  Columna Línea #: arrastrar hacia abajo sin Ctrl/Alt = autofill de líneas' +
+      #13#10'    en blanco (vista previa; modo CSV inserta sólo delimitadores).' +
+      #13#10'  Lista con casillas: mismas reglas Ctrl/Alt en el área de texto.',
+    'PANNEAU READ — BLOC EN COLONNE ET AUTOFILL (v3.0.2+)' +
+      #13#10'---------------------------------------------------------------' +
+      #13#10'  Colonne contenu (colonne 2) : Ctrl ou Alt + glisser = sélection' +
+      #13#10'    verticale en bloc ; la largeur suit le glissement (copier Ctrl+C).' +
+      #13#10'  F11 avec bloc actif : étend jusqu''à la largeur totale du contenu ;' +
+      #13#10'  F11 seul (sans bloc) : bascule plein écran.' +
+      #13#10'  Colonne Ligne n° : glisser vers le bas sans Ctrl/Alt = autofill lignes' +
+      #13#10'    vides (aperçu ; mode CSV insère des lignes délimiteurs seuls).' +
+      #13#10'  Liste cases : mêmes règles Ctrl/Alt dans la zone de texte.',
+    'READ-PANEL — SPALTENBLOCK & AUTOFILL (v3.0.2+)' +
+      #13#10'---------------------------------------------------------------' +
+      #13#10'  Inhaltsspalte (Spalte 2): Strg oder Alt + Ziehen = vertikale' +
+      #13#10'    Blockauswahl; Breite folgt dem Zug (Kopieren mit Strg+C).' +
+      #13#10'  F11 mit aktivem Block: bis volle Inhaltsbreite erweitern;' +
+      #13#10'  F11 allein (ohne Block): Vollbild umschalten.' +
+      #13#10'  Zeile #-Spalte: nach unten ziehen ohne Strg/Alt = Autofill leerer' +
+      #13#10'    Zeilen (Live-Vorschau; CSV-Modus nur Trennzeichen-Zeilen).' +
+      #13#10'  Checkbox-Liste: gleiche Strg/Alt-Blockregeln im Textbereich.',
+    'PANNELLO READ — BLOCCO COLONNA E AUTOFILL (v3.0.2+)' +
+      #13#10'---------------------------------------------------------------' +
+      #13#10'  Colonna contenuto (colonna 2): Ctrl o Alt + trascina = selezione' +
+      #13#10'    verticale a blocchi; la larghezza segue il trascinamento (Ctrl+C).' +
+      #13#10'  F11 con blocco attivo: estende fino all''intera larghezza contenuto;' +
+      #13#10'  F11 da solo (senza blocco): schermo intero.' +
+      #13#10'  Colonna Riga #: trascina giù senza Ctrl/Alt = autofill righe vuote' +
+      #13#10'    (anteprima; modalità CSV inserisce solo delimitatori).' +
+      #13#10'  Lista checkbox: stesse regole Ctrl/Alt nell''area testo.',
+    'PANEL READ — BLOK KOLUMNOWY I AUTOFILL (v3.0.2+)' +
+      #13#10'---------------------------------------------------------------' +
+      #13#10'  Kolumna treści (kolumna 2): Ctrl lub Alt + przeciągnięcie = pionowy' +
+      #13#10'    blok; szerokość zgodna z przeciągnięciem (kopiuj Ctrl+C).' +
+      #13#10'  F11 z aktywnym blokiem: rozszerz do pełnej szerokości treści;' +
+      #13#10'  F11 sam (bez bloku): przełącz pełny ekran.' +
+      #13#10'  Kolumna Linia #: przeciągnij w dół bez Ctrl/Alt = autofill pustych' +
+      #13#10'    wierszy (podgląd; tryb CSV wstawia tylko separatory).' +
+      #13#10'  Lista checkbox: te same reguły Ctrl/Alt w obszarze tekstu.',
+    'PAINEL READ — BLOCO EM COLUNA E AUTOFILL (v3.0.2+)' +
+      #13#10'---------------------------------------------------------------' +
+      #13#10'  Coluna de conteúdo (coluna 2): Ctrl ou Alt + arrastar = seleção' +
+      #13#10'    vertical em bloco; a largura segue o arrasto (copiar com Ctrl+C).' +
+      #13#10'  F11 com bloco ativo: estende à largura total do conteúdo;' +
+      #13#10'  F11 sozinho (sem bloco): alterna ecrã completo.' +
+      #13#10'  Coluna Linha #: arrastar para baixo sem Ctrl/Alt = autofill de linhas' +
+      #13#10'    em branco (pré-visualização; modo CSV insere linhas só delimitadores).' +
+      #13#10'  Lista com checkboxes: mesmas regras Ctrl/Alt na área de texto.',
+    'PANOU READ — BLOC PE COLOANĂ ȘI AUTOFILL (v3.0.2+)' +
+      #13#10'---------------------------------------------------------------' +
+      #13#10'  Coloana conținut (coloana 2): Ctrl sau Alt + tragere = selecție' +
+      #13#10'    verticală în bloc; lățimea urmează tragerea (copiere Ctrl+C).' +
+      #13#10'  F11 cu bloc activ: extinde până la lățimea totală a conținutului;' +
+      #13#10'  F11 singur (fără bloc): comută ecran complet.' +
+      #13#10'  Coloana Linia #: trageți în jos fără Ctrl/Alt = autofill linii goale' +
+      #13#10'    (previzualizare; mod CSV inserează doar delimitatori).' +
+      #13#10'  Lista checkbox: aceleași reguli Ctrl/Alt în zona de text.',
+    'READ PANEL — OSZLOPBLOKK ÉS AUTOFILL (v3.0.2+)' +
+      #13#10'---------------------------------------------------------------' +
+      #13#10'  Tartalomoszlop (2. oszlop): Ctrl vagy Alt + húzás = függőleges' +
+      #13#10'    blokk kijelölés; szélesség követi a húzást (másolás Ctrl+C).' +
+      #13#10'  F11 aktív blokkal: kiterjesztés a teljes tartalom szélességére;' +
+      #13#10'  F11 egyedül (blokk nélkül): teljes képernyő.' +
+      #13#10'  Sor # oszlop: lefelé húzás Ctrl/Alt nélkül = üres sorok autofill-je' +
+      #13#10'    (előnézet; CSV mód csak elválasztó sorokat szúr be).' +
+      #13#10'  Jelölőlista: ugyanazok a Ctrl/Alt blokk szabályok a szövegterületen.',
+    'PANEL ČTENÍ — BLOK SLOUPCE A AUTOFILL (v3.0.2+)' +
+      #13#10'---------------------------------------------------------------' +
+      #13#10'  Sloupec obsahu (sloupec 2): Ctrl nebo Alt + tažení = svislý blok;' +
+      #13#10'    šířka odpovídá tažení (kopírovat Ctrl+C).' +
+      #13#10'  F11 s aktivním blokem: rozšířit na plnou šířku obsahu;' +
+      #13#10'  F11 samotné (bez bloku): přepnout celou obrazovku.' +
+      #13#10'  Sloupec Řádek #: tažení dolů bez Ctrl/Alt = autofill prázdných řádků' +
+      #13#10'    (náhled; CSV režim vkládá jen řádky s oddělovači).' +
+      #13#10'  Seznam checkbox: stejná pravidla Ctrl/Alt v textové oblasti.',
+    '読み取りパネル — 列ブロックと自動入力 (v3.0.2+)' +
+      #13#10'---------------------------------------------------------------' +
+      #13#10'  コンテンツ列（列2）：Ctrl または Alt + ドラッグ = 縦ブロック選択；幅はドラッグに合わせる（Ctrl+C でコピー' +
+      '）。' +
+      #13#10'  ブロック選択がアクティブな状態で F11：コンテンツ幅全体に拡張；' +
+      #13#10'  ブロックなしで F11 単体：全画面表示を切り替え。' +
+      #13#10'  行番号列：Ctrl/Alt なしで下にドラッグ = 空行を自動入力（ライブプレビュー；CSV モードでは区切りのみの行を' +
+      '挿入）。' +
+      #13#10'  チェックボックスリスト：テキストエリア内で同じ Ctrl/Alt ブロックルールが適用。',
+    '阅读面板 — 列块 & 自动填充 (v3.0.2+)' +
+      #13#10'---------------------------------------------------------------' +
+      #13#10'  内容列（第2列）：Ctrl 或 Alt + 拖动 = 垂直块选择；宽度与拖动匹配（用 Ctrl+C 复制）。' +
+      #13#10'  F11 在活动块选择时：扩展至完整内容宽度；' +
+      #13#10'  单独按 F11（没有块）：切换全屏视图。' +
+      #13#10'  行号列：拖动向下而不按 Ctrl/Alt = 自动填充空行（实时预览；CSV 模式插入仅分隔符的行）。' +
+      #13#10'  复选框列表：在文本区域中遵循相同的 Ctrl/Alt 块规则。',
+    '閱讀面板 — 欄位區塊與自動填充 (v3.0.2+)' +
+      #13#10'---------------------------------------------------------------' +
+      #13#10'  內容欄（欄 2）：Ctrl 或 Alt + 拖曳 = 垂直區塊選取；寬度符合您的拖曳（使用 Ctrl+C 複製）。' +
+      #13#10'  在區塊選取啟用時按 F11：擴展至全部內容寬度；' +
+      #13#10'  單獨按 F11（無區塊）：切換全螢幕檢視。' +
+      #13#10'  行號欄：不使用 Ctrl/Alt 向下拖曳 = 自動填滿空白列' +
+      #13#10'    （即時預覽；CSV 模式插入僅有分隔符的列）。' +
+      #13#10'  核取方塊清單：在文字區域中使用相同的 Ctrl/Alt 區塊規則。');
 end;
 
 procedure AddCommonTranslationsHelpIdleWorkspaceBlock;
@@ -29964,74 +30079,126 @@ procedure AddCommonTranslationsHelpIdleWorkspaceBlock;
   end;
 
 begin
-  Set14(
-    'FF_HELP.IdleWorkspaceBlock',
-    'IDLE WORKSPACE BRAND (v3.0.2+)'#13#10 +
-    '---------------------------------------------------------------'#13#10 +
-    '  When no document tab is visible, the central workspace shows a soft'#13#10 +
-    '  blue gradient with the FastFile logo, a large watermark behind it,'#13#10 +
-    '  and centered title, tagline, and copyright text.'#13#10 +
-    '  Uses high-resolution PNG (1200+ px); Lanczos scaling and a paint'#13#10 +
-    '  cache keep circular arcs smooth without a startup rectangle flash.'#13#10 +
-    '  Position stays fixed when opening or closing the AI assistant panel.'#13#10 +
-    '  See DOC_IDLE_LOGO_WORKSPACE.md in the source folder.',
-    'MARCA DO WORKSPACE VAZIO (v3.0.2+)'#13#10 +
-    '---------------------------------------------------------------'#13#10 +
-    '  Sem abas de documento vis'#237'veis, o workspace central mostra um'#13#10 +
-    '  gradiente azul suave com a logo FastFile, uma marca d'''#225'gua grande'#13#10 +
-    '  atr'#225's e textos centralizados (t'#237'tulo, subt'#237'tulo, copyright).'#13#10 +
-    '  Usa PNG em alta resolu'#231#227'o (1200+ px); escala Lanczos e cache de'#13#10 +
-    '  pintura mant'#234'm arcos circulares suaves sem flash retangular no arranque.'#13#10 +
-    '  A posi'#231#227'o permanece fixa ao abrir/fechar o painel do assistente IA.'#13#10 +
-    '  Ver DOC_IDLE_LOGO_WORKSPACE.md na pasta fonte.',
-    'MARCA DEL ESPACIO DE TRABAJO VACIO (v3.0.2+)'#13#10'---------------------------------------------------------------'#13#10'  Sin pestañas de documento visibles, el workspace central muestra un'#13#10'  degradado azul s' +
-      'uave con el logo FastFile, una marca de agua grande'#13#10'  detrás y textos centrados (título, subtitulo, copyright).'#13#10'  Usa PNG de alta resolución (1200+ px); escala Lanczos y caché de pintura'#13#10'  mantiene' +
-      'n arcos circulares suaves sin flash rectangular al iniciar.'#13#10'  La posición se mantiene fija al abrir/cerrar el panel del asistente IA.'#13#10'  Ver DOC_IDLE_LOGO_WORKSPACE.md en la carpeta fuente.',
-    'MARQUE ESPACE DE TRAVAIL VIDE (v3.0.2+)'#13#10 +
-    '---------------------------------------------------------------'#13#10 +
-    '  Sans onglet document visible, l''espace central affiche un d'#233'grad'#233#13#10 +
-    '  bleu doux avec le logo FastFile, un filigrane large et des textes'#13#10 +
-    '  centr'#233's (titre, sous-titre, copyright).'#13#10 +
-    '  PNG haute r'#233'solution (1200+ px) ; mise '#224' l'''#233'chelle Lanczos et cache'#13#10 +
-    '  de rendu pour des arcs lisses sans flash rectangulaire au d'#233'marrage.'#13#10 +
-    '  Position fixe '#224' l''ouverture/fermeture du panneau assistant IA.'#13#10 +
-    '  Voir DOC_IDLE_LOGO_WORKSPACE.md dans le dossier source.',
-    'LEERER ARBEITSBEREICH — MARKENFÜHRUNG (v3.0.2+)'#13#10'---------------------------------------------------------------'#13#10'  Ohne sichtbare Dokument-Tabs zeigt der zentrale Bereich einen sanften'#13#10'  blauen Verl' +
-      'auf mit FastFile-Logo, grosser Wasserzeichen-Marke und'#13#10'  zentrierten Texten (Titel, Untertitel, Copyright).'#13#10'  Hochauflösendes PNG (1200+ px); Lanczos-Skalierung und Paint-Cache'#13#10'  für glatte Kreisbo' +
-      'gen ohne Rechteck-Flash beim Start.'#13#10'  Position bleibt fix beim Öffnen/Schliessen des KI-Assistenten-Panels.'#13#10'  Siehe DOC_IDLE_LOGO_WORKSPACE.md im Quellordner.',
-    'BRAND AREA DI LAVORO VUOTA (v3.0.2+)'#13#10 +
-    '---------------------------------------------------------------'#13#10 +
-    '  Senza schede documento visibili, l''area centrale mostra un gradiente'#13#10 +
-    '  blu con logo FastFile, watermark grande e testi centrati (titolo,'#13#10 +
-    '  sottotitolo, copyright).'#13#10 +
-    '  PNG ad alta risoluzione (1200+ px); scala Lanczos e cache di paint'#13#10 +
-    '  per archi circolari lisci senza flash rettangolare all''avvio.'#13#10 +
-    '  Posizione fissa aprendo/chiudendo il pannello assistente IA.'#13#10 +
-    '  Vedi DOC_IDLE_LOGO_WORKSPACE.md nella cartella sorgente.',
-    'MARKA PUSTEGO OBSZARU ROBOCZEGO (v3.0.2+)'#13#10 +
-    '---------------------------------------------------------------'#13#10 +
-    '  Gdy brak widocznych kart dokumentu, srodkowy obszar pokazuje lagodny'#13#10 +
-    '  niebieski gradient z logo FastFile, duzym znakiem wodnym i tekstami'#13#10 +
-    '  wycentrowanymi (tytul, podtytul, copyright).'#13#10 +
-    '  PNG w wysokiej rozdzielczosci (1200+ px); skala Lanczos i cache'#13#10 +
-    '  malowania — gladkie luki bez prostokatnego flashu przy starcie.'#13#10 +
-    '  Pozycja stala przy otwieraniu/zamykaniu panelu asystenta IA.'#13#10 +
-    '  Zobacz DOC_IDLE_LOGO_WORKSPACE.md w folderze zrodlowym.',
-    'MARCA DO WORKSPACE VAZIO (v3.0.2+)'#13#10'---------------------------------------------------------------'#13#10'  Sem separadores de documento visiveis, o workspace central mostra um'#13#10'  gradiente azul suave com ' +
-      'o logo FastFile, marca de água grande e'#13#10'  textos centrados (título, subtitulo, copyright).'#13#10'  PNG em alta resolucao (1200+ px); escala Lanczos e cache de pintura'#13#10'  mantém arcos circulares suaves sem' +
-      ' flash retangular no arranque.'#13#10'  Posição fixa ao abrir/fechar o painel do assistente IA.'#13#10'  Ver DOC_IDLE_LOGO_WORKSPACE.md na pasta fonte.',
-    'BRAND WORKSPACE GOL (v3.0.2+)'#13#10'---------------------------------------------------------------'#13#10'  Fără file document vizibile, zona centrala afiseaza un gradient albastru'#13#10'  cu logo FastFile, watermar' +
-      'k mare si texte centrate (titlu, subtitlu,'#13#10'  copyright).'#13#10'  PNG inalta rezolutie (1200+ px); scalare Lanczos si cache de randare'#13#10'  pentru arce circulare netede fără flash dreptunghiular la pornire.'#13 +
-      #10'  Pozitie fixa la deschiderea/inchiderea panoului asistent IA.'#13#10'  Vezi DOC_IDLE_LOGO_WORKSPACE.md in folderul sursă.',
-    'URESMUNKATERULET MARKAJA (v3.0.2+)'#13#10'---------------------------------------------------------------'#13#10'  Látható dokumentum ful nélkül a kozepen lagy kek gradient, FastFile'#13#10'  logo, nagy vizjel es kozep' +
-      're igazitott szovegek (cim, alcim, copyright).'#13#10'  Nagy felbontasu PNG (1200+ px); Lanczos skala es paint cache — sima'#13#10'  ivak inditaskor ne legyen teglalap flash.'#13#10'  Fix pozicio az IA asszisztens pane' +
-      'l nyitasakor/zarasakor.'#13#10'  Lasd DOC_IDLE_LOGO_WORKSPACE.md a forrasmappaban.',
-    'PRAZDNA PRACOVNI PLOCHA — ZNACKA (v3.0.2+)'#13#10'---------------------------------------------------------------'#13#10'  Bez viditelnych listu dokumentu zobrazuje stredni oblast jemny modry'#13#10'  prechod s logem F' +
-      'astFile, velkym vodoznakem a vycentrovanymi texty.'#13#10'  PNG ve vysoke rozliseni (1200+ px); Lanczos a paint cache — hladke'#13#10'  oblouky bez obdelnikoveho bliknuti při startu.'#13#10'  Pozice fixni při otevření/' +
-      'zavreni panelu asistenta IA.'#13#10'  Viz DOC_IDLE_LOGO_WORKSPACE.md ve zdrojove slozce.',
-    'IDLE ワークスペース ブランド (v3.0.2)'#13#10 + '---------------------------------------------------------------'#13#10 + '  ドキュメントタブが表示されていないとき、中央のワークスペースには柔らかい青のグラデーションが表示され、FastFile のロゴ、大きな透かし、中央にタイトル、キャッチフレーズ、著作権テキストが表示されます。'#13#10 + '  高解像度 PNG (1200px) を使用し、Lanczos スケーリングとペイントキャッシュにより、起動時の矩形フラッシュなしで円弧が滑らかに保たれます。'#13#10 + '  AI アシスタントパネルの開閉時にも位置は固定されます。'#13#10 + '  ソースフォルダ内の DOC_IDLE_LOGO_WORKSPACE.md を参照してください。',
-    'IDLE 工作区品牌 (v3.0.2)' + #13#10 + '---------------------------------------------------------------' + #13#10 + '  当没有文档标签可见时，中央工作区显示柔和的蓝色渐变，并带有 FastFile 标志、位于其后的大型水印，以及居中的标题、标语和版权文本。' + #13#10 + '  使用高分辨率 PNG（1200px）；Lanczos 缩放和绘图缓存保持圆弧平滑，无启动矩形闪烁。' + #13#10 + '  打开或关闭 AI 助手面板时位置保持固定。' + #13#10 + '  请参阅源文件夹中的 DOC_IDLE_LOGO_WORKSPACE.md。',
-    'IDLE 工作區品牌 (v3.0.2)' + #13#10 + '---------------------------------------------------------------' + #13#10 + '  當沒有文件標籤可見時，中央工作區會顯示柔和的藍色漸層，配有 FastFile 標誌、背後的大型浮水印，以及置中的標題、標語和版權文字。' + #13#10 + '  使用高解析度 PNG（1200px）；Lanczos 縮放和繪圖快取保持圓弧平滑，無啟動矩形閃爍。' + #13#10 + '  打開或關閉 AI 助手面板時，位置保持固定。' + #13#10 + '  請參閱來源資料夾中的 DOC_IDLE_LOGO_WORKSPACE.md。');
+  Set14('FF_HELP.IdleWorkspaceBlock',
+    'IDLE WORKSPACE BRAND (v3.0.2+)' +
+      #13#10'---------------------------------------------------------------' +
+      #13#10'  When no document tab is visible, the central workspace shows a soft' +
+      #13#10'  blue gradient with the FastFile logo, a large watermark behind it,' +
+      #13#10'  and centered title, tagline, and copyright text.' +
+      #13#10'  Uses high-resolution PNG (1200+ px); Lanczos scaling and a paint' +
+      #13#10'  cache keep circular arcs smooth without a startup rectangle flash.' +
+      #13#10'  Position stays fixed when opening or closing the AI assistant panel.' +
+      #13#10'  See DOC_IDLE_LOGO_WORKSPACE.md in the source folder.',
+    'MARCA DO WORKSPACE VAZIO (v3.0.2+)' +
+      #13#10'---------------------------------------------------------------' +
+      #13#10'  Sem abas de documento visíveis, o workspace central mostra um' +
+      #13#10'  gradiente azul suave com a logo FastFile, uma marca d''água grande' +
+      #13#10'  atrás e textos centralizados (título, subtítulo, copyright).' +
+      #13#10'  Usa PNG em alta resolução (1200+ px); escala Lanczos e cache de' +
+      #13#10'  pintura mantêm arcos circulares suaves sem flash retangular ao iniciar.' +
+      #13#10'  A posição permanece fixa ao abrir/fechar o painel do assistente IA.' +
+      #13#10'  Ver DOC_IDLE_LOGO_WORKSPACE.md na pasta fonte.',
+    'MARCA DEL ESPACIO DE TRABAJO VACÍO (v3.0.2+)' +
+      #13#10'---------------------------------------------------------------' +
+      #13#10'  Sin pestañas de documento visibles, el workspace central muestra un' +
+      #13#10'  degradado azul suave con el logo FastFile, una marca de agua grande' +
+      #13#10'  detrás y textos centrados (título, subtítulo, copyright).' +
+      #13#10'  Usa PNG de alta resolución (1200+ px); escala Lanczos y caché de pintura' +
+      #13#10'  mantienen arcos circulares suaves sin flash rectangular al iniciar.' +
+      #13#10'  La posición se mantiene fija al abrir/cerrar el panel del asistente IA.' +
+      #13#10'  Ver DOC_IDLE_LOGO_WORKSPACE.md en la carpeta fuente.',
+    'MARQUE ESPACE DE TRAVAIL VIDE (v3.0.2+)' +
+      #13#10'---------------------------------------------------------------' +
+      #13#10'  Sans onglet document visible, l''espace central affiche un dégradé' +
+      #13#10'  bleu doux avec le logo FastFile, un filigrane large et des textes' +
+      #13#10'  centrés (titre, sous-titre, copyright).' +
+      #13#10'  PNG haute résolution (1200+ px) ; mise à l''échelle Lanczos et cache' +
+      #13#10'  de rendu pour des arcs lisses sans flash rectangulaire au démarrage.' +
+      #13#10'  Position fixe à l''ouverture/fermeture du panneau assistant IA.' +
+      #13#10'  Voir DOC_IDLE_LOGO_WORKSPACE.md dans le dossier source.',
+    'LEERER ARBEITSBEREICH — MARKENFÜHRUNG (v3.0.2+)' +
+      #13#10'---------------------------------------------------------------' +
+      #13#10'  Ohne sichtbare Dokument-Tabs zeigt der zentrale Bereich einen sanften' +
+      #13#10'  blauen Verlauf mit FastFile-Logo, großer Wasserzeichen-Marke und' +
+      #13#10'  zentrierten Texten (Titel, Untertitel, Copyright).' +
+      #13#10'  Hochauflösendes PNG (1200+ px); Lanczos-Skalierung und Paint-Cache' +
+      #13#10'  für glatte Kreisbögen ohne Rechteck-Flash beim Start.' +
+      #13#10'  Position bleibt fix beim Öffnen/Schließen des KI-Assistenten-Panels.' +
+      #13#10'  Siehe DOC_IDLE_LOGO_WORKSPACE.md im Quellordner.',
+    'BRAND AREA DI LAVORO VUOTA (v3.0.2+)' +
+      #13#10'---------------------------------------------------------------' +
+      #13#10'  Senza schede documento visibili, l''area centrale mostra un gradiente' +
+      #13#10'  blu con logo FastFile, watermark grande e testi centrati (titolo,' +
+      #13#10'  sottotitolo, copyright).' +
+      #13#10'  PNG ad alta risoluzione (1200+ px); scala Lanczos e cache di paint' +
+      #13#10'  per archi circolari lisci senza flash rettangolare all''avvio.' +
+      #13#10'  Posizione fissa aprendo/chiudendo il pannello assistente IA.' +
+      #13#10'  Vedi DOC_IDLE_LOGO_WORKSPACE.md nella cartella sorgente.',
+    'MARKA PUSTEGO OBSZARU ROBOCZEGO (v3.0.2+)' +
+      #13#10'---------------------------------------------------------------' +
+      #13#10'  Gdy brak widocznych kart dokumentu, środkowy obszar pokazuje łagodny' +
+      #13#10'  niebieski gradient z logo FastFile, dużym znakiem wodnym i tekstami' +
+      #13#10'  wycentrowanymi (tytuł, podtytuł, copyright).' +
+      #13#10'  PNG w wysokiej rozdzielczości (1200+ px); skala Lanczos i cache' +
+      #13#10'  malowania — gładkie łuki bez prostokątnego flashu przy starcie.' +
+      #13#10'  Pozycja stała przy otwieraniu/zamykaniu panelu asystenta AI.' +
+      #13#10'  Zobacz DOC_IDLE_LOGO_WORKSPACE.md w folderze źródłowym.',
+    'MARCA DO WORKSPACE VAZIO (v3.0.2+)' +
+      #13#10'---------------------------------------------------------------' +
+      #13#10'  Sem separadores de documento visíveis, o workspace central mostra um' +
+      #13#10'  gradiente azul suave com o logo FastFile, marca de água grande e' +
+      #13#10'  textos centrados (título, subtítulo, copyright).' +
+      #13#10'  PNG em alta resolução (1200+ px); escala Lanczos e cache de pintura' +
+      #13#10'  mantêm arcos circulares suaves sem flash retangular no arranque.' +
+      #13#10'  Posição fixa ao abrir/fechar o painel do assistente IA.' +
+      #13#10'  Ver DOC_IDLE_LOGO_WORKSPACE.md na pasta fonte.',
+    'BRAND WORKSPACE GOL (v3.0.2+)' +
+      #13#10'---------------------------------------------------------------' +
+      #13#10'  Fără file document vizibile, zona centrală afișează un gradient albastru' +
+      #13#10'  cu logo FastFile, watermark mare și texte centrate (titlu, subtitlu,' +
+      #13#10'  copyright).' +
+      #13#10'  PNG înaltă rezoluție (1200+ px); scalare Lanczos și cache de randare' +
+      #13#10'  pentru arce circulare netede fără flash dreptunghiular la pornire.' +
+      #13#10'  Poziție fixă la deschiderea/închiderea panoului asistent IA.' +
+      #13#10'  Vezi DOC_IDLE_LOGO_WORKSPACE.md în folderul sursă.',
+    'ÜRES MUNKATERÜLET MÁRKÁJA (v3.0.2+)' +
+      #13#10'---------------------------------------------------------------' +
+      #13#10'  Látható dokumentumfül nélkül a középen lágy kék színátmenet, FastFile' +
+      #13#10'  logo, nagy vízjel és középre igazított szövegek (cím, alcím, copyright).' +
+      #13#10'  Nagy felbontású PNG (1200+ px); Lanczos skálázás és paint cache — sima' +
+      #13#10'  ívek indításkor ne legyen téglalap-villanás.' +
+      #13#10'  Fix pozíció az MI-asszisztens panel nyitásakor/zárásakor.' +
+      #13#10'  Lásd DOC_IDLE_LOGO_WORKSPACE.md a forrásmappában.',
+    'PRÁZDNÁ PRACOVNÍ PLOCHA — ZNAČKA (v3.0.2+)' +
+      #13#10'---------------------------------------------------------------' +
+      #13#10'  Bez viditelných karet dokumentů zobrazuje střední oblast jemný modrý' +
+      #13#10'  přechod s logem FastFile, velkým vodoznakem a vycentrovanými texty.' +
+      #13#10'  PNG ve vysokém rozlišení (1200+ px); Lanczos a paint cache — hladké' +
+      #13#10'  oblouky bez obdélníkového bliknutí při startu.' +
+      #13#10'  Pozice pevná při otevření/zavření panelu asistenta AI.' +
+      #13#10'  Viz DOC_IDLE_LOGO_WORKSPACE.md ve zdrojové složce.',
+    'IDLE ワークスペース ブランド (v3.0.2+)' +
+      #13#10'---------------------------------------------------------------' +
+      #13#10'  ドキュメントタブが表示されていないとき、中央のワークスペースには柔らかい青のグラデーションが表示さ' +
+      'れ、FastFile のロゴ、大きな透かし、中央にタイトル、キャッチフレーズ、著作権テキストが表示されます。' +
+      #13#10'  高解像度 PNG (1200+ px) を使用し、Lanczos スケーリングとペイントキャッシュにより、起動時の矩形フラッシュな' +
+      'しで円弧が滑らかに保たれます。' +
+      #13#10'  AI アシスタントパネルの開閉時にも位置は固定されます。' +
+      #13#10'  ソースフォルダ内の DOC_IDLE_LOGO_WORKSPACE.md を参照してください。',
+    'IDLE 工作区品牌 (v3.0.2+)' +
+      #13#10'---------------------------------------------------------------' +
+      #13#10'  当没有文档标签可见时，中央工作区显示柔和的蓝色渐变，并带有 FastFile 标志、位于其后的大型水印，以及居中' +
+      '的标题、标语和版权文本。' +
+      #13#10'  使用高分辨率 PNG（1200+ px）；Lanczos 缩放和绘图缓存保持圆弧平滑，无启动矩形闪烁。' +
+      #13#10'  打开或关闭 AI 助手面板时位置保持固定。' +
+      #13#10'  请参阅源文件夹中的 DOC_IDLE_LOGO_WORKSPACE.md。',
+    'IDLE 工作區品牌 (v3.0.2+)' +
+      #13#10'---------------------------------------------------------------' +
+      #13#10'  當沒有文件標籤可見時，中央工作區會顯示柔和的藍色漸層，配有 FastFile 標誌、背後的大型浮水印，以及置中的' +
+      '標題、標語和版權文字。' +
+      #13#10'  使用高解析度 PNG（1200+ px）；Lanczos 縮放和繪圖快取保持圓弧平滑，無啟動矩形閃爍。' +
+      #13#10'  打開或關閉 AI 助手面板時，位置保持固定。' +
+      #13#10'  請參閱來源資料夾中的 DOC_IDLE_LOGO_WORKSPACE.md。');
 end;
 
 procedure AddCommonTranslationsHelpRecentFeaturesBlock;
@@ -30464,197 +30631,318 @@ procedure AddCommonTranslationsHelpWin64IndexBlock;
   end;
 
 begin
-  Set14(
-    'FF_HELP.Win64IndexBlock',
-    'WIN64 HOST & FAST INDEXING (v3.0.3+)'#13#10 +
-    '---------------------------------------------------------------'#13#10 +
-    '  FastFile builds for Win32 (Delphi 7) and Win64 (Delphi 10.4.2+).'#13#10 +
-    '  Output: Build\Win32\ or Build\Win64\ beside the project; Skins'#13#10 +
-    '  folder copied per platform on build.'#13#10 +
-    '  F5 / Read: SWAR line-feed scan (8-byte blocks; 32-byte wide path'#13#10 +
-    '  when AVX2 is available). Files > 2 GB use sparse temp_ckpt.txt only.'#13#10 +
-    '  Loading overlay progress updates smoothly (~22 Hz) during fast scans.'#13#10 +
-    '  Upper-right operation timer log lists each completed action (read,'#13#10 +
-    '  split, merge, etc.) with elapsed time; Win64 uses a standard ListBox.'#13#10 +
-    '  See uLineIndexScan.pas and CHANGELOG_IMPLEMENTACOES.md (3.0.3.x).',
-    'HOST WIN64 E INDEXA'#199#195'O R'#193'PIDA (v3.0.3+)'#13#10 +
-    '---------------------------------------------------------------'#13#10 +
-    '  FastFile compila para Win32 (Delphi 7) e Win64 (Delphi 10.4.2+).'#13#10 +
-    '  Sa'#237'da: Build\Win32\ ou Build\Win64\ junto ao projeto; pasta Skins'#13#10 +
-    '  copiada por plataforma no build.'#13#10 +
-    '  F5 / Ler: varredura SWAR de LF (blocos de 8 bytes; caminho wide de'#13#10 +
-    '  32 bytes quando AVX2 dispon'#237'vel). Ficheiros > 2 GB usam s'#243' temp_ckpt.txt.'#13#10 +
-    '  Barra de progresso actualiza de forma suave (~22 Hz) em scans r'#225'pidos.'#13#10 +
-    '  Log de tempo (canto superior direito) lista cada opera'#231#227'o conclu'#237'da com'#13#10 +
-    '  tempo decorrido; no Win64 usa ListBox VCL padr'#227'o.'#13#10 +
-    '  Ver uLineIndexScan.pas e CHANGELOG_IMPLEMENTACOES.md (3.0.3.x).',
-    'HOST WIN64 E INDEXACI'#211'N R'#193'PIDA (v3.0.3+)'#13#10 +
-    '---------------------------------------------------------------'#13#10 +
-    '  FastFile compila para Win32 (Delphi 7) y Win64 (Delphi 10.4.2+).'#13#10 +
-    '  Salida: Build\Win32\ o Build\Win64\; carpeta Skins por plataforma.'#13#10 +
-    '  F5 / Leer: escaneo SWAR de LF (bloques de 8 bytes; ruta wide de 32'#13#10 +
-    '  bytes con AVX2). Archivos > 2 GB usan solo temp_ckpt.txt esparso.'#13#10 +
-    '  La barra de progreso se actualiza suavemente (~22 Hz) en escaneos r'#225'pidos.'#13#10 +
-    '  El registro de tiempo (arriba a la derecha) lista cada operaci'#243'n con'#13#10 +
-    '  tiempo transcurrido; en Win64 usa ListBox VCL est'#225'ndar.'#13#10 +
-    '  Ver uLineIndexScan.pas y CHANGELOG_IMPLEMENTACOES.md (3.0.3.x).',
-    'H'#212'TE WIN64 ET INDEXATION RAPIDE (v3.0.3+)'#13#10 +
-    '---------------------------------------------------------------'#13#10 +
-    '  FastFile compile pour Win32 (Delphi 7) et Win64 (Delphi 10.4.2+).'#13#10 +
-    '  Sortie : Build\Win32\ ou Build\Win64\ ; dossier Skins par plateforme.'#13#10 +
-    '  F5 / Lire : balayage SWAR des LF (blocs 8 octets ; voie wide 32 octets'#13#10 +
-    '  si AVX2). Fichiers > 2 Go : temp_ckpt.txt sparse seulement.'#13#10 +
-    '  Barre de progression fluide (~22 Hz) pendant les scans rapides.'#13#10 +
-    '  Journal des temps (en haut '#224' droite) : chaque op'#233'ration termin'#233'e ;'#13#10 +
-    '  Win64 utilise une ListBox VCL standard.'#13#10 +
-    '  Voir uLineIndexScan.pas et CHANGELOG_IMPLEMENTACOES.md (3.0.3.x).',
-    'WIN64-HOST & SCHNELLE INDEXIERUNG (v3.0.3+)'#13#10 +
-    '---------------------------------------------------------------'#13#10 +
-    '  FastFile baut f'#252'r Win32 (Delphi 7) und Win64 (Delphi 10.4.2+).'#13#10 +
-    '  Ausgabe: Build\Win32\ oder Build\Win64\ ; Skins pro Plattform.'#13#10 +
-    '  F5 / Lesen: SWAR-LF-Scan (8-Byte-Bl'#246'cke; 32-Byte-wide mit AVX2).'#13#10 +
-    '  Dateien > 2 GB: nur sp'#228'rlicher temp_ckpt.txt.'#13#10 +
-    '  Fortschrittsbalken aktualisiert sich fl'#252'ssig (~22 Hz) bei schnellen Scans.'#13#10 +
-    '  Zeitprotokoll (oben rechts): jede abgeschlossene Aktion; Win64 nutzt'#13#10 +
-    '  Standard-ListBox.'#13#10 +
-    '  Siehe uLineIndexScan.pas und CHANGELOG_IMPLEMENTACOES.md (3.0.3.x).',
-    'HOST WIN64 E INDICIZZAZIONE RAPIDA (v3.0.3+)'#13#10 +
-    '---------------------------------------------------------------'#13#10 +
-    '  FastFile compila per Win32 (Delphi 7) e Win64 (Delphi 10.4.2+).'#13#10 +
-    '  Output: Build\Win32\ o Build\Win64\; cartella Skins per piattaforma.'#13#10 +
-    '  F5 / Leggi: scansione SWAR LF (blocchi 8 byte; wide 32 byte con AVX2).'#13#10 +
-    '  File > 2 GB: solo temp_ckpt.txt sparso.'#13#10 +
-    '  Barra di avanzamento fluida (~22 Hz) durante scansioni veloci.'#13#10 +
-    '  Log tempi (in alto a destra): ogni operazione completata; Win64 usa'#13#10 +
-    '  ListBox VCL standard.'#13#10 +
-    '  Vedi uLineIndexScan.pas e CHANGELOG_IMPLEMENTACOES.md (3.0.3.x).',
-    'HOST WIN64 I SZYBKA INDEKSACJA (v3.0.3+)'#13#10'---------------------------------------------------------------'#13#10'  FastFile buduje Win32 (Delphi 7) i Win64 (Delphi 10.4.2+).'#13#10'  Wyjście: Build\Win32\ lub Bui' +
-      'ld\Win64\; folder Skins na platforme.'#13#10'  F5 / Czytaj: skan SWAR LF (bloki 8 B; ścieżka wide 32 B z AVX2).'#13#10'  Pliki > 2 GB: tylko rzadki temp_ckpt.txt.'#13#10'  Pasek postepu plynnie (~22 Hz) przy szybkich s' +
-      'kanach.'#13#10'  Dziennik czasu (gorny prawy): kazda zakonczona operacja; Win64 — ListBox.'#13#10'  Zobacz uLineIndexScan.pas i CHANGELOG_IMPLEMENTACOES.md (3.0.3.x).',
-    'HOST WIN64 E INDEXAÇÃO RÁPIDA (v3.0.3+)'#13#10'---------------------------------------------------------------'#13#10'  FastFile compila para Win32 (Delphi 7) e Win64 (Delphi 10.4.2+).'#13#10'  Saída: Build\Win32\ ou B' +
-      'uild\Win64\; pasta Skins por plataforma.'#13#10'  F5 / Ler: varredura SWAR de LF (blocos de 8 bytes; wide 32 bytes com AVX2).'#13#10'  Ficheiros > 2 GB: apenas temp_ckpt.txt esparso.'#13#10'  Barra de progresso suave (' +
-      '~22 Hz) em scans rapidos.'#13#10'  Registo de tempo (canto superior direito): cada operação concluída; Win64'#13#10'  usa ListBox VCL padrão.'#13#10'  Ver uLineIndexScan.pas e CHANGELOG_IMPLEMENTACOES.md (3.0.3.x).',
-    'HOST WIN64 SI INDEXARE RAPIDĂ (v3.0.3+)'#13#10'---------------------------------------------------------------'#13#10'  FastFile compileaza pentru Win32 (Delphi 7) si Win64 (Delphi 10.4.2+).'#13#10'  Ieșire: Build\Win3' +
-      '2\ sau Build\Win64\; folder Skins per platforma.'#13#10'  F5 / Citire: scanare SWAR LF (blocuri 8 octeți; wide 32 cu AVX2).'#13#10'  Fisiere > 2 GB: doar temp_ckpt.txt rar.'#13#10'  Bara de progres fluida (~22 Hz) la s' +
-      'canari rapide.'#13#10'  Jurnal timp (sus dreapta): fiecare operație finalizată; Win64 — ListBox.'#13#10'  Vezi uLineIndexScan.pas si CHANGELOG_IMPLEMENTACOES.md (3.0.3.x).',
-    'WIN64 HOST ES GYORS INDEXELÉS (v3.0.3+)'#13#10'---------------------------------------------------------------'#13#10'  FastFile Win32 (Delphi 7) es Win64 (Delphi 10.4.2+) build.'#13#10'  Kimenet: Build\Win32\ vagy Bui' +
-      'ld\Win64\; Skins platformonkent.'#13#10'  F5 / Olvasás: SWAR LF szkenneles (8 bájt; 32 bájt wide AVX2-vel).'#13#10'  > 2 GB fájlok: csak ritka temp_ckpt.txt.'#13#10'  Progress bar siman (~22 Hz) gyors szkennelesnel.'#13#10' ' +
-      ' Idonaplo (jobb felso): minden befejezett művelet; Win64 — ListBox.'#13#10'  Lasd uLineIndexScan.pas es CHANGELOG_IMPLEMENTACOES.md (3.0.3.x).',
-    'WIN64 HOST A RYCHLA INDEXACE (v3.0.3+)'#13#10'---------------------------------------------------------------'#13#10'  FastFile sestaveni pro Win32 (Delphi 7) a Win64 (Delphi 10.4.2+).'#13#10'  Výstup: Build\Win32\ neb' +
-      'o Build\Win64\; složka Skins dle platformy.'#13#10'  F5 / Čtení: SWAR sken LF (8B bloky; 32B wide s AVX2).'#13#10'  Soubory > 2 GB: pouze ridky temp_ckpt.txt.'#13#10'  Plynuly progress bar (~22 Hz) při rychlem skenu.'#13#10 +
-      '  Casovy log (vpravo nahore): každá dokoncena operace; Win64 — ListBox.'#13#10'  Viz uLineIndexScan.pas a CHANGELOG_IMPLEMENTACOES.md (3.0.3.x).',
-    'WIN64 ホスト & 高速インデックス作成 (v3.0.3)'#13#10 + '---------------------------------------------------------------'#13#10 + '  FastFile は Win32 (Delphi 7) および Win64 (Delphi 10.4.2) 向けにビルドされます。'#13#10 + '  出力: プロジェクト隣の Build\Win32\ または Build\Win64\; プラットフォームごとに Skins フォルダがビルド時にコピーされます。'#13#10 + '  F5 / 読み取り: SWAR ラインフィードスキャン (8 バイトブロック; AVX2 が利用可能な場合は 32 バイト幅のパス)。'#13#10 + '  ファイル > 2 GB の場合は sparse temp_ckpt.txt のみ使用。'#13#10 + '  高速スキャン中、オーバーレイの読み込み進行状況が滑らかに更新されます (~22 Hz)。'#13#10 +
-      '  画面右上の操作タイマーログには、完了した各アクション（読み取り、分割、結合など）と経過時間がリストされます。Win64 では標準の ListBox を使用。'#13#10 + '  詳細は uLineIndexScan.pas および CHANGELOG_IMPLEMENTACOES.md (3.0.3.x) を参照してください。',
-    'WIN64 主机 & 快速索引 (v3.0.3)' + #13#10 + '---------------------------------------------------------------' + #13#10 + '  FastFile 为 Win32 (Delphi 7) 和 Win64 (Delphi 10.4.2) 构建。' + #13#10 + '  输出：在项目旁边的 Build\Win32\ 或 Build\Win64\；构建时每个平台复制 Skins 文件夹。' + #13#10 + '  F5 / 读取：SWAR 换行扫描（8 字节块；AVX2 可用时路径宽度为 32 字节）。文件 > 2 GB 仅使用稀疏的 temp_ckpt.txt。' + #13#10 + '  快速扫描期间加载覆盖进度平滑更新（~22 Hz）。' + #13#10 + '  右上角操作计时日志列出每个完成的操作（读取、拆分、合并等）及耗时；Win64 使用标准 ListBox。' + #13#10 + '  参见 uLineIndexScan.pas 和 CHANGELOG_IMPLEMENTACOES.md (3.0.3.x)。',
-    'WIN64 主機與快速索引 (v3.0.3)' + #13#10 + '---------------------------------------------------------------' + #13#10 + '  FastFile 為 Win32 (Delphi 7) 和 Win64 (Delphi 10.4.2) 構建。' + #13#10 + '  輸出：在專案旁的 Build\Win32\ 或 Build\Win64\ ；每個平台的 Skins 資料夾在構建時會被複製。' + #13#10 + '  F5 / 讀取：SWAR 換行符掃描（8 位元組區塊；當 AVX2 可用時，32 位元組寬路徑）。大於 2 GB 的檔案僅使用稀疏 temp_ckpt.txt。' + #13#10 + '  加載覆蓋進度在快速掃描期間平滑更新（約 22 Hz）。' + #13#10 + '  右上角操作計時器日誌列出每個完成的操作（讀取、拆分、合併等）及耗時；Win64 使用標準 ListBox。' + #13#10 + '  參見 uLineIndexScan.pas 和 CHANGELOG_IMPLEMENTACOES.md (3.0.3.x)。');
-  Set14(
-    'FF_HELP.AIChatFileBlock',
-    'FILE Q&A IN THE ASSISTANT, CHAT PANELS & PREVIEW (v3.0.4+)'#13#10 +
-    '---------------------------------------------------------------'#13#10 +
-    '  Ask questions about the open file in the AI Assistant (Ctrl+Alt+A).'#13#10 +
-    '  Python (ConsumerRAG / FastTextRAG) runs in the background, so'#13#10 +
-    '  even GB+ files (e.g. a 3.6 GB TXT) open quickly; semantic indexing is opt-in.'#13#10 +
-    '  Cancel loading no longer freezes the UI: the Python plugin'#13#10 +
-    '  (ConsumerRAG.exe) is stopped in the background.'#13#10 +
-    '  Mouse wheel (and Ctrl+wheel) over the Assistant or Script sidebar'#13#10 +
-    '  scrolls that transcript, not the main list.'#13#10 +
-    '  Read (Ctrl+1 / toolbar): with a file already open it opens the file'#13#10 +
-    '  browser and loads the chosen file immediately.'#13#10 +
-    '  Compare / merge preview and session history show correct accents'#13#10 +
-    '  (UTF-8 / ANSI / UTF-16 auto-detected; session log stored as UTF-8).',
-    'PERGUNTAS SOBRE O ARQUIVO NO ASSISTENTE, PAIN'#201'IS DE CHAT E PR'#201'-VISUALIZA'#199#195'O (v3.0.4+)'#13#10 +
-    '---------------------------------------------------------------'#13#10 +
-    '  Perguntas sobre o arquivo aberto ficam no Assistente IA (Ctrl+Alt+A).'#13#10 +
-    '  O Python (ConsumerRAG / FastTextRAG) corre em segundo plano, por isso'#13#10 +
-    '  arquivos GB+ (ex.: TXT de 3,6 GB) abrem r'#225'pido; indexa'#231#227'o sem'#226'ntica '#233' opcional.'#13#10 +
-    '  Cancelar carga n'#227'o trava mais a UI: o plugin Python'#13#10 +
-    '  (ConsumerRAG.exe) '#233' parado em segundo plano.'#13#10 +
-    '  Roda do rato (e Ctrl+roda) sobre o Assistente ou o Script'#13#10 +
-    '  rola aquele hist'#243'rico, n'#227'o a lista principal.'#13#10 +
-    '  Ler (Ctrl+1 / barra): com um arquivo j'#225' aberto, abre o seletor de'#13#10 +
-    '  arquivos e carrega o escolhido de imediato.'#13#10 +
-    '  Pr'#233'-visualiza'#231#227'o de comparar/mesclar e hist'#243'rico de sess'#227'o mostram'#13#10 +
-    '  acentos corretos (UTF-8 / ANSI / UTF-16 auto; journal em UTF-8).',
-    'PREGUNTAS SOBRE EL ARCHIVO EN EL ASISTENTE, PANELES DE CHAT Y VISTA PREVIA (v3.0.4+)'#13#10 +
-    '---------------------------------------------------------------'#13#10 +
-    '  Las preguntas sobre el archivo abierto quedan en el Asistente IA (Ctrl+Alt+A).'#13#10 +
-    '  Python (ConsumerRAG / FastTextRAG) corre en segundo plano, as'#237#13#10 +
-    '  archivos GB+ (p. ej. TXT de 3,6 GB) abren r'#225'pido; indexado sem'#225'ntico opcional.'#13#10 +
-    '  Cancelar carga ya no congela la UI: el plugin Python'#13#10 +
-    '  (ConsumerRAG.exe) se detiene en segundo plano.'#13#10 +
-    '  Rueda del rat'#243'n (y Ctrl+rueda) sobre el Asistente o Script'#13#10 +
-    '  desplaza ese historial, no la lista principal.'#13#10 +
-    '  Leer (Ctrl+1 / barra): con un archivo ya abierto, abre el selector y'#13#10 +
-    '  carga el archivo elegido de inmediato.'#13#10 +
-    '  La vista previa de comparar/combinar y el historial muestran acentos'#13#10 +
-    '  correctos (UTF-8 / ANSI / UTF-16 auto; journal en UTF-8).',
-    'QUESTIONS FICHIER DANS L''ASSISTANT, PANNEAUX DE CHAT ET APER'#199'U (v3.0.4+)'#13#10 +
-    '---------------------------------------------------------------'#13#10 +
-    '  Les questions sur le fichier ouvert restent dans l''Assistant IA (Ctrl+Alt+A).'#13#10 +
-    '  Python (ConsumerRAG / FastTextRAG) tourne en arriere-plan, donc les'#13#10 +
-    '  fichiers Go+ (ex. TXT de 3,6 Go) s''ouvrent vite ; index s'#233'mantique optionnel.'#13#10 +
-    '  Annuler le chargement ne bloque plus l''UI : le plugin Python'#13#10 +
-    '  (ConsumerRAG.exe) s''arr'#234'te en fond.'#13#10 +
-    '  Molette (et Ctrl+molette) sur l''Assistant ou Script'#13#10 +
-    '  fait d'#233'filer ce panneau, pas la liste principale.'#13#10 +
-    '  Lire (Ctrl+1 / barre) : avec un fichier d'#233'j'#224' ouvert, ouvre le s'#233'lecteur'#13#10 +
-    '  et charge aussit'#244't le fichier choisi.'#13#10 +
-    '  L''aper'#231'u comparer/fusionner et l''historique affichent les accents'#13#10 +
-    '  corrects (UTF-8 / ANSI / UTF-16 auto ; journal en UTF-8).',
-    'DATEIFRAGEN IM ASSISTENTEN, CHAT-PANELS & VORSCHAU (v3.0.4+)'#13#10'---------------------------------------------------------------'#13#10'  Fragen zur geöffneten Datei bleiben im KI-Assistenten (Strg+Alt+A).'#13#10'  ' +
-      'Python (ConsumerRAG / FastTextRAG) läuft im Hintergrund, so'#13#10'  öffnen GB+-Dateien (z. B. 3,6 GB TXT) schnell; semantischer Index optional.'#13#10'  Laden abbrechen friert die UI nicht mehr ein: das Python-P' +
-      'lugin'#13#10'  (ConsumerRAG.exe) stoppt im Hintergrund.'#13#10'  Mausrad (und Strg+Rad) über Assistent oder Skript'#13#10'  scrollt dieses Panel, nicht die Hauptliste.'#13#10'  Lesen (Strg+1 / Leiste): bei bereits geöffneter' +
-      ' Datei öffnet es den'#13#10'  Dateidialog und lädt die gewählte Datei sofort.'#13#10'  Vergleichen/Zusammenführen-Vorschau und Verlauf zeigen korrekte'#13#10'  Akzente (UTF-8 / ANSI / UTF-16 auto; Journal als UTF-8).',
-    'DOMANDE SUL FILE NELL''ASSISTENTE, PANNELLI CHAT E ANTEPRIMA (v3.0.4+)'#13#10 +
-    '---------------------------------------------------------------'#13#10 +
-    '  Le domande sul file aperto restano nell''Assistente IA (Ctrl+Alt+A).'#13#10 +
-    '  Python (ConsumerRAG / FastTextRAG) gira in background, cos'#236' i file GB+'#13#10 +
-    '  (es. TXT da 3,6 GB) si aprono in fretta; indice semantico opzionale.'#13#10 +
-    '  Annulla caricamento non blocca pi'#249' la UI: il plugin Python'#13#10 +
-    '  (ConsumerRAG.exe) si ferma in background.'#13#10 +
-    '  Rotellina (e Ctrl+rotellina) su Assistente o Script'#13#10 +
-    '  scorre quel pannello, non la lista principale.'#13#10 +
-    '  Leggi (Ctrl+1 / barra): con un file gi'#224' aperto apre il selettore e'#13#10 +
-    '  carica subito il file scelto.'#13#10 +
-    '  L''anteprima confronta/unisci e la cronologia mostrano accenti'#13#10 +
-    '  corretti (UTF-8 / ANSI / UTF-16 auto; journal in UTF-8).',
-    'PYTANIA O PLIK W ASYSTENCIE, PANELE CZATU I PODGLĄD (v3.0.4+)'#13#10'---------------------------------------------------------------'#13#10'  Pytania o otwarty plik zostaja w Asystencie AI (Ctrl+Alt+A).'#13#10'  Python' +
-      ' (ConsumerRAG / FastTextRAG) dziala w tle, wiec'#13#10'  pliki GB+ (np. TXT 3,6 GB) otwieraja się szybko; indeks semantyczny opcjonalny.'#13#10'  Anuluj wczytywanie nie blokuje już UI: wtyczka Python'#13#10'  (Consumer' +
-      'RAG.exe) zatrzymuje się w tle.'#13#10'  Kolko myszy (i Ctrl+kolko) nad Asystentem lub Skryptem'#13#10'  przewija ten panel, nie listę glowna.'#13#10'  Czytaj (Ctrl+1 / pasek): przy już otwartym pliku otwiera wybor plik' +
-      'u'#13#10'  i od razu wczytuje wybrany.'#13#10'  Podgląd porównaj/scal i historia pokazuja poprawne znaki'#13#10'  (UTF-8 / ANSI / UTF-16 auto; dziennik jako UTF-8).',
-    'PERGUNTAS SOBRE O FICHEIRO NO ASSISTENTE, PAIN'#201'IS DE CHAT E PR'#201'-VISUALIZA'#199#195'O (v3.0.4+)'#13#10 +
-    '---------------------------------------------------------------'#13#10 +
-    '  Perguntas sobre o ficheiro aberto ficam no Assistente IA (Ctrl+Alt+A).'#13#10 +
-    '  O Python (ConsumerRAG / FastTextRAG) corre em segundo plano, por'#13#10 +
-    '  isso ficheiros GB+ (ex.: TXT de 3,6 GB) abrem r'#225'pido; '#237'ndice sem'#226'ntico opcional.'#13#10 +
-    '  Cancelar carga j'#225' n'#227'o bloqueia a UI: o plugin Python'#13#10 +
-    '  (ConsumerRAG.exe) '#233' parado em segundo plano.'#13#10 +
-    '  Roda do rato (e Ctrl+roda) sobre o Assistente ou o Script'#13#10 +
-    '  desloca esse painel, n'#227'o a lista principal.'#13#10 +
-    '  Ler (Ctrl+1 / barra): com um ficheiro j'#225' aberto, abre o seletor e'#13#10 +
-    '  carrega o ficheiro escolhido de imediato.'#13#10 +
-    '  Pr'#233'-visualiza'#231#227'o comparar/mesclar e hist'#243'rico mostram acentos'#13#10 +
-    '  corretos (UTF-8 / ANSI / UTF-16 auto; journal em UTF-8).',
-    'ÎNTREBĂRI DESPRE FISIER IN ASISTENT, PANOURI DE CHAT SI PREVIZUALIZARE (v3.0.4+)'#13#10'---------------------------------------------------------------'#13#10'  Intrebarile despre fisierul deschis raman in Asiste' +
-      'ntul IA (Ctrl+Alt+A).'#13#10'  Python (ConsumerRAG / FastTextRAG) rulează in fundal, deci'#13#10'  fișierele GB+ (ex. TXT de 3,6 GB) se deschid rapid; index semantic optional.'#13#10'  Anuleaza incarcarea nu mai bloche' +
-      'aza UI: pluginul Python'#13#10'  (ConsumerRAG.exe) se oprește in fundal.'#13#10'  Rotita mouse-ului (si Ctrl+rotita) peste Asistent sau Script'#13#10'  deruleaza acel panou, nu lista principală.'#13#10'  Citire (Ctrl+1 / bar' +
-      'a): cu un fisier deja deschis deschide selectorul'#13#10'  si încarcă imediat fisierul ales.'#13#10'  Previzualizarea comparare/îmbinare si istoricul afiseaza diacritice'#13#10'  corecte (UTF-8 / ANSI / UTF-16 auto; ju' +
-      'rnal in UTF-8).',
-    'FAJLKERDESEK AZ ASSZISZTENSBEN, CHAT PANELEK ES ELONEZET (v3.0.4+)'#13#10'---------------------------------------------------------------'#13#10'  A nyitott fajlrol szolo kérdések az AI asszisztensben maradnak (C' +
-      'trl+Alt+A).'#13#10'  A Python (ConsumerRAG / FastTextRAG) hatterben fut, igy'#13#10'  a GB+ fájlok (pl. 3,6 GB TXT) gyorsan nyilnak; a szemantikus index opcionalis.'#13#10'  A betöltés megszakítás már nem fagyasztja a ' +
-      'feluletet: a Python bovitmeny'#13#10'  (ConsumerRAG.exe) hatterben leall.'#13#10'  Az egergorgo (es Ctrl+gorgo) az Asszisztens vagy Szkript'#13#10'  folott azt gorgeti, nem a fo listat.'#13#10'  Olvasás (Ctrl+1 / eszköztár):' +
-      ' már megnyitott fajlnal megnyitja a'#13#10'  fajlvalasztot es azonnal betolti a valasztott fájlt.'#13#10'  Az összehasonlítás/egyesítés elonezet es az elozmeny helyes'#13#10'  ekezeteket mutat (UTF-8 / ANSI / UTF-16 au' +
-      'to; naplo UTF-8-ban).',
-    'DOTAZY K SOUBORU V ASISTENTOVI, CHAT PANELY A NÁHLED (v3.0.4+)'#13#10'---------------------------------------------------------------'#13#10'  Dotazy k otevrenemu souboru zustanou v Asistentovi AI (Ctrl+Alt+A).'#13#10 +
-      '  Python (ConsumerRAG / FastTextRAG) běží na pozadí, takze'#13#10'  soubory GB+ (např. 3,6 GB TXT) se otevrou rychle; semanticky index volitelny.'#13#10'  Zrušit načítání uz nezamrzne UI: Python plugin'#13#10'  (Consum' +
-      'erRAG.exe) se zastavi na pozadí.'#13#10'  Kolecko myši (a Ctrl+kolecko) nad Asistentem nebo Skriptem'#13#10'  roluje tento panel, ne hlavni seznam.'#13#10'  Čtení (Ctrl+1 / lista): u již otevreneho souboru otevře výběr' +
-      ' souboru'#13#10'  a ihned nacte vybraný.'#13#10'  Náhled porovnat/sloučit a historie zobrazuji spravne znaky'#13#10'  (UTF-8 / ANSI / UTF-16 auto; zurnal jako UTF-8).',
-    'アシスタント、チャットパネル、およびプレビューでのファイルQ&A (v3.0.4)'#13#10 + '---------------------------------------------------------------'#13#10 + 'AIアシスタント（CtrlAltA）で開いているファイルに関する質問をすることができます。'#13#10 + 'Python（ConsumerRAG / FastTextRAG）はバックグラウンドで実行されるので、GB単位のファイル（例：3.6 GBのTXTファイル）でも素早く開きます。セマンティックインデックスはオプトインです。'#13#10 + '読み込みをキャンセルしてもUIがフリーズしなくなりました：Pythonプラグイン（ConsumerRAG.exe）はバックグラウンドで停止されます。'#13#10 +
-      'アシスタントやスクリプトサイドバー上でのマウスホイール（およびCtrlホイール）は、そのトランスクリプトをスクロールし、メインリストはスクロールしません。'#13#10 + '読み取り（Ctrl1 / ツールバー）：すでにファイルが開いている場合、ファイルブラウザを開き、選択したファイルを即座に読み込みます。'#13#10 + '比較 / マージプレビューおよびセッション履歴では、正しいアクセントを表示します（UTF-8 / ANSI / UTF-16は自動検出；ジャーナルはUTF-8として保存）。',
-    '在助手、聊天面板和预览中进行文件问答 (v3.0.4)' + #13#10 + '---------------------------------------------------------------' + #13#10 + '  在 &AI 助手中（CtrlAltA）对打开的文件提问。' + #13#10 + '  Python（ConsumerRAG / FastTextRAG）在后台运行，因此即使是 GB 级文件（例如 3.6 GB 的 TXT）也能快速打开；语义索引为可选。' + #13#10 + '  取消加载不再导致界面冻结：Python 插件（ConsumerRAG.exe）会在后台停止。' + #13#10 + '  在助手或脚本侧边栏上滚动鼠标滚轮（或 Ctrl+滚轮）会滚动该转录内容，而不是主列表。' + #13#10 + '  读取（Ctrl1 / 工具栏）：在已有文件打开的情况下，会打开文件浏览器并立即加载所选文件。' + #13#10 +
-    '  比较/合并预览和会话历史可显示正确的重音符号（UTF-8 / ANSI / UTF-16 自动检测；日志以 UTF-8 存储）。',
-    '在助理、聊天面板與預覽中進行檔案問答 (v3.0.4)' + #13#10 + '---------------------------------------------------------------' + #13#10 + '  在 &AI 助理中詢問已開啟的檔案問題 (CtrlAltA)。' + #13#10 + '  Python（ConsumerRAG / FastTextRAG）在背景運行，因此即使是 GB 級的檔案（例如 3.6 GB 的 TXT）也能快速打開；語義索引為選擇性啟用。' + #13#10 + '  取消載入不再會凍結介面：Python 插件（ConsumerRAG.exe）在背景中已停止。' + #13#10 + '  在助理或腳本側邊欄上使用滑鼠滾輪（及 Ctrl+滾輪）會滾動該對話記錄，而非主清單。' + #13#10 + '  讀取（Ctrl1 / 工具列）：在檔案已開啟的情況下，會打開檔案瀏覽器並立即載入選擇的檔案。' + #13#10 +
-    '  比對 / 合併預覽與會話歷史會正確顯示重音符號（UTF-8 / ANSI / UTF-16 自動檢測；日誌以 UTF-8 存儲）。');
+  Set14('FF_HELP.Win64IndexBlock',
+    'WIN64 HOST & FAST INDEXING (v3.0.3+)' +
+      #13#10'---------------------------------------------------------------' +
+      #13#10'  FastFile builds for Win32 (Delphi 7) and Win64 (Delphi 10.4.2+).' +
+      #13#10'  Output: Build\Win32\ or Build\Win64\ beside the project; Skins' +
+      #13#10'  folder copied per platform on build.' +
+      #13#10'  F5 / Read: SWAR line-feed scan (8-byte blocks; 32-byte wide path' +
+      #13#10'  when AVX2 is available). Files > 2 GB use sparse temp_ckpt.txt only.' +
+      #13#10'  Loading overlay progress updates smoothly (~22 Hz) during fast scans.' +
+      #13#10'  Upper-right operation timer log lists each completed action (read,' +
+      #13#10'  split, merge, etc.) with elapsed time; Win64 uses a standard ListBox.' +
+      #13#10'  See uLineIndexScan.pas and CHANGELOG_IMPLEMENTACOES.md (3.0.3.x).',
+    'HOST WIN64 E INDEXAÇÃO RÁPIDA (v3.0.3+)' +
+      #13#10'---------------------------------------------------------------' +
+      #13#10'  FastFile compila para Win32 (Delphi 7) e Win64 (Delphi 10.4.2+).' +
+      #13#10'  Saída: Build\Win32\ ou Build\Win64\ junto ao projeto; pasta Skins' +
+      #13#10'  copiada por plataforma no build.' +
+      #13#10'  F5 / Ler: varredura SWAR de LF (blocos de 8 bytes; caminho wide de' +
+      #13#10'  32 bytes quando AVX2 disponível). Arquivos > 2 GB usam só temp_ckpt.txt.' +
+      #13#10'  Barra de progresso atualiza de forma suave (~22 Hz) em scans rápidos.' +
+      #13#10'  Log de tempo (canto superior direito) lista cada operação concluída com' +
+      #13#10'  tempo decorrido; no Win64 usa ListBox VCL padrão.' +
+      #13#10'  Ver uLineIndexScan.pas e CHANGELOG_IMPLEMENTACOES.md (3.0.3.x).',
+    'HOST WIN64 E INDEXACIÓN RÁPIDA (v3.0.3+)' +
+      #13#10'---------------------------------------------------------------' +
+      #13#10'  FastFile compila para Win32 (Delphi 7) y Win64 (Delphi 10.4.2+).' +
+      #13#10'  Salida: Build\Win32\ o Build\Win64\; carpeta Skins por plataforma.' +
+      #13#10'  F5 / Leer: escaneo SWAR de LF (bloques de 8 bytes; ruta wide de 32' +
+      #13#10'  bytes con AVX2). Archivos > 2 GB usan solo temp_ckpt.txt esparso.' +
+      #13#10'  La barra de progreso se actualiza suavemente (~22 Hz) en escaneos rápidos.' +
+      #13#10'  El registro de tiempo (arriba a la derecha) lista cada operación con' +
+      #13#10'  tiempo transcurrido; en Win64 usa ListBox VCL estándar.' +
+      #13#10'  Ver uLineIndexScan.pas y CHANGELOG_IMPLEMENTACOES.md (3.0.3.x).',
+    'HÔTE WIN64 ET INDEXATION RAPIDE (v3.0.3+)' +
+      #13#10'---------------------------------------------------------------' +
+      #13#10'  FastFile compile pour Win32 (Delphi 7) et Win64 (Delphi 10.4.2+).' +
+      #13#10'  Sortie : Build\Win32\ ou Build\Win64\ ; dossier Skins par plateforme.' +
+      #13#10'  F5 / Lire : balayage SWAR des LF (blocs 8 octets ; voie wide 32 octets' +
+      #13#10'  si AVX2). Fichiers > 2 Go : temp_ckpt.txt sparse seulement.' +
+      #13#10'  Barre de progression fluide (~22 Hz) pendant les scans rapides.' +
+      #13#10'  Journal des temps (en haut à droite) : chaque opération terminée ;' +
+      #13#10'  Win64 utilise une ListBox VCL standard.' +
+      #13#10'  Voir uLineIndexScan.pas et CHANGELOG_IMPLEMENTACOES.md (3.0.3.x).',
+    'WIN64-HOST & SCHNELLE INDEXIERUNG (v3.0.3+)' +
+      #13#10'---------------------------------------------------------------' +
+      #13#10'  FastFile baut für Win32 (Delphi 7) und Win64 (Delphi 10.4.2+).' +
+      #13#10'  Ausgabe: Build\Win32\ oder Build\Win64\ ; Skins pro Plattform.' +
+      #13#10'  F5 / Lesen: SWAR-LF-Scan (8-Byte-Blöcke; 32-Byte-wide mit AVX2).' +
+      #13#10'  Dateien > 2 GB: nur spärlicher temp_ckpt.txt.' +
+      #13#10'  Fortschrittsbalken aktualisiert sich flüssig (~22 Hz) bei schnellen Scans.' +
+      #13#10'  Zeitprotokoll (oben rechts): jede abgeschlossene Aktion; Win64 nutzt' +
+      #13#10'  Standard-ListBox.' +
+      #13#10'  Siehe uLineIndexScan.pas und CHANGELOG_IMPLEMENTACOES.md (3.0.3.x).',
+    'HOST WIN64 E INDICIZZAZIONE RAPIDA (v3.0.3+)' +
+      #13#10'---------------------------------------------------------------' +
+      #13#10'  FastFile compila per Win32 (Delphi 7) e Win64 (Delphi 10.4.2+).' +
+      #13#10'  Output: Build\Win32\ o Build\Win64\; cartella Skins per piattaforma.' +
+      #13#10'  F5 / Leggi: scansione SWAR LF (blocchi 8 byte; wide 32 byte con AVX2).' +
+      #13#10'  File > 2 GB: solo temp_ckpt.txt sparso.' +
+      #13#10'  Barra di avanzamento fluida (~22 Hz) durante scansioni veloci.' +
+      #13#10'  Log tempi (in alto a destra): ogni operazione completata; Win64 usa' +
+      #13#10'  ListBox VCL standard.' +
+      #13#10'  Vedi uLineIndexScan.pas e CHANGELOG_IMPLEMENTACOES.md (3.0.3.x).',
+    'HOST WIN64 I SZYBKA INDEKSACJA (v3.0.3+)' +
+      #13#10'---------------------------------------------------------------' +
+      #13#10'  FastFile buduje Win32 (Delphi 7) i Win64 (Delphi 10.4.2+).' +
+      #13#10'  Wyjście: Build\Win32\ lub Build\Win64\; folder Skins na platformę.' +
+      #13#10'  F5 / Czytaj: skan SWAR LF (bloki 8 B; ścieżka wide 32 B z AVX2).' +
+      #13#10'  Pliki > 2 GB: tylko rzadki temp_ckpt.txt.' +
+      #13#10'  Pasek postępu płynnie (~22 Hz) przy szybkich skanach.' +
+      #13#10'  Dziennik czasu (górny prawy): każda zakończona operacja; Win64 — ListBox.' +
+      #13#10'  Zobacz uLineIndexScan.pas i CHANGELOG_IMPLEMENTACOES.md (3.0.3.x).',
+    'HOST WIN64 E INDEXAÇÃO RÁPIDA (v3.0.3+)' +
+      #13#10'---------------------------------------------------------------' +
+      #13#10'  FastFile compila para Win32 (Delphi 7) e Win64 (Delphi 10.4.2+).' +
+      #13#10'  Saída: Build\Win32\ ou Build\Win64\; pasta Skins por plataforma.' +
+      #13#10'  F5 / Ler: varredura SWAR de LF (blocos de 8 bytes; wide 32 bytes com AVX2).' +
+      #13#10'  Ficheiros > 2 GB: apenas temp_ckpt.txt esparso.' +
+      #13#10'  Barra de progresso suave (~22 Hz) em scans rápidos.' +
+      #13#10'  Registo de tempo (canto superior direito): cada operação concluída; Win64' +
+      #13#10'  usa ListBox VCL padrão.' +
+      #13#10'  Ver uLineIndexScan.pas e CHANGELOG_IMPLEMENTACOES.md (3.0.3.x).',
+    'HOST WIN64 ȘI INDEXARE RAPIDĂ (v3.0.3+)' +
+      #13#10'---------------------------------------------------------------' +
+      #13#10'  FastFile compilează pentru Win32 (Delphi 7) și Win64 (Delphi 10.4.2+).' +
+      #13#10'  Ieșire: Build\Win32\ sau Build\Win64\; folder Skins per platformă.' +
+      #13#10'  F5 / Citire: scanare SWAR LF (blocuri 8 octeți; wide 32 cu AVX2).' +
+      #13#10'  Fișiere > 2 GB: doar temp_ckpt.txt rar.' +
+      #13#10'  Bara de progres fluidă (~22 Hz) la scanări rapide.' +
+      #13#10'  Jurnal timp (sus dreapta): fiecare operație finalizată; Win64 — ListBox.' +
+      #13#10'  Vezi uLineIndexScan.pas și CHANGELOG_IMPLEMENTACOES.md (3.0.3.x).',
+    'WIN64 HOST ÉS GYORS INDEXELÉS (v3.0.3+)' +
+      #13#10'---------------------------------------------------------------' +
+      #13#10'  FastFile Win32 (Delphi 7) és Win64 (Delphi 10.4.2+) build.' +
+      #13#10'  Kimenet: Build\Win32\ vagy Build\Win64\; Skins platformonként.' +
+      #13#10'  F5 / Olvasás: SWAR LF szkennelés (8 bájt; 32 bájt wide AVX2-vel).' +
+      #13#10'  > 2 GB fájlok: csak ritka temp_ckpt.txt.' +
+      #13#10'  Progress bar simán (~22 Hz) gyors szkennelésnél.' +
+      #13#10'  Időnapló (jobb felső): minden befejezett művelet; Win64 — ListBox.' +
+      #13#10'  Lásd uLineIndexScan.pas és CHANGELOG_IMPLEMENTACOES.md (3.0.3.x).',
+    'WIN64 HOST A RYCHLÁ INDEXACE (v3.0.3+)' +
+      #13#10'---------------------------------------------------------------' +
+      #13#10'  FastFile sestavení pro Win32 (Delphi 7) a Win64 (Delphi 10.4.2+).' +
+      #13#10'  Výstup: Build\Win32\ nebo Build\Win64\; složka Skins dle platformy.' +
+      #13#10'  F5 / Čtení: SWAR sken LF (8B bloky; 32B wide s AVX2).' +
+      #13#10'  Soubory > 2 GB: pouze řídký temp_ckpt.txt.' +
+      #13#10'  Plynulý progress bar (~22 Hz) při rychlém skenu.' +
+      #13#10'  Časový log (vpravo nahoře): každá dokončená operace; Win64 — ListBox.' +
+      #13#10'  Viz uLineIndexScan.pas a CHANGELOG_IMPLEMENTACOES.md (3.0.3.x).',
+    'WIN64 ホスト & 高速インデックス作成 (v3.0.3+)' +
+      #13#10'---------------------------------------------------------------' +
+      #13#10'  FastFile は Win32 (Delphi 7) および Win64 (Delphi 10.4.2+) 向けにビルドされます。' +
+      #13#10'  出力: プロジェクト隣の Build\Win32\ または Build\Win64\; プラットフォームごとに Skins フォルダがビルド時にコピ' +
+      'ーされます。' +
+      #13#10'  F5 / 読み取り: SWAR ラインフィードスキャン (8 バイトブロック; AVX2 が利用可能な場合は 32 バイト幅のパス)。' +
+      #13#10'  ファイル > 2 GB の場合は sparse temp_ckpt.txt のみ使用。' +
+      #13#10'  高速スキャン中、オーバーレイの読み込み進行状況が滑らかに更新されます (~22 Hz)。' +
+      #13#10'  画面右上の操作タイマーログには、完了した各アクション（読み取り、分割、結合など）と経過時間がリスト' +
+      'されます。Win64 では標準の ListBox を使用。' +
+      #13#10'  詳細は uLineIndexScan.pas および CHANGELOG_IMPLEMENTACOES.md (3.0.3.x) を参照してください。',
+    'WIN64 主机 & 快速索引 (v3.0.3+)' +
+      #13#10'---------------------------------------------------------------' +
+      #13#10'  FastFile 为 Win32 (Delphi 7) 和 Win64 (Delphi 10.4.2+) 构建。' +
+      #13#10'  输出：在项目旁边的 Build\Win32\ 或 Build\Win64\；构建时每个平台复制 Skins 文件夹。' +
+      #13#10'  F5 / 读取：SWAR 换行扫描（8 字节块；AVX2 可用时路径宽度为 32 字节）。文件 > 2 GB 仅使用稀疏的 temp_ckpt.txt。' +
+      #13#10'  快速扫描期间加载覆盖进度平滑更新（~22 Hz）。' +
+      #13#10'  右上角操作计时日志列出每个完成的操作（读取、拆分、合并等）及耗时；Win64 使用标准 ListBox。' +
+      #13#10'  参见 uLineIndexScan.pas 和 CHANGELOG_IMPLEMENTACOES.md (3.0.3.x)。',
+    'WIN64 主機與快速索引 (v3.0.3+)' +
+      #13#10'---------------------------------------------------------------' +
+      #13#10'  FastFile 為 Win32 (Delphi 7) 和 Win64 (Delphi 10.4.2+) 構建。' +
+      #13#10'  輸出：在專案旁的 Build\Win32\ 或 Build\Win64\ ；每個平台的 Skins 資料夾在構建時會被複製。' +
+      #13#10'  F5 / 讀取：SWAR 換行符掃描（8 位元組區塊；當 AVX2 可用時，32 位元組寬路徑）。大於 2 GB 的檔案僅使用稀疏 temp_c' +
+      'kpt.txt。' +
+      #13#10'  加載覆蓋進度在快速掃描期間平滑更新（約 22 Hz）。' +
+      #13#10'  右上角操作計時器日誌列出每個完成的操作（讀取、拆分、合併等）及耗時；Win64 使用標準 ListBox。' +
+      #13#10'  參見 uLineIndexScan.pas 和 CHANGELOG_IMPLEMENTACOES.md (3.0.3.x)。');
+  Set14('FF_HELP.AIChatFileBlock',
+    'FILE Q&A IN THE ASSISTANT, CHAT PANELS & PREVIEW (v3.0.4+)' +
+      #13#10'---------------------------------------------------------------' +
+      #13#10'  Ask questions about the open file in the AI Assistant (Ctrl+Alt+A).' +
+      #13#10'  Python (ConsumerRAG / FastTextRAG) runs in the background, so' +
+      #13#10'  even GB+ files (e.g. a 3.6 GB TXT) open quickly; semantic indexing is opt-in.' +
+      #13#10'  Cancel loading no longer freezes the UI: the Python plugin' +
+      #13#10'  (ConsumerRAG.exe) is stopped in the background.' +
+      #13#10'  Mouse wheel (and Ctrl+wheel) over the Assistant or Script sidebar' +
+      #13#10'  scrolls that transcript, not the main list.' +
+      #13#10'  Read (Ctrl+1 / toolbar): with a file already open it opens the file' +
+      #13#10'  browser and loads the chosen file immediately.' +
+      #13#10'  Compare / merge preview and session history show correct accents' +
+      #13#10'  (UTF-8 / ANSI / UTF-16 auto-detected; session log stored as UTF-8).',
+    'PERGUNTAS SOBRE O ARQUIVO NO ASSISTENTE, PAINÉIS DE CHAT E PRÉ-VISUALIZAÇÃO (v3.0.4+)' +
+      #13#10'---------------------------------------------------------------' +
+      #13#10'  Perguntas sobre o arquivo aberto ficam no Assistente IA (Ctrl+Alt+A).' +
+      #13#10'  O Python (ConsumerRAG / FastTextRAG) roda em segundo plano, por isso' +
+      #13#10'  arquivos GB+ (ex.: TXT de 3,6 GB) abrem rápido; indexação semântica é opcional.' +
+      #13#10'  Cancelar carga não trava mais a UI: o plugin Python' +
+      #13#10'  (ConsumerRAG.exe) é parado em segundo plano.' +
+      #13#10'  Roda do mouse (e Ctrl+roda) sobre o Assistente ou o Script' +
+      #13#10'  rola aquele histórico, não a lista principal.' +
+      #13#10'  Ler (Ctrl+1 / barra): com um arquivo já aberto, abre o seletor de' +
+      #13#10'  arquivos e carrega o escolhido de imediato.' +
+      #13#10'  Pré-visualização de comparar/mesclar e histórico de sessão mostram' +
+      #13#10'  acentos corretos (UTF-8 / ANSI / UTF-16 auto; journal em UTF-8).',
+    'PREGUNTAS SOBRE EL ARCHIVO EN EL ASISTENTE, PANELES DE CHAT Y VISTA PREVIA (v3.0.4+)' +
+      #13#10'---------------------------------------------------------------' +
+      #13#10'  Las preguntas sobre el archivo abierto quedan en el Asistente IA (Ctrl+Alt+A).' +
+      #13#10'  Python (ConsumerRAG / FastTextRAG) corre en segundo plano, así' +
+      #13#10'  archivos GB+ (p. ej. TXT de 3,6 GB) abren rápido; indexado semántico opcional.' +
+      #13#10'  Cancelar carga ya no congela la UI: el plugin Python' +
+      #13#10'  (ConsumerRAG.exe) se detiene en segundo plano.' +
+      #13#10'  Rueda del ratón (y Ctrl+rueda) sobre el Asistente o Script' +
+      #13#10'  desplaza ese historial, no la lista principal.' +
+      #13#10'  Leer (Ctrl+1 / barra): con un archivo ya abierto, abre el selector y' +
+      #13#10'  carga el archivo elegido de inmediato.' +
+      #13#10'  La vista previa de comparar/combinar y el historial muestran acentos' +
+      #13#10'  correctos (UTF-8 / ANSI / UTF-16 auto; journal en UTF-8).',
+    'QUESTIONS FICHIER DANS L''ASSISTANT, PANNEAUX DE CHAT ET APERÇU (v3.0.4+)' +
+      #13#10'---------------------------------------------------------------' +
+      #13#10'  Les questions sur le fichier ouvert restent dans l''Assistant IA (Ctrl+Alt+A).' +
+      #13#10'  Python (ConsumerRAG / FastTextRAG) tourne en arrière-plan, donc les' +
+      #13#10'  fichiers Go+ (ex. TXT de 3,6 Go) s''ouvrent vite ; index sémantique optionnel.' +
+      #13#10'  Annuler le chargement ne bloque plus l''UI : le plugin Python' +
+      #13#10'  (ConsumerRAG.exe) s''arrête en fond.' +
+      #13#10'  Molette (et Ctrl+molette) sur l''Assistant ou Script' +
+      #13#10'  fait défiler ce panneau, pas la liste principale.' +
+      #13#10'  Lire (Ctrl+1 / barre) : avec un fichier déjà ouvert, ouvre le sélecteur' +
+      #13#10'  et charge aussitôt le fichier choisi.' +
+      #13#10'  L''aperçu comparer/fusionner et l''historique affichent les accents' +
+      #13#10'  corrects (UTF-8 / ANSI / UTF-16 auto ; journal en UTF-8).',
+    'DATEIFRAGEN IM ASSISTENTEN, CHAT-PANELS & VORSCHAU (v3.0.4+)' +
+      #13#10'---------------------------------------------------------------' +
+      #13#10'  Fragen zur geöffneten Datei bleiben im KI-Assistenten (Strg+Alt+A).' +
+      #13#10'  Python (ConsumerRAG / FastTextRAG) läuft im Hintergrund, so' +
+      #13#10'  öffnen GB+-Dateien (z. B. 3,6 GB TXT) schnell; semantischer Index optional.' +
+      #13#10'  Laden abbrechen friert die UI nicht mehr ein: das Python-Plugin' +
+      #13#10'  (ConsumerRAG.exe) stoppt im Hintergrund.' +
+      #13#10'  Mausrad (und Strg+Rad) über Assistent oder Skript' +
+      #13#10'  scrollt dieses Panel, nicht die Hauptliste.' +
+      #13#10'  Lesen (Strg+1 / Leiste): bei bereits geöffneter Datei öffnet es den' +
+      #13#10'  Dateidialog und lädt die gewählte Datei sofort.' +
+      #13#10'  Vergleichen/Zusammenführen-Vorschau und Verlauf zeigen korrekte' +
+      #13#10'  Akzente (UTF-8 / ANSI / UTF-16 auto; Journal als UTF-8).',
+    'DOMANDE SUL FILE NELL''ASSISTENTE, PANNELLI CHAT E ANTEPRIMA (v3.0.4+)' +
+      #13#10'---------------------------------------------------------------' +
+      #13#10'  Le domande sul file aperto restano nell''Assistente IA (Ctrl+Alt+A).' +
+      #13#10'  Python (ConsumerRAG / FastTextRAG) gira in background, così i file GB+' +
+      #13#10'  (es. TXT da 3,6 GB) si aprono in fretta; indice semantico opzionale.' +
+      #13#10'  Annulla caricamento non blocca più la UI: il plugin Python' +
+      #13#10'  (ConsumerRAG.exe) si ferma in background.' +
+      #13#10'  Rotellina (e Ctrl+rotellina) su Assistente o Script' +
+      #13#10'  scorre quel pannello, non la lista principale.' +
+      #13#10'  Leggi (Ctrl+1 / barra): con un file già aperto apre il selettore e' +
+      #13#10'  carica subito il file scelto.' +
+      #13#10'  L''anteprima confronta/unisci e la cronologia mostrano accenti' +
+      #13#10'  corretti (UTF-8 / ANSI / UTF-16 auto; journal in UTF-8).',
+    'PYTANIA O PLIK W ASYSTENCIE, PANELE CZATU I PODGLĄD (v3.0.4+)' +
+      #13#10'---------------------------------------------------------------' +
+      #13#10'  Pytania o otwarty plik zostają w Asystencie AI (Ctrl+Alt+A).' +
+      #13#10'  Python (ConsumerRAG / FastTextRAG) działa w tle, więc' +
+      #13#10'  pliki GB+ (np. TXT 3,6 GB) otwierają się szybko; indeks semantyczny opcjonalny.' +
+      #13#10'  Anuluj wczytywanie nie blokuje już UI: wtyczka Python' +
+      #13#10'  (ConsumerRAG.exe) zatrzymuje się w tle.' +
+      #13#10'  Kółko myszy (i Ctrl+kółko) nad Asystentem lub Skryptem' +
+      #13#10'  przewija ten panel, nie listę główną.' +
+      #13#10'  Czytaj (Ctrl+1 / pasek): przy już otwartym pliku otwiera wybór pliku' +
+      #13#10'  i od razu wczytuje wybrany.' +
+      #13#10'  Podgląd porównaj/scal i historia pokazują poprawne znaki' +
+      #13#10'  (UTF-8 / ANSI / UTF-16 auto; dziennik jako UTF-8).',
+    'PERGUNTAS SOBRE O FICHEIRO NO ASSISTENTE, PAINÉIS DE CHAT E PRÉ-VISUALIZAÇÃO (v3.0.4+)' +
+      #13#10'---------------------------------------------------------------' +
+      #13#10'  Perguntas sobre o ficheiro aberto ficam no Assistente IA (Ctrl+Alt+A).' +
+      #13#10'  O Python (ConsumerRAG / FastTextRAG) corre em segundo plano, por' +
+      #13#10'  isso ficheiros GB+ (ex.: TXT de 3,6 GB) abrem rápido; índice semântico opcional.' +
+      #13#10'  Cancelar carga já não bloqueia a UI: o plugin Python' +
+      #13#10'  (ConsumerRAG.exe) é parado em segundo plano.' +
+      #13#10'  Roda do rato (e Ctrl+roda) sobre o Assistente ou o Script' +
+      #13#10'  desloca esse painel, não a lista principal.' +
+      #13#10'  Ler (Ctrl+1 / barra): com um ficheiro já aberto, abre o seletor e' +
+      #13#10'  carrega o ficheiro escolhido de imediato.' +
+      #13#10'  Pré-visualização comparar/mesclar e histórico mostram acentos' +
+      #13#10'  corretos (UTF-8 / ANSI / UTF-16 auto; journal em UTF-8).',
+    'ÎNTREBĂRI DESPRE FIȘIER ÎN ASISTENT, PANOURI DE CHAT ȘI PREVIZUALIZARE (v3.0.4+)' +
+      #13#10'---------------------------------------------------------------' +
+      #13#10'  Întrebările despre fișierul deschis rămân în Asistentul IA (Ctrl+Alt+A).' +
+      #13#10'  Python (ConsumerRAG / FastTextRAG) rulează în fundal, deci' +
+      #13#10'  fișierele GB+ (ex. TXT de 3,6 GB) se deschid rapid; index semantic opțional.' +
+      #13#10'  Anulează încărcarea nu mai blochează UI: pluginul Python' +
+      #13#10'  (ConsumerRAG.exe) se oprește în fundal.' +
+      #13#10'  Rotița mouse-ului (și Ctrl+rotița) peste Asistent sau Script' +
+      #13#10'  derulează acel panou, nu lista principală.' +
+      #13#10'  Citire (Ctrl+1 / bara): cu un fișier deja deschis deschide selectorul' +
+      #13#10'  și încarcă imediat fișierul ales.' +
+      #13#10'  Previzualizarea comparare/îmbinare și istoricul afișează diacritice' +
+      #13#10'  corecte (UTF-8 / ANSI / UTF-16 auto; jurnal în UTF-8).',
+    'FÁJLKÉRDÉSEK AZ ASSZISZTENSBEN, CHATPANELEK ÉS ELŐNÉZET (v3.0.4+)' +
+      #13#10'---------------------------------------------------------------' +
+      #13#10'  A nyitott fájlról szóló kérdések az MI-asszisztensben maradnak (Ctrl+Alt+A).' +
+      #13#10'  A Python (ConsumerRAG / FastTextRAG) háttérben fut, így' +
+      #13#10'  a GB+ fájlok (pl. 3,6 GB TXT) gyorsan nyílnak; a szemantikus index opcionális.' +
+      #13#10'  A betöltés megszakítása már nem fagyasztja a felületet: a Python bővítmény' +
+      #13#10'  (ConsumerRAG.exe) háttérben leáll.' +
+      #13#10'  Az egérgörgő (és Ctrl+görgő) az Asszisztens vagy Szkript' +
+      #13#10'  fölött azt görgeti, nem a fő listát.' +
+      #13#10'  Olvasás (Ctrl+1 / eszköztár): már megnyitott fájlnál megnyitja a' +
+      #13#10'  fájlválasztót és azonnal betölti a választott fájlt.' +
+      #13#10'  Az összehasonlítás/egyesítés előnézet és az előzmény helyes' +
+      #13#10'  ékezeteket mutat (UTF-8 / ANSI / UTF-16 auto; napló UTF-8-ban).',
+    'DOTAZY K SOUBORU V ASISTENTOVI, CHAT PANELY A NÁHLED (v3.0.4+)' +
+      #13#10'---------------------------------------------------------------' +
+      #13#10'  Dotazy k otevřenému souboru zůstanou v Asistentovi AI (Ctrl+Alt+A).' +
+      #13#10'  Python (ConsumerRAG / FastTextRAG) běží na pozadí, takže' +
+      #13#10'  soubory GB+ (např. 3,6 GB TXT) se otevřou rychle; sémantický index volitelný.' +
+      #13#10'  Zrušit načítání už nezamrzne UI: Python plugin' +
+      #13#10'  (ConsumerRAG.exe) se zastaví na pozadí.' +
+      #13#10'  Kolečko myši (a Ctrl+kolečko) nad Asistentem nebo Skriptem' +
+      #13#10'  roluje tento panel, ne hlavní seznam.' +
+      #13#10'  Čtení (Ctrl+1 / lista): u již otevřeného souboru otevře výběr souboru' +
+      #13#10'  a ihned načte vybraný.' +
+      #13#10'  Náhled porovnat/sloučit a historie zobrazují správné znaky' +
+      #13#10'  (UTF-8 / ANSI / UTF-16 auto; žurnál jako UTF-8).',
+    'アシスタント、チャットパネル、およびプレビューでのファイルQ&A (v3.0.4+)' +
+      #13#10'---------------------------------------------------------------' +
+      #13#10'AIアシスタント（Ctrl+Alt+A）で開いているファイルに関する質問をすることができます。' +
+      #13#10'Python（ConsumerRAG / FastTextRAG）はバックグラウンドで実行されるので、GB単位のファイル（例：3.6 GBのTXTファイル）' +
+      'でも素早く開きます。セマンティックインデックスはオプトインです。' +
+      #13#10'読み込みをキャンセルしてもUIがフリーズしなくなりました：Pythonプラグイン（ConsumerRAG.exe）はバックグラウン' +
+      'ドで停止されます。' +
+      #13#10'アシスタントやスクリプトサイドバー上でのマウスホイール（および Ctrl+ホイール）は、そのトランスクリプト' +
+      'をスクロールし、メインリストはスクロールしません。' +
+      #13#10'読み取り（Ctrl+1 / ツールバー）：すでにファイルが開いている場合、ファイルブラウザを開き、選択したファイ' +
+      'ルを即座に読み込みます。' +
+      #13#10'比較 / マージプレビューおよびセッション履歴では、正しいアクセントを表示します（UTF-8 / ANSI / UTF-16は自動検' +
+      '出；ジャーナルはUTF-8として保存）。',
+    '在助手、聊天面板和预览中进行文件问答 (v3.0.4+)' +
+      #13#10'---------------------------------------------------------------' +
+      #13#10'  在 AI 助手中（Ctrl+Alt+A）对打开的文件提问。' +
+      #13#10'  Python（ConsumerRAG / FastTextRAG）在后台运行，因此即使是 GB 级文件（例如 3.6 GB 的 TXT）也能快速打开；语义索引为' +
+      '可选。' +
+      #13#10'  取消加载不再导致界面冻结：Python 插件（ConsumerRAG.exe）会在后台停止。' +
+      #13#10'  在助手或脚本侧边栏上滚动鼠标滚轮（或 Ctrl+滚轮）会滚动该转录内容，而不是主列表。' +
+      #13#10'  读取（Ctrl+1 / 工具栏）：在已有文件打开的情况下，会打开文件浏览器并立即加载所选文件。' +
+      #13#10'  比较/合并预览和会话历史可显示正确的重音符号（UTF-8 / ANSI / UTF-16 自动检测；日志以 UTF-8 存储）。',
+    '在助理、聊天面板與預覽中進行檔案問答 (v3.0.4+)' +
+      #13#10'---------------------------------------------------------------' +
+      #13#10'  在 AI 助理中詢問已開啟的檔案問題 (Ctrl+Alt+A)。' +
+      #13#10'  Python（ConsumerRAG / FastTextRAG）在背景運行，因此即使是 GB 級的檔案（例如 3.6 GB 的 TXT）也能快速打開；語義索引' +
+      '為選擇性啟用。' +
+      #13#10'  取消載入不再會凍結介面：Python 插件（ConsumerRAG.exe）在背景中已停止。' +
+      #13#10'  在助理或腳本側邊欄上使用滑鼠滾輪（及 Ctrl+滾輪）會滾動該對話記錄，而非主清單。' +
+      #13#10'  讀取（Ctrl+1 / 工具列）：在檔案已開啟的情況下，會打開檔案瀏覽器並立即載入選擇的檔案。' +
+      #13#10'  比對 / 合併預覽與會話歷史會正確顯示重音符號（UTF-8 / ANSI / UTF-16 自動檢測；日誌以 UTF-8 存儲）。');
 end;
 
 procedure AddCommonTranslationsSmoothLoadingOverlay;
@@ -55217,6 +55505,242 @@ begin
     '近期更新 (v3.0.5.266 – v3.0.5.268)'#13#10 + SEP + #13#10 + '  後續步驟指南變矮，檔案清單仍可見。'#13#10 + '  讀取圖示在路徑欄內、清除 X 的左側。'#13#10 + '  與工具列「讀取」相同，並載入該路徑。'#13#10);
 end;
 
+procedure AddCommonTranslationsHelpRecentFeaturesBlock11;
+
+  procedure Set14(const K: string;
+    const EN, PT, ES, FR, DE, IT, PL, PTPT, RO, HU, CZ, JA, ZHCN, ZHTW: string);
+  begin
+    PutNV(GTextEnglish, K, EN);
+    PutNV(GTextPortuguese, K, PT);
+    PutNV(GTextSpanish, K, ES);
+    PutNV(GTextFrench, K, FR);
+    PutNV(GTextGerman, K, DE);
+    PutNV(GTextItalian, K, IT);
+    PutNV(GTextPolish, K, PL);
+    PutNV(GTextPortuguesePT, K, PTPT);
+    PutNV(GTextRomanian, K, RO);
+    PutNV(GTextHungarian, K, HU);
+    PutNV(GTextCzech, K, CZ);
+    PutNV(GTextJapanese, K, JA);
+    PutNV(GTextChineseSimplified, K, ZHCN);
+    PutNV(GTextChineseTraditional, K, ZHTW);
+  end;
+
+begin
+  Set14('FF_HELP.RecentFeaturesBlock11',
+    'RECENT UPDATES (v3.0.5.281 – v3.0.5.290)' +
+      #13#10'---------------------------------------------------------------' +
+      #13#10'  Giant files: an edit that makes the file longer can be undone after a failure;' +
+      #13#10'    exports, merges and the AI agent no longer trust an outdated line index.' +
+      #13#10'  Instant Open counts the exact lines in the background and shows the percentage.' +
+      #13#10'  AI Developer (Ctrl+Alt+B) generates source code and checks its syntax without running it.' +
+      #13#10'  AI agent and AI diagnosis keep a run history. Clicking a finding opens the file at its line.' +
+      #13#10'  AI diagnosis counts ERROR/WARN lines and personal data, compares two folders and can be resumed.' +
+      #13#10'  SQL joins two CSV files and reads web access logs. Long numbers are compared exactly.' +
+      #13#10'  Pause time stops the countdown while you read the proposed edits.' +
+      #13#10'  Python macros can be saved as recipes with parameters. The full result goes to a new file.' +
+      #13#10'  Compare: F7 and F8 go to the previous and the next difference;' +
+      #13#10'    the session history can restore the previous state of a line.' +
+      #13#10'  Preferences: your own AI server, regional formats and log severity colors.' +
+      #13#10,
+    'ATUALIZAÇÕES RECENTES (v3.0.5.281 – v3.0.5.290)' +
+      #13#10'---------------------------------------------------------------' +
+      #13#10'  Arquivos gigantes: uma edição que aumenta o arquivo pode ser desfeita depois de uma falha;' +
+      #13#10'    exportações, mesclagens e o agente IA não confiam mais em um índice de linhas antigo.' +
+      #13#10'  A abertura instantânea conta as linhas exatas em segundo plano e mostra o percentual.' +
+      #13#10'  Desenvolvedor IA (Ctrl+Alt+B) gera código-fonte e confere a sintaxe sem executá-lo.' +
+      #13#10'  Agente IA e Diagnóstico IA guardam o histórico das execuções. Clicar em um achado abre o arquivo na linha.' +
+      #13#10'  O Diagnóstico IA conta linhas ERROR/WARN e dados pessoais, compara duas pastas e pode ser retomado.' +
+      #13#10'  O SQL cruza dois arquivos CSV e lê logs de acesso web. Números longos são comparados com exatidão.' +
+      #13#10'  Pausar prazo para a contagem enquanto você lê as edições propostas.' +
+      #13#10'  Macros Python podem ser salvas como receitas com parâmetros. O resultado completo vai para um arquivo novo.' +
+      #13#10'  Comparar: F7 e F8 vão para a diferença anterior e a próxima;' +
+      #13#10'    o histórico da sessão pode restaurar o estado anterior de uma linha.' +
+      #13#10'  Preferências: servidor de IA próprio, formatos regionais e cores de severidade dos logs.' +
+      #13#10,
+    'ACTUALIZACIONES RECIENTES (v3.0.5.281 – v3.0.5.290)' +
+      #13#10'---------------------------------------------------------------' +
+      #13#10'  Archivos gigantes: una edición que alarga el archivo se puede deshacer tras un fallo;' +
+      #13#10'    las exportaciones, las combinaciones y el agente IA ya no confían en un índice de líneas desactualizado.' +
+      #13#10'  La apertura instantánea cuenta las líneas exactas en segundo plano y muestra el porcentaje.' +
+      #13#10'  Desarrollador IA (Ctrl+Alt+B) genera código fuente y comprueba la sintaxis sin ejecutarlo.' +
+      #13#10'  Agente IA y Diagnóstico IA guardan un historial de ejecuciones. Al pulsar un hallazgo se abre el archivo en su línea.' +
+      #13#10'  Diagnóstico IA cuenta líneas ERROR/WARN y datos personales, compara dos carpetas y se puede reanudar.' +
+      #13#10'  SQL cruza dos archivos CSV y lee registros de acceso web. Los números largos se comparan con exactitud.' +
+      #13#10'  Pausar plazo detiene la cuenta atrás mientras lee las ediciones propuestas.' +
+      #13#10'  Las macros Python se pueden guardar como recetas con parámetros. El resultado completo va a un archivo nuevo.' +
+      #13#10'  Comparar: F7 y F8 van a la diferencia anterior y a la siguiente;' +
+      #13#10'    el historial de sesión puede restaurar el estado anterior de una línea.' +
+      #13#10'  Preferencias: servidor de IA propio, formatos regionales y colores de gravedad de los registros.' +
+      #13#10,
+    'MISES À JOUR RÉCENTES (v3.0.5.281 – v3.0.5.290)' +
+      #13#10'---------------------------------------------------------------' +
+      #13#10'  Fichiers géants : une modification qui allonge le fichier peut être annulée après une panne ;' +
+      #13#10'    les exports, les fusions et l''agent IA ne se fient plus à un index de lignes périmé.' +
+      #13#10'  L''ouverture instantanée compte les lignes exactes en arrière-plan et affiche le pourcentage.' +
+      #13#10'  Développeur IA (Ctrl+Alt+B) génère du code source et vérifie la syntaxe sans l''exécuter.' +
+      #13#10'  Agent IA et Diagnostic IA gardent un historique des exécutions. Un clic sur un constat ouvre le fichier à sa ligne.' +
+      #13#10'  Diagnostic IA compte les lignes ERROR/WARN et les données personnelles, compare deux dossiers et peut reprendre.' +
+      #13#10'  SQL croise deux fichiers CSV et lit les journaux d''accès web. Les nombres longs sont comparés exactement.' +
+      #13#10'  Suspendre le délai arrête le compte à rebours pendant la lecture des modifications proposées.' +
+      #13#10'  Les macros Python s''enregistrent comme recettes avec paramètres. Le résultat complet va dans un nouveau fichier.' +
+      #13#10'  Comparer : F7 et F8 vont à la différence précédente et à la suivante ;' +
+      #13#10'    l''historique de session peut restaurer l''état précédent d''une ligne.' +
+      #13#10'  Préférences : votre propre serveur IA, formats régionaux et couleurs de gravité des journaux.' +
+      #13#10,
+    'AKTUELLE UPDATES (v3.0.5.281 – v3.0.5.290)' +
+      #13#10'---------------------------------------------------------------' +
+      #13#10'  Riesige Dateien: Eine Bearbeitung, die die Datei verlängert, lässt sich nach einem Fehler zurücknehmen;' +
+      #13#10'    Exporte, Zusammenführungen und der KI-Agent verlassen sich nicht mehr auf einen veralteten Zeilenindex.' +
+      #13#10'  Sofortiges Öffnen zählt die exakten Zeilen im Hintergrund und zeigt den Prozentwert.' +
+      #13#10'  KI-Entwickler (Ctrl+Alt+B) erzeugt Quellcode und prüft die Syntax, ohne ihn auszuführen.' +
+      #13#10'  KI-Agent und KI-Diagnose führen einen Verlauf. Ein Klick auf einen Befund öffnet die Datei an der Zeile.' +
+      #13#10'  KI-Diagnose zählt ERROR/WARN-Zeilen und personenbezogene Daten, vergleicht zwei Ordner und ist fortsetzbar.' +
+      #13#10'  SQL verknüpft zwei CSV-Dateien und liest Web-Zugriffsprotokolle. Lange Zahlen werden exakt verglichen.' +
+      #13#10'  Frist anhalten stoppt den Countdown, während Sie die vorgeschlagenen Änderungen lesen.' +
+      #13#10'  Python-Makros lassen sich als Rezepte mit Parametern speichern. Das vollständige Ergebnis geht in eine neue Datei.' +
+      #13#10'  Vergleichen: F7 und F8 springen zum vorherigen und zum nächsten Unterschied;' +
+      #13#10'    der Sitzungsverlauf kann den vorherigen Zustand einer Zeile wiederherstellen.' +
+      #13#10'  Einstellungen: eigener KI-Server, regionale Formate und Farben für die Protokollschwere.' +
+      #13#10,
+    'AGGIORNAMENTI RECENTI (v3.0.5.281 – v3.0.5.290)' +
+      #13#10'---------------------------------------------------------------' +
+      #13#10'  File giganti: una modifica che allunga il file si può annullare dopo un errore;' +
+      #13#10'    esportazioni, unioni e l''agente IA non si fidano più di un indice di righe obsoleto.' +
+      #13#10'  L''apertura istantanea conta le righe esatte in background e mostra la percentuale.' +
+      #13#10'  Sviluppatore IA (Ctrl+Alt+B) genera codice sorgente e ne controlla la sintassi senza eseguirlo.' +
+      #13#10'  Agente IA e Diagnosi IA conservano la cronologia delle esecuzioni. Un clic su un rilievo apre il file alla riga.' +
+      #13#10'  Diagnosi IA conta le righe ERROR/WARN e i dati personali, confronta due cartelle e può essere ripresa.' +
+      #13#10'  SQL incrocia due file CSV e legge i log di accesso web. I numeri lunghi sono confrontati esattamente.' +
+      #13#10'  Sospendi tempo ferma il conto alla rovescia mentre leggi le modifiche proposte.' +
+      #13#10'  Le macro Python si possono salvare come ricette con parametri. Il risultato completo va in un nuovo file.' +
+      #13#10'  Confronta: F7 e F8 vanno alla differenza precedente e alla successiva;' +
+      #13#10'    la cronologia della sessione può ripristinare lo stato precedente di una riga.' +
+      #13#10'  Preferenze: server IA proprio, formati regionali e colori di gravità dei log.' +
+      #13#10,
+    'OSTATNIE AKTUALIZACJE (v3.0.5.281 – v3.0.5.290)' +
+      #13#10'---------------------------------------------------------------' +
+      #13#10'  Ogromne pliki: edycję, która wydłuża plik, można cofnąć po awarii;' +
+      #13#10'    eksporty, scalanie i agent AI nie ufają już nieaktualnemu indeksowi wierszy.' +
+      #13#10'  Natychmiastowe otwarcie liczy dokładną liczbę wierszy w tle i pokazuje procent.' +
+      #13#10'  Programista AI (Ctrl+Alt+B) generuje kod źródłowy i sprawdza składnię bez uruchamiania go.' +
+      #13#10'  Agent AI i Diagnoza AI zapisują historię uruchomień. Kliknięcie ustalenia otwiera plik w danym wierszu.' +
+      #13#10'  Diagnoza AI liczy wiersze ERROR/WARN i dane osobowe, porównuje dwa foldery i można ją wznowić.' +
+      #13#10'  SQL łączy dwa pliki CSV i czyta dzienniki dostępu WWW. Długie liczby są porównywane dokładnie.' +
+      #13#10'  Wstrzymaj czas zatrzymuje odliczanie, gdy czytasz proponowane zmiany.' +
+      #13#10'  Makra Python można zapisać jako przepisy z parametrami. Pełny wynik trafia do nowego pliku.' +
+      #13#10'  Porównanie: F7 i F8 przechodzą do poprzedniej i następnej różnicy;' +
+      #13#10'    historia sesji może przywrócić poprzedni stan wiersza.' +
+      #13#10'  Preferencje: własny serwer AI, formaty regionalne i kolory poziomu dziennika.' +
+      #13#10,
+    'ATUALIZAÇÕES RECENTES (v3.0.5.281 – v3.0.5.290)' +
+      #13#10'---------------------------------------------------------------' +
+      #13#10'  Ficheiros gigantes: uma edição que aumenta o ficheiro pode ser anulada após uma falha;' +
+      #13#10'    as exportações, as uniões e o agente IA já não confiam num índice de linhas desatualizado.' +
+      #13#10'  A abertura instantânea conta as linhas exatas em segundo plano e mostra a percentagem.' +
+      #13#10'  Programador IA (Ctrl+Alt+B) gera código-fonte e verifica a sintaxe sem o executar.' +
+      #13#10'  Agente IA e Diagnóstico IA guardam o histórico das execuções. Clicar num achado abre o ficheiro na linha.' +
+      #13#10'  O Diagnóstico IA conta linhas ERROR/WARN e dados pessoais, compara duas pastas e pode ser retomado.' +
+      #13#10'  O SQL cruza dois ficheiros CSV e lê registos de acesso web. Os números longos são comparados com exatidão.' +
+      #13#10'  Pausar prazo para a contagem enquanto lê as edições propostas.' +
+      #13#10'  As macros Python podem ser guardadas como receitas com parâmetros. O resultado completo vai para um ficheiro novo.' +
+      #13#10'  Comparar: F7 e F8 vão para a diferença anterior e a seguinte;' +
+      #13#10'    o histórico da sessão pode restaurar o estado anterior de uma linha.' +
+      #13#10'  Preferências: servidor de IA próprio, formatos regionais e cores de gravidade dos registos.' +
+      #13#10,
+    'ACTUALIZĂRI RECENTE (v3.0.5.281 – v3.0.5.290)' +
+      #13#10'---------------------------------------------------------------' +
+      #13#10'  Fișiere uriașe: o editare care mărește fișierul poate fi anulată după o eroare;' +
+      #13#10'    exporturile, îmbinările și agentul IA nu se mai bazează pe un index de linii învechit.' +
+      #13#10'  Deschiderea instantanee numără liniile exacte în fundal și afișează procentul.' +
+      #13#10'  Dezvoltator IA (Ctrl+Alt+B) generează cod sursă și verifică sintaxa fără să îl ruleze.' +
+      #13#10'  Agent IA și Diagnostic IA păstrează istoricul rulărilor. Un clic pe o constatare deschide fișierul la linia ei.' +
+      #13#10'  Diagnostic IA numără liniile ERROR/WARN și datele personale, compară două foldere și poate fi reluat.' +
+      #13#10'  SQL unește două fișiere CSV și citește jurnale de acces web. Numerele lungi sunt comparate exact.' +
+      #13#10'  Oprește timpul întrerupe numărătoarea cât citiți editările propuse.' +
+      #13#10'  Macrourile Python pot fi salvate ca rețete cu parametri. Rezultatul complet merge într-un fișier nou.' +
+      #13#10'  Comparare: F7 și F8 merg la diferența anterioară și la următoarea;' +
+      #13#10'    istoricul sesiunii poate restaura starea anterioară a unei linii.' +
+      #13#10'  Preferințe: server IA propriu, formate regionale și culori pentru severitatea jurnalului.' +
+      #13#10,
+    'FRISSÍTÉSEK (v3.0.5.281 – v3.0.5.290)' +
+      #13#10'---------------------------------------------------------------' +
+      #13#10'  Óriásfájlok: a fájlt megnövelő szerkesztés hiba után visszavonható;' +
+      #13#10'    az exportálás, az egyesítés és az MI-ügynök már nem támaszkodik elavult sorindexre.' +
+      #13#10'  Az azonnali megnyitás a háttérben megszámolja a sorok pontos számát, és mutatja a százalékot.' +
+      #13#10'  Az MI fejlesztő (Ctrl+Alt+B) forráskódot készít, és futtatás nélkül ellenőrzi a szintaxist.' +
+      #13#10'  Az MI-ügynök és az MI-diagnózis megőrzi a futások előzményeit. Egy megállapításra kattintva a fájl a megfelelő sornál nyílik meg.' +
+      #13#10'  Az MI-diagnózis megszámolja az ERROR/WARN sorokat és a személyes adatokat, két mappát hasonlít össze, és folytatható.' +
+      #13#10'  Az SQL két CSV-fájlt kapcsol össze, és webes hozzáférési naplókat olvas. A hosszú számok összehasonlítása pontos.' +
+      #13#10'  Az Idő szüneteltetése megállítja a visszaszámlálást, amíg a javasolt módosításokat olvassa.' +
+      #13#10'  A Python-makrók paraméteres receptként menthetők. A teljes eredmény új fájlba kerül.' +
+      #13#10'  Összehasonlítás: az F7 az előző, az F8 a következő eltérésre ugrik;' +
+      #13#10'    a munkamenet-előzmények visszaállíthatják egy sor korábbi állapotát.' +
+      #13#10'  Beállítások: saját MI-kiszolgáló, területi formátumok és a napló súlyosságának színei.' +
+      #13#10,
+    'NOVÉ AKTUALIZACE (v3.0.5.281 – v3.0.5.290)' +
+      #13#10'---------------------------------------------------------------' +
+      #13#10'  Obří soubory: úpravu, která soubor prodlouží, lze po selhání vrátit zpět;' +
+      #13#10'    exporty, slučování a agent AI se už nespoléhají na zastaralý index řádků.' +
+      #13#10'  Okamžité otevření počítá přesný počet řádků na pozadí a ukazuje procenta.' +
+      #13#10'  AI vývojář (Ctrl+Alt+B) vytváří zdrojový kód a kontroluje syntaxi bez spuštění.' +
+      #13#10'  Agent AI a AI diagnostika uchovávají historii běhů. Kliknutí na nález otevře soubor na daném řádku.' +
+      #13#10'  AI diagnostika počítá řádky ERROR/WARN a osobní údaje, porovnává dvě složky a lze v ní pokračovat.' +
+      #13#10'  SQL spojuje dva soubory CSV a čte protokoly webového přístupu. Dlouhá čísla se porovnávají přesně.' +
+      #13#10'  Pozastavit čas zastaví odpočet, zatímco čtete navržené úpravy.' +
+      #13#10'  Makra Python lze uložit jako recepty s parametry. Úplný výsledek jde do nového souboru.' +
+      #13#10'  Porovnání: F7 a F8 přejdou na předchozí a další rozdíl;' +
+      #13#10'    historie relace může obnovit předchozí stav řádku.' +
+      #13#10'  Předvolby: vlastní server AI, regionální formáty a barvy závažnosti v protokolu.' +
+      #13#10,
+    '最近の更新 (v3.0.5.281 – v3.0.5.290)' +
+      #13#10'---------------------------------------------------------------' +
+      #13#10'  巨大ファイル：ファイルが長くなる編集も、失敗後に元へ戻せます。' +
+      #13#10'    エクスポート、結合、AIエージェントは古い行インデックスを使わなくなりました。' +
+      #13#10'  即時オープンは正確な行数をバックグラウンドで数え、進捗率を表示します。' +
+      #13#10'  AI デベロッパー (Ctrl+Alt+B) はソースコードを生成し、実行せずに構文を確認します。' +
+      #13#10'  AIエージェントとAI診断は実行履歴を残します。検出項目をクリックすると、該当行でファイルが開きます。' +
+      #13#10'  AI診断は ERROR/WARN の行と個人データを数え、2 つのフォルダーを比較し、途中から再開できます。' +
+      #13#10'  SQL は 2 つの CSV ファイルを結合し、Web アクセスログを読み取ります。長い数値も正確に比較します。' +
+      #13#10'  「時間を一時停止」は、提案された編集を読む間カウントダウンを止めます。' +
+      #13#10'  Python マクロはパラメーター付きのレシピとして保存できます。全体の結果は新しいファイルに書き込まれます' +
+      '。' +
+      #13#10'  比較：F7 と F8 で前後の相違点に移動します。' +
+      #13#10'    セッション履歴から行を以前の状態に戻せます。' +
+      #13#10'  設定：独自の AI サーバー、地域の形式、ログの重大度の色。' +
+      #13#10,
+    '近期更新 (v3.0.5.281 – v3.0.5.290)' +
+      #13#10'---------------------------------------------------------------' +
+      #13#10'  超大文件：使文件变长的编辑在失败后可以还原；' +
+      #13#10'    导出、合并和 AI 智能体不再使用过时的行索引。' +
+      #13#10'  即时打开在后台统计准确行数并显示百分比。' +
+      #13#10'  AI 开发者 (Ctrl+Alt+B) 生成源代码并检查语法，但不运行代码。' +
+      #13#10'  AI 智能体和 AI 诊断会保留运行历史。单击发现项可在对应行打开文件。' +
+      #13#10'  AI 诊断统计 ERROR/WARN 行和个人数据，比较两个文件夹，并可继续未完成的诊断。' +
+      #13#10'  SQL 可联接两个 CSV 文件并读取 Web 访问日志。长数字按精确值比较。' +
+      #13#10'  “暂停计时”在您阅读建议的编辑时停止倒计时。' +
+      #13#10'  Python 宏可保存为带参数的配方。完整结果写入新文件。' +
+      #13#10'  比较：F7 和 F8 转到上一处和下一处差异；' +
+      #13#10'    会话历史可还原某一行之前的状态。' +
+      #13#10'  首选项：自有 AI 服务器、区域格式和日志严重级别颜色。' +
+      #13#10,
+    '近期更新 (v3.0.5.281 – v3.0.5.290)' +
+      #13#10'---------------------------------------------------------------' +
+      #13#10'  超大檔案：使檔案變長的編輯在失敗後可以還原；' +
+      #13#10'    匯出、合併和 AI 智慧體不再使用過時的行索引。' +
+      #13#10'  即時開啟在背景統計準確行數並顯示百分比。' +
+      #13#10'  AI 開發者 (Ctrl+Alt+B) 產生原始碼並檢查語法，但不執行程式碼。' +
+      #13#10'  AI 智慧體和 AI 診斷會保留執行歷程。按一下發現項目可在對應行開啟檔案。' +
+      #13#10'  AI 診斷統計 ERROR/WARN 行和個人資料，比較兩個資料夾，並可繼續未完成的診斷。' +
+      #13#10'  SQL 可聯結兩個 CSV 檔案並讀取 Web 存取記錄。長數字按精確值比較。' +
+      #13#10'  「暫停計時」在您閱讀建議的編輯時停止倒數。' +
+      #13#10'  Python 巨集可儲存為帶參數的配方。完整結果寫入新檔案。' +
+      #13#10'  比較：F7 和 F8 移至上一處和下一處差異；' +
+      #13#10'    工作階段歷程可還原某一行先前的狀態。' +
+      #13#10'  偏好設定：自有 AI 伺服器、區域格式和日誌嚴重程度顏色。' +
+      #13#10);
+end;
+
 procedure AddCommonTranslationsHelpRecentFeaturesBlock10;
 
   procedure Set14(const K: string;
@@ -62777,6 +63301,7 @@ begin
   AddCommonTranslationsHelpRecentFeaturesBlock8;
   AddCommonTranslationsHelpRecentFeaturesBlock9;
   AddCommonTranslationsHelpRecentFeaturesBlock10;
+  AddCommonTranslationsHelpRecentFeaturesBlock11;
   AddFileNameEmptyMruTranslations;
   AddDelimSessionTranslations;
   AddReadThreadCountTranslations;

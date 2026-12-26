@@ -1,20 +1,76 @@
 ﻿# FastFile — Relatório de Implementações
 
-**Data:** 24 de novembro de 2026  
+**Data:** 26 de dezembro de 2026  
 **Projeto:** FastFile (Delphi 7 / Delphi 10.4.2 Win64)  
 **Pasta:** `FileReadThread-2\Src` (host D10: `delphi10_4_2\FastFile\src`)  
-**Versão publicada actual:** **`3.0.5.280`** — UTF-16 LE fiável, ribbon com ON suave, Recent Files com sessão, Fechar todas, seleção/marcadores suaves, zoom por aba e Shift+intervalo. As entregas **3.0.5.270–274** (Search Dock / Mais / RTL), **3.0.5.269** (30 idiomas) e anteriores permanecem no histórico, sem repetição.
+**Versão publicada actual:** **`3.0.5.290`** — receitas de macro Python, histórico das execuções de IA, Desenvolvedor IA, SQL com join, varreduras paralelas e proteção de arquivos gigantes. As entregas **3.0.5.275–280** (UTF-16, ribbon, Recent Files, seleção suave) e anteriores permanecem no histórico, sem repetição.
 
 ---
 
-## ★ Interno — Edição rápida GB+ (crescimento 1× I/O) (28/11/2026)
+## ★ FastFile 3.0.5.290 (atual) — Receitas de macro Python e execução completa mais segura (26/12/2026)
+
+- **Receitas:** guardar a macro aceita com nome e descrição; buscar, duplicar, renomear, exportar e importar. Abrir uma receita só põe o código no painel; a prévia continua obrigatória (`uMacroRecipes`, `uMacroRecipesDlg`).
+- **Parâmetros:** constantes marcadas com `# @param` são pedidas antes do uso; o valor entra como literal, nunca como código (`uMacroRun`).
+- **Execução completa:** o usuário escolhe o arquivo de saída, com conferência de espaço em disco. O resultado só recebe o nome final quando está completo; cancelar, erro ou parada do motor não deixa arquivo pela metade. Avisa se o arquivo de origem mudou. A prévia usa linhas do início, do meio e do fim quando há índice válido.
+- **Correção:** macro com um padrão como `[^0-9]` podia gravar um arquivo diferente da prévia na execução em todas as linhas. O código enviado também protege os motores antigos.
+- **`ScriptEngine` versão 6:** leitura do início ao fim em blocos de 4 MB; mantém codificação e quebras de linha. Medido em 376 MB com índice esparso: maiúsculas 4 → 37 MB/s, filtro 4 → 125 MB/s, só dígitos 39 → 198 MB/s. Não medido em 50 ou 200 GB. O EXE fica fora do Git e precisa ser publicado no servidor de download.
+- **Árabe e hebraico:** traduzidos os textos que ainda caíam no inglês, entre eles o bloco F1 da 3.0.5.280. O parágrafo do Assistente na F1 passou a dizer 30 idiomas e teve a acentuação corrigida. Cinco blocos antigos da F1 (painel Ler, tela inicial, indexação Win64, chat de arquivo e EmEditor) tiveram acentos e sinais de "+" repostos nos idiomas em que faltavam.
+- **Sync:** `APPLICATION_VERSION` **3.0.5.290**, `HISTORY`, F1 (`FF_HELP.RecentFeaturesBlock11`) nos **30 idiomas** e metadados de `FastFile.dproj`.
+
+## ★ FastFile 3.0.5.289 (interno) — Comparar, histórico de sessão e formatos regionais (26/12/2026)
+
+- Comparar: **F7** e **F8** vão para a diferença anterior e a próxima, com mapa das diferenças da faixa atual.
+- Histórico de sessão: restaurar o estado anterior de uma linha (EDT, DEL e INS com o texto completo), com confirmação.
+- Mesclar arquivos com passos numerados e resumo no histórico. Preferências → **Formatos regionais**: datas, horas e separador de milhar conforme o Windows, o idioma do aplicativo ou personalizado (`uAppLocale`).
+
+## ★ FastFile 3.0.5.288 (interno) — Totais por bloco (26/12/2026)
+
+- Contagens de log, de privacidade e de texto repetidas não releem o arquivo; em log que só cresceu, a leitura parte da última quebra de linha (`uBlockTotals`). Vão para o disco só números, posições e hashes.
+- Em 4 GB, a segunda varredura de log caiu para milissegundos.
+
+## ★ FastFile 3.0.5.287 (interno) — Leitura paralela e SQL (25/12/2026)
+
+- Leitor em blocos paralelos (`uBlockLineScan`) na contagem de texto, no log, na privacidade e no SQL. Em 4 GB: contagem 47,6 → 3,2 s; log 53,5 → 7,7 s; privacidade 126,5 → 33,8 s; `GROUP BY` 352,5 → cerca de 16 s.
+- As varreduras de log e privacidade não param mais em 2 minutos; **Usar contagem parcial** encerra antes, se o usuário quiser.
+- SQL em arquivo sem cabeçalho (`c1`, `c2`...) e em log de acesso web (Common e Combined). Números inteiros longos (CNPJ, cartão, chave) são comparados com exatidão.
+
+## ★ FastFile 3.0.5.286 (interno) — Arquivos gigantes: linha certa e arquivo íntegro (25/12/2026)
+
+- Índice esparso ou antigo é conferido antes do uso em exportações, mesclagem, macro do Tail e leituras do agente (`uLineLocator`). Na dúvida, o arquivo é lido desde o início ou a operação é recusada.
+- Edição que aumenta o arquivo: falha, cancelamento ou queda no meio devolve o original.
+- Linha acima de 16 MB é cortada com aviso nas contagens, no SQL e nas varreduras.
+- Agente: apagar um intervalo é uma operação só, e o índice sai pronto na mesma gravação.
+
+## ★ FastFile 3.0.5.285 (interno) — Diagnóstico e agente com trabalho local (24/12/2026)
+
+- Contagem de ERROR/WARN com filtro sugerido; contagem de e-mail, CPF, CNPJ, cartão e telefone com amostras mascaradas; **Comparar pastas** sem IA; **Retomar** só os especialistas que faltam.
+- SQL com `JOIN` ou `LEFT JOIN` de dois CSV, com prévia e sem gravar. **Pausar prazo** para a contagem de Aceitar enquanto a prévia é lida.
+- Preferências: servidor de IA próprio ou Ollama, validação do certificado e tetos do agente (arquivos, linhas e ocorrências).
+
+## ★ FastFile 3.0.5.284 (interno) — Histórico das execuções de IA (23/12/2026)
+
+- Agente IA e Diagnóstico IA guardam pedido, fontes, ferramentas, propostas, decisões e achados; dá para rever, restaurar o pedido, exportar e limpar.
+- Clicar em um achado abre o arquivo na linha. **Continuar no Agente IA** leva as fontes e um pedido pronto; nada é enviado antes de **Enviar**.
+
+## ★ FastFile 3.0.5.283 (interno) — Desenvolvedor IA (30/11/2026)
+
+- Aba **Desenvolvedor IA** (Ctrl+Alt+B; `uSourceLabWorkspace`): gerar fonte com IA, validar a sintaxe, corrigir, gravar ou exportar. O código nunca é executado.
+- Validação de sintaxe também para PHP (`php -l`) e C/C++ (`gcc/g++` ou MSVC), com as ferramentas instaladas no PC.
+
+## ★ FastFile 3.0.5.282 (interno) — Contagem exata na abertura instantânea e visualização de log (30/11/2026)
+
+- Instant Open / Zero Scan: contagem exata de linhas em segundo plano, com percentual (`uZeroScanExactCount`); o arquivo fica somente leitura até terminar. Indicação do modo de abertura (Automático, Índice ou Zero Scan).
+- Destaque da severidade do log na lista e pré-visualização de JSON somente leitura.
+
+## ★ FastFile 3.0.5.281 (interno) — Edição rápida GB+ (crescimento 1× I/O) (28/11/2026)
 
 - **`uFastLineEdit`:** crescimento (`Delta>0`) usa **shift com diário mínimo** (só a zona editada; truncate restaura); encolher escolhe shift/rewrite por custo; blocos **64 MB** (Win64) + `FILE_FLAG_SEQUENTIAL_SCAN`; índice do sufixo por **offsets deslocados** quando o nº de terminadores na zona não muda; telemetria `suffix`/`journal`/`mbps` no log `[EditFast]`.
 - **`uLineIndexScan`:** `EmitShiftedTail` para copiar o resto do índice sem reler o ficheiro.
 - **Fast path:** com `temp_ckpt` válido, remove `temp_blk.idx` em vez de recusar a edição rápida.
 - **Testes:** `tests/agent/FastEditTest` (correcção + `bench N`); bench 1 GB: replace alongado na linha 1 ≈ 3,5 s (mode=shift, journal≈73 B) vs rewrite completo antigo.
+- A recuperação da edição que aumenta o arquivo foi refeita na **3.0.5.286**.
 
-## ★ FastFile 3.0.5.280 (atual) — Ribbon, sessão, seleção suave e UTF-16 (24/11/2026)
+## ★ FastFile 3.0.5.280 — Ribbon, sessão, seleção suave e UTF-16 (24/11/2026)
 
 - UTF-16 LE: exibição e gravação com quebras reais; linha em branco final editável; Ctrl+V sem colar duas vezes.
 - Ribbon: face ON creme + ✓; clique de novo fecha a aba; tiles quadrados.
