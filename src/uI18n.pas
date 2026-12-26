@@ -19128,20 +19128,20 @@ begin
     '%d 行样本（共 %s 行待处理）：成功 %d，跳过 %d，错误 %d',
     '%d 行樣本（共 %s 行待處理）：成功 %d，略過 %d，錯誤 %d');
   Set14('ScriptPreview.NoteFile',
-    'The full result will be written to a new file next to the source file.',
-    'O resultado completo será gravado em um novo arquivo ao lado do arquivo de origem.',
-    'El resultado completo se escribirá en un nuevo archivo junto al archivo de origen.',
-    'Le résultat complet sera écrit dans un nouveau fichier à côté du fichier source.',
-    'Das vollständige Ergebnis wird in eine neue Datei neben der Quelldatei geschrieben.',
-    'Il risultato completo verrà scritto in un nuovo file accanto al file di origine.',
-    'Pełny wynik zostanie zapisany w nowym pliku obok pliku źródłowego.',
-    'O resultado completo será gravado num novo ficheiro junto ao ficheiro de origem.',
-    'Rezultatul complet va fi scris într-un fișier nou lângă fișierul sursă.',
-    'A teljes eredmény egy új fájlba kerül a forrásfájl mellé.',
-    'Úplný výsledek bude zapsán do nového souboru vedle zdrojového souboru.',
-    '完全な結果はソースファイルの隣の新しいファイルに書き込まれます。',
-    '完整结果将写入源文件旁的新文件。',
-    '完整結果將寫入來源檔案旁的新檔案。');
+    'The full result will be written to a new file. You choose the name and the folder in the next step.',
+    'O resultado completo será gravado em um novo arquivo. Você escolhe o nome e a pasta no próximo passo.',
+    'El resultado completo se escribirá en un archivo nuevo. Elige el nombre y la carpeta en el paso siguiente.',
+    'Le résultat complet sera écrit dans un nouveau fichier. Vous choisissez le nom et le dossier à l’étape suivante.',
+    'Das vollständige Ergebnis wird in eine neue Datei geschrieben. Name und Ordner wählen Sie im nächsten Schritt.',
+    'Il risultato completo verrà scritto in un nuovo file. Nome e cartella si scelgono nel passaggio successivo.',
+    'Pełny wynik zostanie zapisany w nowym pliku. Nazwę i folder wybierzesz w następnym kroku.',
+    'O resultado completo será gravado num novo ficheiro. O nome e a pasta escolhem-se no passo seguinte.',
+    'Rezultatul complet va fi scris într-un fișier nou. Alegeți numele și folderul la pasul următor.',
+    'A teljes eredmény új fájlba kerül. A nevet és a mappát a következő lépésben választhatja ki.',
+    'Úplný výsledek se zapíše do nového souboru. Název a složku zvolíte v dalším kroku.',
+    '完全な結果は新しいファイルに書き込まれます。名前とフォルダーは次の手順で選択します。',
+    '完整结果将写入新文件。下一步可选择名称和文件夹。',
+    '完整結果將寫入新檔案。下一步可選擇名稱和資料夾。');
   Set14('ScriptPreview.NoteMemo',
     'The full result will be shown in the script output panel.',
     'O resultado completo será exibido no painel de saída do script.',
@@ -60914,6 +60914,902 @@ begin
 end;
 
 
+procedure AddMacroRunTranslations;
+  procedure Set14(const K: string;
+    const EN, PT, ES, FR, DE, IT, PL, PTPT, RO, HU, CZ, JA, ZHCN, ZHTW: string);
+  begin
+    PutNV(GTextEnglish, K, EN);
+    PutNV(GTextPortuguese, K, PT);
+    PutNV(GTextSpanish, K, ES);
+    PutNV(GTextFrench, K, FR);
+    PutNV(GTextGerman, K, DE);
+    PutNV(GTextItalian, K, IT);
+    PutNV(GTextPolish, K, PL);
+    PutNV(GTextPortuguesePT, K, PTPT);
+    PutNV(GTextRomanian, K, RO);
+    PutNV(GTextHungarian, K, HU);
+    PutNV(GTextCzech, K, CZ);
+    PutNV(GTextJapanese, K, JA);
+    PutNV(GTextChineseSimplified, K, ZHCN);
+    PutNV(GTextChineseTraditional, K, ZHTW);
+  end;
+begin
+  Set14('Recipe.Search',
+    'Search by name or description',
+    'Buscar por nome ou descrição',
+    'Buscar por nombre o descripción',
+    'Rechercher par nom ou description',
+    'Nach Name oder Beschreibung suchen',
+    'Cerca per nome o descrizione',
+    'Szukaj według nazwy lub opisu',
+    'Procurar por nome ou descrição',
+    'Căutați după nume sau descriere',
+    'Keresés név vagy leírás alapján',
+    'Hledat podle názvu nebo popisu',
+    '名前または説明で検索',
+    '按名称或说明搜索',
+    '依名稱或說明搜尋');
+  Set14('Recipe.More',
+    'More',
+    'Mais',
+    'Más',
+    'Plus',
+    'Mehr',
+    'Altro',
+    'Więcej',
+    'Mais',
+    'Mai multe',
+    'Továbbiak',
+    'Další',
+    'その他',
+    '更多',
+    '更多');
+  Set14('Recipe.EditDesc',
+    'Edit description...',
+    'Editar descrição...',
+    'Editar descripción...',
+    'Modifier la description...',
+    'Beschreibung bearbeiten...',
+    'Modifica descrizione...',
+    'Edytuj opis...',
+    'Editar descrição...',
+    'Editează descrierea...',
+    'Leírás szerkesztése...',
+    'Upravit popis...',
+    '説明を編集...',
+    '编辑说明...',
+    '編輯說明...');
+  Set14('Recipe.DescPrompt',
+    'Description (optional):',
+    'Descrição (opcional):',
+    'Descripción (opcional):',
+    'Description (facultative) :',
+    'Beschreibung (optional):',
+    'Descrizione (facoltativa):',
+    'Opis (opcjonalny):',
+    'Descrição (opcional):',
+    'Descriere (opțională):',
+    'Leírás (nem kötelező):',
+    'Popis (nepovinný):',
+    '説明（省略可）:',
+    '说明（可选）：',
+    '說明（選填）：');
+  Set14('Recipe.Duplicate',
+    'Duplicate',
+    'Duplicar',
+    'Duplicar',
+    'Dupliquer',
+    'Duplizieren',
+    'Duplica',
+    'Duplikuj',
+    'Duplicar',
+    'Duplică',
+    'Másolat készítése',
+    'Duplikovat',
+    '複製',
+    '复制一份',
+    '建立複本');
+  Set14('Recipe.Export',
+    'Export recipe...',
+    'Exportar receita...',
+    'Exportar receta...',
+    'Exporter la recette...',
+    'Rezept exportieren...',
+    'Esporta ricetta...',
+    'Eksportuj przepis...',
+    'Exportar receita...',
+    'Exportă rețeta...',
+    'Recept exportálása...',
+    'Exportovat recept...',
+    'レシピをエクスポート...',
+    '导出配方...',
+    '匯出配方...');
+  Set14('Recipe.ExportAll',
+    'Export all to a folder...',
+    'Exportar todas para uma pasta...',
+    'Exportar todas a una carpeta...',
+    'Tout exporter vers un dossier...',
+    'Alle in einen Ordner exportieren...',
+    'Esporta tutte in una cartella...',
+    'Eksportuj wszystkie do folderu...',
+    'Exportar todas para uma pasta...',
+    'Exportă toate într-un folder...',
+    'Összes exportálása mappába...',
+    'Exportovat vše do složky...',
+    'すべてフォルダーにエクスポート...',
+    '全部导出到文件夹...',
+    '全部匯出到資料夾...');
+  Set14('Recipe.Import',
+    'Import recipes...',
+    'Importar receitas...',
+    'Importar recetas...',
+    'Importer des recettes...',
+    'Rezepte importieren...',
+    'Importa ricette...',
+    'Importuj przepisy...',
+    'Importar receitas...',
+    'Importă rețete...',
+    'Receptek importálása...',
+    'Importovat recepty...',
+    'レシピをインポート...',
+    '导入配方...',
+    '匯入配方...');
+  Set14('Recipe.Exported',
+    'Recipes exported: %d. Location: %s',
+    'Receitas exportadas: %d. Local: %s',
+    'Recetas exportadas: %d. Ubicación: %s',
+    'Recettes exportées : %d. Emplacement : %s',
+    'Exportierte Rezepte: %d. Speicherort: %s',
+    'Ricette esportate: %d. Posizione: %s',
+    'Wyeksportowane przepisy: %d. Lokalizacja: %s',
+    'Receitas exportadas: %d. Localização: %s',
+    'Rețete exportate: %d. Locație: %s',
+    'Exportált receptek: %d. Hely: %s',
+    'Exportované recepty: %d. Umístění: %s',
+    'エクスポートしたレシピ: %d。場所: %s',
+    '已导出配方：%d。位置：%s',
+    '已匯出配方：%d。位置：%s');
+  Set14('Recipe.Imported',
+    'Imported: %d. Already saved: %d. Refused (damaged or from a later version): %d.' +
+      #13#10'Read the code before running it: a macro runs with your Windows permissions.',
+    'Importadas: %d. Já salvas: %d. Recusadas (danificadas ou de versão mais nova): %d.' +
+      #13#10'Leia o código antes de rodar: uma macro roda com as suas permissões do Windows.',
+    'Importadas: %d. Ya guardadas: %d. Rechazadas (dañadas o de una versión posterior): %d.' +
+      #13#10'Lea el código antes de ejecutarlo: una macro se ejecuta con sus permisos de Windows.',
+    'Importées : %d. Déjà enregistrées : %d. Refusées (endommagées ou d’une version plus récente) : %d.' +
+      #13#10'Lisez le code avant de l’exécuter : une macro s’exécute avec vos autorisations Windows.',
+    'Importiert: %d. Bereits gespeichert: %d. Abgelehnt (beschädigt oder aus einer neueren Version): %d.' +
+      #13#10'Lesen Sie den Code vor dem Ausführen: Ein Makro läuft mit Ihren Windows-Rechten.',
+    'Importate: %d. Già salvate: %d. Rifiutate (danneggiate o di una versione successiva): %d.' +
+      #13#10'Leggi il codice prima di eseguirlo: una macro viene eseguita con le tue autorizzazioni di Windows.',
+    'Zaimportowane: %d. Już zapisane: %d. Odrzucone (uszkodzone lub z nowszej wersji): %d.' +
+      #13#10'Przeczytaj kod przed uruchomieniem: makro działa z Twoimi uprawnieniami w systemie Windows.',
+    'Importadas: %d. Já guardadas: %d. Recusadas (danificadas ou de versão mais recente): %d.' +
+      #13#10'Leia o código antes de o executar: uma macro corre com as suas permissões do Windows.',
+    'Importate: %d. Deja salvate: %d. Refuzate (deteriorate sau dintr-o versiune mai nouă): %d.' +
+      #13#10'Citiți codul înainte de a-l rula: un macro rulează cu permisiunile dvs. Windows.',
+    'Importálva: %d. Már mentve: %d. Elutasítva (sérült vagy újabb verzióból való): %d.' +
+      #13#10'Futtatás előtt olvassa el a kódot: a makró az Ön Windows-jogosultságaival fut.',
+    'Importováno: %d. Již uloženo: %d. Odmítnuto (poškozené nebo z novější verze): %d.' +
+      #13#10'Před spuštěním si kód přečtěte: makro běží s vašimi oprávněními systému Windows.',
+    'インポート: %d。保存済み: %d。拒否（破損または新しいバージョン）: %d。' +
+      #13#10'実行する前にコードを確認してください。マクロはあなたの Windows の権限で実行されます。',
+    '已导入：%d。已存在：%d。已拒绝（损坏或来自更高版本）：%d。' +
+      #13#10'运行前请先阅读代码：宏会以您的 Windows 权限运行。',
+    '已匯入：%d。已存在：%d。已拒絕（損毀或來自較新版本）：%d。' +
+      #13#10'執行前請先閱讀程式碼：巨集會以您的 Windows 權限執行。');
+  Set14('Recipe.NoMatch',
+    'No recipe matches the search.',
+    'Nenhuma receita corresponde à busca.',
+    'Ninguna receta coincide con la búsqueda.',
+    'Aucune recette ne correspond à la recherche.',
+    'Kein Rezept entspricht der Suche.',
+    'Nessuna ricetta corrisponde alla ricerca.',
+    'Żaden przepis nie pasuje do wyszukiwania.',
+    'Nenhuma receita corresponde à procura.',
+    'Nicio rețetă nu corespunde căutării.',
+    'Nincs a keresésnek megfelelő recept.',
+    'Hledání neodpovídá žádný recept.',
+    '検索に一致するレシピはありません。',
+    '没有与搜索匹配的配方。',
+    '沒有符合搜尋的配方。');
+  Set14('Recipe.FileFilter',
+    'FastFile recipes',
+    'Receitas do FastFile',
+    'Recetas de FastFile',
+    'Recettes FastFile',
+    'FastFile-Rezepte',
+    'Ricette di FastFile',
+    'Przepisy FastFile',
+    'Receitas do FastFile',
+    'Rețete FastFile',
+    'FastFile-receptek',
+    'Recepty FastFile',
+    'FastFile レシピ',
+    'FastFile 配方',
+    'FastFile 配方');
+  Set14('Param.Button',
+    'Parameters...',
+    'Parâmetros...',
+    'Parámetros...',
+    'Paramètres...',
+    'Parameter...',
+    'Parametri...',
+    'Parametry...',
+    'Parâmetros...',
+    'Parametri...',
+    'Paraméterek...',
+    'Parametry...',
+    'パラメーター...',
+    '参数...',
+    '參數...');
+  Set14('Param.Title',
+    'Macro parameters',
+    'Parâmetros da macro',
+    'Parámetros de la macro',
+    'Paramètres de la macro',
+    'Makroparameter',
+    'Parametri della macro',
+    'Parametry makra',
+    'Parâmetros da macro',
+    'Parametrii macroului',
+    'Makróparaméterek',
+    'Parametry makra',
+    'マクロのパラメーター',
+    '宏参数',
+    '巨集參數');
+  Set14('Param.Intro',
+    'The values go into the code in the panel. Nothing runs now.',
+    'Os valores vão para o código no painel. Nada é executado agora.',
+    'Los valores se colocan en el código del panel. Ahora no se ejecuta nada.',
+    'Les valeurs sont placées dans le code du panneau. Rien n’est exécuté maintenant.',
+    'Die Werte werden in den Code im Bereich übernommen. Jetzt wird nichts ausgeführt.',
+    'I valori vengono inseriti nel codice del pannello. Ora non viene eseguito nulla.',
+    'Wartości trafią do kodu w panelu. Teraz nic nie zostanie uruchomione.',
+    'Os valores vão para o código no painel. Nada é executado agora.',
+    'Valorile ajung în codul din panou. Acum nu se rulează nimic.',
+    'Az értékek a panelen lévő kódba kerülnek. Most semmi sem fut le.',
+    'Hodnoty se vloží do kódu v panelu. Nyní se nic nespustí.',
+    '値はパネル内のコードに入ります。ここでは何も実行されません。',
+    '这些值会写入面板中的代码。现在不会运行任何内容。',
+    '這些值會寫入面板中的程式碼。現在不會執行任何內容。');
+  Set14('Param.Help',
+    'This macro has no parameters. To create one, put a constant at the start of a line, outside transform, and mark it like this:',
+    'Esta macro não tem parâmetros. Para criar um, coloque uma constante no início de uma linha, fora de transform, e marque assim:',
+    'Esta macro no tiene parámetros. Para crear uno, ponga una constante al inicio de una línea, fuera de transform, y márquela así:',
+    'Cette macro n’a pas de paramètres. Pour en créer un, placez une constante en début de ligne, hors de transform, et marquez-la ainsi :',
+    'Dieses Makro hat keine Parameter. Um einen anzulegen, setzen Sie eine Konstante an den Zeilenanfang, außerhalb von transform, und markieren Sie sie s' +
+      'o:',
+    'Questa macro non ha parametri. Per crearne uno, metti una costante a inizio riga, fuori da transform, e contrassegnala così:',
+    'To makro nie ma parametrów. Aby utworzyć parametr, umieść stałą na początku wiersza, poza transform, i oznacz ją tak:',
+    'Esta macro não tem parâmetros. Para criar um, coloque uma constante no início de uma linha, fora de transform, e marque-a assim:',
+    'Acest macro nu are parametri. Pentru a crea unul, puneți o constantă la începutul unui rând, în afara transform, și marcați-o astfel:',
+    'Ennek a makrónak nincsenek paraméterei. Létrehozásához tegyen egy konstanst a sor elejére, a transform függvényen kívül, és jelölje meg í' +
+      'gy:',
+    'Toto makro nemá žádné parametry. Chcete-li vytvořit parametr, dejte konstantu na začátek řádku mimo transform a označte ji takto:',
+    'このマクロにはパラメーターがありません。作成するには、transform の外で行の先頭に定数を置き、次のように' +
+      '印を付けます:',
+    '此宏没有参数。要创建参数，请在 transform 之外的行首放置一个常量，并这样标记：',
+    '此巨集沒有參數。若要建立參數，請在 transform 之外的行首放置一個常數，並這樣標記：');
+  Set14('Param.Example',
+    'Column number',
+    'Número da coluna',
+    'Número de columna',
+    'Numéro de colonne',
+    'Spaltennummer',
+    'Numero di colonna',
+    'Numer kolumny',
+    'Número da coluna',
+    'Numărul coloanei',
+    'Oszlop száma',
+    'Číslo sloupce',
+    '列番号',
+    '列号',
+    '欄號');
+  Set14('Param.BadNumber',
+    'This parameter needs a valid number: %s',
+    'Este parâmetro precisa de um número válido: %s',
+    'Este parámetro necesita un número válido: %s',
+    'Ce paramètre exige un nombre valide : %s',
+    'Dieser Parameter braucht eine gültige Zahl: %s',
+    'Questo parametro richiede un numero valido: %s',
+    'Ten parametr wymaga prawidłowej liczby: %s',
+    'Este parâmetro precisa de um número válido: %s',
+    'Acest parametru necesită un număr valid: %s',
+    'Ehhez a paraméterhez érvényes szám kell: %s',
+    'Tento parametr vyžaduje platné číslo: %s',
+    'このパラメーターには有効な数値が必要です: %s',
+    '此参数需要有效的数字：%s',
+    '此參數需要有效的數字：%s');
+  Set14('ScriptRun.Stale',
+    'The file changed on disk after it was read. The macro may run on the wrong lines or leave lines out.' +
+      #13#10'Yes = read the file again and do not run now.' +
+      #13#10'No = run anyway.' +
+      #13#10'Cancel = do not run.',
+    'O arquivo mudou no disco depois da leitura. A macro pode rodar nas linhas erradas ou deixar linhas de fora.' +
+      #13#10'Sim = ler o arquivo de novo e não rodar agora.' +
+      #13#10'Não = rodar mesmo assim.' +
+      #13#10'Cancelar = não rodar.',
+    'El archivo cambió en el disco después de leerlo. La macro puede ejecutarse en líneas equivocadas u omitir líneas.' +
+      #13#10'Sí = leer el archivo de nuevo y no ejecutar ahora.' +
+      #13#10'No = ejecutar de todos modos.' +
+      #13#10'Cancelar = no ejecutar.',
+    'Le fichier a changé sur le disque après sa lecture. La macro peut traiter les mauvaises lignes ou en oublier.' +
+      #13#10'Oui = relire le fichier et ne pas exécuter maintenant.' +
+      #13#10'Non = exécuter quand même.' +
+      #13#10'Annuler = ne pas exécuter.',
+    'Die Datei wurde nach dem Einlesen auf dem Datenträger geändert. Das Makro könnte falsche Zeilen verarbeiten oder Zeilen auslassen.' +
+      #13#10'Ja = Datei neu einlesen und jetzt nicht ausführen.' +
+      #13#10'Nein = trotzdem ausführen.' +
+      #13#10'Abbrechen = nicht ausführen.',
+    'Il file è cambiato sul disco dopo la lettura. La macro potrebbe elaborare righe sbagliate o tralasciarne alcune.' +
+      #13#10'Sì = rileggi il file e non eseguire ora.' +
+      #13#10'No = esegui comunque.' +
+      #13#10'Annulla = non eseguire.',
+    'Plik zmienił się na dysku po odczytaniu. Makro może przetworzyć niewłaściwe wiersze lub pominąć niektóre.' +
+      #13#10'Tak = odczytaj plik ponownie i nie uruchamiaj teraz.' +
+      #13#10'Nie = uruchom mimo to.' +
+      #13#10'Anuluj = nie uruchamiaj.',
+    'O ficheiro mudou no disco depois de ser lido. A macro pode correr nas linhas erradas ou deixar linhas de fora.' +
+      #13#10'Sim = ler o ficheiro de novo e não correr agora.' +
+      #13#10'Não = correr mesmo assim.' +
+      #13#10'Cancelar = não correr.',
+    'Fișierul s-a modificat pe disc după citire. Macroul poate rula pe linii greșite sau poate omite linii.' +
+      #13#10'Da = citește din nou fișierul și nu rula acum.' +
+      #13#10'Nu = rulează oricum.' +
+      #13#10'Anulare = nu rula.',
+    'A fájl a beolvasás után megváltozott a lemezen. A makró rossz sorokon futhat, vagy sorokat hagyhat ki.' +
+      #13#10'Igen = a fájl újraolvasása, most nem fut.' +
+      #13#10'Nem = futtatás mindenképp.' +
+      #13#10'Mégse = nem fut.',
+    'Soubor se po načtení na disku změnil. Makro může zpracovat nesprávné řádky nebo některé vynechat.' +
+      #13#10'Ano = načíst soubor znovu a nyní nespouštět.' +
+      #13#10'Ne = přesto spustit.' +
+      #13#10'Zrušit = nespouštět.',
+    '読み込み後にディスク上のファイルが変更されました。マクロが誤った行を処理したり、行を飛ばしたりする可' +
+      '能性があります。' +
+      #13#10'はい = ファイルを読み直し、今は実行しない。' +
+      #13#10'いいえ = このまま実行する。' +
+      #13#10'キャンセル = 実行しない。',
+    '文件在读取后已在磁盘上更改。宏可能会处理错误的行或遗漏某些行。' +
+      #13#10'是 = 重新读取文件，现在不运行。' +
+      #13#10'否 = 仍然运行。' +
+      #13#10'取消 = 不运行。',
+    '檔案在讀取後已在磁碟上變更。巨集可能會處理錯誤的行或遺漏某些行。' +
+      #13#10'是 = 重新讀取檔案，現在不執行。' +
+      #13#10'否 = 仍然執行。' +
+      #13#10'取消 = 不執行。');
+  Set14('ScriptRun.SameFile',
+    'Choose another name: the result cannot replace the open file.',
+    'Escolha outro nome: o resultado não pode substituir o arquivo aberto.',
+    'Elija otro nombre: el resultado no puede reemplazar el archivo abierto.',
+    'Choisissez un autre nom : le résultat ne peut pas remplacer le fichier ouvert.',
+    'Wählen Sie einen anderen Namen: Das Ergebnis darf die geöffnete Datei nicht ersetzen.',
+    'Scegli un altro nome: il risultato non può sostituire il file aperto.',
+    'Wybierz inną nazwę: wynik nie może zastąpić otwartego pliku.',
+    'Escolha outro nome: o resultado não pode substituir o ficheiro aberto.',
+    'Alegeți alt nume: rezultatul nu poate înlocui fișierul deschis.',
+    'Válasszon másik nevet: az eredmény nem írhatja felül a megnyitott fájlt.',
+    'Zvolte jiný název: výsledek nemůže nahradit otevřený soubor.',
+    '別の名前を選択してください。結果で開いているファイルを置き換えることはできません。',
+    '请选择其他名称：结果不能替换已打开的文件。',
+    '請選擇其他名稱：結果不能取代已開啟的檔案。');
+  Set14('ScriptRun.PartRemoved',
+    'The incomplete result file was removed.',
+    'O arquivo de resultado incompleto foi removido.',
+    'Se eliminó el archivo de resultado incompleto.',
+    'Le fichier de résultat incomplet a été supprimé.',
+    'Die unvollständige Ergebnisdatei wurde entfernt.',
+    'Il file di risultato incompleto è stato rimosso.',
+    'Niekompletny plik wyniku został usunięty.',
+    'O ficheiro de resultado incompleto foi removido.',
+    'Fișierul cu rezultatul incomplet a fost eliminat.',
+    'A hiányos eredményfájl törölve lett.',
+    'Neúplný soubor s výsledkem byl odstraněn.',
+    '未完成の結果ファイルを削除しました。',
+    '未完成的结果文件已删除。',
+    '未完成的結果檔案已移除。');
+  Set14('ScriptRun.PartKept',
+    'The result is complete, but the chosen name could not be used. It was kept in: %s',
+    'O resultado está completo, mas não foi possível usar o nome escolhido. Ele ficou em: %s',
+    'El resultado está completo, pero no se pudo usar el nombre elegido. Quedó en: %s',
+    'Le résultat est complet, mais le nom choisi n’a pas pu être utilisé. Il est conservé dans : %s',
+    'Das Ergebnis ist vollständig, aber der gewählte Name konnte nicht verwendet werden. Es liegt in: %s',
+    'Il risultato è completo, ma non è stato possibile usare il nome scelto. Si trova in: %s',
+    'Wynik jest kompletny, ale nie można było użyć wybranej nazwy. Zachowano go w: %s',
+    'O resultado está completo, mas não foi possível usar o nome escolhido. Ficou em: %s',
+    'Rezultatul este complet, dar numele ales nu a putut fi folosit. A rămas în: %s',
+    'Az eredmény teljes, de a választott név nem volt használható. Itt található: %s',
+    'Výsledek je úplný, ale zvolený název nešlo použít. Zůstal v: %s',
+    '結果は完成しましたが、選択した名前を使用できませんでした。保存先: %s',
+    '结果已完成，但无法使用所选名称。已保留在：%s',
+    '結果已完成，但無法使用所選名稱。已保留在：%s');
+  Set14('ScriptRun.EngineLost',
+    'The Python engine stopped before finishing. The result is not complete.',
+    'O motor Python parou antes de terminar. O resultado não está completo.',
+    'El motor de Python se detuvo antes de terminar. El resultado no está completo.',
+    'Le moteur Python s’est arrêté avant la fin. Le résultat n’est pas complet.',
+    'Die Python-Engine wurde vor dem Ende beendet. Das Ergebnis ist nicht vollständig.',
+    'Il motore Python si è fermato prima di finire. Il risultato non è completo.',
+    'Silnik Python zatrzymał się przed zakończeniem. Wynik nie jest kompletny.',
+    'O motor Python parou antes de terminar. O resultado não está completo.',
+    'Motorul Python s-a oprit înainte de finalizare. Rezultatul nu este complet.',
+    'A Python-motor a befejezés előtt leállt. Az eredmény nem teljes.',
+    'Modul Python se zastavil před dokončením. Výsledek není úplný.',
+    'Python エンジンが完了前に停止しました。結果は完全ではありません。',
+    'Python 引擎在完成前已停止。结果不完整。',
+    'Python 引擎在完成前已停止。結果不完整。');
+  Set14('ScriptOut.Lossy',
+    'Lines with characters that the file encoding cannot store (saved as "?"): %s',
+    'Linhas com caracteres que a codificação do arquivo não aceita (gravados como "?"): %s',
+    'Líneas con caracteres que la codificación del archivo no admite (guardados como "?"): %s',
+    'Lignes avec des caractères que l’encodage du fichier ne prend pas en charge (enregistrés comme "?") : %s',
+    'Zeilen mit Zeichen, die die Dateikodierung nicht speichern kann (als "?" gespeichert): %s',
+    'Righe con caratteri che la codifica del file non supporta (salvati come "?"): %s',
+    'Wiersze ze znakami, których kodowanie pliku nie obsługuje (zapisane jako "?"): %s',
+    'Linhas com caracteres que a codificação do ficheiro não aceita (gravados como "?"): %s',
+    'Linii cu caractere pe care codificarea fișierului nu le acceptă (salvate ca "?"): %s',
+    'Sorok a fájl kódolásában nem tárolható karakterekkel ("?" jelként mentve): %s',
+    'Řádky se znaky, které kódování souboru neumí uložit (uloženy jako "?"): %s',
+    'ファイルの文字コードで保存できない文字を含む行（"?" として保存）: %s',
+    '包含文件编码无法保存的字符的行（已保存为 "?"）：%s',
+    '包含檔案編碼無法儲存之字元的行（已儲存為 "?"）：%s');
+  Set14('ScriptPreview.NoteSpread',
+    'The sample takes lines from the beginning, middle and end. A macro that adds up values from line to line may show different numbers in the middle and ' +
+      'at the end.',
+    'A amostra pega linhas do início, do meio e do fim. Uma macro que acumula valores de linha em linha pode mostrar outros números no meio e no fim.',
+    'La muestra toma líneas del principio, del medio y del final. Una macro que acumula valores de línea en línea puede mostrar otros números en el med' +
+      'io y al final.',
+    'L’échantillon prend des lignes au début, au milieu et à la fin. Une macro qui cumule des valeurs d’une ligne à l’autre peut afficher d’aut' +
+      'res nombres au milieu et à la fin.',
+    'Die Stichprobe enthält Zeilen vom Anfang, aus der Mitte und vom Ende. Ein Makro, das Werte von Zeile zu Zeile aufsummiert, kann in der Mitte und am E' +
+      'nde andere Zahlen zeigen.',
+    'Il campione prende righe dall’inizio, dal centro e dalla fine. Una macro che accumula valori di riga in riga può mostrare numeri diversi al centro ' +
+      'e alla fine.',
+    'Próbka zawiera wiersze z początku, środka i końca. Makro sumujące wartości z wiersza na wiersz może pokazać inne liczby w środku i na końcu.',
+    'A amostra usa linhas do início, do meio e do fim. Uma macro que acumula valores de linha em linha pode mostrar outros números no meio e no fim.',
+    'Eșantionul ia linii de la început, mijloc și sfârșit. Un macro care adună valori de la o linie la alta poate arăta alte numere la mijloc și la' +
+      ' sfârșit.',
+    'A minta az elejéről, közepéről és végéről vesz sorokat. Az értékeket sorról sorra összegző makró a közepén és a végén más számok' +
+      'at mutathat.',
+    'Vzorek obsahuje řádky ze začátku, prostředku a konce. Makro, které sčítá hodnoty řádek po řádku, může uprostřed a na konci ukázat jin' +
+      'á čísla.',
+    'サンプルは先頭、中央、末尾の行から取ります。行ごとに値を累計するマクロでは、中央と末尾の数値が異なる' +
+      '場合があります。',
+    '样本取自开头、中间和结尾的行。逐行累加数值的宏在中间和结尾可能显示不同的数字。',
+    '樣本取自開頭、中間和結尾的行。逐行累加數值的巨集在中間和結尾可能顯示不同的數字。');
+end;
+
+procedure AddMacroRecipeTranslations;
+  procedure Set14(const K: string;
+    const EN, PT, ES, FR, DE, IT, PL, PTPT, RO, HU, CZ, JA, ZHCN, ZHTW: string);
+  begin
+    PutNV(GTextEnglish, K, EN);
+    PutNV(GTextPortuguese, K, PT);
+    PutNV(GTextSpanish, K, ES);
+    PutNV(GTextFrench, K, FR);
+    PutNV(GTextGerman, K, DE);
+    PutNV(GTextItalian, K, IT);
+    PutNV(GTextPolish, K, PL);
+    PutNV(GTextPortuguesePT, K, PTPT);
+    PutNV(GTextRomanian, K, RO);
+    PutNV(GTextHungarian, K, HU);
+    PutNV(GTextCzech, K, CZ);
+    PutNV(GTextJapanese, K, JA);
+    PutNV(GTextChineseSimplified, K, ZHCN);
+    PutNV(GTextChineseTraditional, K, ZHTW);
+  end;
+begin
+  Set14('Recipe.Button',
+    'Recipes...',
+    'Receitas...',
+    'Recetas...',
+    'Recettes...',
+    'Rezepte...',
+    'Ricette...',
+    'Przepisy...',
+    'Receitas...',
+    'Rețete...',
+    'Receptek...',
+    'Recepty...',
+    'レシピ...',
+    '配方...',
+    '配方...');
+  Set14('Recipe.SaveButton',
+    'Save as recipe...',
+    'Salvar como receita...',
+    'Guardar como receta...',
+    'Enregistrer comme recette...',
+    'Als Rezept speichern...',
+    'Salva come ricetta...',
+    'Zapisz jako przepis...',
+    'Guardar como receita...',
+    'Salvează ca rețetă...',
+    'Mentés receptként...',
+    'Uložit jako recept...',
+    'レシピとして保存...',
+    '保存为配方...',
+    '儲存為配方...');
+  Set14('Recipe.SaveHint',
+    'Keeps the macro of the panel under a name, to use it on other files',
+    'Guarda a macro do painel com um nome, para usar em outros arquivos',
+    'Guarda la macro del panel con un nombre, para usarla en otros archivos',
+    'Conserve la macro du panneau sous un nom, pour l''utiliser sur d''autres fichiers',
+    'Speichert das Makro des Bereichs unter einem Namen, um es für andere Dateien zu verwenden',
+    'Conserva la macro del pannello con un nome, per usarla su altri file',
+    'Zachowuje makro z panelu pod nazwą, aby użyć go w innych plikach',
+    'Guarda a macro do painel com um nome, para a usar noutros ficheiros',
+    'Păstrează macroul din panou sub un nume, pentru a-l folosi pe alte fișiere',
+    'Név alatt megőrzi a panel makróját, hogy más fájlokon is használható legyen',
+    'Uchová makro z panelu pod názvem, aby šlo použít na jiné soubory',
+    'パネルのマクロに名前を付けて保存し、他のファイルで使えるようにします',
+    '为面板中的宏命名并保存，以便用于其他文件',
+    '為面板中的巨集命名並儲存，以便用於其他檔案');
+  Set14('Recipe.Title',
+    'Python macro recipes',
+    'Receitas de macro Python',
+    'Recetas de macros Python',
+    'Recettes de macros Python',
+    'Python-Makro-Rezepte',
+    'Ricette di macro Python',
+    'Przepisy makr Python',
+    'Receitas de macros Python',
+    'Rețete de macrouri Python',
+    'Python-makró receptek',
+    'Recepty Python maker',
+    'Python マクロのレシピ',
+    'Python 宏配方',
+    'Python 巨集配方');
+  Set14('Recipe.Open',
+    'Open in the panel',
+    'Abrir no painel',
+    'Abrir en el panel',
+    'Ouvrir dans le panneau',
+    'Im Bereich öffnen',
+    'Apri nel pannello',
+    'Otwórz w panelu',
+    'Abrir no painel',
+    'Deschide în panou',
+    'Megnyitás a panelen',
+    'Otevřít v panelu',
+    'パネルで開く',
+    '在面板中打开',
+    '在面板中開啟');
+  Set14('Recipe.Rename',
+    'Rename recipe...',
+    'Renomear receita...',
+    'Cambiar nombre...',
+    'Renommer la recette...',
+    'Rezept umbenennen...',
+    'Rinomina ricetta...',
+    'Zmień nazwę...',
+    'Mudar o nome...',
+    'Redenumește rețeta...',
+    'Recept átnevezése...',
+    'Přejmenovat recept...',
+    'レシピ名を変更...',
+    '重命名配方...',
+    '重新命名配方...');
+  Set14('Recipe.Delete',
+    'Delete recipe',
+    'Apagar receita',
+    'Eliminar receta',
+    'Supprimer la recette',
+    'Rezept löschen',
+    'Elimina ricetta',
+    'Usuń przepis',
+    'Eliminar receita',
+    'Șterge rețeta',
+    'Recept törlése',
+    'Smazat recept',
+    'レシピを削除',
+    '删除配方',
+    '刪除配方');
+  Set14('Recipe.Empty',
+    'No recipe saved yet. Accept or write a macro and click "%s" in the macro panel.',
+    'Nenhuma receita gravada ainda. Aceite ou escreva uma macro e clique em "%s" no painel de macro.',
+    'Aún no hay recetas guardadas. Acepte o escriba una macro y haga clic en "%s" en el panel de macro.',
+    'Aucune recette enregistrée. Acceptez ou écrivez une macro et cliquez sur "%s" dans le panneau de macro.',
+    'Noch kein Rezept gespeichert. Nehmen Sie ein Makro an oder schreiben Sie eines und klicken Sie im Makro-Bereich auf "%s".',
+    'Nessuna ricetta salvata. Accetta o scrivi una macro e fai clic su "%s" nel pannello macro.',
+    'Nie zapisano jeszcze żadnego przepisu. Zaakceptuj lub napisz makro i kliknij "%s" w panelu makr.',
+    'Ainda não há receitas guardadas. Aceite ou escreva uma macro e clique em "%s" no painel de macro.',
+    'Nicio rețetă salvată încă. Acceptați sau scrieți un macro și faceți clic pe "%s" în panoul de macro.',
+    'Még nincs mentett recept. Fogadjon el vagy írjon egy makrót, majd kattintson a makrópanelen erre: "%s".',
+    'Zatím není uložen žádný recept. Přijměte nebo napište makro a v panelu maker klikněte na "%s".',
+    '保存されたレシピはまだありません。マクロを承認または作成し、マクロパネルで「%s」をクリックしてくださ' +
+      'い。',
+    '尚未保存任何配方。请接受或编写一个宏，然后在宏面板中单击“%s”。',
+    '尚未儲存任何配方。請接受或撰寫一個巨集，然後在巨集面板中按一下「%s」。');
+  Set14('Recipe.Note',
+    'Opening a recipe only puts its code in the panel. Recipes are plain text files in %s',
+    'Abrir uma receita só coloca o código no painel. As receitas são arquivos de texto simples em %s',
+    'Abrir una receta solo pone su código en el panel. Las recetas son archivos de texto sin formato en %s',
+    'Ouvrir une recette place seulement son code dans le panneau. Les recettes sont des fichiers texte brut dans %s',
+    'Das Öffnen eines Rezepts legt nur den Code in den Bereich. Rezepte sind reine Textdateien in %s',
+    'L''apertura di una ricetta inserisce solo il codice nel pannello. Le ricette sono file di testo semplice in %s',
+    'Otwarcie przepisu tylko umieszcza kod w panelu. Przepisy to zwykłe pliki tekstowe w %s',
+    'Abrir uma receita apenas coloca o código no painel. As receitas são ficheiros de texto simples em %s',
+    'Deschiderea unei rețete doar pune codul în panou. Rețetele sunt fișiere text simplu în %s',
+    'A recept megnyitása csak a kódot teszi a panelre. A receptek egyszerű szövegfájlok itt: %s',
+    'Otevření receptu pouze vloží kód do panelu. Recepty jsou prosté textové soubory ve složce %s',
+    'レシピを開いても、コードがパネルに入るだけです。レシピはプレーンテキストファイルです。保存先: %s',
+    '打开配方只会把代码放入面板。配方是纯文本文件，位于 %s',
+    '開啟配方只會把程式碼放入面板。配方是純文字檔案，位於 %s');
+  Set14('Recipe.NamePrompt',
+    'Recipe name:',
+    'Nome da receita:',
+    'Nombre de la receta:',
+    'Nom de la recette :',
+    'Name des Rezepts:',
+    'Nome della ricetta:',
+    'Nazwa przepisu:',
+    'Nome da receita:',
+    'Numele rețetei:',
+    'A recept neve:',
+    'Název receptu:',
+    'レシピ名:',
+    '配方名称：',
+    '配方名稱：');
+  Set14('Recipe.DeleteConfirm',
+    'Delete the recipe "%s"? This cannot be undone.',
+    'Apagar a receita "%s"? Isso não pode ser desfeito.',
+    '¿Eliminar la receta "%s"? No se puede deshacer.',
+    'Supprimer la recette "%s" ? Cette action est irréversible.',
+    'Das Rezept "%s" löschen? Dies kann nicht rückgängig gemacht werden.',
+    'Eliminare la ricetta "%s"? L''operazione non può essere annullata.',
+    'Usunąć przepis "%s"? Tej operacji nie można cofnąć.',
+    'Eliminar a receita "%s"? Não é possível anular.',
+    'Ștergeți rețeta "%s"? Acțiunea nu poate fi anulată.',
+    'Törli a(z) "%s" receptet? Ez nem vonható vissza.',
+    'Smazat recept "%s"? Tuto akci nelze vrátit.',
+    'レシピ「%s」を削除しますか？元に戻すことはできません。',
+    '删除配方“%s”？此操作无法撤消。',
+    '刪除配方「%s」？此操作無法復原。');
+  Set14('Recipe.ReplaceConfirm',
+    'A recipe named "%s" already exists. Replace its code?',
+    'Já existe uma receita com o nome "%s". Substituir o código dela?',
+    'Ya existe una receta llamada "%s". ¿Reemplazar su código?',
+    'Une recette nommée "%s" existe déjà. Remplacer son code ?',
+    'Ein Rezept mit dem Namen "%s" ist bereits vorhanden. Dessen Code ersetzen?',
+    'Esiste già una ricetta di nome "%s". Sostituirne il codice?',
+    'Przepis o nazwie "%s" już istnieje. Zastąpić jego kod?',
+    'Já existe uma receita com o nome "%s". Substituir o respetivo código?',
+    'Există deja o rețetă cu numele "%s". Înlocuiți codul acesteia?',
+    'Már létezik "%s" nevű recept. Lecseréli a kódját?',
+    'Recept s názvem "%s" již existuje. Nahradit jeho kód?',
+    '「%s」という名前のレシピは既に存在します。コードを置き換えますか？',
+    '名为“%s”的配方已存在。替换其代码吗？',
+    '名為「%s」的配方已存在。要取代其程式碼嗎？');
+  Set14('Recipe.NameInUse',
+    'The name "%s" is already used by another recipe. Choose another name.',
+    'O nome "%s" já é usado por outra receita. Escolha outro nome.',
+    'El nombre "%s" ya lo usa otra receta. Elija otro nombre.',
+    'Le nom "%s" est déjà utilisé par une autre recette. Choisissez un autre nom.',
+    'Der Name "%s" wird bereits von einem anderen Rezept verwendet. Wählen Sie einen anderen Namen.',
+    'Il nome "%s" è già usato da un''altra ricetta. Scegli un altro nome.',
+    'Nazwa "%s" jest już używana przez inny przepis. Wybierz inną nazwę.',
+    'O nome "%s" já é utilizado por outra receita. Escolha outro nome.',
+    'Numele "%s" este deja folosit de altă rețetă. Alegeți alt nume.',
+    'A(z) "%s" nevet már egy másik recept használja. Válasszon másik nevet.',
+    'Název "%s" již používá jiný recept. Zvolte jiný název.',
+    '「%s」という名前は別のレシピで使われています。別の名前を選んでください。',
+    '名称“%s”已被另一个配方使用。请选择其他名称。',
+    '名稱「%s」已被另一個配方使用。請選擇其他名稱。');
+  Set14('Recipe.BadName',
+    'Invalid name. Use from 1 to %d characters, on a single line.',
+    'Nome inválido. Use de 1 a %d caracteres, em uma só linha.',
+    'Nombre no válido. Use de 1 a %d caracteres, en una sola línea.',
+    'Nom non valide. Utilisez de 1 à %d caractères, sur une seule ligne.',
+    'Ungültiger Name. Verwenden Sie 1 bis %d Zeichen in einer Zeile.',
+    'Nome non valido. Usa da 1 a %d caratteri, su una sola riga.',
+    'Nieprawidłowa nazwa. Użyj od 1 do %d znaków w jednym wierszu.',
+    'Nome inválido. Utilize de 1 a %d caracteres, numa só linha.',
+    'Nume nevalid. Folosiți între 1 și %d caractere, pe un singur rând.',
+    'Érvénytelen név. 1 és %d közötti számú karaktert adjon meg, egy sorban.',
+    'Neplatný název. Použijte 1 až %d znaků na jednom řádku.',
+    '名前が無効です。1～%d 文字を 1 行で入力してください。',
+    '名称无效。请使用 1 到 %d 个字符，且只占一行。',
+    '名稱無效。請使用 1 到 %d 個字元，且只占一行。');
+  Set14('Recipe.NoCode',
+    'There is no macro to save in the panel. It needs def transform(line, ctx) and up to %d characters.',
+    'Não há macro para salvar no painel. Ela precisa de def transform(line, ctx) e até %d caracteres.',
+    'No hay ninguna macro para guardar en el panel. Necesita def transform(line, ctx) y hasta %d caracteres.',
+    'Aucune macro à enregistrer dans le panneau. Il faut def transform(line, ctx) et au plus %d caractères.',
+    'Im Bereich gibt es kein Makro zum Speichern. Nötig sind def transform(line, ctx) und höchstens %d Zeichen.',
+    'Nel pannello non c''è alcuna macro da salvare. Servono def transform(line, ctx) e al massimo %d caratteri.',
+    'W panelu nie ma makra do zapisania. Wymagane jest def transform(line, ctx) i najwyżej %d znaków.',
+    'Não há nenhuma macro para guardar no painel. É necessário def transform(line, ctx) e até %d caracteres.',
+    'Nu există niciun macro de salvat în panou. Este nevoie de def transform(line, ctx) și de cel mult %d caractere.',
+    'A panelen nincs menthető makró. Szükséges a def transform(line, ctx), és legfeljebb %d karakter lehet.',
+    'V panelu není žádné makro k uložení. Musí obsahovat def transform(line, ctx) a nejvýše %d znaků.',
+    'パネルに保存できるマクロがありません。def transform(line, ctx) が必要で、最大 %d 文字です。',
+    '面板中没有可保存的宏。宏需要包含 def transform(line, ctx)，且最多 %d 个字符。',
+    '面板中沒有可儲存的巨集。巨集需要包含 def transform(line, ctx)，且最多 %d 個字元。');
+  Set14('Recipe.Damaged',
+    'This recipe is damaged or was edited outside FastFile. It cannot be opened, only deleted.',
+    'Esta receita está corrompida ou foi editada fora do FastFile. Ela não pode ser aberta, só apagada.',
+    'Esta receta está dañada o se editó fuera de FastFile. No se puede abrir, solo eliminar.',
+    'Cette recette est endommagée ou a été modifiée hors de FastFile. Elle ne peut pas être ouverte, seulement supprimée.',
+    'Dieses Rezept ist beschädigt oder wurde außerhalb von FastFile bearbeitet. Es kann nicht geöffnet, nur gelöscht werden.',
+    'Questa ricetta è danneggiata o è stata modificata fuori da FastFile. Non può essere aperta, solo eliminata.',
+    'Ten przepis jest uszkodzony lub był edytowany poza FastFile. Nie można go otworzyć, tylko usunąć.',
+    'Esta receita está danificada ou foi editada fora do FastFile. Não pode ser aberta, apenas eliminada.',
+    'Această rețetă este deteriorată sau a fost editată în afara FastFile. Nu poate fi deschisă, doar ștearsă.',
+    'Ez a recept sérült, vagy a FastFile-on kívül szerkesztették. Nem nyitható meg, csak törölhető.',
+    'Tento recept je poškozený nebo byl upraven mimo FastFile. Nelze jej otevřít, pouze smazat.',
+    'このレシピは破損しているか、FastFile の外で編集されています。開くことはできず、削除のみ可能です。',
+    '此配方已损坏或在 FastFile 之外被编辑过。无法打开，只能删除。',
+    '此配方已損毀或在 FastFile 之外被編輯過。無法開啟，只能刪除。');
+  Set14('Recipe.Newer',
+    'This recipe was saved by a newer version of FastFile. It cannot be opened or renamed here.',
+    'Esta receita foi gravada por uma versão mais nova do FastFile. Ela não pode ser aberta nem renomeada aqui.',
+    'Esta receta se guardó con una versión más nueva de FastFile. No se puede abrir ni renombrar aquí.',
+    'Cette recette a été enregistrée par une version plus récente de FastFile. Elle ne peut être ni ouverte ni renommée ici.',
+    'Dieses Rezept wurde mit einer neueren Version von FastFile gespeichert. Es kann hier weder geöffnet noch umbenannt werden.',
+    'Questa ricetta è stata salvata da una versione più recente di FastFile. Qui non può essere aperta né rinominata.',
+    'Ten przepis zapisano w nowszej wersji FastFile. Nie można go tu otworzyć ani zmienić jego nazwy.',
+    'Esta receita foi guardada por uma versão mais recente do FastFile. Não pode ser aberta nem mudar de nome aqui.',
+    'Această rețetă a fost salvată de o versiune mai nouă a FastFile. Nu poate fi deschisă sau redenumită aici.',
+    'Ezt a receptet a FastFile újabb verziója mentette. Itt nem nyitható meg és nem nevezhető át.',
+    'Tento recept uložila novější verze FastFile. Zde jej nelze otevřít ani přejmenovat.',
+    'このレシピは新しいバージョンの FastFile で保存されています。ここでは開くことも名前を変更することもでき' +
+      'ません。',
+    '此配方由更新版本的 FastFile 保存。在此无法打开或重命名。',
+    '此配方由較新版本的 FastFile 儲存。在此無法開啟或重新命名。');
+  Set14('Recipe.Unreadable',
+    'The recipe could not be read. The file may have been deleted, be in use or not allow access.',
+    'Não foi possível ler a receita. O arquivo pode ter sido apagado, estar em uso ou não permitir o acesso.',
+    'No se pudo leer la receta. El archivo puede haberse eliminado, estar en uso o no permitir el acceso.',
+    'Impossible de lire la recette. Le fichier a peut-être été supprimé, est en cours d''utilisation ou refuse l''accès.',
+    'Das Rezept konnte nicht gelesen werden. Die Datei wurde möglicherweise gelöscht, wird verwendet oder lässt keinen Zugriff zu.',
+    'Impossibile leggere la ricetta. Il file potrebbe essere stato eliminato, essere in uso o non consentire l''accesso.',
+    'Nie można odczytać przepisu. Plik mógł zostać usunięty, jest używany lub nie pozwala na dostęp.',
+    'Não foi possível ler a receita. O ficheiro pode ter sido eliminado, estar em utilização ou não permitir o acesso.',
+    'Rețeta nu a putut fi citită. Fișierul poate să fi fost șters, să fie în uz sau să nu permită accesul.',
+    'A recept nem olvasható. Lehet, hogy a fájlt törölték, használatban van, vagy nem engedi a hozzáférést.',
+    'Recept nelze přečíst. Soubor mohl být smazán, může se používat nebo nepovoluje přístup.',
+    'レシピを読み込めませんでした。ファイルが削除されたか、使用中か、アクセスが許可されていない可能性があ' +
+      'ります。',
+    '无法读取配方。文件可能已被删除、正在使用或不允许访问。',
+    '無法讀取配方。檔案可能已被刪除、正在使用或不允許存取。');
+  Set14('Recipe.NoAccess',
+    'No access to the recipe folder. Nothing was changed. Folder: %s Windows message: %s',
+    'Sem acesso à pasta de receitas. Nada foi alterado. Pasta: %s Mensagem do Windows: %s',
+    'Sin acceso a la carpeta de recetas. No se cambió nada. Carpeta: %s Mensaje de Windows: %s',
+    'Pas d''accès au dossier des recettes. Rien n''a été modifié. Dossier : %s Message de Windows : %s',
+    'Kein Zugriff auf den Rezeptordner. Es wurde nichts geändert. Ordner: %s Windows-Meldung: %s',
+    'Nessun accesso alla cartella delle ricette. Nulla è stato modificato. Cartella: %s Messaggio di Windows: %s',
+    'Brak dostępu do folderu przepisów. Nic nie zmieniono. Folder: %s Komunikat systemu Windows: %s',
+    'Sem acesso à pasta de receitas. Nada foi alterado. Pasta: %s Mensagem do Windows: %s',
+    'Fără acces la dosarul de rețete. Nu s-a modificat nimic. Dosar: %s Mesaj Windows: %s',
+    'Nincs hozzáférés a receptek mappájához. Semmi sem változott. Mappa: %s Windows-üzenet: %s',
+    'Ke složce receptů není přístup. Nic se nezměnilo. Složka: %s Zpráva systému Windows: %s',
+    'レシピフォルダーにアクセスできません。何も変更されていません。フォルダー: %s Windows のメッセージ: %s',
+    '无法访问配方文件夹。未做任何更改。文件夹：%s Windows 消息：%s',
+    '無法存取配方資料夾。未做任何變更。資料夾：%s Windows 訊息：%s');
+  Set14('Recipe.WarnPersonal',
+    'The name or the code seems to contain personal data (e-mail, document, card or phone number).',
+    'O nome ou o código parece conter dado pessoal (e-mail, documento, cartão ou telefone).',
+    'El nombre o el código parece contener datos personales (correo, documento, tarjeta o teléfono).',
+    'Le nom ou le code semble contenir des données personnelles (e-mail, document, carte ou téléphone).',
+    'Der Name oder der Code enthält anscheinend personenbezogene Daten (E-Mail, Ausweis-, Karten- oder Telefonnummer).',
+    'Il nome o il codice sembra contenere dati personali (e-mail, documento, carta o telefono).',
+    'Nazwa lub kod wydaje się zawierać dane osobowe (e-mail, numer dokumentu, karty lub telefonu).',
+    'O nome ou o código parece conter dados pessoais (e-mail, documento, cartão ou telefone).',
+    'Numele sau codul pare să conțină date personale (e-mail, document, card sau telefon).',
+    'Úgy tűnik, a név vagy a kód személyes adatot tartalmaz (e-mail, okmány-, kártya- vagy telefonszám).',
+    'Název nebo kód zřejmě obsahuje osobní údaje (e-mail, číslo dokladu, karty nebo telefonu).',
+    '名前またはコードに個人データ（メール、身分証番号、カード番号、電話番号）が含まれている可能性がありま' +
+      'す。',
+    '名称或代码中似乎包含个人数据（电子邮件、证件号、卡号或电话号码）。',
+    '名稱或程式碼中似乎包含個人資料（電子郵件、證件號碼、卡號或電話號碼）。');
+  Set14('Recipe.WarnPath',
+    'The name or the code contains a file path or the name of the open file.',
+    'O nome ou o código contém um caminho de arquivo ou o nome do arquivo aberto.',
+    'El nombre o el código contiene una ruta de archivo o el nombre del archivo abierto.',
+    'Le nom ou le code contient un chemin de fichier ou le nom du fichier ouvert.',
+    'Der Name oder der Code enthält einen Dateipfad oder den Namen der geöffneten Datei.',
+    'Il nome o il codice contiene un percorso di file o il nome del file aperto.',
+    'Nazwa lub kod zawiera ścieżkę pliku albo nazwę otwartego pliku.',
+    'O nome ou o código contém um caminho de ficheiro ou o nome do ficheiro aberto.',
+    'Numele sau codul conține o cale de fișier sau numele fișierului deschis.',
+    'A név vagy a kód fájlútvonalat vagy a megnyitott fájl nevét tartalmazza.',
+    'Název nebo kód obsahuje cestu k souboru nebo název otevřeného souboru.',
+    '名前またはコードにファイルパスまたは開いているファイルの名前が含まれています。',
+    '名称或代码中包含文件路径或当前打开的文件名。',
+    '名稱或程式碼中包含檔案路徑或目前開啟的檔案名稱。');
+  Set14('Recipe.WarnAsk',
+    'The recipe is stored as plain text. Save it anyway?',
+    'A receita é gravada em texto simples. Salvar mesmo assim?',
+    'La receta se guarda como texto sin formato. ¿Guardarla de todos modos?',
+    'La recette est enregistrée en texte brut. L''enregistrer quand même ?',
+    'Das Rezept wird als Klartext gespeichert. Trotzdem speichern?',
+    'La ricetta viene salvata come testo semplice. Salvarla comunque?',
+    'Przepis jest zapisywany jako zwykły tekst. Zapisać mimo to?',
+    'A receita é guardada em texto simples. Guardar mesmo assim?',
+    'Rețeta este salvată ca text simplu. O salvați oricum?',
+    'A recept egyszerű szövegként tárolódik. Mégis menti?',
+    'Recept se ukládá jako prostý text. Přesto uložit?',
+    'レシピはプレーンテキストで保存されます。それでも保存しますか？',
+    '配方以纯文本形式保存。仍要保存吗？',
+    '配方以純文字形式儲存。仍要儲存嗎？');
+  Set14('Recipe.Saved',
+    'Recipe saved: %s',
+    'Receita gravada: %s',
+    'Receta guardada: %s',
+    'Recette enregistrée : %s',
+    'Rezept gespeichert: %s',
+    'Ricetta salvata: %s',
+    'Zapisano przepis: %s',
+    'Receita guardada: %s',
+    'Rețetă salvată: %s',
+    'Recept mentve: %s',
+    'Recept uložen: %s',
+    'レシピを保存しました: %s',
+    '配方已保存：%s',
+    '配方已儲存：%s');
+  Set14('Recipe.Opened',
+    'Recipe in the panel: %s. Nothing was run.',
+    'Receita no painel: %s. Nada foi executado.',
+    'Receta en el panel: %s. No se ejecutó nada.',
+    'Recette dans le panneau : %s. Rien n''a été exécuté.',
+    'Rezept im Bereich: %s. Es wurde nichts ausgeführt.',
+    'Ricetta nel pannello: %s. Non è stato eseguito nulla.',
+    'Przepis w panelu: %s. Nic nie uruchomiono.',
+    'Receita no painel: %s. Nada foi executado.',
+    'Rețetă în panou: %s. Nu s-a rulat nimic.',
+    'Recept a panelen: %s. Semmi sem futott le.',
+    'Recept v panelu: %s. Nic se nespustilo.',
+    'パネルのレシピ: %s。何も実行されていません。',
+    '面板中的配方：%s。未运行任何内容。',
+    '面板中的配方：%s。未執行任何內容。');
+  Set14('Recipe.PreviewConfirm',
+    'Show the preview of the recipe "%s" on %s? The macro code will run on a sample of up to 200 lines only. The file is not changed, and running on every ' +
+      'line asks for another confirmation.',
+    'Mostrar a prévia da receita "%s" em %s? O código da macro vai rodar só em uma amostra de até 200 linhas. O arquivo não é alterado, e rodar em to' +
+      'das as linhas pede outra confirmação.',
+    '¿Mostrar la vista previa de la receta "%s" en %s? El código de la macro se ejecutará solo en una muestra de hasta 200 líneas. El archivo no se mod' +
+      'ifica y ejecutarla en todas las líneas pide otra confirmación.',
+    'Afficher l''aperçu de la recette "%s" sur %s ? Le code de la macro s''exécutera uniquement sur un échantillon de 200 lignes au maximum. Le fichier n''' +
+      'est pas modifié, et l''exécution sur toutes les lignes demande une autre confirmation.',
+    'Vorschau des Rezepts "%s" für %s anzeigen? Der Makrocode läuft nur für eine Stichprobe von höchstens 200 Zeilen. Die Datei wird nicht geändert, u' +
+      'nd für alle Zeilen ist eine weitere Bestätigung nötig.',
+    'Mostrare l''anteprima della ricetta "%s" su %s? Il codice della macro verrà eseguito solo su un campione di massimo 200 righe. Il file non viene modif' +
+      'icato e l''esecuzione su tutte le righe chiede un''altra conferma.',
+    'Pokazać podgląd przepisu "%s" dla %s? Kod makra zostanie uruchomiony tylko na próbce do 200 wierszy. Plik nie jest zmieniany, a uruchomienie dla ws' +
+      'zystkich wierszy wymaga kolejnego potwierdzenia.',
+    'Mostrar a pré-visualização da receita "%s" em %s? O código da macro corre apenas numa amostra de até 200 linhas. O ficheiro não é alterado, e c' +
+      'orrer em todas as linhas pede outra confirmação.',
+    'Afișați previzualizarea rețetei "%s" pe %s? Codul macroului va rula doar pe un eșantion de cel mult 200 de linii. Fișierul nu se modifică, iar r' +
+      'ularea pe toate liniile cere altă confirmare.',
+    'Megjeleníti a(z) "%s" recept előnézetét ezen: %s? A makró kódja csak egy legfeljebb 200 soros mintán fut le. A fájl nem változik, és az öss' +
+      'zes soron való futtatás újabb megerősítést kér.',
+    'Zobrazit náhled receptu "%s" na %s? Kód makra se spustí jen na vzorku nejvýše 200 řádků. Soubor se nezmění a spuštění na všech řádcíc' +
+      'h vyžaduje další potvrzení.',
+    'レシピ「%s」のプレビューを %s で表示しますか？マクロのコードは最大 200 行のサンプルだけに実行されます。' +
+      'ファイルは変更されず、全行での実行には別の確認が必要です。',
+    '显示配方“%s”在 %s 上的预览吗？宏代码只会在最多 200 行的样本上运行。文件不会被更改，对所有行运行还需再' +
+      '次确认。',
+    '要顯示配方「%s」在 %s 上的預覽嗎？巨集程式碼只會在最多 200 行的樣本上執行。檔案不會變更，對所有行執行還' +
+      '需再次確認。');
+  Set14('Recipe.NeedFile',
+    'Recipe in the panel: %s. Open a file and click "%s" to see the preview.',
+    'Receita no painel: %s. Abra um arquivo e clique em "%s" para ver a prévia.',
+    'Receta en el panel: %s. Abra un archivo y haga clic en "%s" para ver la vista previa.',
+    'Recette dans le panneau : %s. Ouvrez un fichier et cliquez sur "%s" pour voir l''aperçu.',
+    'Rezept im Bereich: %s. Öffnen Sie eine Datei und klicken Sie auf "%s", um die Vorschau zu sehen.',
+    'Ricetta nel pannello: %s. Apri un file e fai clic su "%s" per vedere l''anteprima.',
+    'Przepis w panelu: %s. Otwórz plik i kliknij "%s", aby zobaczyć podgląd.',
+    'Receita no painel: %s. Abra um ficheiro e clique em "%s" para ver a pré-visualização.',
+    'Rețetă în panou: %s. Deschideți un fișier și faceți clic pe "%s" pentru a vedea previzualizarea.',
+    'Recept a panelen: %s. Nyisson meg egy fájlt, és kattintson erre az előnézethez: "%s".',
+    'Recept v panelu: %s. Otevřete soubor a kliknutím na "%s" zobrazte náhled.',
+    'パネルのレシピ: %s。ファイルを開いて「%s」をクリックするとプレビューが表示されます。',
+    '面板中的配方：%s。请打开文件并单击“%s”查看预览。',
+    '面板中的配方：%s。請開啟檔案並按一下「%s」查看預覽。');
+end;
+
 procedure AddLongLineTranslations;
   procedure Set14(const K: string;
     const EN, PT, ES, FR, DE, IT, PL, PTPT, RO, HU, CZ, JA, ZHCN, ZHTW: string);
@@ -61904,6 +62800,8 @@ begin
   AddAiServerTranslations;
   AddAgentCapsTranslations;
   AddLongLineTranslations;
+  AddMacroRecipeTranslations;
+  AddMacroRunTranslations;
   AddTranslationGapFill;
   { Arabic / Hebrew: generated by tools\gen_rtl_i18n.py into uI18nRtl.pas.
     Missing keys fall back to English (Tr / TrText). }

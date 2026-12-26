@@ -165,6 +165,10 @@ begin
     LblNote.Caption := TrText('ScriptPreview.NoteFile')
   else
     LblNote.Caption := TrText('ScriptPreview.NoteMemo');
+  { Lines were left out in the middle: what depends on earlier lines may differ here. }
+  if (Length(FLineNos) > 1) and (AScopeTotal > Length(FLineNos)) and
+    (FLineNos[High(FLineNos)] - FLineNos[0] >= Length(FLineNos)) then
+    LblNote.Caption := LblNote.Caption + ' ' + TrText('ScriptPreview.NoteSpread');
 
   LblWarn := TLabel.Create(Self);
   LblWarn.Parent := PnlHeader;

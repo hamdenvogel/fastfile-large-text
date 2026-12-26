@@ -1908,6 +1908,20 @@ type
     FScriptSuggestionsMemo: TRichEdit;
     FScriptSuggestionsButton: TsSpeedButton;
     FScriptEngineAIBtn: TsSpeedButton;
+    FScriptRecipesPanel: TsPanel;
+    FScriptRecipesBtn: TsSpeedButton;
+    FScriptSaveRecipeBtn: TsSpeedButton;
+    FScriptParamsBtn: TsSpeedButton;
+    FScriptRecipeDesc: string;
+    { Unfinished result on disk; gets the chosen name only at the end. }
+    FScriptPartFile: string;
+    { Engine started; an old reader thread must not stop a new engine. }
+    FScriptEngineRun: Integer;
+    { Changed file the user accepted to run on. }
+    FScriptStaleOkSize: Int64;
+    FScriptStaleOkWrite: TFileTime;
+    { Name offered by Save as recipe: description of the accepted agent macro or recipe name. }
+    FScriptRecipeName: string;
     FExternalNotifyTimer: TTimer;
     FExportTrayIcon: TTrayIcon;
     FLastExternalizedFilePath: string;
@@ -2398,6 +2412,7 @@ type
     function ScriptPreviewIndexOf(ALineNo: Int64): Integer;
     function HandleScriptPreviewProtocolLine(const ALine: string): Boolean;
     procedure ShowScriptPreviewResult;
+    procedure NoteScriptErrorKind(const AMsg: string; ACount: Integer);
     procedure NoteScriptLineError(const ALineNum, AText: string);
     procedure AppendScriptErrorSummary;
     procedure ScriptEngineSaveClick(Sender: TObject);
@@ -2450,6 +2465,19 @@ type
     function  FindNewestScriptEngineOnDisk: string;
     function  ResolveScriptEnginePath: string;
     procedure miScriptEngineClick(Sender: TObject);
+    { Macros kept as recipes (uMacroRecipes). Opening one never runs it without asking. }
+    procedure ScriptRecipesClick(Sender: TObject);
+    procedure ScriptSaveRecipeClick(Sender: TObject);
+    { Shows the macro panel (never hides it, unlike miScriptEngineClick) and puts ACode in
+      the editor. False while a macro is running. }
+    function LoadMacroInPanel(const ACode, AName: string): Boolean;
+    { Runs the sample preview on every line of the open file after the current event. }
+    procedure QueueMacroPreview(AAllLines: Boolean);
+    procedure ScriptParamsClick(Sender: TObject);
+    function ScriptSourceFresh(const APath: string): Boolean;
+    function AskScriptOutputFile(const ASource: string; const ANeeded: Int64; out AFile: string): Boolean;
+    procedure DropScriptPartFile;
+    procedure ScriptEngineLost(ARun: Integer);
     procedure BuildToolbarOverflowMenu;
     procedure ToolbarOverflowButtonClick(Sender: TObject);
     procedure ToolbarOverflowItemClick(Sender: TObject);
@@ -3697,7 +3725,7 @@ uses
   UnitPopupToolGallery,
   acAnimation, UnUtils, StrUtils, UnDM, UnSplash, UnFormAboutFF, uTextEncoding, uI18n,
   ComObj, ActiveX, uCompareMergeUI, uFileSessionHistory, uFastFileAIScreenHelp,
-  uFastFileAIClient, uFastFileAIPythonMacroHelp, uScriptRunPreview, uSourceValidators, uVBScriptRegex,
+  uFastFileAIClient, uFastFileAIPythonMacroHelp, uMacroRecipesDlg, uMacroRun, uScriptRunPreview, uSourceValidators, uVBScriptRegex,
   uTailMacro, uMMF, uLineLocator,
   uZeroScanBlockIndex, uDiskSpaceCheck, uEmEditorFeatures, uExportDoneDlg,
   uFastFileAssistant, uFastFileAssistantCatalog, uAssistantPostAction, uAssistantPipelineStore,
@@ -7187,6 +7215,7 @@ type
     FReadHandle: THandle;
     FPendingBatchText: string;
     FSyncLine: string;
+    FRun: Integer;
     FLastProgressUiTick: Cardinal;
     procedure DispatchBatch;
     procedure SyncDispatchOneLine;
@@ -7474,6 +7503,7 @@ end;
 
 constructor TScriptEngineReaderThread.Create(AOwner: TfrmMain; AReadHandle: THandle);
 begin
+  FRun := AOwner.FScriptEngineRun;
   inherited Create(False);
   FreeOnTerminate := False;
   FOwner := AOwner;
@@ -7557,6 +7587,8 @@ var
   BatchCount: Integer;
   ProgressPct: Integer;
   NowTick: Cardinal;
+  Main: TfrmMain;
+  Run: Integer;
   function DecodeUtf8PipeText(const S: AnsiString): string;
   var
     WLen: Integer;
@@ -7684,6 +7716,18 @@ begin
 
   if (not Terminated) and (FPendingBatchText <> '') then
     FlushBatch;
+  { The pipe closed by itself: without this the run would wait forever. }
+  if not Terminated then
+  begin
+    Main := FOwner;
+    Run := FRun;
+    TThread.ForceQueue(nil,
+      procedure
+      begin
+        if Main = frmMain then
+          Main.ScriptEngineLost(Run);
+      end);
+  end;
 end;
 
 constructor TScriptEngineRunThread.Create(AOwner: TfrmMain; const AScriptB64: string;
@@ -7774,7 +7818,7 @@ begin
       ElapsedMs := 0;
     ElapsedInfo := Format(TrText('Elapsed time: %s'), [FOwner.FormatScriptElapsed(ElapsedMs)]);
 
-    FOwner.CloseScriptDirectOutput;
+    FOwner.DropScriptPartFile;
     FOwner.SetScriptEngineStatus(TrText('Run error'));
     FOwner.AppendScriptEngineOutput('[ERROR] ' + FErrorText);
     FOwner.AppendScriptEngineOutput('[INFO] ' + ElapsedInfo);
@@ -7786,7 +7830,7 @@ begin
     FOwner.FScriptPreviewMode := False;
     TfrmSmoothLoading.HideLoading;
     FOwner.ReleaseScriptEngineRunThread;
-    FOwner.CloseScriptDirectOutput;
+    FOwner.DropScriptPartFile;
     if Assigned(FOwner.FScriptEngineRunButton) then FOwner.FScriptEngineRunButton.Enabled := True;
   end
   else
@@ -7931,6 +7975,24 @@ var
     end;
   end;
 
+  { What ScriptEngine 6 needs to read and write as the source is; older ones ignore it. }
+  function SourceFormatPayload: string;
+  var
+    CP: UINT;
+    Eol: AnsiString;
+  begin
+    Result := 'TERM=' + IntToStr(LineTermByteForFile(FSourceFileName)) + #10;
+    Eol := OutputEolForFile(FSourceFileName);
+    if Eol = #13#10 then
+      Result := Result + 'EOL=CRLF'#10
+    else if Eol = #13 then
+      Result := Result + 'EOL=CR'#10
+    else
+      Result := Result + 'EOL=LF'#10;
+    if TryGetCodePageFromEncoding(FDisplayEncoding, CP) and (CP <> CP_ACP) then
+      Result := Result + 'CP=' + IntToStr(CP) + #10;
+  end;
+
 begin
   inherited;
   Synchronize(SyncStart);
@@ -7942,13 +8004,14 @@ begin
       Exit;
     end;
 
+    { Before sending: the answer may come before the next statement. }
+    FOwner.PrepareScriptEngineCompileWait;
     if not FOwner.ScriptEngineWriteLine('SCRIPT:' + FScriptB64) then
     begin
       FErrorText := TrText('Could not send script to engine.');
       Exit;
     end;
 
-    FOwner.PrepareScriptEngineCompileWait;
     case FOwner.FScriptEngineCompileEvent.WaitFor(120000) of
       wrSignaled:
         if not FOwner.FScriptEngineCompileOk then
@@ -8039,6 +8102,7 @@ begin
       PayloadText :=
         'SOURCE=' + ExpandFileName(FSourceFileName) + #10 +
         'ENC=' + FDisplayEncoding + #10 +
+        SourceFormatPayload +
         'TOTAL=' + IntToStr(FTotalLines) + #10 +
         'MAX_LINE_LEN=' + IntToStr(MAX_LINE_LEN_DISPLAY);
       if FUseSparseIndex then
@@ -8057,7 +8121,7 @@ begin
       if FRunFileWritesOutFile then
       begin
         PayloadText := PayloadText + #10 +
-          'OUTFILE=' + FOwner.FScriptDirectOutputFileName + #10 +
+          'OUTFILE=' + FOwner.FScriptPartFile + #10 +
           'SILENT_OUT=1';
       end;
       FOwner.AppendScriptEngineOutput('[INFO] ' +
@@ -12356,6 +12420,40 @@ begin
     FScriptSuggestionsButton.OnClick := ScriptSuggestionsClick;
     FitSpeedButtonWidth(FScriptSuggestionsButton, 70, 24);
 
+    { --- Recipes bar (below the action buttons) ----------------------------- }
+    FScriptRecipesPanel := TsPanel.Create(Self);
+    FScriptRecipesPanel.Parent := FScriptEnginePanel;
+    FScriptRecipesPanel.Top := FScriptEngineHeaderPanel.Top + FScriptEngineHeaderPanel.Height + 1;
+    FScriptRecipesPanel.Align := alTop;
+    FScriptRecipesPanel.Height := 30;
+    FScriptRecipesPanel.Caption := '';
+    FScriptRecipesPanel.BevelOuter := bvLowered;
+    FScriptRecipesPanel.ParentColor := True;
+
+    FScriptSaveRecipeBtn := TsSpeedButton.Create(Self);
+    FScriptSaveRecipeBtn.Parent := FScriptRecipesPanel;
+    FScriptSaveRecipeBtn.Align := alRight;
+    FScriptSaveRecipeBtn.Flat := True;
+    FScriptSaveRecipeBtn.ShowHint := True;
+    FScriptSaveRecipeBtn.SkinData.SkinSection := 'TOOLBUTTON';
+    FScriptSaveRecipeBtn.OnClick := ScriptSaveRecipeClick;
+
+    FScriptRecipesBtn := TsSpeedButton.Create(Self);
+    FScriptRecipesBtn.Parent := FScriptRecipesPanel;
+    FScriptRecipesBtn.Align := alRight;
+    FScriptRecipesBtn.Flat := True;
+    FScriptRecipesBtn.ShowHint := True;
+    FScriptRecipesBtn.SkinData.SkinSection := 'TOOLBUTTON';
+    FScriptRecipesBtn.OnClick := ScriptRecipesClick;
+
+    FScriptParamsBtn := TsSpeedButton.Create(Self);
+    FScriptParamsBtn.Parent := FScriptRecipesPanel;
+    FScriptParamsBtn.Align := alRight;
+    FScriptParamsBtn.Flat := True;
+    FScriptParamsBtn.ShowHint := True;
+    FScriptParamsBtn.SkinData.SkinSection := 'TOOLBUTTON';
+    FScriptParamsBtn.OnClick := ScriptParamsClick;
+
     { --- Bottom panel (scope selector + status) ---------------------------- }
     FScriptBottomPanel := TsPanel.Create(Self);
     FScriptBottomPanel.Parent := FScriptEnginePanel;
@@ -13770,6 +13868,24 @@ begin
     FScriptEngineAIBtn.Caption := TrText('&Talk with AI');
     FitSpeedButtonWidth(FScriptEngineAIBtn, 100, 28);
   end;
+  if Assigned(FScriptRecipesBtn) then
+  begin
+    FScriptRecipesBtn.Caption := TrText('Recipe.Button');
+    FScriptRecipesBtn.Hint := TrText('Recipe.Title');
+    FitSpeedButtonWidth(FScriptRecipesBtn, 90, 24);
+  end;
+  if Assigned(FScriptSaveRecipeBtn) then
+  begin
+    FScriptSaveRecipeBtn.Caption := TrText('Recipe.SaveButton');
+    FScriptSaveRecipeBtn.Hint := TrText('Recipe.SaveHint');
+    FitSpeedButtonWidth(FScriptSaveRecipeBtn, 120, 24);
+  end;
+  if Assigned(FScriptParamsBtn) then
+  begin
+    FScriptParamsBtn.Caption := TrText('Param.Button');
+    FScriptParamsBtn.Hint := TrText('Param.Title');
+    FitSpeedButtonWidth(FScriptParamsBtn, 100, 24);
+  end;
 end;
 
 procedure TfrmMain.EnsureTailMacroAIButton;
@@ -14722,6 +14838,13 @@ begin
     AppendTailMacroOutput(Text);
     Exit;
   end;
+  if Copy(ALine, 1, 5) = 'OUT+:' then
+  begin
+    Colon2 := PosEx(':', ALine, 6);
+    if Colon2 > 0 then
+      AppendTailMacroOutput(Copy(ALine, Colon2 + 1, MaxInt));
+    Exit;
+  end;
   if Copy(ALine, 1, 5) = 'SKIP:' then
   begin
     Inc(FTailMacroSkipLines);
@@ -15083,7 +15206,7 @@ begin
     FileTotal := IndexFileLineCount;
 
   ScriptSrc := EnsurePythonStdImports(
-    EnsurePythonTransformIndent(FTailMacroEditorMemo.Lines.Text));
+    EnsurePythonTransformIndent(FTailMacroEditorMemo.Lines.Text)) + MACRO_ENGINE_GUARD;
   SrcBytes := UTF8Encode(ScriptSrc);
   N := Length(SrcBytes);
   B64Script := '';
@@ -15265,7 +15388,6 @@ var
   Line1Based: Int64;
   SourceSize: Int64;
   SafeOutFileName: string;
-  TimeTag: string;
   TmpStream: TFileStream;
   DynamicLimitBytes: Int64;
   EstimatedOutputBytes: Int64;
@@ -15280,7 +15402,11 @@ var
   RunPreview: Boolean;
   ForceAllLines: Boolean;
   SampleLines: array of Int64;
+  SampleRows: TArray<Int64>;
   SampleN: Integer;
+  SampleTotal: Int64;
+  SampleIndex: string;
+  SampleSparse: Boolean;
 begin
   RunPreview := not FScriptPreviewApproved;
   FScriptPreviewApproved := False;
@@ -15305,6 +15431,8 @@ begin
     ShowAppMessage(TrText('Please enter a Python script in the editor.'));
     Exit;
   end;
+
+  ScriptSrc := ScriptSrc + MACRO_ENGINE_GUARD;
 
   { Ensure ScriptEngine.exe (download from server if missing, like Consumer AI) }
   if not FScriptEngineProcessRunning then
@@ -15462,6 +15590,14 @@ begin
     AppendScriptEngineOutput('[INFO] ' +
       TrText('Script engine: using sparse line index for this large file (temp_ckpt.txt).'));
 
+  { Before the preview and again before the full run. }
+  if not ScriptSourceFresh(SourceFileName) then
+  begin
+    SetScriptEngineStatus(TrText('Ready'));
+    if Assigned(FScriptEngineRunButton) then FScriptEngineRunButton.Enabled := True;
+    Exit;
+  end;
+
   if fFileName <> SourceFileName then
     fFileName := SourceFileName;
 
@@ -15542,11 +15678,30 @@ begin
     { Amostra pequena: o modal nunca carrega a saida inteira em memoria. }
     SampleN := Min(SCRIPT_PREVIEW_MAX_LINES, LinesToProcess);
     SetLength(SampleLines, SampleN);
+    { Beginning, middle and end, when the index leads straight to the last lines; without it,
+      reaching the end would read the whole file. }
+    SampleRows := nil;
+    if UseSelectedScope then
+    begin
+      if ValidLineIndexFor(SourceFileName, -1, SelectedLines[High(SelectedLines)], SampleIndex, SampleSparse) then
+        SampleRows := MacroSampleRows(LinesToProcess, SampleN);
+    end
+    else
+    begin
+      { The empty line after the last break has no text to show. }
+      SampleTotal := LinesToProcess;
+      if (SampleTotal > SampleN) and FileEndsWithLineBreak(SourceFileName) then
+        Dec(SampleTotal);
+      if ValidLineIndexFor(SourceFileName, -1, SampleTotal, SampleIndex, SampleSparse) then
+        SampleRows := MacroSampleRows(SampleTotal, SampleN);
+    end;
+    if Length(SampleRows) <> SampleN then
+      SampleRows := MacroSampleRows(SampleN, SampleN);
     for I := 0 to SampleN - 1 do
       if UseSelectedScope then
-        SampleLines[I] := SelectedLines[I]
+        SampleLines[I] := SelectedLines[SampleRows[I]]
       else
-        SampleLines[I] := I + 1;
+        SampleLines[I] := SampleRows[I] + 1;
     SetLength(FScriptPreviewLineNos, SampleN);
     SetLength(FScriptPreviewOrig, SampleN);
     SetLength(FScriptPreviewRes, SampleN);
@@ -15576,10 +15731,20 @@ begin
 
   if ForceDirectOutput then
   begin
-    TimeTag := FormatDateTime('yyyymmdd_hhnnss', Now);
-    SafeOutFileName := ChangeFileExt(SourceFileName, '') + '_script_output_' + TimeTag + '.txt';
+    if not AskScriptOutputFile(SourceFileName, Round(SourceSize * (LinesToProcess / Max(totalLines, 1))),
+      SafeOutFileName) then
+    begin
+      AppendScriptEngineOutput('[INFO] ' + TrText('ScriptPreview.Cancelled'));
+      SetScriptEngineStatus(TrText('Ready'));
+      if Assigned(FScriptEngineRunButton) then FScriptEngineRunButton.Enabled := True;
+      Exit;
+    end;
     try
-      FScriptDirectOutputStream := TFileStream.Create(SafeOutFileName, fmCreate);
+      { Never over a file that is already there. }
+      FScriptPartFile := SafeOutFileName + MACRO_PART_EXT;
+      while FileExists(FScriptPartFile) do
+        FScriptPartFile := FScriptPartFile + MACRO_PART_EXT;
+      FScriptDirectOutputStream := TFileStream.Create(FScriptPartFile, fmCreate);
       FScriptDirectOutputMode := True;
       FScriptDirectOutputFileName := SafeOutFileName;
       ShowScriptExportNotice(SafeOutFileName, True);
@@ -15593,6 +15758,7 @@ begin
     except
       on E: Exception do
       begin
+        FScriptPartFile := '';
         CloseScriptDirectOutput;
         AppendScriptEngineOutput('[ERROR] ' +
           TrText('Could not open output file for large-file mode.') + ' ' + E.Message);
@@ -15629,8 +15795,15 @@ begin
     Filter := TrText('Text files (*.txt)') + '|*.txt|' + TrText('All files (*.*)') + '|*.*';
     DefaultExt := 'txt';
     FileName := ChangeFileExt(ExtractFileName(CurrentEffectiveFilePath), '_script_output.txt');
+    Options := Options + [ofOverwritePrompt];
     if Execute then
     begin
+      if MacroSameFile(FileName, CurrentEffectiveFilePath) then
+      begin
+        FastFileMessageBox(PChar(TrText('ScriptRun.SameFile')), PChar(TrText('Python Macro Integration')),
+          MB_OK or MB_ICONWARNING);
+        Exit;
+      end;
       FScriptOutputMemo.Lines.SaveToFile(FileName);
       NotifyChatFileSaved(FScriptEnginePanel, FileName);
     end;
@@ -15885,6 +16058,94 @@ begin
   if Assigned(FScriptDirectOutputStream) then
     FreeAndNil(FScriptDirectOutputStream);
   FScriptDirectOutputMode := False;
+end;
+
+procedure TfrmMain.DropScriptPartFile;
+begin
+  CloseScriptDirectOutput;
+  if FScriptPartFile = '' then Exit;
+  { Still held by the engine: stays noted, and goes when the engine stops. }
+  if not MacroDropResult(FScriptPartFile) then Exit;
+  FScriptPartFile := '';
+  if not AppUiUpdatesAllowed then Exit;
+  HideScriptExportNotice;
+  AppendScriptEngineOutput('[INFO] ' + TrText('ScriptRun.PartRemoved'));
+end;
+
+procedure TfrmMain.ScriptEngineLost(ARun: Integer);
+var
+  Busy: Boolean;
+begin
+  if FApplicationClosing or (ARun <> FScriptEngineRun) or not FScriptEngineProcessRunning then Exit;
+  { After a cancel the engine was stopped on purpose: nothing to report. }
+  Busy := (Assigned(FScriptEngineRunThread) or FTailMacroProcessing) and
+    not TfrmSmoothLoading.CancelRequested;
+  StopScriptEngineProcess;
+  if Busy then
+  begin
+    SetScriptEngineStatus(TrText('Run error'));
+    AppendScriptEngineOutput('[ERROR] ' + TrText('ScriptRun.EngineLost'));
+  end;
+end;
+
+{ The line index describes the file as it was read. A log that only grew is fine: the lines
+  already counted are where they were. }
+function TfrmMain.ScriptSourceFresh(const APath: string): Boolean;
+var
+  Size: Int64;
+  Wt: TFileTime;
+begin
+  Result := True;
+  if not FOpenDiskSnapValid or not SameText(ExpandFileName(APath), FOpenDiskSnapPath) then Exit;
+  if UnUtils.SameFileSizeAndWriteTime(APath, FOpenDiskSnapSize, FOpenDiskSnapWrite) then Exit;
+  UnUtils.GetFileSizeAndWriteTime(APath, Size, Wt);
+  if (Size = FScriptStaleOkSize) and (CompareFileTime(Wt, FScriptStaleOkWrite) = 0) then Exit;
+  if GrownLineIndexUsable(APath, Size) then Exit;
+  case FastFileMessageBox(PChar(TrText('ScriptRun.Stale')), PChar(TrText('File changed on disk')),
+    MB_YESNOCANCEL or MB_ICONWARNING) of
+    IDYES:
+      begin
+        BeginRead;
+        Result := False;
+      end;
+    IDNO:
+      UnUtils.GetFileSizeAndWriteTime(APath, FScriptStaleOkSize, FScriptStaleOkWrite);
+  else
+    Result := False;
+  end;
+end;
+
+function TfrmMain.AskScriptOutputFile(const ASource: string; const ANeeded: Int64;
+  out AFile: string): Boolean;
+var
+  D: TSaveDialog;
+begin
+  Result := False;
+  AFile := '';
+  D := TSaveDialog.Create(nil);
+  try
+    D.Filter := TrText('Text files (*.txt)') + '|*.txt|' + TrText('All files (*.*)') + '|*.*';
+    D.DefaultExt := 'txt';
+    D.InitialDir := ExtractFileDir(ASource);
+    D.FileName := ChangeFileExt(ExtractFileName(ASource), '') + '_script_output_' +
+      FormatDateTime('yyyymmdd_hhnnss', Now) + '.txt';
+    D.Options := D.Options + [ofOverwritePrompt, ofPathMustExist, ofNoReadOnlyReturn];
+    repeat
+      if not D.Execute(Handle) then Exit;
+      if MacroSameFile(D.FileName, ASource) then
+      begin
+        FastFileMessageBox(PChar(TrText('ScriptRun.SameFile')), PChar(TrText('Python Macro Integration')),
+          MB_OK or MB_ICONWARNING);
+        Continue;
+      end;
+      if not ConfirmDiskSpaceForPaths(TrText('Python Macro Integration'), D.FileName, ANeeded) then
+        Continue;
+      AFile := ExpandFileName(D.FileName);
+      Result := True;
+    until Result;
+  finally
+    D.Free;
+  end;
 end;
 
 procedure TfrmMain.WriteScriptDirectOutputLine(const AText: string);
@@ -16516,6 +16777,86 @@ begin
     ShowFastFileAIPythonMacroHelp(Self, pyaiScript, P, Scr, Ex, Sample, FScriptEditorMemo);
 end;
 
+function TfrmMain.LoadMacroInPanel(const ACode, AName: string): Boolean;
+begin
+  Result := False;
+  ShowScriptEnginePanel;
+  SyncMainToolbarTabChecks;
+  if not Assigned(FScriptEditorMemo) then Exit;
+  if Assigned(FScriptEngineRunThread) then
+  begin
+    SetScriptEngineStatus(TrText('Already running...'));
+    Exit;
+  end;
+  { Replaces the text as an edit: Ctrl+Z brings back what was in the panel. }
+  FScriptEditorMemo.SelectAll;
+  FScriptEditorMemo.SelText := AdjustLineBreaks(ACode, tlbsCRLF);
+  FScriptEditorMemo.SelStart := 0;
+  FScriptRecipeName := AName;
+  FScriptRecipeDesc := '';
+  Result := True;
+end;
+
+procedure TfrmMain.QueueMacroPreview(AAllLines: Boolean);
+begin
+  FScriptForceAllLines := AAllLines;
+  TThread.ForceQueue(nil,
+    procedure
+    begin
+      if not FApplicationClosing then
+        ScriptEngineRunClick(nil);
+    end);
+end;
+
+procedure TfrmMain.ScriptParamsClick(Sender: TObject);
+var
+  Code: string;
+  Pos: Integer;
+begin
+  if not Assigned(FScriptEditorMemo) or Assigned(FScriptEngineRunThread) then Exit;
+  Code := FScriptEditorMemo.Text;
+  if not EditMacroParams(Self, FScriptRecipeName, True, Code) or (Code = FScriptEditorMemo.Text) then Exit;
+  Pos := FScriptEditorMemo.SelStart;
+  FScriptEditorMemo.SelectAll;
+  FScriptEditorMemo.SelText := Code;
+  FScriptEditorMemo.SelStart := Pos;
+end;
+
+procedure TfrmMain.ScriptSaveRecipeClick(Sender: TObject);
+var
+  Name, Desc: string;
+begin
+  if not Assigned(FScriptEditorMemo) then Exit;
+  Desc := FScriptRecipeDesc;
+  if not SaveMacroRecipeAs(FScriptEditorMemo.Text, CurrentEffectiveFilePath,
+    FScriptRecipeName, Desc, Name) then Exit;
+  FScriptRecipeDesc := Desc;
+  FScriptRecipeName := Name;
+  SetScriptEngineStatus(Format(TrText('Recipe.Saved'), [Name]));
+end;
+
+procedure TfrmMain.ScriptRecipesClick(Sender: TObject);
+var
+  Name, Desc, Code, Src: string;
+begin
+  if not ShowMacroRecipes(Self, CurrentEffectiveFilePath, Name, Desc, Code) then Exit;
+  if (MacroParams(Code) <> nil) and not EditMacroParams(Self, Name, False, Code) then Exit;
+  if not LoadMacroInPanel(Code, Name) then Exit;
+  FScriptRecipeDesc := Desc;
+  Src := Trim(CurrentEffectiveFilePath);
+  if (Src = '') or (Src = SELECTTEXT) or (totalLines <= 0) or not FileExists(Src) then
+  begin
+    SetScriptEngineStatus(Format(TrText('Recipe.NeedFile'), [Name, TrText('Run script')]));
+    Exit;
+  end;
+  { The preview already runs the code, on a sample: only with a yes. }
+  if MessageBoxTrYesNo(Format(TrText('Recipe.PreviewConfirm'), [Name, ExtractFileName(Src)]),
+    TrText('Recipe.Title')) then
+    QueueMacroPreview(True)
+  else
+    SetScriptEngineStatus(Format(TrText('Recipe.Opened'), [Name]));
+end;
+
 procedure TfrmMain.UpdateScriptScopeRBFromChecks;
 begin
   if (not Assigned(FScriptScopeSelRB)) or (not Assigned(FScriptScopeAllRB)) then
@@ -16559,6 +16900,8 @@ begin
   Msg.Result := 0;
   try
     StopScriptEngineProcess;
+    { Only now the engine has let the file go. }
+    DropScriptPartFile;
   finally
     TfrmSmoothLoading.ResetCancel;
   end;
@@ -16688,7 +17031,8 @@ begin
         { OUT: lines: let HandleScriptEngineProtocolLine update counters only
           (AppendScriptEngineOutput is suppressed by FScriptBulkOutBatch);
           then collect text for the bulk insert. }
-        if (Copy(Lines[I], 1, 4) = 'OUT:') and FScriptBulkOutBatch then
+        if ((Copy(Lines[I], 1, 4) = 'OUT:') or (Copy(Lines[I], 1, 5) = 'OUT+:')) and
+          FScriptBulkOutBatch then
         begin
           HandleScriptEngineProtocolLine(Lines[I]);
           Colon1 := PosBMH(':', Lines[I]);
@@ -16780,25 +17124,31 @@ begin
     Result := Result + Format(TrText('ScriptOut.AtScriptLine'), [ScriptLine]);
 end;
 
-procedure TfrmMain.NoteScriptLineError(const ALineNum, AText: string);
+procedure TfrmMain.NoteScriptErrorKind(const AMsg: string; ACount: Integer);
 var
-  Msg: string;
   Idx: Integer;
 begin
-  Msg := ShortScriptErrorText(AText);
   if not Assigned(FScriptErrorKinds) then
   begin
     FScriptErrorKinds := TStringList.Create;
     FScriptErrorKinds.CaseSensitive := True;
   end;
-  Idx := FScriptErrorKinds.IndexOf(Msg);
+  Idx := FScriptErrorKinds.IndexOf(AMsg);
   if Idx < 0 then
   begin
     if FScriptErrorKinds.Count < 200 then
-      FScriptErrorKinds.AddObject(Msg, TObject(1));
+      FScriptErrorKinds.AddObject(AMsg, TObject(NativeInt(ACount)));
   end
   else
-    FScriptErrorKinds.Objects[Idx] := TObject(NativeInt(FScriptErrorKinds.Objects[Idx]) + 1);
+    FScriptErrorKinds.Objects[Idx] := TObject(NativeInt(FScriptErrorKinds.Objects[Idx]) + ACount);
+end;
+
+procedure TfrmMain.NoteScriptLineError(const ALineNum, AText: string);
+var
+  Msg: string;
+begin
+  Msg := ShortScriptErrorText(AText);
+  NoteScriptErrorKind(Msg, 1);
   if FScriptErrorLines <= SCRIPT_ERROR_LIST_MAX then
     AppendScriptEngineOutput(Format(TrText('ScriptOut.ErrorLine'), [ALineNum, Msg]));
 end;
@@ -16894,6 +17244,15 @@ begin
         FScriptPreviewRes[Idx] := Text;
       FScriptPreviewKinds[Idx] := SCRIPT_PREVIEW_KIND_OK;
     end;
+    Exit;
+  end;
+
+  if Copy(ALine, 1, 5) = 'OUT+:' then
+  begin
+    SplitNumText(5, N, Text);
+    Idx := ScriptPreviewIndexOf(N);
+    if Idx >= 0 then
+      FScriptPreviewRes[Idx] := FScriptPreviewRes[Idx] + sLineBreak + Text;
     Exit;
   end;
 
@@ -17050,6 +17409,16 @@ begin
     SavedOutFile := FScriptDirectOutputFileName;
     CloseScriptDirectOutput;
     FScriptEngineWritesDirectOutput := False;
+    if (SavedOutFile <> '') and (FScriptPartFile <> '') then
+    begin
+      if not MacroCommitResult(FScriptPartFile, SavedOutFile) then
+      begin
+        { Complete, but the name is taken by who is using it: keep the result. }
+        AppendScriptEngineOutput('[WARN] ' + Format(TrText('ScriptRun.PartKept'), [FScriptPartFile]));
+        SavedOutFile := FScriptPartFile;
+      end;
+      FScriptPartFile := '';
+    end;
     { Nenhuma linha gerada: nao deixar um arquivo vazio para tras. }
     if (SavedOutFile <> '') and (FScriptProcessedOkLines = 0) and FileExists(SavedOutFile) and
        (UnUtils.GetFileSize(SavedOutFile) = 0) and SysUtils.DeleteFile(SavedOutFile) then
@@ -17111,7 +17480,7 @@ begin
     ElapsedInfo := Format(TrText('Elapsed time: %s'), [FormatScriptElapsed(ElapsedMs)]);
 
     SetScriptEngineStatus(TrText('Compile error'));
-    CloseScriptDirectOutput;
+    DropScriptPartFile;
     AppendScriptEngineOutput('[COMPILE ERROR] ' + Text);
     if (PosBMH('missing SOURCE or INDEX', Text) > 0) or
        (PosBMH('CKPT file not found', Text) > 0) then
@@ -17119,6 +17488,44 @@ begin
     AppendScriptEngineOutput('[INFO] ' + ElapsedInfo);
     if Assigned(FScriptEngineRunButton) then FScriptEngineRunButton.Enabled := True;
     FScriptEngineWritesDirectOutput := False;
+    Exit;
+  end;
+
+  if Copy(ALine, 1, 5) = 'OUT+:' then
+  begin
+    { Next line of the same result: not another processed line. }
+    Colon2 := PosEx(':', ALine, 6);
+    if not FScriptEngineWritesDirectOutput and (Colon2 > 0) then
+    begin
+      Text := Copy(ALine, Colon2 + 1, MaxInt);
+      if FScriptDirectOutputMode then
+        WriteScriptDirectOutputLine(Text)
+      else if not FScriptBulkOutBatch then
+        AppendScriptEngineOutput(Text);
+    end;
+    Exit;
+  end;
+
+  if Copy(ALine, 1, 11) = 'ERROR_KIND:' then
+  begin
+    { ERROR_KIND:<count>:<msg>  errors beyond the ones sent one by one }
+    Colon2 := PosEx(':', ALine, 12);
+    if Colon2 > 0 then
+      NoteScriptErrorKind(ShortScriptErrorText(Copy(ALine, Colon2 + 1, MaxInt)),
+        StrToIntDef(Copy(ALine, 12, Colon2 - 12), 1));
+    Exit;
+  end;
+
+  if Copy(ALine, 1, 6) = 'LOSSY:' then
+  begin
+    AppendScriptEngineOutput('[WARN] ' + Format(TrText('ScriptOut.Lossy'),
+      [FormatFloat('#,##0', StrToInt64Def(Copy(ALine, 7, MaxInt), 0))]));
+    Exit;
+  end;
+
+  if Copy(ALine, 1, 6) = 'PRINT:' then
+  begin
+    AppendScriptEngineOutput('[print] ' + Copy(ALine, 7, MaxInt));
     Exit;
   end;
 
@@ -17498,6 +17905,7 @@ begin
 
   FScriptEngineProcessRunning := True;
   FScriptEngineVersion := 0;
+  Inc(FScriptEngineRun);
   FScriptEngineReaderThread := TScriptEngineReaderThread.Create(Self, FScriptEngineStdOutRead);
   ScriptEngineWriteLine('ENGINE_VERSION?');
   SetScriptEngineStatus(TrText('Connected'));
@@ -17596,7 +18004,7 @@ begin
   FTailMacroRunThread := nil;
   FScriptPreviewMode := False;
   FreeAndNil(FScriptErrorKinds);
-  CloseScriptDirectOutput;
+  DropScriptPartFile;
   if AppUiUpdatesAllowed then
   begin
     if Assigned(FScriptEngineRunButton)  then FScriptEngineRunButton.Enabled  := True;
@@ -27693,22 +28101,9 @@ begin
     Exit;
   end;
 
-  miScriptEngineClick(Self);
-  if not Assigned(FScriptEditorMemo) then Exit;
-  if Assigned(FScriptEngineRunThread) then
-  begin
-    SetScriptEngineStatus(TrText('Already running...'));
-    Exit;
-  end;
-  FScriptEditorMemo.Lines.Text := AdjustLineBreaks(AStep.FilterText, tlbsCRLF);
-  FScriptForceAllLines := AStep.Parts <> 1;
+  if not LoadMacroInPanel(AStep.FilterText, AStep.ReplaceText) then Exit;
   SetScriptEngineStatus(Format(TrText('Agent.Macro.Running'), [ExtractFileName(Src)]));
-  TThread.ForceQueue(nil,
-    procedure
-    begin
-      if not FApplicationClosing then
-        ScriptEngineRunClick(nil);
-    end);
+  QueueMacroPreview(AStep.Parts <> 1);
 end;
 
 procedure TfrmMain.AssistantCbShowTailMacro(const ASourcePath: string);

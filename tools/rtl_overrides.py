@@ -923,6 +923,226 @@ _HE.update({
         "שורה ארוכה מ-%d בתים נחתכה. הספירה מדלגת על יתרת השורה שלא נקראה.",
 })
 
+_AR.update({
+    "Recipes...":
+        "الوصفات...",
+    "Save as recipe...":
+        "حفظ كوصفة...",
+    "Keeps the macro of the panel under a name, to use it on other files":
+        "يحفظ ماكرو اللوحة باسم لاستخدامه مع ملفات أخرى",
+    "Python macro recipes":
+        "وصفات ماكرو Python",
+    "Open in the panel":
+        "فتح في اللوحة",
+    "Rename recipe...":
+        "إعادة تسمية الوصفة...",
+    "Delete recipe":
+        "حذف الوصفة",
+    "No recipe saved yet. Accept or write a macro and click \"%s\" in the macro panel.":
+        "لا توجد وصفات محفوظة بعد. اقبل ماكرو أو اكتبه ثم انقر على \"%s\" في لوحة الماكرو.",
+    "Opening a recipe only puts its code in the panel. Recipes are plain text files in %s":
+        "فتح الوصفة يضع الكود في اللوحة فقط. الوصفات ملفات نصية عادية في %s",
+    "Recipe name:":
+        "اسم الوصفة:",
+    "Delete the recipe \"%s\"? This cannot be undone.":
+        "حذف الوصفة \"%s\"؟ لا يمكن التراجع عن ذلك.",
+    "A recipe named \"%s\" already exists. Replace its code?":
+        "توجد بالفعل وصفة باسم \"%s\". هل تريد استبدال الكود الخاص بها؟",
+    "The name \"%s\" is already used by another recipe. Choose another name.":
+        "الاسم \"%s\" مستخدم بالفعل في وصفة أخرى. اختر اسمًا آخر.",
+    "Invalid name. Use from 1 to %d characters, on a single line.":
+        "اسم غير صالح. استخدم من 1 إلى %d حرفًا في سطر واحد.",
+    "There is no macro to save in the panel. It needs def transform(line, ctx) and up to %d characters.":
+        "لا يوجد ماكرو لحفظه في اللوحة. يجب أن يحتوي على def transform(line, ctx) وألا يتجاوز %d حرفًا.",
+    "This recipe is damaged or was edited outside FastFile. It cannot be opened, only deleted.":
+        "هذه الوصفة تالفة أو جرى تعديلها خارج FastFile. لا يمكن فتحها، بل حذفها فقط.",
+    "This recipe was saved by a newer version of FastFile. It cannot be opened or renamed here.":
+        "حُفظت هذه الوصفة بإصدار أحدث من FastFile. لا يمكن فتحها أو إعادة تسميتها هنا.",
+    "The recipe could not be read. The file may have been deleted, be in use or not allow access.":
+        "تعذرت قراءة الوصفة. ربما حُذف الملف أو أنه قيد الاستخدام أو لا يسمح بالوصول.",
+    "No access to the recipe folder. Nothing was changed. Folder: %s Windows message: %s":
+        "لا يمكن الوصول إلى مجلد الوصفات. لم يتغير شيء. المجلد: %s رسالة Windows: %s",
+    "The name or the code seems to contain personal data (e-mail, document, card or phone number).":
+        "يبدو أن الاسم أو الكود يحتوي على بيانات شخصية (بريد إلكتروني أو رقم وثيقة أو بطاقة أو هاتف).",
+    "The name or the code contains a file path or the name of the open file.":
+        "يحتوي الاسم أو الكود على مسار ملف أو اسم الملف المفتوح.",
+    "The recipe is stored as plain text. Save it anyway?":
+        "تُحفظ الوصفة كنص عادي. هل تريد حفظها رغم ذلك؟",
+    "Recipe saved: %s":
+        "حُفظت الوصفة: %s",
+    "Recipe in the panel: %s. Nothing was run.":
+        "الوصفة في اللوحة: %s. لم يُشغَّل أي شيء.",
+    "Recipe in the panel: %s. Open a file and click \"%s\" to see the preview.":
+        "الوصفة في اللوحة: %s. افتح ملفًا وانقر على \"%s\" لرؤية المعاينة.",
+})
+
+_HE.update({
+    "Recipes...":
+        "מתכונים...",
+    "Save as recipe...":
+        "שמירה כמתכון...",
+    "Keeps the macro of the panel under a name, to use it on other files":
+        "שומר את המאקרו שבחלונית בשם, לשימוש בקבצים אחרים",
+    "Python macro recipes":
+        "מתכוני מאקרו Python",
+    "Open in the panel":
+        "פתיחה בחלונית",
+    "Rename recipe...":
+        "שינוי שם המתכון...",
+    "Delete recipe":
+        "מחיקת המתכון",
+    "No recipe saved yet. Accept or write a macro and click \"%s\" in the macro panel.":
+        "עדיין לא נשמרו מתכונים. אשרו או כתבו מאקרו ולחצו על \"%s\" בחלונית המאקרו.",
+    "Opening a recipe only puts its code in the panel. Recipes are plain text files in %s":
+        "פתיחת מתכון רק מציבה את הקוד בחלונית. המתכונים הם קובצי טקסט פשוט בתיקייה %s",
+    "Recipe name:":
+        "שם המתכון:",
+    "Delete the recipe \"%s\"? This cannot be undone.":
+        "למחוק את המתכון \"%s\"? לא ניתן לבטל פעולה זו.",
+    "A recipe named \"%s\" already exists. Replace its code?":
+        "כבר קיים מתכון בשם \"%s\". להחליף את הקוד שלו?",
+    "The name \"%s\" is already used by another recipe. Choose another name.":
+        "השם \"%s\" כבר בשימוש במתכון אחר. בחרו שם אחר.",
+    "Invalid name. Use from 1 to %d characters, on a single line.":
+        "שם לא תקין. השתמשו ב-1 עד %d תווים, בשורה אחת.",
+    "There is no macro to save in the panel. It needs def transform(line, ctx) and up to %d characters.":
+        "אין בחלונית מאקרו לשמירה. נדרש def transform(line, ctx) ועד %d תווים.",
+    "This recipe is damaged or was edited outside FastFile. It cannot be opened, only deleted.":
+        "המתכון הזה פגום או נערך מחוץ ל-FastFile. לא ניתן לפתוח אותו, רק למחוק.",
+    "This recipe was saved by a newer version of FastFile. It cannot be opened or renamed here.":
+        "המתכון הזה נשמר בגרסה חדשה יותר של FastFile. לא ניתן לפתוח אותו או לשנות את שמו כאן.",
+    "The recipe could not be read. The file may have been deleted, be in use or not allow access.":
+        "לא ניתן לקרוא את המתכון. ייתכן שהקובץ נמחק, נמצא בשימוש או אינו מאפשר גישה.",
+    "No access to the recipe folder. Nothing was changed. Folder: %s Windows message: %s":
+        "אין גישה לתיקיית המתכונים. דבר לא השתנה. תיקייה: %s הודעת Windows: %s",
+    "The name or the code seems to contain personal data (e-mail, document, card or phone number).":
+        "נראה שהשם או הקוד מכילים מידע אישי (דוא\"ל, מספר מסמך, כרטיס או טלפון).",
+    "The name or the code contains a file path or the name of the open file.":
+        "השם או הקוד מכילים נתיב קובץ או את שם הקובץ הפתוח.",
+    "The recipe is stored as plain text. Save it anyway?":
+        "המתכון נשמר כטקסט פשוט. לשמור בכל זאת?",
+    "Recipe saved: %s":
+        "המתכון נשמר: %s",
+    "Recipe in the panel: %s. Nothing was run.":
+        "המתכון בחלונית: %s. דבר לא הופעל.",
+    "Recipe in the panel: %s. Open a file and click \"%s\" to see the preview.":
+        "המתכון בחלונית: %s. פתחו קובץ ולחצו על \"%s\" כדי לראות תצוגה מקדימה.",
+})
+
+_AR.update({
+    "Search by name or description":
+        "البحث بالاسم أو الوصف",
+    "More":
+        "المزيد",
+    "Edit description...":
+        "تحرير الوصف...",
+    "Description (optional):":
+        "الوصف (اختياري):",
+    "Duplicate":
+        "تكرار",
+    "Export recipe...":
+        "تصدير الوصفة...",
+    "Export all to a folder...":
+        "تصدير الكل إلى مجلد...",
+    "Import recipes...":
+        "استيراد وصفات...",
+    "Recipes exported: %d. Location: %s":
+        "الوصفات المصدَّرة: %d. الموقع: %s",
+    "Imported: %d. Already saved: %d. Refused (damaged or from a later version): %d.\r\nRead the code before running it: a macro runs with your Windows permissions.":
+        "المستوردة: %d. المحفوظة مسبقًا: %d. المرفوضة (تالفة أو من إصدار أحدث): %d.\r\nاقرأ الكود قبل تشغيله: يعمل الماكرو بأذوناتك في Windows.",
+    "No recipe matches the search.":
+        "لا توجد وصفة تطابق البحث.",
+    "FastFile recipes":
+        "وصفات FastFile",
+    "Parameters...":
+        "المعلمات...",
+    "Macro parameters":
+        "معلمات الماكرو",
+    "The values go into the code in the panel. Nothing runs now.":
+        "تُوضع القيم في الكود داخل اللوحة. لن يعمل أي شيء الآن.",
+    "This macro has no parameters. To create one, put a constant at the start of a line, outside transform, and mark it like this:":
+        "لا توجد معلمات في هذا الماكرو. لإنشاء معلمة، ضع ثابتًا في بداية سطر خارج transform وميّزه هكذا:",
+    "Column number":
+        "رقم العمود",
+    "This parameter needs a valid number: %s":
+        "تحتاج هذه المعلمة إلى رقم صالح: %s",
+    "The file changed on disk after it was read. The macro may run on the wrong lines or leave lines out.\r\nYes = read the file again and do not run now.\r\nNo = run anyway.\r\nCancel = do not run.":
+        "تغيّر الملف على القرص بعد قراءته. قد يعمل الماكرو على أسطر خاطئة أو يتجاهل بعض الأسطر.\r\nنعم = قراءة الملف من جديد وعدم التشغيل الآن.\r\nلا = التشغيل على أي حال.\r\nإلغاء = عدم التشغيل.",
+    "Choose another name: the result cannot replace the open file.":
+        "اختر اسمًا آخر: لا يمكن أن تحل النتيجة محل الملف المفتوح.",
+    "The incomplete result file was removed.":
+        "تمت إزالة ملف النتيجة غير المكتمل.",
+    "The result is complete, but the chosen name could not be used. It was kept in: %s":
+        "النتيجة مكتملة، لكن تعذّر استخدام الاسم المختار. وهي محفوظة في: %s",
+    "The Python engine stopped before finishing. The result is not complete.":
+        "توقف محرك Python قبل الانتهاء. النتيجة غير مكتملة.",
+    "Lines with characters that the file encoding cannot store (saved as \"?\"): %s":
+        "أسطر بها أحرف لا يدعمها ترميز الملف (حُفظت كـ \"?\"): %s",
+    "The sample takes lines from the beginning, middle and end. A macro that adds up values from line to line may show different numbers in the middle and at the end.":
+        "تأخذ العينة أسطرًا من البداية والوسط والنهاية. قد يعرض الماكرو الذي يجمع القيم من سطر إلى آخر أرقامًا مختلفة في الوسط والنهاية.",
+    "The full result will be written to a new file. You choose the name and the folder in the next step.":
+        "ستُكتب النتيجة الكاملة في ملف جديد. تختار الاسم والمجلد في الخطوة التالية.",
+    "Show the preview of the recipe \"%s\" on %s? The macro code will run on a sample of up to 200 lines only. The file is not changed, and running on every line asks for another confirmation.":
+        "هل تريد عرض معاينة الوصفة \"%s\" على %s؟ سيعمل كود الماكرو على عينة لا تتجاوز 200 سطر فقط. لن يتغير الملف، ويتطلب التشغيل على كل الأسطر تأكيدًا آخر.",
+})
+
+_HE.update({
+    "Search by name or description":
+        "חיפוש לפי שם או תיאור",
+    "More":
+        "עוד",
+    "Edit description...":
+        "עריכת התיאור...",
+    "Description (optional):":
+        "תיאור (אופציונלי):",
+    "Duplicate":
+        "שכפול",
+    "Export recipe...":
+        "ייצוא המתכון...",
+    "Export all to a folder...":
+        "ייצוא הכול לתיקייה...",
+    "Import recipes...":
+        "ייבוא מתכונים...",
+    "Recipes exported: %d. Location: %s":
+        "מתכונים שיוצאו: %d. מיקום: %s",
+    "Imported: %d. Already saved: %d. Refused (damaged or from a later version): %d.\r\nRead the code before running it: a macro runs with your Windows permissions.":
+        "יובאו: %d. כבר שמורים: %d. נדחו (פגומים או מגרסה חדשה יותר): %d.\r\nיש לקרוא את הקוד לפני ההרצה: מאקרו רץ עם ההרשאות שלך ב-Windows.",
+    "No recipe matches the search.":
+        "אין מתכון שתואם לחיפוש.",
+    "FastFile recipes":
+        "מתכונים של FastFile",
+    "Parameters...":
+        "פרמטרים...",
+    "Macro parameters":
+        "פרמטרים של המאקרו",
+    "The values go into the code in the panel. Nothing runs now.":
+        "הערכים נכנסים לקוד שבחלונית. שום דבר לא רץ כעת.",
+    "This macro has no parameters. To create one, put a constant at the start of a line, outside transform, and mark it like this:":
+        "למאקרו הזה אין פרמטרים. כדי ליצור פרמטר, יש להציב קבוע בתחילת שורה, מחוץ ל-transform, ולסמן אותו כך:",
+    "Column number":
+        "מספר העמודה",
+    "This parameter needs a valid number: %s":
+        "לפרמטר הזה דרוש מספר תקין: %s",
+    "The file changed on disk after it was read. The macro may run on the wrong lines or leave lines out.\r\nYes = read the file again and do not run now.\r\nNo = run anyway.\r\nCancel = do not run.":
+        "הקובץ השתנה בדיסק לאחר שנקרא. המאקרו עלול לרוץ על שורות שגויות או לדלג על שורות.\r\nכן = לקרוא את הקובץ שוב ולא להריץ כעת.\r\nלא = להריץ בכל זאת.\r\nביטול = לא להריץ.",
+    "Choose another name: the result cannot replace the open file.":
+        "יש לבחור שם אחר: התוצאה אינה יכולה להחליף את הקובץ הפתוח.",
+    "The incomplete result file was removed.":
+        "קובץ התוצאה החלקי הוסר.",
+    "The result is complete, but the chosen name could not be used. It was kept in: %s":
+        "התוצאה הושלמה, אך לא ניתן היה להשתמש בשם שנבחר. היא נשמרה ב: %s",
+    "The Python engine stopped before finishing. The result is not complete.":
+        "מנוע Python נעצר לפני הסיום. התוצאה אינה מלאה.",
+    "Lines with characters that the file encoding cannot store (saved as \"?\"): %s":
+        "שורות עם תווים שקידוד הקובץ אינו תומך בהם (נשמרו כ-\"?\"): %s",
+    "The sample takes lines from the beginning, middle and end. A macro that adds up values from line to line may show different numbers in the middle and at the end.":
+        "הדגימה לוקחת שורות מההתחלה, מהאמצע ומהסוף. מאקרו שצובר ערכים משורה לשורה עשוי להציג מספרים אחרים באמצע ובסוף.",
+    "The full result will be written to a new file. You choose the name and the folder in the next step.":
+        "התוצאה המלאה תיכתב לקובץ חדש. את השם והתיקייה בוחרים בשלב הבא.",
+    "Show the preview of the recipe \"%s\" on %s? The macro code will run on a sample of up to 200 lines only. The file is not changed, and running on every line asks for another confirmation.":
+        "להציג תצוגה מקדימה של המתכון \"%s\" על %s? קוד המאקרו ירוץ רק על דגימה של עד 200 שורות. הקובץ אינו משתנה, והרצה על כל השורות דורשת אישור נוסף.",
+})
+
 OVERRIDES = {
     "ar": {**_AR, **_NAMES_AR},
     "he": {**_HE, **_NAMES_HE},

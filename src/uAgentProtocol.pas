@@ -991,13 +991,15 @@ begin
     SL.Add('  anonymize keeps the same length and character type. Omit start/end for the whole file. names = names | all | none. columns like "2,5-7" with delimiter like ";".');
     SL.Add('');
     SL.Add('Python macro on each line (queued; runs when the user accepts it, in the Python macro panel of the main ' +
-      'window, with a preview of the first lines before the full run):');
+      'window, with a preview of a sample before the full run):');
     SL.Add('{"tool":"python_macro","path":"<path>","description":"<what it does, short, in the app UI language>",' +
       '"script":"import re\ndef transform(line, ctx):\n    return line.upper()"}');
     SL.Add('  The script MUST define transform(line, ctx): line is the text of one line without the line break; ' +
       'return the new text, or None to drop the line from the output. ctx[''line_number''] is the line number; ' +
       'ctx is a dict kept between lines (counters, totals, seen values). Standard library only (re, json, csv, ' +
-      'datetime, decimal, hashlib, unicodedata...); no files, network or input().');
+      'datetime, decimal, hashlib, unicodedata...); no files, network or input(). A value the user may want to ' +
+      'change when reusing the macro goes at the top, one per line, as COLUMN = 2  # @param Column number ' +
+      '(number, quoted string, True or False).');
     SL.Add('  The output goes to the macro panel and can be saved as a new file; the original file is never ' +
       'changed. "scope":"selected" runs only on the lines selected in the main window; default is every line.');
     SL.Add('  Use it for "run / apply / execute a Python (macro, script) on each line", and for per-line ' +

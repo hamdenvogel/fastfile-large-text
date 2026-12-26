@@ -158,6 +158,9 @@ $(PostBuildEvent)]]></PostBuildEvent>
         <DCCReference Include="uAgentHubWorkspace.pas"/>
         <DCCReference Include="uAgentRunHistory.pas"/>
         <DCCReference Include="uAgentRunHistoryDlg.pas"/>
+        <DCCReference Include="uMacroRecipes.pas"/>
+        <DCCReference Include="uMacroRecipesDlg.pas"/>
+        <DCCReference Include="uMacroRun.pas"/>
         <DCCReference Include="uSourceLabWorkspace.pas"/>
         <DCCReference Include="uFolderPickDlg.pas"/>
         <DCCReference Include="uFastFileAssistantHost.pas"/>

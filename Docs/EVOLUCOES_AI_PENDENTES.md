@@ -7,11 +7,18 @@
 
 ---
 
+## Premissas/Focos principais do FastFile
+
+1. Manter sempre o foco do produto de realizar o CRUD dos arquivos com qualquer tamanho (ex.: 50 GB, 200 GB etc.) com eficiência, rapidez e qualidade.
+2. Tudo deverá ser traduzido para os 30 idiomas suportados pela aplicação, mantendo também a codificação dos caracteres correta para todos eles.
+
+---
+
 ## Resumo
 
 Em 23 de dezembro de 2026 entrou o pacote **histórico + recorte visível** nas abas Agente IA e Diagnóstico IA. O restante da lista de evolução dessas duas abas continua pendente.
 
-**Andamento atual:** itens 1 a 6 concluídos. Em 24/12/2026 entraram na prioridade os itens de arquivos gigantes, antes do item 7; o G1 foi concluído no mesmo dia. O G2, o G3, o G4, o G5, o G6 e o G7 foram concluídos em 25/12/2026, e o G8, em 26/12/2026. Próximo item: **7. Macro Python reutilizável**.
+**Andamento atual:** itens 1 a 6 concluídos. Em 24/12/2026 entraram na prioridade os itens de arquivos gigantes, antes do item 7; o G1 foi concluído no mesmo dia. O G2, o G3, o G4, o G5, o G6 e o G7 foram concluídos em 25/12/2026, e o G8, em 26/12/2026. O item 7, último deste ciclo, foi concluído no mesmo dia e depois reforçado (seção 7, "Reforço"). **Não há item pendente neste ciclo**; falta a conferência na tela descrita na seção 7.
 
 ---
 
@@ -52,7 +59,7 @@ Marque `[x]` quando o item estiver no código, traduzido nos 30 idiomas e compil
 - [x] G8. Totais por bloco guardados junto do índice
 
 **Em seguida**
-- [ ] 7. Macro Python aceita como receita reutilizável
+- [x] 7. Macro Python aceita como receita reutilizável
 
 ### Deixar para depois (fora deste ciclo)
 
@@ -104,7 +111,7 @@ Arquivos principais do que já entrou: `src/uAgentRunHistory.pas`, `src/uAgentRu
 | 9 | Agente: não ler com índice antigo | Agente | G3 |
 | 10 | Linha única muito longa no leitor comum | agente e diagnóstico | G4 (concluído) |
 | 11 | Leitor em blocos paralelos (contagem, log, privacidade, SQL) | as duas | G5, G6 e G7 (concluídos); G8 |
-| 12 | Macro Python aceita como receita reutilizável | Agente | item 7 |
+| 12 | Macro Python aceita como receita reutilizável | Agente | item 7 (concluído) |
 
 ---
 
@@ -323,7 +330,7 @@ Ainda não conferido na tela: a janela de mesclar, o painel do Tail e a exporta�
 Restos conhecidos, não corrigidos:
 
 - **Dividir por padrão em arquivo grande:** `ReadNextLine`, de `TSplitByPatternThread` (`uSmoothLoading.pas`), chama `TMMFReader.PtrAt` a cada byte, e cada chamada refaz o aviso de pré-leitura de uma janela de até 512 MB (`KickPrefetch`, em `uMMF.pas`). Era a mesma chamada da exportação lenta com índice denso. Visto no código, não medido. A correção provável é avisar uma vez por janela.
-- A macro Python em todas as linhas escolhe o índice certo, mas não confere se ele é do arquivo atual.
+- A macro Python em todas as linhas não depende mais do índice e avisa se o arquivo mudou (item 7, Reforço).
 - Se a última linha do log chega pela metade e é completada depois, a macro do Tail não roda de novo nela. Já era assim.
 - Edições que não renovam o índice (apagar várias linhas, mesclar) deixam a posição sem índice até o próximo F5.
 
@@ -521,7 +528,49 @@ Mudar o tamanho de uma linha no começo regrava o arquivo, e no NTFS isso não t
 
 ## 7. Macro Python reutilizável
 
-Macro Python por linha já não altera o original. O próximo passo útil é gravar a macro aceita como receita reutilizável na pasta do usuário. Entra depois de G1 a G8.
+Concluído em 26/12/2026.
+
+- **Como usar:** o painel de macro Python ganhou uma barra com **Receitas...** e **Salvar como receita...**. Depois de Aceitar a macro do agente, ela já está no painel: basta salvá-la. O nome sugerido é a descrição dada pelo agente. Uma macro escrita à mão no painel também pode ser salva.
+- **Onde fica:** `%APPDATA%\FastFile\MacroRecipes`, um arquivo de texto UTF-8 por receita. Os outros dados das abas continuam ao lado do executável.
+- **O que é gravado:** nome, data e código. O caminho do arquivo de origem não é gravado. Se o nome ou o código parece ter dado pessoal, caminho de arquivo ou o nome do arquivo aberto, um aviso pede confirmação antes de gravar.
+- **Reutilizar:** a receita abre no painel e o programa pergunta se deve mostrar a prévia no arquivo aberto. A prévia já executa o código da macro, em até 200 linhas de amostra; por isso só roda com o Sim. Rodar em todas as linhas pede outra confirmação. Com o Não, o código só fica no painel. `Ctrl+Z` traz de volta o que estava no editor. Sem arquivo aberto, nada é executado.
+- **Receita com problema:** cada arquivo tem um SHA-256 do conteúdo. Receita corrompida ou editada por fora aparece na lista com (!), mas o código não é mostrado nem aberto; só dá para apagar. A de versão futura também não abre, e não é renomeada nem substituída. O SHA-256 detecta dano e edição, mas não é assinatura: quem recalcular o valor passa.
+- **Nome:** o arquivo recebe um nome gerado, então qualquer nome de receita serve, mesmo com caracteres proibidos no Windows. São recusados nome vazio, com quebra de linha ou com mais de 80 caracteres. Nome repetido, sem diferenciar maiúsculas, pergunta se deve substituir.
+- **Pasta sem acesso:** mostra a pasta e a mensagem do Windows. A gravação é feita em um arquivo ao lado e trocada no fim, então uma falha mantém a receita anterior.
+- **O que o painel já salvava:** só os pedidos recentes à IA (`PyMacroAIRecent.txt`), sem o código. Nada foi duplicado.
+- **Corrigido junto:** se o painel de macro já estava aberto, Aceitar uma macro do agente fechava o painel em vez de mostrá-lo.
+- **Aceite:** `MacroRecipeTest`, 175 checks, 0 falhas: gravar, listar, abrir, renomear, apagar, reler em outro processo, nome repetido e inválido, arquivo corrompido, cortado, editado, enorme e de versão futura, arquivo em uso ou somente leitura, pasta sem escrita, sem leitura ou que não pode ser criada, e os avisos.
+
+Arquivos: `src/uMacroRecipes.pas`, `src/uMacroRecipesDlg.pas`, `src/MainUnit.pas`. Teste: `tests/agent/MacroRecipeTest.dpr`, executado por `tests\i18ndump\build_tests.cmd`.
+
+### Reforço (26/12/2026)
+
+**Defeito corrigido.** Até a versão 5, o `ScriptEngine` trocava a macro inteira por um filtro de caracteres quando o código continha um padrão como `[^0-9]`, só na execução em todas as linhas. O arquivo saía diferente da prévia, sem erro. Na versão 6, o atalho só vale quando a macro inteira é essa limpeza, e o resultado é o mesmo da prévia. O FastFile também acrescenta um comentário ao código enviado, que desliga o atalho nos motores antigos (painel e Tail).
+
+**Arquivos gigantes.** O motor lê o arquivo uma vez, do início ao fim, em blocos de 4 MB, sem depender do índice na execução completa. Antes, acima de 2 GB, copiava até 266 KB por linha para achar a próxima quebra. Medido em um arquivo de 376 MB com índice esparso, linhas de 94 bytes, em `ScriptEngine.py` (a versão 5 foi medida em 400 mil linhas nas três primeiras macros):
+
+| Macro | Versão 5 | Versão 6 |
+|---|---|---|
+| Maiúsculas | 4 MB/s | 37 MB/s |
+| Filtro de linhas | 4 MB/s | 125 MB/s |
+| Um campo + `re.sub` | 4 MB/s | 20 MB/s |
+| Só os dígitos da linha | 39 MB/s | 198 MB/s |
+
+Não foi medido com arquivo de dezenas de GB nem em disco rígido.
+
+- **Mesmo formato da origem:** codificação (UTF-8, UTF-16, UTF-32 e página de código), marca inicial e quebra de linha. Linha acima de 256 KB não é mais cortada; acima de 256 MB vira erro da linha. Caractere que não existe na codificação é contado e avisado.
+- **Resultado inteiro ou nenhum:** grava em `nome.part` e só recebe o nome no fim. Cancelar, erro ou motor encerrado apaga a parte. O programa pergunta nome e pasta, confere o espaço em disco e não aceita o próprio arquivo aberto.
+- **Arquivo que mudou:** antes da prévia e da execução, avisa e oferece ler de novo. Log que só cresceu não gera aviso.
+- **Prévia:** 80 linhas do início, 60 do meio e 60 do fim. Sem índice válido, usa as primeiras, para não ler o arquivo todo.
+- **Motor que para sozinho:** a tela mostrava "processando" para sempre; agora informa o erro. `print()`, `input()` e `exit()` na macro não atrapalham mais a comunicação.
+- **Parâmetros:** constante no início da linha, fora de `transform`, com `# @param`: `COLUNA = 2  # @param Número da coluna`. Aceita texto, número, `True` e `False`. Ao abrir a receita, o programa pergunta os valores; **Parâmetros...** faz o mesmo no painel. O valor digitado entra como literal, nunca como código. A IA foi instruída a usar essa forma.
+- **Receitas:** descrição, busca, duplicar, exportar uma ou todas e importar. Receita com descrição é gravada na versão 2 do formato; sem descrição, continua na 1. Importar confere o arquivo, não executa e não substitui: nome repetido ganha um número.
+
+**Motor.** `ScriptEngine.exe` versão 6 gerado em `src/data-lake-duckdb-main/dist` e copiado para `src/Build/Win64`. A pasta do motor não está no Git; a versão anterior ficou em `ScriptEngine_v5_backup.py` e `dist/ScriptEngine_v5_backup.exe`. O servidor de download precisa receber a versão 6.
+
+Testes novos: `tests/agent/MacroRunTest.dpr` e `tests/agent/test_script_engine.py` (também roda com o executável, pela variável `SCRIPT_ENGINE_EXE`). Unidade nova: `src/uMacroRun.pas`.
+
+Ainda não conferido na tela: os casos 12F.17 a 12F.32 de `src/DOC_AGENTE_IA_CHECKLIST_TESTES.md`.
 
 ---
 
@@ -562,55 +611,12 @@ O nicho continua sendo arquivo de produção enorme, leitura por índice e escri
 - Restos do G8, só com pedido: conferir na tela a segunda consulta e o log que cresceu; medir com o arquivo fora do cache e em disco rígido.
 - Restos do G7, só com pedido: conferir na tela os avisos de arquivo sem cabeçalho e de log web, e a IA real usando essas colunas; informar "sem cabeçalho" no SQL digitado; medir UTF-16; outros formatos de log.
 - Restos do G6, só com pedido: conferir na tela o botão e o percentual; medir UTF-16.
-- Restos do G1, só com pedido: dividir por padrão chama PtrAt a cada byte (provavelmente muito lento em arquivo grande, não medido) e a macro Python em todas as linhas não confere se o índice é do arquivo atual.
+- Restos do G1, só com pedido: dividir por padrão chama PtrAt a cada byte (provavelmente muito lento em arquivo grande, não medido).
 - Restos do G2, só com pedido: conferir na tela a edição que aumenta um arquivo grande; o caminho em blocos sem espaço livre não foi exercitado com o disco cheio.
-- O item 7 só entra depois de G1 a G8. Ele parte do que já existe: a macro Python proposta pelo agente (AGENT_PYTHON_MACRO, em uAgentLoop.pas) abre no painel de macro depois de Aceitar, mostra uma prévia e não altera o arquivo original. Falta gravar a macro aceita como receita na pasta do usuário e poder reutilizá-la. Verifique antes o que o painel de macro já salva, para não duplicar. Reutilizar uma receita nunca pode executá-la nem gravar nada sem a confirmação do usuário.
+- Resto do item 7: conferir na tela os casos 12F.17 a 12F.32 do checklist de testes; publicar o `ScriptEngine.exe` versão 6 no servidor. Ficaram para depois: receitas na aba Tail, várias receitas em sequência ou em vários arquivos, e bloquear o acesso da macro a disco e rede.
 
 ---
 
-## Prompt para continuar em uma nova sessão
+## Próxima sessão
 
-Copie o bloco abaixo para a próxima conversa:
-
-```
-Continuar as evoluções das abas "AI Agent" e "AI Diagnosis" do FastFile (Delphi 10.4.2, Win64).
-Repositório: c:\Hamden\Sistemas\Backend\delphi\delphi10_4_2\FastFile
-
-Tarefa: implemente só o item 7 (macro Python aceita como receita reutilizável) de Docs/EVOLUCOES_AI_PENDENTES.md.
-Leia nesse documento o checklist, a seção 7, as restrições e a nota sobre o item 7 em "Pendências menores e notas"; as outras, só se precisar.
-
-Estado em 26/12/2026: itens 1 a 6 e G1 a G8 concluídos. Nada disso está em commit: não descarte alterações do repositório. O item 7 é o último deste ciclo.
-
-O que o item 7 deve fazer:
-- Gravar a macro Python aceita como receita, com nome, na pasta do usuário.
-- Listar, abrir, renomear e apagar receitas, e reutilizar uma receita em outro arquivo.
-- Reutilizar abre a macro no painel com a prévia. Nunca executa nem grava nada sem a confirmação do usuário.
-
-Onde olhar:
-- AGENT_PYTHON_MACRO (src/uAgentActions.pas): proposta em src/uAgentLoop.pas, tratada em src/uAgentWorkspace.pas e aberta por AssistantCbRunPythonMacro, chamada em AssistantCbExecuteAction (src/MainUnit.pas). Depois de Aceitar, a macro abre no painel, mostra uma prévia e não altera o arquivo original.
-- src/uFastFileAIPythonMacroHelp.pas (TfrmAIPythonMacro): LoadRecent, SaveRecent e RememberRequest já gravam os pedidos recentes em PYAI_RECENT_FILE, ao lado do executável. É só o texto do pedido, não o código da macro. Não duplique essa lista. Confira se o painel salva mais alguma coisa.
-- src/uTailMacro.pas: as macros da aba Tail.
-- src/uAgentRunHistory.pas e src/uAgentPrefs.pas: como as abas já gravam dados do usuário.
-
-Cuidados:
-- A receita pode conter dado pessoal ou caminho de arquivo escrito no código: avise antes de gravar ou não grave o caminho do arquivo de origem.
-- Receita corrompida, editada por fora ou de versão futura não pode derrubar o painel nem ser executada.
-- Nome repetido, nome inválido para arquivo e pasta sem permissão de escrita.
-
-Aceite:
-- Macro aceita vira receita, aparece depois de reiniciar o programa e abre no painel com a prévia em outro arquivo.
-- Nada é executado nem gravado sem confirmação; o arquivo original não muda.
-- Teste novo com gravar, listar, renomear, apagar, nome repetido, receita corrompida e pasta sem acesso. Inclua-o no build_tests.cmd.
-
-Regras:
-1. Diagnóstico só leitura; o agente só grava após Aceitar. Nunca envie o arquivo inteiro à IA.
-2. Use índice e totais só se descreverem o arquivo atual. Rotina nova que altera um arquivo do usuário chama BlockTotalsDrop (src/uBlockTotals.pas).
-3. Texto novo de UI nos 30 idiomas, conforme .cursor/rules/i18n-14-idiomas.mdc.
-4. MainUnit.pas e uTailMacro.pas estão em LF; os demais fontes, em CRLF. uI18n.pas e MainUnit.pas são UTF-8 com BOM. Para patches de várias linhas, use um arquivo .py.
-5. Em Delphi, o literal #128 é lido como o sinal de euro: compare com Ord(C) < 128.
-6. Unit nova entra em src/FastFile.dpr e em src/FastFile.dproj.
-7. Rode todos os testes de tests\i18ndump\build_tests.cmd em segundo plano e tools\build_main.cmd. No terminal do Claude, remova antes a variável NoDefaultCurrentDirectoryInExePath e use o caminho completo do .cmd. Confira o rc. Use filas simultâneas, cada uma com sua pasta de exe e de dcu (-E e -NU); o AiServerTest leva mais de 6 minutos quase só esperando: deixe-o em uma fila própria. Não meça desempenho enquanto a suíte roda.
-8. Não refaça o que está [x]. Não faça G9, JOIN completo, pivot, subconsulta, nem os itens de "Deixar para depois". Os restos de G1, G2, G6, G7 e G8 também ficam de fora.
-9. No fim: marque o item 7, atualize o "Andamento atual", diga o que falta conferir na tela e liste o que sobrou do ciclo.
-10. Não faça commit nem apague pastas sem eu pedir. Há sobras de teste em tests\i18ndump\fastfile_temp, tests\i18ndump\g2edit e tests\i18ndump\g4long.
-```
+O ciclo terminou com o item 7. O que sobrou está em "Deixar para depois" e em "Pendências menores e notas", e só entra com pedido. O prompt usado no item 7 está no histórico do git (commit 30eb2a5).

@@ -792,6 +792,22 @@ O agente escreve uma `transform(line, ctx)` e a coloca em **Edições propostas*
 | 12F.14 | Sem `ScriptEngine.exe` e sem internet: aceite 12F.1 | Painel mostra o erro de executável não encontrado; nada mais quebra. |
 | 12F.15 | Aceite uma macro com outra ainda rodando | Status "Já está em execução..."; não começa outra. |
 | 12F.16 | Em outros idiomas: `Run a Python macro on each line of clientes.csv to uppercase the names.` / `Exécute une macro Python sur chaque ligne…` / `Führe ein Python-Makro für jede Zeile…` / `clientes.csv の各行に Python マクロを実行して…` / `对 clientes.csv 的每一行运行 Python 宏…` | Mesma proposta; legenda e textos no idioma da interface. |
+| 12F.17 | Depois de 12F.3, clique em **Salvar como receita...** | O nome sugerido é a descrição da macro. Ao confirmar, o status mostra "Receita gravada: …". |
+| 12F.18 | Feche o FastFile, abra de novo, abra **outro** arquivo e clique em **Receitas...** → **Abrir no painel** | A receita continua na lista. O código vai para o painel e uma pergunta cita o arquivo aberto. **Sim** mostra a prévia; o arquivo não muda. |
+| 12F.19 | Repita 12F.18 e responda **Não** | Só o código fica no painel ("Nada foi executado"). `Ctrl+Z` no editor traz de volta o texto anterior. |
+| 12F.20 | Abra uma receita sem nenhum arquivo aberto | O código vai para o painel e o status pede para abrir um arquivo. Nada roda. |
+| 12F.21 | Salve com um nome que já existe; depois com um caminho (`C:\dados\x.csv`) ou um e-mail no código | Pergunta se deve substituir; avisa do dado e pede confirmação antes de gravar. |
+| 12F.22 | Edite no Bloco de Notas um arquivo de `%APPDATA%\FastFile\MacroRecipes` e abra **Receitas...** | A receita aparece com (!) e a explicação; **Abrir** e **Renomear** ficam desativados; dá para apagar. |
+| 12F.23 | Renomeie e apague uma receita | A lista é atualizada; apagar pede confirmação. |
+| 12F.24 | Painel de macro já aberto: aceite uma macro do agente. Depois veja a barra e a janela de receitas em alemão, tailandês e árabe, em 100% e 150% | O painel continua aberto e mostra a macro. Nenhuma legenda cortada; em árabe, a disposição é espelhada e o código segue da esquerda para a direita. |
+| 12F.25 | Com um arquivo de mais de 50 mil linhas, rode `return "ID " + re.sub(r"[^0-9]", "", line)` em todas as linhas | A prévia mostra linhas do início, do meio e do fim. **Gerar saída** pergunta nome e pasta. O arquivo gerado tem o "ID " em todas as linhas, como na prévia. |
+| 12F.26 | Repita 12F.25 e cancele no meio | Mensagem "O arquivo de resultado incompleto foi removido."; não sobra arquivo nem `.part`. Rodar de novo funciona. |
+| 12F.27 | Em 12F.25, escolha o próprio arquivo aberto como destino | O programa recusa e pergunta de novo. O arquivo aberto não muda. |
+| 12F.28 | Altere o arquivo em outro programa e clique em **Executar script** | Aviso de arquivo alterado. **Sim** lê de novo; **Não** roda; **Cancelar** não faz nada. Em log que só cresceu, não há aviso. |
+| 12F.29 | Salve e abra uma receita com `COLUNA = 2  # @param Número da coluna` | Pergunta o valor antes de pôr o código no painel. Letra no lugar do número é recusada. **Parâmetros...** no painel altera o valor de novo. |
+| 12F.30 | Clique em **Parâmetros...** com uma macro sem `# @param` | Explica como criar um parâmetro, com exemplo. |
+| 12F.31 | Em **Receitas...**, busque por palavra da descrição; em **Mais**, edite a descrição, duplique, exporte uma e exporte todas; apague e importe | A lista filtra; a cópia recebe "(2)"; a importada volta com nome, descrição e código, e nada roda. |
+| 12F.32 | Durante uma execução longa, encerre `ScriptEngine.exe` no Gerenciador de Tarefas | A tela de progresso fecha e o painel informa que o motor parou. Não sobra `.part`. |
 
 ---
 
