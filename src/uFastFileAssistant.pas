@@ -2041,8 +2041,8 @@ begin
   end;
   APattern := Trim(NormalizeAssistantFilterNeedle(AQuestion, APattern));
   { Avoid swallowing the rest of a compound sentence as the needle. }
-  if Pos(' ', APattern) > 0 then
-    APattern := Trim(Copy(APattern, 1, Pos(' ', APattern) - 1));
+  if PosBMH(' ', APattern) > 0 then
+    APattern := Trim(Copy(APattern, 1, PosBMH(' ', APattern) - 1));
   Result := APattern <> '';
 end;
 
@@ -4198,7 +4198,7 @@ begin
     for i := 0 to List.Count - 1 do
     begin
       Part := Trim(List[i]);
-      if (Part = '') or (Pos('?', Part) > 0) or (Length(Part) > 64) then Continue;
+      if (Part = '') or (PosBMH('?', Part) > 0) or (Length(Part) > 64) then Continue;
       SetLength(Prefs, n + 1);
       Prefs[n] := Part;
       Inc(n);
@@ -4221,6 +4221,13 @@ begin
     if ABody <> '' then
       ABody := ABody + #13#10;
     ABody := ABody + Part;
+  end;
+  if FastFileScanLineWasCut then
+  begin
+    if ABody <> '' then
+      ABody := ABody + #13#10;
+    ABody := ABody + Format(TrText('Assistant.Reply.LongLineCut'),
+      [FASTFILE_MAX_RAW_LINE_BYTES]);
   end;
   Result := True;
 end;
@@ -4246,7 +4253,7 @@ begin
     for i := 0 to List.Count - 1 do
     begin
       Part := Trim(List[i]);
-      if (Part = '') or (Pos(' ', Part) > 0) or (Pos('?', Part) > 0) or
+      if (Part = '') or (PosBMH(' ', Part) > 0) or (PosBMH('?', Part) > 0) or
          (Length(Part) > 64) then Continue;
       SetLength(Prefs, n + 1);
       Prefs[n] := Part;
@@ -4374,7 +4381,7 @@ begin
       begin
         Part := Trim(List[i]);
         { Reject NL fragments the model sometimes puts in filter_text. }
-        if (Part = '') or (Pos(' ', Part) > 0) or (Pos('?', Part) > 0) or
+        if (Part = '') or (PosBMH(' ', Part) > 0) or (PosBMH('?', Part) > 0) or
            (Length(Part) > 64) then
           Continue;
         SetLength(Prefs, n + 1);
@@ -4458,7 +4465,7 @@ begin
       begin
         Part := Trim(List[i]);
         { AI supplies needles; reject empty / question-mark / overlong junk. }
-        if (Part = '') or (Pos('?', Part) > 0) or (Length(Part) > 64) then
+        if (Part = '') or (PosBMH('?', Part) > 0) or (Length(Part) > 64) then
           Continue;
         SetLength(Prefs, n + 1);
         Prefs[n] := Part;
@@ -4524,6 +4531,13 @@ begin
         Body := Part
       else
         Body := Body + #13#10 + Part;
+    end;
+    if FastFileScanLineWasCut then
+    begin
+      if Body <> '' then
+        Body := Body + #13#10;
+      Body := Body + Format(TrText('Assistant.Reply.LongLineCut'),
+        [FASTFILE_MAX_RAW_LINE_BYTES]);
     end;
     if Trim(APlan.AlsoCountPrefixes) <> '' then
     begin
@@ -5004,7 +5018,7 @@ begin
   OneLine := StringReplace(OneLine, #13, ' ', [rfReplaceAll]);
   OneLine := StringReplace(OneLine, #10, ' ', [rfReplaceAll]);
   OneLine := StringReplace(OneLine, #9, ' ', [rfReplaceAll]);
-  while Pos('  ', OneLine) > 0 do
+  while PosBMH('  ', OneLine) > 0 do
     OneLine := StringReplace(OneLine, '  ', ' ', [rfReplaceAll]);
   if Length(OneLine) > ASSISTANT_RECENT_DISPLAY_MAX then
     Result := Copy(OneLine, 1, ASSISTANT_RECENT_DISPLAY_MAX - 3) + '...'
@@ -5024,7 +5038,7 @@ begin
   S := StringReplace(S, #13, ' ', [rfReplaceAll]);
   S := StringReplace(S, #10, ' ', [rfReplaceAll]);
   S := StringReplace(S, #9, ' ', [rfReplaceAll]);
-  while Pos('  ', S) > 0 do
+  while PosBMH('  ', S) > 0 do
     S := StringReplace(S, '  ', ' ', [rfReplaceAll]);
   Result := '';
   for i := 1 to Length(S) do
@@ -7717,8 +7731,8 @@ begin
   begin
     Cap := Trim(MemoReply.Text);
     if (Cap <> '') and (not SameText(Cap, TrText('Assistant.ReplyPlaceholder'))) and
-       (((Body <> '') and ((Cap = Body) or (Pos(Body, Cap) = 1))) or
-        (Pos(WhatNext, Cap) > 0)) then
+       (((Body <> '') and ((Cap = Body) or (PosBMH(Body, Cap) = 1))) or
+        (PosBMH(WhatNext, Cap) > 0)) then
     begin
       MemoReply.Clear;
       FLastReplyBody := '';
@@ -7981,9 +7995,9 @@ begin
   AssistantWriteLog('validate-source: ' + APath + ' ok=' + BoolToStr(Ok, True));
   { Offer "Fix with AI" only when the checker really ran (not for a missing compiler). }
   if (not Ok) and (not FFromAgent) and FileExists(APath) and SourceValidatorAvailable(APath) and
-     (Pos(Format(TrText('Assistant.Validate.ExeMissing'), [SCRIPTENGINE]), Report) = 0) and
-     (Pos(Format(TrText('Assistant.Validate.ExeMissing'), [CODECHECK]), Report) = 0) and
-     (Pos(TrText('Assistant.Validate.Timeout'), Report) = 0) then
+     (PosBMH(Format(TrText('Assistant.Validate.ExeMissing'), [SCRIPTENGINE]), Report) = 0) and
+     (PosBMH(Format(TrText('Assistant.Validate.ExeMissing'), [CODECHECK]), Report) = 0) and
+     (PosBMH(TrText('Assistant.Validate.Timeout'), Report) = 0) then
   begin
     FFixSourcePath := APath;
     FFixSourceErrors := Trim(Report);
@@ -9459,7 +9473,7 @@ begin
         begin
           if Body = '' then
             Body := Trim(AExtra)
-          else if Pos(Trim(AExtra), Body) = 0 then
+          else if PosBMH(Trim(AExtra), Body) = 0 then
             Body := Body + #13#10#13#10 + Trim(AExtra);
         end;
         if Body = '' then
@@ -9492,7 +9506,7 @@ begin
       begin
         if Trim(AText) <> '' then
         begin
-          if Pos(Trim(AText), FLastReplyBody) = 0 then
+          if PosBMH(Trim(AText), FLastReplyBody) = 0 then
             FLastReplyBody := ClampAssistantDisplayText(FLastReplyBody + #13#10#13#10 + Trim(AText));
           MemoReply.Lines.Text := FLastReplyBody;
         end;
@@ -9996,22 +10010,22 @@ begin
   BestPos := MaxInt;
   Result := '';
   { Format ids / extensions — language-agnostic (AI-first; not NL verb lists). }
-  if ContainsTokenAsWord(L, 'pdf') or (Pos('.pdf', L) > 0) then
+  if ContainsTokenAsWord(L, 'pdf') or (PosBMH('.pdf', L) > 0) then
   begin
     Result := '.pdf';
     Exit;
   end;
-  if ContainsTokenAsWord(L, 'docx') or (Pos('.docx', L) > 0) then
+  if ContainsTokenAsWord(L, 'docx') or (PosBMH('.docx', L) > 0) then
   begin
     Result := '.docx';
     Exit;
   end;
-  if ContainsTokenAsWord(L, 'odt') or (Pos('.odt', L) > 0) then
+  if ContainsTokenAsWord(L, 'odt') or (PosBMH('.odt', L) > 0) then
   begin
     Result := '.odt';
     Exit;
   end;
-  if ContainsTokenAsWord(L, 'rtf') or (Pos('.rtf', L) > 0) then
+  if ContainsTokenAsWord(L, 'rtf') or (PosBMH('.rtf', L) > 0) then
   begin
     Result := '.rtf';
     Exit;
@@ -10766,7 +10780,7 @@ begin
   Ctx := AssistantHostGetContext;
   { lines=N from F5 / prior binary scan (cache). Never TextFile/ReadLn.
     No NL test — if we already know N, the model gets it. }
-  if Pos('lines=', Ctx) = 0 then
+  if PosBMH('lines=', Ctx) = 0 then
   begin
     LineCount := AssistantHostGetOpenFileLineCount;
     if LineCount <= 0 then
@@ -10926,7 +10940,7 @@ begin
   begin
     if Result = '' then
       Result := Asked
-    else if Pos(Asked, Result) = 0 then
+    else if PosBMH(Asked, Result) = 0 then
       Result := Asked + #13#10#13#10 + Result;
   end;
 end;
@@ -10995,7 +11009,7 @@ var
 begin
   Result := Trim(ABody);
   if Result = '' then Exit;
-  if (Trim(AFacts) <> '') and (Pos(AFacts, Result) > 0) then
+  if (Trim(AFacts) <> '') and (PosBMH(AFacts, Result) > 0) then
     Result := Trim(StringReplace(Result, AFacts, '', [rfReplaceAll]));
   L := LowerCase(FoldDiacriticsForMatch(Result));
   if Length(Result) > 900 then Exit;
@@ -11382,7 +11396,7 @@ begin
       begin
         if Trim(FLastReplyBody) = '' then
           FLastReplyBody := ExecMsg
-        else if Pos(ExecMsg, FLastReplyBody) = 0 then
+        else if PosBMH(ExecMsg, FLastReplyBody) = 0 then
           FLastReplyBody := FLastReplyBody + #13#10#13#10 + ExecMsg;
         ComposeSavedDocumentFromText(UserQ, ExecMsg);
         FComposeIsFix := False;
@@ -11459,15 +11473,15 @@ begin
   else
     FLastReplyBody := StatusMsg;
   Facts := BuildOpenFileLocalFactsText(UserQ);
-  if (Facts <> '') and (Pos(Facts, FLastReplyBody) = 0) then
+  if (Facts <> '') and (PosBMH(Facts, FLastReplyBody) = 0) then
     FLastReplyBody := Facts + #13#10#13#10 + FLastReplyBody;
   DestNote := Format(TrText('Assistant.Status.ComposeWillSaveTo'), [Dest]);
-  if Pos(DestNote, FLastReplyBody) = 0 then
+  if PosBMH(DestNote, FLastReplyBody) = 0 then
     FLastReplyBody := FLastReplyBody + #13#10#13#10 + DestNote;
   if FComposeSummarizePhase then
   begin
     StatusMsg := TrText('Assistant.Status.ComposePipelineStep1');
-    if Pos(StatusMsg, FLastReplyBody) = 0 then
+    if PosBMH(StatusMsg, FLastReplyBody) = 0 then
       FLastReplyBody := FLastReplyBody + #13#10#13#10 + StatusMsg;
   end;
   FTickAiStart := GetTickCount;
@@ -11568,10 +11582,10 @@ begin
     always merge AI document summary + local facts + saved path. }
   AiChat := Trim(FLastPlan.UserMessage);
   if (AiChat <> '') and
-     (Pos(LowerCase(TrText('Assistant.Local.WillComposeFileSummary')), LowerCase(AiChat)) = 0) and
-     (Pos(LowerCase(TrText('Assistant.Local.WillComposeDocument')), LowerCase(AiChat)) = 0) then
+     (PosBMH(LowerCase(TrText('Assistant.Local.WillComposeFileSummary')), LowerCase(AiChat)) = 0) and
+     (PosBMH(LowerCase(TrText('Assistant.Local.WillComposeDocument')), LowerCase(AiChat)) = 0) then
   begin
-    if (Facts <> '') and (Pos(Facts, AiChat) = 0) then
+    if (Facts <> '') and (PosBMH(Facts, AiChat) = 0) then
       AiChat := Facts + #13#10#13#10 + AiChat;
     FLastReplyBody := MergeComposeChatParts(AiChat, Body, Saved);
   end
@@ -11850,7 +11864,7 @@ begin
   begin
     if Trim(Body) = '' then
       Body := ExecMsg
-    else if Pos(ExecMsg, Body) = 0 then
+    else if PosBMH(ExecMsg, Body) = 0 then
       Body := Body + #13#10#13#10 + ExecMsg;
   end;
   FLastReplyBody := Body;
@@ -12074,7 +12088,7 @@ begin
   FHasPlan := True;
   Body := Plan.UserMessage;
   Facts := BuildOpenFileLocalFactsText(UserQ);
-  if (Facts <> '') and (Pos(Facts, Body) = 0) then
+  if (Facts <> '') and (PosBMH(Facts, Body) = 0) then
   begin
     if Trim(Body) = '' then
       Body := Facts
@@ -12139,7 +12153,7 @@ begin
       { Keep prior facts (e.g. total lines) — never wipe them on export_lines. }
       if Trim(FLastReplyBody) = '' then
         FLastReplyBody := ExecMsg
-      else if Pos(ExecMsg, FLastReplyBody) = 0 then
+      else if PosBMH(ExecMsg, FLastReplyBody) = 0 then
         FLastReplyBody := FLastReplyBody + #13#10#13#10 + ExecMsg;
     end;
     MaybeComposeDocAfterCountPrefixes(UserQ, Plan.ActionId, ExecMsg);
@@ -12241,7 +12255,7 @@ begin
   if ExecMsg = '' then Exit;
   if Trim(FLastReplyBody) = '' then
     FLastReplyBody := ExecMsg
-  else if Pos(ExecMsg, FLastReplyBody) = 0 then
+  else if PosBMH(ExecMsg, FLastReplyBody) = 0 then
     FLastReplyBody := FLastReplyBody + #13#10#13#10 + ExecMsg;
   MemoReply.Lines.Text := BuildReplyWithTiming(FLastReplyBody, True);
   SetStatusCaption(TrText('Assistant.Done'));

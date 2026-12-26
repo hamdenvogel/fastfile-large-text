@@ -9,7 +9,8 @@ uses
   UnConsts,
   Windows, Messages, SysUtils, Variants, Classes, Graphics, Controls, Forms,
   Dialogs, Buttons, sSpeedButton, sPanel, sBevel, sLabel, sEdit, ExtCtrls,
-  sSkinProvider, acAlphaImageList, System.ImageList, Vcl.ImgList, Vcl.StdCtrls;
+  sSkinProvider, acAlphaImageList, System.ImageList, Vcl.ImgList, Vcl.StdCtrls,
+  uPosBMH;
 
 type
   TWinControlAccess = class(TWinControl);
@@ -498,10 +499,10 @@ begin
   AShortcut := '';
   if ATitle = '' then Exit;
 
-  P := Pos(#13#10, ATitle);
+  P := PosBMH(#13#10, ATitle);
   HasCrlf := P > 0;
   if not HasCrlf then
-    P := Pos(#10, ATitle);
+    P := PosBMH(#10, ATitle);
   if P = 0 then
   begin
     ATitle := StringReplace(ATitle, #13#10, ' ', [rfReplaceAll]);
@@ -519,8 +520,8 @@ begin
   Rest := StringReplace(Rest, #13#10, ' ', [rfReplaceAll]);
   Rest := StringReplace(Rest, #10, ' ', [rfReplaceAll]);
 
-  if (Pos('Ctrl+', Rest) = 1) or (Pos('Alt+', Rest) = 1) or
-     (Pos('Shift+', Rest) = 1) or ((Length(Rest) >= 2) and (Rest[1] = 'F') and
+  if (PosBMH('Ctrl+', Rest) = 1) or (PosBMH('Alt+', Rest) = 1) or
+     (PosBMH('Shift+', Rest) = 1) or ((Length(Rest) >= 2) and (Rest[1] = 'F') and
       (Rest[2] >= '0') and (Rest[2] <= '9')) then
     AShortcut := Rest
   else if Rest <> '' then
@@ -537,7 +538,7 @@ begin
     Result := True;
     Exit;
   end;
-  Result := Pos(N, LowerCase(AHaystack)) > 0;
+  Result := PosBMH(N, LowerCase(AHaystack)) > 0;
 end;
 
 procedure TFormPopupToolGallery.SyncItem(ATarget, ASource: TsSpeedButton);

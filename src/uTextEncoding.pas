@@ -1200,9 +1200,9 @@ begin
   Result := False;
   if Needle = '' then Exit;
   if ACaseSensitive then
-    Result := Pos(Needle, Haystack) > 0
+    Result := PosBMH(Needle, Haystack) > 0
   else
-    Result := Pos(UnicodeUpperCaseW(Needle), UnicodeUpperCaseW(Haystack)) > 0;
+    Result := PosBMH(UnicodeUpperCaseW(Needle), UnicodeUpperCaseW(Haystack)) > 0;
 end;
 
 function UnicodeStartsWithText(const Haystack, Needle: string; ACaseSensitive: Boolean): Boolean;

@@ -1,7 +1,9 @@
 unit uAgentSql;
 
 {
-  SQL over one delimited text file (CSV, TSV, ...) in one streaming pass: the file is never loaded whole.
+  SQL over one delimited text file (CSV, TSV, ...) or web server access log, with or without a header line.
+  One pass on the parallel block reader (uBlockLineScan): the file is never loaded whole, and only the columns
+  the statement uses become text.
   The model writes the statement from the user's request; FastFile runs it.
 
   SELECT [DISTINCT] [TOP n] items [FROM name] [WHERE e] [GROUP BY e, ...] [HAVING e]
@@ -17,11 +19,21 @@ unit uAgentSql;
   UPDATE rewrites only the assigned fields: the rest of the line keeps its bytes.
   Column names come from the header line ("Nome Completo", [Nome] or `Nome` when they have spaces);
   c1..cN are columns by position, line is the whole line, line_no its number.
+  Without a header line the columns are c1..cN. A web log has the columns in uAgentSqlRow.WEB_COLUMNS.
   Text comparisons (=, <>, <, LIKE, IN) ignore case. Empty fields are NULL.
   Numbers in text are read with "." or "," as decimal separator ("1.234,56", "R$ 10,50").
+
+  Simple join of two files, SELECT only:
+    FROM a [x] [INNER | LEFT [OUTER]] JOIN b [y] ON x.key = y.key   (or USING (key))
+  One file is streamed; of the other one, only the key and the columns the statement uses stay in memory.
+  INNER JOIN keeps the smaller file in memory, LEFT JOIN always the joined one.
+  Keys: text without case; whole numbers ignore leading zeros; an empty key matches nothing.
 }
 
 interface
+
+uses
+  Classes;
 
 type
   TAgentSqlKind = (askSelect, askUpdate, askDelete, askInsert, askAlter);
@@ -40,6 +52,14 @@ type
     Text: string;
   end;
 
+  { One file of a join. Unmatched: data rows whose key is empty or not in the other file. }
+  TAgentSqlJoinSide = record
+    Name: string;
+    Key: string;
+    Rows: Int64;
+    Unmatched: Int64;
+  end;
+
   TAgentSqlResult = record
     Ok: Boolean;
     Kind: TAgentSqlKind;
@@ -56,12 +76,28 @@ type
     Changes: TArray<TAgentSqlChange>;
     ChangedLines: Int64;
     Skipped: TArray<TAgentSqlSkip>;
+    { Join only: the FROM file and the joined file (empty without a join). }
+    JoinSides: TArray<TAgentSqlJoinSide>;
+    { Join only: some matched key repeats in both files, so rows multiply. }
+    JoinRepeats: Boolean;
+    { A line longer than FASTFILE_MAX_RAW_LINE_BYTES was cut while reading. }
+    LongLineCut: Boolean;
+    { One file, layout found by FastFile: no header line (columns c1, c2, ...), or a web server log. }
+    NoHeader: Boolean;
+    WebLog: Boolean;
+    { Lines of a web log that are not in its format. }
+    WebMissed: Int64;
   end;
 
 { ADelimiter '' = detected from the first line. AHeader: -1 auto, 0 no header, 1 first line is the header.
-  AMaxRows: SELECT rows kept for the user table. }
+  AMaxRows: SELECT rows kept for the user table.
+  AJoinPath: the file after JOIN (see AgentSqlPaths); its delimiter and header are always detected. }
 function AgentToolSql(const APath, ASql, ADelimiter: string; AHeader, AMaxRows: Integer;
-  ACancelFlag: PInteger): TAgentSqlResult;
+  ACancelFlag: PInteger; const AJoinPath: string = ''): TAgentSqlResult;
+{ Finds the two files of a join among AFiles, by name or full path. Without a join (or when the statement does
+  not parse) APath is left as it is and the result is True. False: AErr says which file is missing or ambiguous. }
+function AgentSqlPaths(const ASql: string; AFiles: TStrings; var APath: string;
+  out AJoinPath, AErr: string): Boolean;
 { File name after FROM / UPDATE / INTO; '' when there is none or the statement does not parse. }
 function AgentSqlFromName(const ASql: string): string;
 { AText starts with a SQL command word (SELECT, UPDATE, ALTER, ...). Words like "delete" are also plain verbs,
@@ -73,8 +109,9 @@ function AgentSqlParses(const ASql: string; out AErr: string): Boolean;
 implementation
 
 uses
-  SysUtils, Classes, StrUtils, Math, Character, Generics.Collections, Generics.Defaults,
-  uFastFilePaths, uTextEncoding, uAgentTools, uAgentMatchIntent;
+  Windows, SysUtils, StrUtils, Math, Character, SyncObjs, Generics.Collections, Generics.Defaults,
+  uFastFilePaths, uTextEncoding, uAgentTools, uAgentMatchIntent, UnUtils,
+  uPosBMH, uBlockLineScan, uAgentSqlRow;
 
 const
   MAX_GROUPS = 500000;
@@ -95,6 +132,26 @@ const
   COL_TEXT = -3;
   { A select alias used elsewhere (ORDER BY total, HAVING total > 5). }
   COL_ALIAS = -4;
+  { line and line_no of the joined file. }
+  COL_LINE2 = -5;
+  COL_LINE_NO2 = -6;
+
+  { Join: estimated memory for the file kept in memory. }
+  {$IFDEF WIN64}
+  JOIN_MAX_MB = 1024;
+  {$ELSE}
+  JOIN_MAX_MB = 400;
+  {$ENDIF}
+
+  { What a row of that file costs besides its text. }
+  JOIN_ROW_BYTES = 56;
+
+  { Lines read first, to find out the separator, the header and the format. }
+  PEEK_LINES = 20;
+
+  JS_FIRST = 0;
+  JS_BUILD = 1;
+  JS_STREAM = 2;
 
   ALT_ADD = 1;
   ALT_DROP = 2;
@@ -228,6 +285,9 @@ type
     Fields: TArray<string>;
     LineNo: Int64;
     Line: string;
+    { Joined file; LineNo2 = 0 when a LEFT JOIN found no match. }
+    LineNo2: Int64;
+    Line2: string;
     Aggs: TArray<TAggState>;
   end;
 
@@ -335,6 +395,8 @@ type
     Alias: string;
     Text: string;
     Star: Boolean;
+    { "a" in a.*; '' for a plain *. }
+    StarOf: string;
   end;
 
   TOrderItem = record
@@ -349,6 +411,13 @@ type
     Distinct: Boolean;
     Items: TList<TSelItem>;
     FromName: string;
+    FromAlias: string;
+    { '' without a join. JoinKeyA / JoinKeyB: the names in ON, in the order written (the same one for USING). }
+    JoinName: string;
+    JoinAlias: string;
+    JoinLeft: Boolean;
+    JoinKeyA: string;
+    JoinKeyB: string;
     Where: TSqlNode;
     Having: TSqlNode;
     GroupBy: TList<TSqlNode>;
@@ -404,6 +473,9 @@ type
     function NotOf(A: TSqlNode): TSqlNode;
     function FuncOf(AFn: Integer; const AArgs: array of TSqlNode): TSqlNode;
     function TableName: string;
+    function TableAlias: string;
+    function JoinKeyName: string;
+    procedure ParseJoin;
     function ParseExpr: TSqlNode;
     function ParseOr: TSqlNode;
     function ParseAnd: TSqlNode;
@@ -438,9 +510,51 @@ type
     Fields: TArray<string>;
     LineNo: Int64;
     Line: string;
+    LineNo2: Int64;
+    Line2: string;
     Aggs: TArray<TAggState>;
     Seq: Int64;
     destructor Destroy; override;
+  end;
+
+  { One file of a join: 0 = FROM, 1 = JOIN. Its columns are Ofs .. Ofs + Length(Names) - 1 of the joined row. }
+  TJoinSide = record
+    Path: string;
+    Enc: string;
+    Alias: string;
+    Ready: Boolean;
+    Delim: Char;
+    WebLog: Boolean;
+    { Number of the first line with text; 0 = none. }
+    HeaderLine: Int64;
+    UseHeader: Boolean;
+    Names: TArray<string>;
+    NormNames: TArray<string>;
+    Ofs: Integer;
+    Key: Integer;
+    Rows: Int64;
+    Unmatched: Int64;
+  end;
+
+  { A row of the file kept in memory. }
+  TJoinRow = record
+    { Each column of BuildCols, then the line if it is used: length (4 bytes) and UTF-8. }
+    Data: RawByteString;
+    LineNo: Int64;
+    Next: Integer;
+  end;
+
+  { Rows with the same key, in file order: First, then TJoinRow.Next. }
+  TJoinKey = record
+    First: Integer;
+    Last: Integer;
+    Count: Int64;
+    Hits: Int64;
+  end;
+
+  { Kinds of value seen in an ORDER BY column. }
+  TKeySeen = record
+    Num, Text, Fuzzy: Boolean;
   end;
 
   TSqlRun = class
@@ -460,6 +574,8 @@ type
     Bound: Boolean;
     Delim: Char;
     UseHeader: Boolean;
+    WebLog: Boolean;
+    HeaderLine: Int64;
     Names: TArray<string>;
     NormNames: TArray<string>;
     Final: TList<TSelItem>;
@@ -467,7 +583,15 @@ type
     Keep: Int64;
     Scanned, Matched, ResultCount, Seq: Int64;
     LastDataLine: Int64;
+    { Web log lines in another format. }
+    Missed: Int64;
     Rows: TList<TSqlRow>;
+    { Rows has all it needs, without ORDER BY. }
+    RowsFull: Boolean;
+    Seen: TArray<TKeySeen>;
+    { ORDER BY: all the rows go to the merge, not only the best ones of each part. }
+    EveryRow: Boolean;
+    NeedEveryRow: Boolean;
     Groups: TDictionary<string, TSqlGroup>;
     GroupList: TObjectList<TSqlGroup>;
     DistinctSet: TDictionary<string, Boolean>;
@@ -481,11 +605,42 @@ type
     AlterIdx: Integer;
     Err: string;
     Stopped: Boolean;
+    { Join }
+    Joined: Boolean;
+    Side: array[0..1] of TJoinSide;
+    StreamSide: Integer;
+    JoinRepeats: Boolean;
+    LongLineCut: Boolean;
+    BuildCols: TArray<Integer>;
+    BuildLine: Boolean;
+    BuildRows: TArray<TJoinRow>;
+    BuildCount: Integer;
+    BuildBytes: Int64;
+    Keys: TArray<TJoinKey>;
+    KeyCount: Integer;
+    KeyMap: TByteMap;
     constructor Create;
     destructor Destroy; override;
+    function Cancelled: Boolean;
+    procedure ListLine(ALineNo: Int64);
+    function SideLabel(ASide: Integer): string;
+    function IsSide(ASide: Integer; const AName: string): Boolean;
+    function SideNamed(ASide: Integer; const AName: string): Integer;
+    function SideCol(ASide: Integer; const AName: string): Integer;
+    function QualCol(const AName: string; out AIndex: Integer): Integer;
+    function KeyOn(ASide: Integer; const AName: string): Integer;
+    function ColLabel(AIndex: Integer): string;
+    function ResolveJoin(C: TColNode): Boolean;
+    procedure LayoutSide(ASide: Integer; const ASample: TArray<string>);
+    procedure BindJoin;
+    function Peek(const APath, AEnc: string; out AFirstNo: Int64): TArray<string>;
+    procedure ClearResults;
+    procedure Scan(const APath: string; AStep: Integer);
+    procedure RunSingle(const APath: string);
+    procedure RunJoin(const AFrom, AJoin: string);
     function FindName(const AName: string): Integer;
     procedure Resolve(C: TColNode);
-    procedure Setup(const AFirst: string);
+    procedure Setup(const ASample: TArray<string>);
     procedure Bind;
     function EvalRow(const E: TSqlEnv; ASeq: Int64): TSqlRow;
     function CompareRows(const A, B: TSqlRow): Integer;
@@ -496,8 +651,7 @@ type
     function InsertField(const ALine: string; const ASpans: TFieldSpans; const AText: string): string;
     function RemoveField(const ALine: string; const ASpans: TFieldSpans): string;
     procedure ProcessHeader(const ALine: string; ALineNo: Int64);
-    procedure ProcessAlterRow(const ALine: string; ALineNo: Int64);
-    procedure ProcessRow(const ALine: string; ALineNo: Int64);
+    function AlteredLine(const ALine: string; ALineNo: Int64): string;
     procedure Finish;
   end;
 
@@ -513,6 +667,7 @@ begin
   Result.Str := '';
 end;
 
+{ Str of a number: '', or the digits of a whole number too long for a Double (see LONG_WHOLE). }
 function VNum(D: Double): TSqlVal;
 begin
   Result.Kind := skNum;
@@ -561,7 +716,9 @@ begin
     Neg := S[1] = '-';
     S := TrimLeft(Copy(S, 2, MaxInt));
   end;
-  if StartsText('R$', S) then
+  if (S <> '') and CharInSet(S[1], ['0'..'9']) then
+    { no currency sign }
+  else if StartsText('R$', S) then
     S := Copy(S, 3, MaxInt)
   else if StartsText('US$', S) then
     S := Copy(S, 4, MaxInt)
@@ -657,7 +814,8 @@ function FmtNum(D: Double): string;
 begin
   if IsNan(D) or IsInfinite(D) then
     Exit('');
-  if (Frac(D) = 0) and (Abs(D) < 1E15) then
+  { every whole number up to 2^53 is exact }
+  if (Abs(D) <= 9007199254740992.0) and (Frac(D) = 0) then
     Result := IntToStr(Trunc(D))
   else
   begin
@@ -670,7 +828,11 @@ end;
 function ToText(const V: TSqlVal): string;
 begin
   case V.Kind of
-    skNum: Result := FmtNum(V.Num);
+    skNum:
+      if V.Str <> '' then
+        Result := V.Str
+      else
+        Result := FmtNum(V.Num);
     skStr: Result := V.Str;
   else
     Result := '';
@@ -709,6 +871,73 @@ begin
   end;
 end;
 
+const
+  { From here on a whole number is compared by its digits: a Double keeps only 15 of them for sure. }
+  LONG_WHOLE = 1E15;
+
+function AllDigits(const S: string): Boolean;
+var
+  C: Char;
+begin
+  for C in S do
+    if (C < '0') or (C > '9') then
+      Exit(False);
+  Result := S <> '';
+end;
+
+{ Digits without leading zeros, with '-' before a negative number. False: not written as a plain whole number. }
+function WholeDigits(const V: TSqlVal; out S: string): Boolean;
+var
+  Neg: Boolean;
+  I: Integer;
+begin
+  S := Trim(V.Str);
+  Neg := (S <> '') and (S[1] = '-');
+  if Neg or ((S <> '') and (S[1] = '+')) then
+    Delete(S, 1, 1);
+  Result := AllDigits(S);
+  if not Result then Exit;
+  I := 1;
+  while (I < Length(S)) and (S[I] = '0') do
+    Inc(I);
+  Delete(S, 1, I - 1);
+  if Neg then
+    S := '-' + S;
+end;
+
+function IsWhole(D: Double): Boolean;
+begin
+  D := Abs(D);
+  Result := (D < 1E300) and ((D >= LONG_WHOLE * 10) or (Frac(D) = 0));
+end;
+
+{ Whole numbers exactly. With decimals, CompareValue takes a very small difference for equal, so
+  0.1 + 0.2 = 0.3. }
+function CompareNums(X, Y: Double): Integer;
+begin
+  if IsWhole(X) and IsWhole(Y) then
+    Result := Ord(X > Y) - Ord(X < Y)
+  else
+    Result := CompareValue(X, Y);
+end;
+
+function CompareLong(const A, B: TSqlVal; X, Y: Double): Integer;
+var
+  S, T: string;
+begin
+  { another sign or number of digits: the values are far apart }
+  if (X < 0) <> (Y < 0) then
+    Exit(CompareNums(X, Y));
+  if not (WholeDigits(A, S) and WholeDigits(B, T)) then
+    Exit(CompareNums(X, Y));
+  Result := Length(S) - Length(T);
+  if Result = 0 then
+    Result := CompareStr(S, T);
+  Result := Ord(Result > 0) - Ord(Result < 0);
+  if X < 0 then
+    Result := -Result;
+end;
+
 { False when either side is NULL. Numbers (or text that reads as a number) compare as numbers. }
 function CompareVals(const A, B: TSqlVal; out R: Integer): Boolean;
 var
@@ -719,7 +948,12 @@ begin
     Exit(False);
   Result := True;
   if TryNumOf(A, X) and TryNumOf(B, Y) then
-    R := CompareValue(X, Y)
+  begin
+    if (Abs(X) >= LONG_WHOLE) and (Abs(Y) >= LONG_WHOLE) then
+      R := CompareLong(A, B, X, Y)
+    else
+      R := CompareNums(X, Y);
+  end
   else
     R := AnsiCompareText(ToText(A), ToText(B));
 end;
@@ -744,14 +978,20 @@ end;
 function ValKey(const V: TSqlVal): string;
 var
   D: Double;
+  S: string;
 begin
   case V.Kind of
-    skNum: Result := 'n' + FloatToStr(V.Num, GFS);
-    skStr:
-      if TryParseNum(V.Str, D) then
+    skNum, skStr:
+      if not TryNumOf(V, D) then
+        Result := 's' + AnsiUpperCase(V.Str)
+      else if Abs(D) < LONG_WHOLE then
         Result := 'n' + FloatToStr(D, GFS)
+      else if WholeDigits(V, S) then
+        Result := 'n' + S
+      else if (Abs(D) < 9E18) and (Frac(D) = 0) then
+        Result := 'n' + IntToStr(Trunc(D))
       else
-        Result := 's' + AnsiUpperCase(V.Str);
+        Result := 'n' + FloatToStrF(D, ffExponent, 17, 0, GFS);
   else
     Result := #0;
   end;
@@ -807,13 +1047,13 @@ begin
   T := AnsiUpperCase(AText);
   N := AnsiUpperCase(Trim(AWord));
   if N = '' then Exit;
-  P := Pos(N, T);
+  P := PosBMH(N, T);
   while P > 0 do
   begin
     E := P + Length(N);
     if ((P = 1) or not IsWordCh(T[P - 1])) and ((E > Length(T)) or not IsWordCh(T[E])) then
       Exit(True);
-    P := Pos(N, T, P + 1);
+    P := PosBMHFrom(N, T, P + 1);
   end;
 end;
 
@@ -1052,6 +1292,12 @@ begin
   case Index of
     COL_LINE: Result := VText(E.Line);
     COL_LINE_NO: Result := VNum(E.LineNo);
+    COL_LINE2: Result := VText(E.Line2);
+    COL_LINE_NO2:
+      if E.LineNo2 > 0 then
+        Result := VNum(E.LineNo2)
+      else
+        Result := VNull;
     COL_TEXT: Result := VText(Name);
     COL_ALIAS: Result := Target.Eval(E);
   else
@@ -1291,7 +1537,7 @@ begin
       else
         Result := VText(StringReplace(S, ToText(V[1]), ToText(V[2]), [rfReplaceAll]));
     FN_INSTR:
-      Result := VNum(Pos(AnsiUpperCase(ToText(V[1])), AnsiUpperCase(S)));
+      Result := VNum(PosBMH(AnsiUpperCase(ToText(V[1])), AnsiUpperCase(S)));
     FN_NULLIF:
       if CompareVals(V[0], V[1], I) and (I = 0) then
         Result := VNull
@@ -1335,7 +1581,7 @@ begin
       if V[1].Kind = skNull then
         Result := VNull
       else
-        Result := VBool(Pos(AnsiUpperCase(ToText(V[1])), AnsiUpperCase(S)) > 0);
+        Result := VBool(PosBMH(AnsiUpperCase(ToText(V[1])), AnsiUpperCase(S)) > 0);
     FN_WORD:
       if V[1].Kind = skNull then
         Result := VNull
@@ -1417,43 +1663,25 @@ begin
   end;
 end;
 
-procedure UpdateAgg(var S: TAggState; A: TAggNode; const E: TSqlEnv);
+{ One value that is not NULL. Not the sum: see TSqlPart. }
+procedure TallyValue(var S: TAggState; AFunc: TAggFunc; const V: TSqlVal);
 var
-  V: TSqlVal;
   D: Double;
-  R: Integer;
-  K: string;
 begin
-  if A.Arg = nil then
-  begin
-    Inc(S.Cnt);
-    Exit;
-  end;
-  V := A.Arg.Eval(E);
-  if V.Kind = skNull then
-    Exit;
-  if A.Distinct then
-  begin
-    K := ValKey(V);
-    if S.Seen = nil then
-      S.Seen := TDictionary<string, Boolean>.Create;
-    if S.Seen.ContainsKey(K) then
-      Exit;
-    S.Seen.Add(K, True);
-  end;
   Inc(S.Cnt);
   if TryNumOf(V, D) then
   begin
-    S.Sum := S.Sum + D;
     if (S.NumCnt = 0) or (D < S.NumMin) then
       S.NumMin := D;
     if (S.NumCnt = 0) or (D > S.NumMax) then
       S.NumMax := D;
     Inc(S.NumCnt);
-  end
-  else if A.Func in [afSum, afAvg] then
+    Exit;
+  end;
+  if AFunc in [afSum, afAvg] then
     Inc(S.Skipped);
-  if A.Func in [afMin, afMax] then
+  { the text counts only when the column has no number at all }
+  if AFunc in [afMin, afMax] then
   begin
     if not S.HasMinMax then
     begin
@@ -1463,12 +1691,55 @@ begin
     end
     else
     begin
-      if CompareVals(V, S.MinV, R) and (R < 0) then
+      { neither side is a number here }
+      if (V.Str <> S.MinV.Str) and (AnsiCompareText(V.Str, S.MinV.Str) < 0) then
         S.MinV := V;
-      if CompareVals(V, S.MaxV, R) and (R > 0) then
+      if (V.Str <> S.MaxV.Str) and (AnsiCompareText(V.Str, S.MaxV.Str) > 0) then
         S.MaxV := V;
     end;
   end;
+end;
+
+{ B comes from later lines than S. }
+procedure JoinTally(var S: TAggState; const B: TAggState);
+begin
+  Inc(S.Cnt, B.Cnt);
+  Inc(S.Skipped, B.Skipped);
+  if B.NumCnt > 0 then
+  begin
+    if (S.NumCnt = 0) or (B.NumMin < S.NumMin) then
+      S.NumMin := B.NumMin;
+    if (S.NumCnt = 0) or (B.NumMax > S.NumMax) then
+      S.NumMax := B.NumMax;
+    Inc(S.NumCnt, B.NumCnt);
+  end;
+  if not B.HasMinMax then Exit;
+  if not S.HasMinMax then
+  begin
+    S.MinV := B.MinV;
+    S.MaxV := B.MaxV;
+    S.HasMinMax := True;
+    Exit;
+  end;
+  if AnsiCompareText(B.MinV.Str, S.MinV.Str) < 0 then
+    S.MinV := B.MinV;
+  if AnsiCompareText(B.MaxV.Str, S.MaxV.Str) > 0 then
+    S.MaxV := B.MaxV;
+end;
+
+{ A value of COUNT(DISTINCT x), SUM(DISTINCT x), ... AKey is its ValKey. }
+procedure AddDistinct(var S: TAggState; AFunc: TAggFunc; const AKey: string; const V: TSqlVal);
+var
+  D: Double;
+begin
+  if S.Seen = nil then
+    S.Seen := TDictionary<string, Boolean>.Create;
+  if S.Seen.ContainsKey(AKey) then
+    Exit;
+  S.Seen.Add(AKey, True);
+  TallyValue(S, AFunc, V);
+  if TryNumOf(V, D) then
+    S.Sum := S.Sum + D;
 end;
 
 { --- query ------------------------------------------------------------------------ }
@@ -1811,6 +2082,87 @@ begin
   Result := T.Text;
 end;
 
+{ [AS] name after a file name; '' when there is none. }
+function TSqlParser.TableAlias: string;
+begin
+  Result := '';
+  if AcceptKw('AS') then
+    Result := TableName
+  else if (Peek.Kind = tkIdent) and not IsReserved(Peek.Text) and not PeekKw('USING') then
+    Result := Next.Text;
+end;
+
+{ Column in ON: key, a.key, "Key Name" or a."Key Name". }
+function TSqlParser.JoinKeyName: string;
+var
+  T: TTok;
+begin
+  T := Peek;
+  if not (T.Kind in [tkIdent, tkQIdent]) or ((T.Kind = tkIdent) and IsReserved(T.Text)) or
+    ((Peek(1).Kind = tkSym) and (Peek(1).Text = '(')) then
+    Fail('ON takes one column of each file: ON a.key = b.key');
+  Next;
+  Result := T.Text;
+  if (T.Kind = tkIdent) and EndsStr('.', T.Text) and (Peek.Kind = tkQIdent) then
+    Result := Result + Next.Text;
+end;
+
+{ After the FROM file: [INNER | LEFT [OUTER]] JOIN file [alias] ON a.key = b.key | USING (key). }
+procedure TSqlParser.ParseJoin;
+var
+  Paren: Boolean;
+
+  function AtJoin: Boolean;
+  begin
+    Result := PeekSym(',') or PeekKw('JOIN') or PeekKw('INNER') or PeekKw('LEFT') or PeekKw('RIGHT') or
+      PeekKw('FULL') or PeekKw('CROSS');
+  end;
+
+begin
+  if not AtJoin then Exit;
+  if PeekKw('RIGHT') then
+    raise ESqlError.Create('RIGHT JOIN is not supported: swap the two files and use LEFT JOIN');
+  if PeekSym(',') or PeekKw('FULL') or PeekKw('CROSS') then
+    raise ESqlError.Create('only a simple join of two files is supported: ' +
+      'FROM a [INNER | LEFT] JOIN b ON a.key = b.key');
+  if AcceptKw('LEFT') then
+  begin
+    AcceptKw('OUTER');
+    FQ.JoinLeft := True;
+  end
+  else
+    AcceptKw('INNER');
+  ExpectKw('JOIN');
+  if PeekSym('(') then
+    raise ESqlError.Create('subqueries are not supported: JOIN takes a file name');
+  FQ.JoinName := TableName;
+  FQ.JoinAlias := TableAlias;
+  if AcceptKw('USING') then
+  begin
+    ExpectSym('(');
+    FQ.JoinKeyA := JoinKeyName;
+    FQ.JoinKeyB := FQ.JoinKeyA;
+    if PeekSym(',') then
+      raise ESqlError.Create('the join takes one key column');
+    ExpectSym(')');
+  end
+  else
+  begin
+    ExpectKw('ON');
+    Paren := AcceptSym('(');
+    FQ.JoinKeyA := JoinKeyName;
+    if not (AcceptSym('=') or AcceptSym('==')) then
+      Fail('ON takes one equality: ON a.key = b.key');
+    FQ.JoinKeyB := JoinKeyName;
+    if PeekKw('AND') or PeekKw('OR') then
+      raise ESqlError.Create('ON takes one equality (a.key = b.key); put the other conditions in WHERE');
+    if Paren then
+      ExpectSym(')');
+  end;
+  if AtJoin then
+    raise ESqlError.Create('only two files per statement: one JOIN');
+end;
+
 function TSqlParser.ParseExpr: TSqlNode;
 begin
   Result := ParseOr;
@@ -2032,6 +2384,8 @@ begin
         Next;
         Lit := TLitNode(Own(TLitNode.Create));
         Lit.V := VNum(D);
+        if (D >= LONG_WHOLE) and AllDigits(T.Text) then
+          Lit.V.Str := T.Text;
         Result := Lit;
       end;
     tkStr:
@@ -2059,7 +2413,13 @@ begin
     tkIdent:
       begin
         U := UpperCase(T.Text);
-        if (Peek(1).Kind = tkSym) and (Peek(1).Text = '(') and (U <> 'IN') then
+        if EndsStr('.', U) and (Peek(1).Kind = tkQIdent) then
+        begin
+          { a."Full Name" }
+          Next;
+          Result := NewCol(T.Text + Next.Text, False);
+        end
+        else if (Peek(1).Kind = tkSym) and (Peek(1).Text = '(') and (U <> 'IN') then
         begin
           Next;
           if U = 'CAST' then
@@ -2265,6 +2625,14 @@ begin
     It := Default(TSelItem);
     if AcceptSym('*') then
       It.Star := True
+    else if (Peek.Kind = tkIdent) and EndsStr('.', Peek.Text) and (Peek(1).Kind = tkSym) and
+      (Peek(1).Text = '*') then
+    begin
+      It.Star := True;
+      It.StarOf := Next.Text;
+      SetLength(It.StarOf, Length(It.StarOf) - 1);
+      Next;
+    end
     else
     begin
       P1 := Peek.P1;
@@ -2288,13 +2656,8 @@ begin
   if AcceptKw('FROM') then
   begin
     FQ.FromName := TableName;
-    if AcceptKw('AS') then
-      TableName
-    else if (Peek.Kind = tkIdent) and not IsReserved(Peek.Text) then
-      Next;
-    if PeekSym(',') or PeekKw('JOIN') or PeekKw('INNER') or PeekKw('LEFT') or PeekKw('RIGHT') or
-      PeekKw('FULL') or PeekKw('CROSS') then
-      raise ESqlError.Create('JOIN is not supported yet: one file per statement');
+    FQ.FromAlias := TableAlias;
+    ParseJoin;
   end;
   if AcceptKw('WHERE') then
   begin
@@ -2605,10 +2968,12 @@ begin
   Notes := TStringList.Create;
   Skipped := TList<TAgentSqlSkip>.Create;
   FPendText := TStringBuilder.Create;
+  KeyMap := TByteMap.Create;
 end;
 
 destructor TSqlRun.Destroy;
 begin
+  KeyMap.Free;
   Final.Free;
   Rows.Free;
   Groups.Free;
@@ -2621,6 +2986,23 @@ begin
   FPendText.Free;
   Q.Free;
   inherited;
+end;
+
+function TSqlRun.Cancelled: Boolean;
+begin
+  if Assigned(Cancel) and (Cancel^ <> 0) then
+    Stopped := True;
+  Result := Stopped;
+end;
+
+{ line_numbers of the result, up to MAX_LINE_NUMBERS. }
+procedure TSqlRun.ListLine(ALineNo: Int64);
+begin
+  Inc(LineNoCount);
+  if LineNoCount > MAX_LINE_NUMBERS then Exit;
+  if LineNos.Length > 0 then
+    LineNos.Append(',');
+  LineNos.Append(ALineNo);
 end;
 
 function TSqlRun.FindName(const AName: string): Integer;
@@ -2644,29 +3026,36 @@ var
   I, K: Integer;
   N: string;
 begin
-  I := FindName(C.Name);
-  if (I < 0) and (Pos('.', C.Name) > 0) then
-    I := FindName(Copy(C.Name, LastDelimiter('.', C.Name) + 1, MaxInt));
-  if I >= 0 then
+  if Joined then
   begin
-    C.Index := I;
-    Exit;
-  end;
-  N := LowerCase(C.Name);
-  if N = 'line' then
+    if ResolveJoin(C) then Exit;
+  end
+  else
   begin
-    C.Index := COL_LINE;
-    Exit;
-  end;
-  if (N = 'line_no') or (N = 'line_number') or (N = 'lineno') then
-  begin
-    C.Index := COL_LINE_NO;
-    Exit;
-  end;
-  if (Length(N) >= 2) and (N[1] = 'c') and TryStrToInt(Copy(N, 2, MaxInt), K) and (K >= 1) then
-  begin
-    C.Index := K - 1;
-    Exit;
+    I := FindName(C.Name);
+    if (I < 0) and (PosBMH('.', C.Name) > 0) then
+      I := FindName(Copy(C.Name, LastDelimiter('.', C.Name) + 1, MaxInt));
+    if I >= 0 then
+    begin
+      C.Index := I;
+      Exit;
+    end;
+    N := LowerCase(C.Name);
+    if N = 'line' then
+    begin
+      C.Index := COL_LINE;
+      Exit;
+    end;
+    if (N = 'line_no') or (N = 'line_number') or (N = 'lineno') then
+    begin
+      C.Index := COL_LINE_NO;
+      Exit;
+    end;
+    if (Length(N) >= 2) and (N[1] = 'c') and TryStrToInt(Copy(N, 2, MaxInt), K) and (K >= 1) then
+    begin
+      C.Index := K - 1;
+      Exit;
+    end;
   end;
   for I := 0 to Final.Count - 1 do
     if (Final[I].Alias <> '') and (Final[I].Expr <> C) and
@@ -2687,33 +3076,126 @@ begin
     'it has spaces, or c1, c2, ... by position. Text values go in single quotes.');
 end;
 
-procedure TSqlRun.Setup(const AFirst: string);
+type
+  TLookKind = (lkEmpty, lkText, lkNumber, lkDate, lkAddress);
+
+{ What a field looks like. }
+function LookOf(const S: string): TLookKind;
+var
+  D: Double;
+  I, Y, M, Dd, Dots, Marks: Integer;
+begin
+  if S = '' then
+    Exit(lkEmpty);
+  Dots := 0;
+  Marks := 0;
+  Result := lkDate;
+  for I := 1 to Length(S) do
+    case S[I] of
+      '0'..'9': ;
+      '.': Inc(Dots);
+      '-', '/': Inc(Marks);
+      ':', ' ', 'T', 'Z', '+': ;
+    else
+      Result := lkText;
+      Break;
+    end;
+  if (Result = lkDate) and (Marks = 0) and (Dots = 3) and (S[1] <> '.') and (S[Length(S)] <> '.') then
+    Exit(lkAddress);
+  if TryParseNum(S, D) then
+    Exit(lkNumber);
+  if (Result = lkDate) and ((Marks < 2) or not ParseDateParts(S, Y, M, Dd)) then
+    Result := lkText;
+end;
+
+{ The first line is data when one of its columns holds a number, a date or an IP address and the next line
+  has the same there. Years (2023;2024) and running numbers (1;2;3) are also used as column names. }
+function FirstLineIsData(const AFirst, ASecond: TArray<string>): Boolean;
+var
+  I, Nums, Years, Run: Integer;
+  K: TLookKind;
+  D, Last: Double;
+begin
+  Nums := 0;
+  Years := 0;
+  Run := 0;
+  Last := 0;
+  for I := 0 to Min(Length(AFirst), Length(ASecond)) - 1 do
+  begin
+    K := LookOf(AFirst[I]);
+    if (K in [lkEmpty, lkText]) or (K <> LookOf(ASecond[I])) then
+      Continue;
+    if K <> lkNumber then
+      Exit(True);
+    TryParseNum(AFirst[I], D);
+    Inc(Nums);
+    if (Length(AFirst[I]) = 4) and (D >= 1900) and (D <= 2100) and (Frac(D) = 0) then
+      Inc(Years);
+    if (Nums > 1) and (D = Last + 1) then
+      Inc(Run);
+    Last := D;
+  end;
+  Result := (Nums > 0) and (Years < Nums) and not ((Nums >= 3) and (Run = Nums - 1));
+end;
+
+{ A web server log: at least 4 in 5 of the first lines. }
+function LooksLikeWebLog(const ASample: TArray<string>): Boolean;
+var
+  I, N: Integer;
+begin
+  N := 0;
+  for I := 0 to High(ASample) do
+    if IsWebLogLine(ASample[I]) then
+      Inc(N);
+  Result := (N > 0) and (N * 5 >= Length(ASample) * 4);
+end;
+
+{ Delimiter, header and column names of a file, from its first lines with text. AWebLog: in, whether the
+  web log format may be used; out, whether it is one. }
+procedure DetectLayout(const ASample: TArray<string>; const ADelimArg: string; AHeaderArg: Integer;
+  var AWebLog: Boolean; out ADelim: Char; out AUseHeader: Boolean; out ANames, ANormNames: TArray<string>);
 var
   I: Integer;
   F: TArray<string>;
   D: Double;
   AllNum: Boolean;
 begin
-  if DelimArg <> '' then
+  AWebLog := AWebLog and (ADelimArg = '') and (AHeaderArg <> 1) and LooksLikeWebLog(ASample);
+  if AWebLog then
   begin
-    if SameText(DelimArg, 'tab') or (DelimArg = '\t') then
-      Delim := #9
+    ADelim := #0;
+    AUseHeader := False;
+    SetLength(ANames, Length(WEB_COLUMNS));
+    SetLength(ANormNames, Length(WEB_COLUMNS));
+    for I := 0 to High(ANames) do
+    begin
+      ANames[I] := WEB_COLUMNS[I];
+      ANormNames[I] := NormName(ANames[I]);
+    end;
+    Exit;
+  end;
+  if ADelimArg <> '' then
+  begin
+    if SameText(ADelimArg, 'tab') or (ADelimArg = '\t') then
+      ADelim := #9
     else
-      Delim := DelimArg[1];
+      ADelim := ADelimArg[1];
   end
+  else if ASample = nil then
+    ADelim := #0
   else
-    Delim := DetectDelim(AFirst);
-  if AFirst = '' then
+    ADelim := DetectDelim(ASample[0]);
+  if ASample = nil then
     F := nil
   else
-    F := SplitLine(AFirst, Delim, nil);
-  if HeaderArg = 1 then
-    UseHeader := True
-  else if HeaderArg = 0 then
-    UseHeader := False
+    F := SplitLine(ASample[0], ADelim, nil);
+  if AHeaderArg = 1 then
+    AUseHeader := True
+  else if AHeaderArg = 0 then
+    AUseHeader := False
   else
   begin
-    { auto: a delimited first line is the header unless it is all numbers }
+    { auto: a delimited first line is the header unless it is all numbers or looks like the next line }
     AllNum := Length(F) > 0;
     for I := 0 to High(F) do
       if (F[I] <> '') and not TryParseNum(F[I], D) then
@@ -2721,25 +3203,34 @@ begin
         AllNum := False;
         Break;
       end;
-    UseHeader := (Delim <> #0) and (Length(F) > 1) and not AllNum;
+    AUseHeader := (ADelim <> #0) and (Length(F) > 1) and not AllNum;
+    if AUseHeader and (Length(ASample) > 1) then
+      AUseHeader := not FirstLineIsData(F, SplitLine(ASample[1], ADelim, nil));
   end;
-  SetLength(Names, Length(F));
-  SetLength(NormNames, Length(F));
+  SetLength(ANames, Length(F));
+  SetLength(ANormNames, Length(F));
   for I := 0 to High(F) do
   begin
-    if UseHeader and (F[I] <> '') then
-      Names[I] := F[I]
+    if AUseHeader and (F[I] <> '') then
+      ANames[I] := F[I]
     else
-      Names[I] := 'c' + IntToStr(I + 1);
-    NormNames[I] := NormName(Names[I]);
+      ANames[I] := 'c' + IntToStr(I + 1);
+    ANormNames[I] := NormName(ANames[I]);
   end;
+end;
+
+procedure TSqlRun.Setup(const ASample: TArray<string>);
+begin
+  { INSERT and ALTER change the columns of a delimited file; a web log has none to change }
+  WebLog := not (Q.Kind in [askInsert, askAlter]);
+  DetectLayout(ASample, DelimArg, HeaderArg, WebLog, Delim, UseHeader, Names, NormNames);
   Bound := True;
   Bind;
 end;
 
 procedure TSqlRun.Bind;
 var
-  I, K: Integer;
+  I, K, S: Integer;
   It, NewIt: TSelItem;
   C: TColNode;
   OI: TOrderItem;
@@ -2748,17 +3239,31 @@ begin
   Final.Clear;
   for It in Q.Items do
     if It.Star then
+    begin
+      S := -1;
+      if Joined and (It.StarOf <> '') then
+      begin
+        if IsSide(0, It.StarOf) then
+          S := 0
+        else if IsSide(1, It.StarOf) then
+          S := 1
+        else
+          raise ESqlError.Create('"' + It.StarOf + '" in ' + It.StarOf + '.* is not one of the two files');
+      end;
       for I := 0 to High(Names) do
       begin
+        if (S >= 0) and (S <> Ord(I >= Side[1].Ofs)) then
+          Continue;
         C := TColNode.Create;
         Q.Nodes.Add(C);
         C.Name := Names[I];
         C.Index := I;
         NewIt := Default(TSelItem);
         NewIt.Expr := C;
-        NewIt.Text := Names[I];
+        NewIt.Text := ColLabel(I);
         Final.Add(NewIt);
-      end
+      end;
+    end
     else
       Final.Add(It);
   for C in Q.Cols do
@@ -2766,6 +3271,11 @@ begin
   for C in Q.SetCols do
     if (C.Index < 0) and (C.Index <> COL_LINE) then
       raise ESqlError.Create('SET ' + C.Name + ': only file columns (or line) can be assigned');
+  if WebLog then
+    for C in Q.SetCols do
+      if C.Index <> COL_LINE then
+        raise ESqlError.Create('SET ' + C.Name + ': in a web server log only the whole line can be assigned ' +
+          '(SET line = REPLACE(line, ...)); its columns can be used in WHERE');
   if Q.Kind = askAlter then
   begin
     if Delim = #0 then
@@ -2879,7 +3389,7 @@ end;
 
 function TSqlRun.QuoteField(const S: string; AWasQuoted: Boolean): string;
 begin
-  if AWasQuoted or (Pos('"', S) > 0) or ((Delim <> #0) and (Pos(Delim, S) > 0)) or
+  if AWasQuoted or (PosBMH('"', S) > 0) or ((Delim <> #0) and (PosBMH(Delim, S) > 0)) or
     (S <> Trim(S)) then
     Result := '"' + StringReplace(S, '"', '""', [rfReplaceAll]) + '"'
   else
@@ -3031,134 +3541,26 @@ begin
     AddChange(ALineNo, NewLine);
 end;
 
-procedure TSqlRun.ProcessAlterRow(const ALine: string; ALineNo: Int64);
+{ A data line after ADD COLUMN or DROP COLUMN. }
+function TSqlRun.AlteredLine(const ALine: string; ALineNo: Int64): string;
 var
   E: TSqlEnv;
   Spans: TFieldSpans;
-  NewLine, V: string;
+  V: string;
 begin
-  Inc(Scanned);
-  Inc(Matched);
-  if Q.AlterOp = ALT_RENAME then Exit;
+  E := Default(TSqlEnv);
   E.Fields := SplitLine(ALine, Delim, @Spans);
   E.LineNo := ALineNo;
   E.Line := ALine;
-  E.Aggs := nil;
   if Q.AlterOp = ALT_ADD then
   begin
+    V := '';
     if Q.AlterDefault <> nil then
-      V := ToText(Q.AlterDefault.Eval(E))
-    else
-      V := '';
-    NewLine := InsertField(ALine, Spans, QuoteField(V, False));
+      V := ToText(Q.AlterDefault.Eval(E));
+    Result := InsertField(ALine, Spans, QuoteField(V, False));
   end
   else
-    NewLine := RemoveField(ALine, Spans);
-  if NewLine <> ALine then
-    AddChange(ALineNo, NewLine);
-end;
-
-procedure TSqlRun.ProcessRow(const ALine: string; ALineNo: Int64);
-var
-  E: TSqlEnv;
-  Spans: TFieldSpans;
-  Key, NewLine: string;
-  G: TSqlGroup;
-  R: TSqlRow;
-  I: Integer;
-begin
-  if Q.Kind = askInsert then Exit;
-  if Q.Kind = askAlter then
-  begin
-    ProcessAlterRow(ALine, ALineNo);
-    Exit;
-  end;
-  if Q.Kind = askUpdate then
-    E.Fields := SplitLine(ALine, Delim, @Spans)
-  else
-    E.Fields := SplitLine(ALine, Delim, nil);
-  E.LineNo := ALineNo;
-  E.Line := ALine;
-  E.Aggs := nil;
-  Inc(Scanned);
-  if (Q.Where <> nil) and not Truthy(Q.Where.Eval(E)) then Exit;
-  Inc(Matched);
-  if (Q.Where <> nil) or not HasAgg then
-  begin
-    Inc(LineNoCount);
-    if LineNoCount <= MAX_LINE_NUMBERS then
-    begin
-      if LineNos.Length > 0 then
-        LineNos.Append(',');
-      LineNos.Append(ALineNo);
-    end;
-  end;
-  case Q.Kind of
-    askDelete:
-      begin
-        AddChange(ALineNo, '');
-        Exit;
-      end;
-    askUpdate:
-      begin
-        NewLine := UpdatedLine(ALine, E, Spans);
-        if NewLine <> ALine then
-          AddChange(ALineNo, NewLine);
-        Exit;
-      end;
-  end;
-  if HasAgg then
-  begin
-    Key := '';
-    for I := 0 to Q.GroupBy.Count - 1 do
-      Key := Key + ValKey(Q.GroupBy[I].Eval(E)) + #1;
-    if not Groups.TryGetValue(Key, G) then
-    begin
-      if Groups.Count >= MAX_GROUPS then
-        raise ESqlError.Create('more than 500000 groups; group by a column with fewer distinct values or add a WHERE');
-      G := TSqlGroup.Create;
-      G.Fields := E.Fields;
-      G.LineNo := ALineNo;
-      G.Line := ALine;
-      SetLength(G.Aggs, Q.Aggs.Count);
-      G.Seq := Groups.Count;
-      GroupList.Add(G);
-      Groups.Add(Key, G);
-    end;
-    for I := 0 to Q.Aggs.Count - 1 do
-      UpdateAgg(G.Aggs[I], Q.Aggs[I], E);
-    Exit;
-  end;
-  if Q.Distinct then
-  begin
-    R := EvalRow(E, Seq);
-    Key := '';
-    for I := 0 to High(R.Vals) do
-      Key := Key + ValKey(R.Vals[I]) + #1;
-    if DistinctSet.ContainsKey(Key) then Exit;
-    if DistinctSet.Count >= MAX_DISTINCT then
-      raise ESqlError.Create('more than 2000000 distinct rows; add a WHERE or select fewer columns');
-    DistinctSet.Add(Key, True);
-    Inc(Seq);
-    Inc(ResultCount);
-    if Q.OrderBy.Count = 0 then
-    begin
-      if Rows.Count < Keep then
-        Rows.Add(R);
-    end
-    else
-      AddTopK(R);
-    Exit;
-  end;
-  Inc(ResultCount);
-  if Q.OrderBy.Count = 0 then
-  begin
-    if Rows.Count < Keep then
-      Rows.Add(EvalRow(E, Seq));
-  end
-  else
-    AddTopK(EvalRow(E, Seq));
-  Inc(Seq);
+    Result := RemoveField(ALine, Spans);
 end;
 
 procedure TSqlRun.Finish;
@@ -3249,6 +3651,8 @@ begin
       E.Fields := G.Fields;
       E.LineNo := G.LineNo;
       E.Line := G.Line;
+      E.LineNo2 := G.LineNo2;
+      E.Line2 := G.Line2;
       E.Aggs := G.Aggs;
       if (Q.Having <> nil) and not Truthy(Q.Having.Eval(E)) then
         Continue;
@@ -3289,53 +3693,2057 @@ begin
     Rows.DeleteRange(MaxRows, Rows.Count - MaxRows);
 end;
 
-{ --- tool ------------------------------------------------------------------------- }
+{ --- join ------------------------------------------------------------------------- }
 
-procedure SqlVisit(ALine: PAnsiChar; ALen: Integer; ALineNo: Int64; var AStop: Boolean; AUser: Pointer);
+{ '' matches nothing. "007" = "7"; other text ignores case. Not read as a number: "10.0.0.1" and "1E3" are codes,
+  and ids with more than 15 digits do not fit a Double. }
+function JoinKeyText(const S: string): string;
 var
-  Run: TSqlRun;
-  Raw: AnsiString;
-  S: string;
+  I: Integer;
 begin
-  Run := TSqlRun(AUser);
-  if Assigned(Run.Cancel) and (Run.Cancel^ <> 0) then
+  Result := Trim(S);
+  for I := 1 to Length(Result) do
+    if not CharInSet(Result[I], ['0'..'9']) then
+      Exit(AnsiUpperCase(Result));
+  I := 1;
+  while (I < Length(Result)) and (Result[I] = '0') do
+    Inc(I);
+  if I > 1 then
+    Delete(Result, 1, I - 1);
+end;
+
+{ The name shown for a file: its alias, or the file name without extension. }
+function TSqlRun.SideLabel(ASide: Integer): string;
+begin
+  Result := Side[ASide].Alias;
+  if Result = '' then
+    Result := ChangeFileExt(ExtractFileName(Side[ASide].Path), '');
+end;
+
+{ AName (before the dot) is the alias, the file name or the file name without extension of one side only. }
+function TSqlRun.IsSide(ASide: Integer; const AName: string): Boolean;
+
+  function NameOf(S: Integer): Boolean;
+  var
+    F: string;
   begin
-    Run.Stopped := True;
-    AStop := True;
+    F := ExtractFileName(Side[S].Path);
+    Result := SameText(AName, F) or SameText(AName, ChangeFileExt(F, ''));
+  end;
+
+begin
+  if AName = '' then
+    Exit(False);
+  if SameText(AName, Side[ASide].Alias) then
+    Exit(True);
+  if SameText(AName, Side[1 - ASide].Alias) then
+    Exit(False);
+  Result := NameOf(ASide) and not NameOf(1 - ASide);
+end;
+
+{ Position in the joined row of a header name of one side; COL_UNBOUND when there is none. }
+function TSqlRun.SideNamed(ASide: Integer; const AName: string): Integer;
+var
+  I: Integer;
+  N: string;
+begin
+  for I := 0 to High(Side[ASide].Names) do
+    if SameText(Side[ASide].Names[I], AName) then
+      Exit(Side[ASide].Ofs + I);
+  N := NormName(AName);
+  if N <> '' then
+    for I := 0 to High(Side[ASide].NormNames) do
+      if Side[ASide].NormNames[I] = N then
+        Exit(Side[ASide].Ofs + I);
+  Result := COL_UNBOUND;
+end;
+
+{ SideNamed, or line, line_no and c1..cN of that side. }
+function TSqlRun.SideCol(ASide: Integer; const AName: string): Integer;
+var
+  N: string;
+  K: Integer;
+begin
+  Result := SideNamed(ASide, AName);
+  if Result <> COL_UNBOUND then Exit;
+  N := LowerCase(AName);
+  if N = 'line' then
+    Result := IfThen(ASide = 0, COL_LINE, COL_LINE2)
+  else if (N = 'line_no') or (N = 'line_number') or (N = 'lineno') then
+    Result := IfThen(ASide = 0, COL_LINE_NO, COL_LINE_NO2)
+  else if (Length(N) >= 2) and (N[1] = 'c') and TryStrToInt(Copy(N, 2, MaxInt), K) and (K >= 1) and
+    (K <= Length(Side[ASide].Names)) then
+    Result := Side[ASide].Ofs + K - 1;
+end;
+
+{ file.column: the side it names (-1 = no file before a dot) and the column (COL_UNBOUND = unknown there). }
+function TSqlRun.QualCol(const AName: string; out AIndex: Integer): Integer;
+var
+  I, S: Integer;
+begin
+  Result := -1;
+  AIndex := COL_UNBOUND;
+  for I := 2 to Length(AName) - 1 do
+    if AName[I] = '.' then
+      for S := 0 to 1 do
+        if IsSide(S, Copy(AName, 1, I - 1)) then
+        begin
+          Result := S;
+          AIndex := SideCol(S, Copy(AName, I + 1, MaxInt));
+          if AIndex <> COL_UNBOUND then Exit;
+        end;
+end;
+
+{ A name of ON as a column of one side; negative when it is not one. }
+function TSqlRun.KeyOn(ASide: Integer; const AName: string): Integer;
+var
+  S: Integer;
+begin
+  S := QualCol(AName, Result);
+  if S = ASide then Exit;
+  if S >= 0 then
+    Result := COL_UNBOUND
+  else
+    Result := SideCol(ASide, AName);
+end;
+
+{ Heading of a column of "*": file.column when both files have that name. }
+function TSqlRun.ColLabel(AIndex: Integer): string;
+var
+  S: Integer;
+begin
+  Result := Names[AIndex];
+  if not Joined then Exit;
+  S := Ord(AIndex >= Side[1].Ofs);
+  if SideNamed(1 - S, Result) <> COL_UNBOUND then
+    Result := SideLabel(S) + '.' + Result;
+end;
+
+{ False: not a column of either file; the caller still tries the select aliases. }
+function TSqlRun.ResolveJoin(C: TColNode): Boolean;
+var
+  S, A, B: Integer;
+begin
+  Result := True;
+  S := QualCol(C.Name, C.Index);
+  if S >= 0 then
+  begin
+    if C.Index = COL_UNBOUND then
+      raise ESqlError.Create('unknown column "' + C.Name + '": ' + ExtractFileName(Side[S].Path) +
+        ' does not have it. Use a name from its columns= below');
     Exit;
   end;
-  if (ALine = nil) or (ALen <= 0) then
-    S := ''
-  else
+  A := SideNamed(0, C.Name);
+  B := SideNamed(1, C.Name);
+  if (A <> COL_UNBOUND) and (B <> COL_UNBOUND) then
   begin
-    SetString(Raw, ALine, ALen);
-    S := FileBytesToUnicodeText(AlignWideLine(Raw, Run.Enc), Run.Enc);
+    { the key has the same value in both files }
+    if (A <> Side[0].Key) or (B <> Side[1].Key) then
+      raise ESqlError.Create('column "' + C.Name + '" exists in both files; write ' + SideLabel(0) + '.' + C.Name +
+        ' or ' + SideLabel(1) + '.' + C.Name);
+    C.Index := A;
+  end
+  else if A <> COL_UNBOUND then
+    C.Index := A
+  else if B <> COL_UNBOUND then
+    C.Index := B
+  else
+    C.Index := SideCol(0, C.Name);
+  Result := C.Index <> COL_UNBOUND;
+end;
+
+{ The delimiter / header arguments are about the FROM file; the joined file is always detected. }
+procedure TSqlRun.LayoutSide(ASide: Integer; const ASample: TArray<string>);
+var
+  D: string;
+  H: Integer;
+begin
+  D := '';
+  H := -1;
+  if ASide = 0 then
+  begin
+    D := DelimArg;
+    H := HeaderArg;
   end;
-  while (S <> '') and CharInSet(S[Length(S)], [#10, #13]) do
-    SetLength(S, Length(S) - 1);
-  if (S <> '') and (S[1] = #$FEFF) then
-    Delete(S, 1, 1);
-  if Trim(S) = '' then Exit;
-  Run.LastDataLine := ALineNo;
-  try
-    if not Run.Bound then
+  Side[ASide].WebLog := True;
+  DetectLayout(ASample, D, H, Side[ASide].WebLog, Side[ASide].Delim, Side[ASide].UseHeader, Side[ASide].Names,
+    Side[ASide].NormNames);
+  Side[ASide].Ready := True;
+end;
+
+{ Keys, columns, which file stays in memory and which of its columns are kept. }
+procedure TSqlRun.BindJoin;
+var
+  I, B, N: Integer;
+  C: TColNode;
+  It: TSelItem;
+  Need: TArray<Boolean>;
+
+  procedure Mark(AIndex: Integer);
+  begin
+    if AIndex >= 0 then
+      Need[AIndex] := True
+    else if AIndex = IfThen(B = 0, COL_LINE, COL_LINE2) then
+      BuildLine := True;
+  end;
+
+begin
+  Side[0].Alias := Q.FromAlias;
+  Side[1].Alias := Q.JoinAlias;
+  if SameText(SideLabel(0), SideLabel(1)) then
+    raise ESqlError.Create('both files are called "' + SideLabel(0) + '"; give each one an alias: ' +
+      'FROM file a JOIN file b ON a.key = b.key');
+  Side[0].Ofs := 0;
+  Side[1].Ofs := Length(Side[0].Names);
+  Names := Concat(Side[0].Names, Side[1].Names);
+  NormNames := Concat(Side[0].NormNames, Side[1].NormNames);
+  Side[0].Key := KeyOn(0, Q.JoinKeyA);
+  Side[1].Key := KeyOn(1, Q.JoinKeyB);
+  if (Side[0].Key < 0) or (Side[1].Key < 0) then
+  begin
+    Side[0].Key := KeyOn(0, Q.JoinKeyB);
+    Side[1].Key := KeyOn(1, Q.JoinKeyA);
+  end;
+  if (Side[0].Key < 0) or (Side[1].Key < 0) then
+    raise ESqlError.Create('the join key "' + Q.JoinKeyA + '" = "' + Q.JoinKeyB +
+      '" is not one column of each file. Use names from columns= below');
+  Bound := True;
+  Bind;
+  StreamSide := 0;
+  if not Q.JoinLeft and (UnUtils.GetFileSize(Side[1].Path) > UnUtils.GetFileSize(Side[0].Path)) then
+    StreamSide := 1;
+  B := 1 - StreamSide;
+  SetLength(Need, Length(Names));
+  for C in Q.Cols do
+    Mark(C.Index);
+  for It in Final do
+    if It.Expr is TColNode then
+      Mark(TColNode(It.Expr).Index);
+  SetLength(BuildCols, Length(Side[B].Names));
+  N := 0;
+  for I := Side[B].Ofs to Side[B].Ofs + High(Side[B].Names) do
+    if Need[I] then
     begin
-      Run.Setup(S);
+      BuildCols[N] := I;
+      Inc(N);
+    end;
+  SetLength(BuildCols, N);
+end;
+
+{ --- parallel scan ------------------------------------------------------------------- }
+
+{ Each thread has its own copy of the statement (TSqlWorker) and fills parts (TSqlPart); the
+  parts are merged in file order. The result is the one of a single pass over the lines:
+  - SUM and AVG are not added up by part, because the order of floating point additions shows
+    in the last digits: the part keeps the values and the merge adds them line by line;
+  - the first line of a group, the order of the groups and the rows without ORDER BY follow
+    the file, because the merge does;
+  - ORDER BY keeps only the best rows of each part while the column has one kind of value. With
+    numbers and text mixed the comparison has no fixed order, so every row goes to the merge. }
+
+type
+  TColList = TArray<Integer>;
+
+  TSqlCondKind = (ckAny, ckNum, ckFold);
+
+  { One condition of a WHERE joined by AND. }
+  TSqlCond = class
+  public
+    Expr: TSqlNode;
+    Cols: TColList;
+    Kind: TSqlCondKind;
+    Col: Integer;
+    Op: TBinOp;
+    Num: Double;
+    Fold: TFoldedBytes;
+    { Answers already known, by the bytes of the columns; dropped when they rarely repeat. }
+    Memo: TByteMap;
+    Looks, Hits: Integer;
+    destructor Destroy; override;
+  end;
+
+  TSqlAggPlan = record
+    Node: TAggNode;
+    Cols: TColList;
+    { The argument is this column and nothing else; COL_UNBOUND otherwise. }
+    Col: Integer;
+    KeepVals: Boolean;
+  end;
+
+  TPartGroup = record
+    Key: string;
+    { An earlier part of the same thread brought the first line of this group. }
+    Known: Boolean;
+    Fields: TArray<string>;
+    LineNo, LineNo2: Int64;
+    Line, Line2: string;
+  end;
+
+  { Values of one SUM or AVG, in line order. }
+  TPartSum = record
+    Groups: TArray<Integer>;
+    Vals: TArray<Double>;
+    Count: Integer;
+  end;
+
+  TPartDistinct = record
+    Group, Agg: Integer;
+    Key: string;
+    Val: TSqlVal;
+  end;
+
+  TPartChange = record
+    LineNo: Int64;
+    Text: string;
+  end;
+
+  TPartBuild = record
+    Data, Key: RawByteString;
+    LineNo: Int64;
+    Cost, KeyCost: Integer;
+  end;
+
+  TSqlPart = class(TBlockPart)
+  public
+    Scanned, Matched, ResultCount, Unmatched, SideRows, Missed, LastLine: Int64;
+    LineNos: TArray<Int64>;
+    LineNoCount: Int64;
+    Groups: TArray<TPartGroup>;
+    GroupCount: Integer;
+    { Groups x aggregates }
+    Aggs: TArray<TAggState>;
+    Sums: TArray<TPartSum>;
+    Dists: TArray<TPartDistinct>;
+    DistCount: Integer;
+    { DISTINCT: the key of each row in Rows. }
+    Keys: TArray<string>;
+    Rows: TArray<TSqlRow>;
+    RowCount: Integer;
+    Seen: TArray<TKeySeen>;
+    Changes: TArray<TPartChange>;
+    ChangeCount: Integer;
+    Builds: TArray<TPartBuild>;
+    BuildCount: Integer;
+    { Memory held, in units of about 12 bytes. }
+    Weight: Int64;
+    Err: string;
+    procedure Clear;
+  end;
+
+  TSqlScanner = class;
+
+  TSqlWorker = class
+  private
+    FMain: TSqlRun;
+    FScan: TSqlScanner;
+    FThread: Cardinal;
+    Run: TSqlRun;
+    Rd: TSqlRowReader;
+    E: TSqlEnv;
+    { Columns of the current row; in a join, of both files. }
+    F: TArray<TRowField>;
+    FBuilt: TArray<Boolean>;
+    FBuiltLine: TRowField;
+    { Row for which the text of each column was made. }
+    FStamp: TArray<Int64>;
+    FLineStamp, FLine2Stamp: Int64;
+    FRow, FPair: Int64;
+    FSkipLine: Int64;
+    FStream: TColList;
+    FStreamOfs: Integer;
+    Conds: TObjectList<TSqlCond>;
+    GroupCols, RepCols, RowCols, OrderCols, SetCols: TColList;
+    { ORDER BY plain columns: their numbers are read from the bytes. }
+    OrderCol: TArray<Integer>;
+    OrderOne: TArray<TColList>;
+    SimpleRow: Boolean;
+    { The row being compared; its array is copied only when the row is kept. }
+    FTry: TSqlRow;
+    Plans: TArray<TSqlAggPlan>;
+    FRaw: array of AnsiChar;
+    FRawP: PAnsiChar;
+    FRawL: Integer;
+    GroupMap, DistMap, RowMap: TByteMap;
+    GroupDict: TDictionary<string, Integer>;
+    GroupKeys: TArray<string>;
+    GroupPart: TArray<Int64>;
+    GroupLocal: TArray<Integer>;
+    GroupSent: TArray<Boolean>;
+    FPartNo: Int64;
+    FKeyBuf: array of AnsiChar;
+    FKeyText: RawByteString;
+    FKeyP: PAnsiChar;
+    FKeyL, FKeyUnits: Integer;
+    FLastListed: Int64;
+    Hits: TArray<Byte>;
+    function BytesOf(ACol: Integer): TRowBytes;
+    function FieldOf(ACol: Integer): TRowField;
+    procedure MakeText(const ACols: TColList);
+    procedure RawKey(const ACols: TColList; APrefix: Int64);
+    procedure PlanWhere(N: TSqlNode);
+    function Test(C: TSqlCond): Boolean;
+    function WhereMet: Boolean;
+    function GroupId: Integer;
+    function LocalGroup(AId: Integer; APart: TSqlPart): Integer;
+    procedure AddValue(var S: TAggState; const APlan: TSqlAggPlan; const V: TSqlVal; APart: TSqlPart;
+      AIdx, ALocal: Integer);
+    procedure AggRow(APart: TSqlPart);
+    procedure DistinctRow(APart: TSqlPart);
+    procedure PlainRow(APart: TSqlPart);
+    procedure PutRow(APart: TSqlPart; const R: TSqlRow);
+    procedure SelectRow(APart: TSqlPart);
+    procedure ListLine(APart: TSqlPart; ALineNo: Int64);
+    procedure PutChange(APart: TSqlPart; ALineNo: Int64; const AText: string);
+    procedure ReadKey(const AField: TRowField; ABytes: TRowBytes);
+    procedure BuildLine(APart: TSqlPart; ALineNo: Int64);
+    procedure StreamLine(APart: TSqlPart; ALineNo: Int64);
+    procedure JoinedRow(APart: TSqlPart);
+    procedure StartPart;
+    procedure EndPart(APart: TSqlPart);
+    procedure Flush(APart: TSqlPart);
+    procedure DoLine(P: PAnsiChar; ALen: Integer; ALineNo: Int64; APart: TSqlPart);
+  public
+    constructor Create(AScan: TSqlScanner);
+    destructor Destroy; override;
+  end;
+
+  TSqlScanner = class(TBlockLineScanner)
+  private
+    FMain: TSqlRun;
+    FStep: Integer;
+    FMask: TArithmeticExceptionMask;
+    FWorkers: TObjectList<TSqlWorker>;
+    FCarryWorker: TSqlWorker;
+    FWorkerLock: TCriticalSection;
+    FMap: TArray<TSqlGroup>;
+    function WorkerFor(APart: TBlockPart): TSqlWorker;
+    procedure MergeGroups(P: TSqlPart);
+    procedure MergeRows(P: TSqlPart);
+    procedure MergeBuilds(P: TSqlPart);
+  protected
+    function NewPart: TBlockPart; override;
+    procedure ScanLines(P: PAnsiChar; ALen: Integer; APart: TBlockPart); override;
+    procedure MergePart(APart: TBlockPart; ABaseLine: Int64); override;
+  public
+    constructor Create(AMain: TSqlRun; AStep: Integer);
+    destructor Destroy; override;
+    procedure Tick(APercent: Integer; var ACancel: Boolean);
+  end;
+
+const
+  { About 50 MB in one part; then it waits for its turn and is merged early. }
+  PART_MAX_WEIGHT = 4000000;
+  { Above this many rows to keep, every row goes to the merge. }
+  PRUNE_MAX_KEEP = 1000;
+  MEMO_MAX = 50000;
+  WORKER_MAX_KEYS = 200000;
+  WORKER_MAX_BYTES = 64 * 1024 * 1024;
+
+destructor TSqlCond.Destroy;
+begin
+  Memo.Free;
+  inherited;
+end;
+
+procedure TSqlPart.Clear;
+var
+  I: Integer;
+begin
+  Scanned := 0;
+  Matched := 0;
+  ResultCount := 0;
+  Unmatched := 0;
+  SideRows := 0;
+  Missed := 0;
+  LineNoCount := 0;
+  Groups := nil;
+  GroupCount := 0;
+  Aggs := nil;
+  for I := 0 to High(Sums) do
+    Sums[I].Count := 0;
+  Dists := nil;
+  DistCount := 0;
+  Keys := nil;
+  Rows := nil;
+  RowCount := 0;
+  Changes := nil;
+  ChangeCount := 0;
+  Builds := nil;
+  BuildCount := 0;
+  Weight := 0;
+end;
+
+{ Columns read by an expression. Arguments of aggregates only with AInAgg. }
+procedure AddCols(N: TSqlNode; L: TList<Integer>; AInAgg: Boolean);
+var
+  I: Integer;
+begin
+  if N = nil then Exit;
+  if N is TColNode then
+  begin
+    I := TColNode(N).Index;
+    if I = COL_ALIAS then
+      AddCols(TColNode(N).Target, L, AInAgg)
+    else if (I <> COL_TEXT) and (I <> COL_UNBOUND) and (L.IndexOf(I) < 0) then
+      L.Add(I);
+  end
+  else if N is TBinNode then
+  begin
+    AddCols(TBinNode(N).A, L, AInAgg);
+    AddCols(TBinNode(N).B, L, AInAgg);
+  end
+  else if N is TNotNode then
+    AddCols(TNotNode(N).A, L, AInAgg)
+  else if N is TNegNode then
+    AddCols(TNegNode(N).A, L, AInAgg)
+  else if N is TIsNullNode then
+    AddCols(TIsNullNode(N).A, L, AInAgg)
+  else if N is TInNode then
+  begin
+    AddCols(TInNode(N).A, L, AInAgg);
+    for I := 0 to High(TInNode(N).Items) do
+      AddCols(TInNode(N).Items[I], L, AInAgg);
+  end
+  else if N is TBetweenNode then
+  begin
+    AddCols(TBetweenNode(N).A, L, AInAgg);
+    AddCols(TBetweenNode(N).Lo, L, AInAgg);
+    AddCols(TBetweenNode(N).Hi, L, AInAgg);
+  end
+  else if N is TFuncNode then
+  begin
+    for I := 0 to High(TFuncNode(N).Args) do
+      AddCols(TFuncNode(N).Args[I], L, AInAgg);
+  end
+  else if N is TCaseNode then
+  begin
+    AddCols(TCaseNode(N).Operand, L, AInAgg);
+    AddCols(TCaseNode(N).ElseN, L, AInAgg);
+    for I := 0 to High(TCaseNode(N).Whens) do
+    begin
+      AddCols(TCaseNode(N).Whens[I], L, AInAgg);
+      AddCols(TCaseNode(N).Thens[I], L, AInAgg);
+    end;
+  end
+  else if (N is TAggNode) and AInAgg then
+    AddCols(TAggNode(N).Arg, L, AInAgg);
+end;
+
+{ The position of a plain column, or COL_UNBOUND. }
+function PlainCol(N: TSqlNode): Integer;
+begin
+  Result := COL_UNBOUND;
+  while (N is TColNode) and (TColNode(N).Index = COL_ALIAS) do
+    N := TColNode(N).Target;
+  if (N is TColNode) and (TColNode(N).Index >= 0) then
+    Result := TColNode(N).Index;
+end;
+
+{ With decimals, numbers closer than about 1E-12 of their size compare as equal (CompareNums), which
+  is not a fixed order. True when that cannot happen, and the number is not compared by its digits. }
+function PlainOrder(D: Double): Boolean;
+
+  function Near(AScaled: Double): Boolean;
+  begin
+    Result := Abs(AScaled - Round(AScaled)) <= 0.4 * Max(Abs(AScaled) * 1E-12, 1E-6);
+  end;
+
+begin
+  D := Abs(D);
+  Result := (D < LONG_WHOLE) and ((Frac(D) = 0) or ((D < 1E9) and Near(D * 100)) or ((D < 1E5) and Near(D * 1E6)));
+end;
+
+{ --- TSqlWorker ----------------------------------------------------------------------- }
+
+constructor TSqlWorker.Create(AScan: TSqlScanner);
+var
+  P: TSqlParser;
+  L: TList<Integer>;
+  I, C, Width, Want: Integer;
+  B: Integer;
+  Enc: string;
+  D: Char;
+  Web: Boolean;
+  It: TSelItem;
+
+  procedure Take(out ACols: TColList);
+  begin
+    ACols := L.ToArray;
+    L.Clear;
+  end;
+
+begin
+  inherited Create;
+  FScan := AScan;
+  FMain := AScan.FMain;
+  FThread := GetCurrentThreadId;
+  Run := TSqlRun.Create;
+  Conds := TObjectList<TSqlCond>.Create(True);
+  GroupMap := TByteMap.Create;
+  DistMap := TByteMap.Create;
+  RowMap := TByteMap.Create;
+  GroupDict := TDictionary<string, Integer>.Create;
+  P := TSqlParser.Create;
+  try
+    Run.Q := P.Parse(FMain.Q.Src);
+  finally
+    P.Free;
+  end;
+  Run.Joined := FMain.Joined;
+  Run.Side[0] := FMain.Side[0];
+  Run.Side[1] := FMain.Side[1];
+  Run.StreamSide := FMain.StreamSide;
+  Run.MaxRows := FMain.MaxRows;
+  Run.Delim := FMain.Delim;
+  Run.WebLog := FMain.WebLog;
+  Run.UseHeader := FMain.UseHeader;
+  Run.Names := FMain.Names;
+  Run.NormNames := FMain.NormNames;
+  Run.Bound := True;
+  Run.Bind;
+
+  L := TList<Integer>.Create;
+  try
+    PlanWhere(Run.Q.Where);
+    for I := 0 to Run.Q.GroupBy.Count - 1 do
+      AddCols(Run.Q.GroupBy[I], L, False);
+    Take(GroupCols);
+    SimpleRow := True;
+    for It in Run.Final do
+    begin
+      AddCols(It.Expr, L, False);
+      if (PlainCol(It.Expr) = COL_UNBOUND) and not (It.Expr is TLitNode) then
+        SimpleRow := False;
+    end;
+    RowCols := L.ToArray;
+    AddCols(Run.Q.Having, L, False);
+    for I := 0 to Run.Q.OrderBy.Count - 1 do
+      AddCols(Run.Q.OrderBy[I].Expr, L, False);
+    Take(RepCols);
+    SetLength(OrderCol, Run.Q.OrderBy.Count);
+    SetLength(OrderOne, Run.Q.OrderBy.Count);
+    for I := 0 to Run.Q.OrderBy.Count - 1 do
+    begin
+      OrderCol[I] := PlainCol(Run.Q.OrderBy[I].Expr);
+      if OrderCol[I] = COL_UNBOUND then
+        AddCols(Run.Q.OrderBy[I].Expr, L, False)
+      else
+        OrderOne[I] := TColList.Create(OrderCol[I]);
+    end;
+    Take(OrderCols);
+    for I := 0 to Run.Q.SetExprs.Count - 1 do
+      AddCols(Run.Q.SetExprs[I], L, False);
+    Take(SetCols);
+    SetLength(Plans, Run.Q.Aggs.Count);
+    for I := 0 to High(Plans) do
+    begin
+      Plans[I].Node := Run.Q.Aggs[I];
+      Plans[I].KeepVals := Plans[I].Node.Func in [afSum, afAvg];
+      Plans[I].Col := PlainCol(Plans[I].Node.Arg);
+      AddCols(Plans[I].Node.Arg, L, True);
+      Take(Plans[I].Cols);
+    end;
+
+    { every column of the statement }
+    AddCols(Run.Q.Where, L, True);
+    for I := 0 to Run.Q.GroupBy.Count - 1 do
+      AddCols(Run.Q.GroupBy[I], L, True);
+    for C in RepCols do
+      if L.IndexOf(C) < 0 then
+        L.Add(C);
+    for C in SetCols do
+      if L.IndexOf(C) < 0 then
+        L.Add(C);
+    for I := 0 to High(Plans) do
+      for C in Plans[I].Cols do
+        if L.IndexOf(C) < 0 then
+          L.Add(C);
+    Width := Length(Run.Names);
+    for C in L do
+      if C >= Width then
+        Width := C + 1;
+    SetLength(FBuilt, Width);
+    SetLength(FStamp, Width);
+    SetLength(E.Fields, Width);
+    if not Run.Joined then
+    begin
+      Want := 0;
+      for C in L do
+        if C >= Want then
+          Want := C + 1;
+      if Run.Q.Kind in [askAlter, askInsert] then
+        Want := 0;
+      Enc := FMain.Enc;
+      D := Run.Delim;
+      Web := Run.WebLog;
       if Run.UseHeader then
+        FSkipLine := FMain.HeaderLine;
+    end
+    else
+    begin
+      { the file read in this step }
+      B := Run.StreamSide;
+      if FScan.FStep = JS_BUILD then
+        B := 1 - B;
+      FStreamOfs := Run.Side[B].Ofs;
+      Want := Run.Side[B].Key - FStreamOfs + 1;
+      if FScan.FStep = JS_BUILD then
+        FStream := FMain.BuildCols
+      else
       begin
-        Run.ProcessHeader(S, ALineNo);
-        Exit;
+        if L.IndexOf(Run.Side[B].Key) < 0 then
+          L.Add(Run.Side[B].Key);
+        for I := L.Count - 1 downto 0 do
+          if (L[I] < FStreamOfs) or (L[I] >= FStreamOfs + Length(Run.Side[B].Names)) then
+            L.Delete(I);
+        FStream := L.ToArray;
+        for C in FMain.BuildCols do
+          FBuilt[C] := True;
+        SetLength(Hits, FMain.KeyCount);
+      end;
+      for C in FStream do
+        if C - FStreamOfs >= Want then
+          Want := C - FStreamOfs + 1;
+      Enc := Run.Side[B].Enc;
+      D := Run.Side[B].Delim;
+      Web := Run.Side[B].WebLog;
+      if Run.Side[B].UseHeader then
+        FSkipLine := Run.Side[B].HeaderLine;
+    end;
+  finally
+    L.Free;
+  end;
+  Rd := TSqlRowReader.Create(Enc, D, Web, Want);
+  if Run.Joined then
+    SetLength(F, Width)
+  else
+    F := Rd.Fields;
+end;
+
+destructor TSqlWorker.Destroy;
+begin
+  Rd.Free;
+  Conds.Free;
+  GroupMap.Free;
+  DistMap.Free;
+  RowMap.Free;
+  GroupDict.Free;
+  Run.Free;
+  inherited;
+end;
+
+procedure TSqlWorker.PlanWhere(N: TSqlNode);
+var
+  C: TSqlCond;
+  L: TList<Integer>;
+  I: Integer;
+  B: TBinNode;
+  S: string;
+
+  { Text to look for anywhere in a column, all ASCII. }
+  procedure Look(ACol: TSqlNode; const AText: string);
+  var
+    K: Integer;
+  begin
+    if (AText = '') or not (ACol is TColNode) or
+      ((TColNode(ACol).Index < 0) and (TColNode(ACol).Index <> COL_LINE)) then Exit;
+    if Run.Joined and (TColNode(ACol).Index = COL_LINE) then Exit;
+    for K := 1 to Length(AText) do
+      if Ord(AText[K]) > 127 then Exit;
+    C.Kind := ckFold;
+    C.Col := TColNode(ACol).Index;
+    C.Fold.Init(RawByteString(AnsiString(AText)));
+  end;
+
+begin
+  if N = nil then Exit;
+  if (N is TBinNode) and (TBinNode(N).Op = boAnd) then
+  begin
+    PlanWhere(TBinNode(N).A);
+    PlanWhere(TBinNode(N).B);
+    Exit;
+  end;
+  C := TSqlCond.Create;
+  Conds.Add(C);
+  C.Expr := N;
+  L := TList<Integer>.Create;
+  try
+    AddCols(N, L, True);
+    C.Cols := L.ToArray;
+  finally
+    L.Free;
+  end;
+  if N is TBinNode then
+  begin
+    B := TBinNode(N);
+    if (B.Op in [boEq, boNe, boLt, boLe, boGt, boGe]) and (PlainCol(B.A) >= 0) and (B.B is TLitNode) and
+      TryNumOf(TLitNode(B.B).V, C.Num) then
+    begin
+      C.Kind := ckNum;
+      C.Col := PlainCol(B.A);
+      C.Op := B.Op;
+    end
+    else if (B.Op = boLike) and (B.B is TLitNode) then
+    begin
+      S := ToText(TLitNode(B.B).V);
+      if (Length(S) > 2) and (S[1] = '%') and (S[Length(S)] = '%') then
+      begin
+        S := Copy(S, 2, Length(S) - 2);
+        if (PosBMH('%', S) = 0) and (PosBMH('_', S) = 0) then
+          Look(B.A, S);
       end;
     end;
-    Run.ProcessRow(S, ALineNo);
-  except
-    on E: Exception do
+  end
+  else if (N is TFuncNode) and (TFuncNode(N).Fn = FN_CONTAINS) and (TFuncNode(N).Args[1] is TLitNode) then
+    Look(TFuncNode(N).Args[0], ToText(TLitNode(TFuncNode(N).Args[1]).V));
+  if C.Kind <> ckFold then
+  begin
+    for I := 0 to High(C.Cols) do
+      if C.Cols[I] < 0 then Exit;
+    C.Memo := TByteMap.Create;
+  end;
+end;
+
+function TSqlWorker.BytesOf(ACol: Integer): TRowBytes;
+begin
+  Result := Rd.Bytes;
+  if not Run.Joined then Exit;
+  if ACol >= 0 then
+  begin
+    if FBuilt[ACol] then
+      Result := rbUtf8;
+  end
+  else if (ACol = COL_LINE) <> (Run.StreamSide = 0) then
+    Result := rbUtf8;
+end;
+
+function TSqlWorker.FieldOf(ACol: Integer): TRowField;
+begin
+  case ACol of
+    COL_LINE_NO:
+      begin
+        Result.P := @E.LineNo;
+        Result.L := SizeOf(Int64);
+      end;
+    COL_LINE_NO2:
+      begin
+        Result.P := @E.LineNo2;
+        Result.L := SizeOf(Int64);
+      end;
+    COL_LINE, COL_LINE2:
+      if (ACol = COL_LINE) = (Run.StreamSide = 0) then
+        Result := Rd.Line
+      else
+        Result := FBuiltLine;
+  else
+    Result := F[ACol];
+  end;
+end;
+
+procedure TSqlWorker.MakeText(const ACols: TColList);
+var
+  I, C: Integer;
+  Row: Int64;
+begin
+  for I := 0 to High(ACols) do
+  begin
+    C := ACols[I];
+    if C >= 0 then
     begin
-      Run.Err := E.Message;
-      AStop := True;
+      Row := FRow;
+      if FBuilt[C] then
+        Row := FPair;
+      if FStamp[C] <> Row then
+      begin
+        FStamp[C] := Row;
+        Rd.Text(F[C], BytesOf(C), E.Fields[C]);
+      end;
+    end
+    else if C = COL_LINE then
+    begin
+      Row := FRow;
+      if Run.StreamSide <> 0 then
+        Row := FPair;
+      if FLineStamp <> Row then
+      begin
+        FLineStamp := Row;
+        Rd.Text(FieldOf(C), BytesOf(C), E.Line);
+      end;
+    end
+    else if C = COL_LINE2 then
+    begin
+      Row := FRow;
+      if Run.StreamSide = 0 then
+        Row := FPair;
+      if FLine2Stamp <> Row then
+      begin
+        FLine2Stamp := Row;
+        Rd.Text(FieldOf(C), BytesOf(C), E.Line2);
+      end;
     end;
   end;
 end;
+
+{ The bytes of the columns as one key, in FRawP and FRawL. A column alone is not copied: it never
+  starts with a control character, and the copied keys always do. }
+procedure TSqlWorker.RawKey(const ACols: TColList; APrefix: Int64);
+var
+  I, N: Integer;
+  Fd: TRowField;
+begin
+  if (APrefix < 0) and (Length(ACols) = 1) and (ACols[0] >= 0) and (BytesOf(ACols[0]) <> rbTable) then
+  begin
+    FRawP := F[ACols[0]].P;
+    FRawL := F[ACols[0]].L;
+    Exit;
+  end;
+  N := 9;
+  for I := 0 to High(ACols) do
+    Inc(N, 5 + FieldOf(ACols[I]).L);
+  if Length(FRaw) < N then
+    SetLength(FRaw, N * 2);
+  FRaw[0] := #1;
+  Move(APrefix, FRaw[1], 8);
+  N := 9;
+  for I := 0 to High(ACols) do
+  begin
+    Fd := FieldOf(ACols[I]);
+    FRaw[N] := AnsiChar(Ord(BytesOf(ACols[I]) = rbTable));
+    Move(Fd.L, FRaw[N + 1], 4);
+    Inc(N, 5);
+    if Fd.L > 0 then
+      Move(Fd.P^, FRaw[N], Fd.L);
+    Inc(N, Fd.L);
+  end;
+  FRawP := PAnsiChar(FRaw);
+  FRawL := N;
+end;
+
+function TSqlWorker.Test(C: TSqlCond): Boolean;
+var
+  Fd: TRowField;
+  D: Double;
+  R, I: Integer;
+  H: Cardinal;
+begin
+  if C.Kind <> ckAny then
+  begin
+    Fd := FieldOf(C.Col);
+    if Fd.L = 0 then
+      Exit(False);
+    if C.Kind = ckFold then
+    begin
+      if BytesOf(C.Col) = rbAscii then
+        Exit(C.Fold.Find(Fd.P, 0, Fd.L) >= 0);
+    end
+    else if ReadPlainNum(Fd.P, Fd.L, D) = nrNumber then
+    begin
+      R := CompareNums(D, C.Num);
+      case C.Op of
+        boEq: Exit(R = 0);
+        boNe: Exit(R <> 0);
+        boLt: Exit(R < 0);
+        boLe: Exit(R <= 0);
+        boGt: Exit(R > 0);
+      else
+        Exit(R >= 0);
+      end;
+    end;
+  end;
+  if C.Memo = nil then
+  begin
+    MakeText(C.Cols);
+    Exit(Truthy(C.Expr.Eval(E)));
+  end;
+  RawKey(C.Cols, -1);
+  H := HashBytes(FRawP, FRawL);
+  I := C.Memo.Find(FRawP, FRawL, H);
+  Inc(C.Looks);
+  if I >= 0 then
+  begin
+    Inc(C.Hits);
+    Exit(C.Memo.Values[I] <> 0);
+  end;
+  MakeText(C.Cols);
+  Result := Truthy(C.Expr.Eval(E));
+  if (C.Looks >= 20000) and (C.Hits * 2 < C.Looks) then
+    FreeAndNil(C.Memo)
+  else if (C.Memo.Count < MEMO_MAX) and (C.Memo.DataLen < WORKER_MAX_BYTES div 4) then
+    C.Memo.Add(FRawP, FRawL, H, Ord(Result));
+end;
+
+function TSqlWorker.WhereMet: Boolean;
+var
+  I: Integer;
+begin
+  for I := 0 to Conds.Count - 1 do
+    if not Test(Conds[I]) then
+      Exit(False);
+  Result := True;
+end;
+
+{ Number of the group in this thread. }
+function TSqlWorker.GroupId: Integer;
+var
+  H: Cardinal;
+  I: Integer;
+  Key: string;
+begin
+  H := 0;
+  Key := '';
+  if Run.Q.GroupBy.Count > 0 then
+  begin
+    RawKey(GroupCols, -1);
+    H := HashBytes(FRawP, FRawL);
+    I := GroupMap.Find(FRawP, FRawL, H);
+    if I >= 0 then
+      Exit(GroupMap.Values[I]);
+    MakeText(GroupCols);
+    for I := 0 to Run.Q.GroupBy.Count - 1 do
+      Key := Key + ValKey(Run.Q.GroupBy[I].Eval(E)) + #1;
+  end;
+  if not GroupDict.TryGetValue(Key, Result) then
+  begin
+    Result := GroupDict.Count;
+    GroupDict.Add(Key, Result);
+    if Result >= Length(GroupKeys) then
+    begin
+      I := Result * 2 + 64;
+      SetLength(GroupKeys, I);
+      SetLength(GroupPart, I);
+      SetLength(GroupLocal, I);
+      SetLength(GroupSent, I);
+    end;
+    GroupKeys[Result] := Key;
+    GroupPart[Result] := 0;
+    GroupSent[Result] := False;
+  end;
+  if Run.Q.GroupBy.Count > 0 then
+    GroupMap.Add(FRawP, FRawL, H, Result);
+end;
+
+function TSqlWorker.LocalGroup(AId: Integer; APart: TSqlPart): Integer;
+var
+  N, I: Integer;
+begin
+  if GroupPart[AId] = FPartNo then
+    Exit(GroupLocal[AId]);
+  Result := APart.GroupCount;
+  if Result = Length(APart.Groups) then
+  begin
+    N := Result * 2 + 16;
+    SetLength(APart.Groups, N);
+    SetLength(APart.Aggs, N * Length(Plans));
+  end;
+  Inc(APart.GroupCount);
+  Inc(APart.Weight, 16 + 8 * Length(Plans));
+  GroupPart[AId] := FPartNo;
+  GroupLocal[AId] := Result;
+  APart.Groups[Result].Key := GroupKeys[AId];
+  APart.Groups[Result].Known := GroupSent[AId];
+  if not GroupSent[AId] then
+  begin
+    GroupSent[AId] := True;
+    MakeText(RepCols);
+    with APart.Groups[Result] do
+    begin
+      SetLength(Fields, Length(E.Fields));
+      for I := 0 to High(RepCols) do
+        if RepCols[I] >= 0 then
+          Fields[RepCols[I]] := E.Fields[RepCols[I]]
+        else if RepCols[I] = COL_LINE then
+          Line := E.Line
+        else if RepCols[I] = COL_LINE2 then
+          Line2 := E.Line2;
+      LineNo := E.LineNo;
+      LineNo2 := E.LineNo2;
+    end;
+  end;
+end;
+
+procedure TSqlWorker.AddValue(var S: TAggState; const APlan: TSqlAggPlan; const V: TSqlVal; APart: TSqlPart;
+  AIdx, ALocal: Integer);
+var
+  D: Double;
+begin
+  TallyValue(S, APlan.Node.Func, V);
+  if APlan.KeepVals and TryNumOf(V, D) then
+    with APart.Sums[AIdx] do
+    begin
+      if Count = Length(Vals) then
+      begin
+        SetLength(Vals, Count * 2 + 4096);
+        SetLength(Groups, Count * 2 + 4096);
+      end;
+      Vals[Count] := D;
+      Groups[Count] := ALocal;
+      Inc(Count);
+      Inc(APart.Weight);
+    end;
+end;
+
+procedure TSqlWorker.AggRow(APart: TSqlPart);
+var
+  Id, Local, I, C: Integer;
+  S: ^TAggState;
+  V: TSqlVal;
+  D: Double;
+  H: Cardinal;
+begin
+  Id := GroupId;
+  Local := LocalGroup(Id, APart);
+  for I := 0 to High(Plans) do
+  begin
+    S := @APart.Aggs[Local * Length(Plans) + I];
+    if Plans[I].Node.Arg = nil then
+    begin
+      Inc(S.Cnt);
+      Continue;
+    end;
+    C := Plans[I].Col;
+    if (C >= 0) and (F[C].L = 0) then Continue;
+    if Plans[I].Node.Distinct then
+    begin
+      RawKey(Plans[I].Cols, Int64(Id) * 1024 + I);
+      H := HashBytes(FRawP, FRawL);
+      if DistMap.Find(FRawP, FRawL, H) >= 0 then Continue;
+      DistMap.Add(FRawP, FRawL, H, 0);
+      MakeText(Plans[I].Cols);
+      V := Plans[I].Node.Arg.Eval(E);
+      if V.Kind = skNull then Continue;
+      if APart.DistCount = Length(APart.Dists) then
+        SetLength(APart.Dists, APart.DistCount * 2 + 64);
+      with APart.Dists[APart.DistCount] do
+      begin
+        Group := Local;
+        Agg := I;
+        Key := ValKey(V);
+        Val := V;
+      end;
+      Inc(APart.DistCount);
+      Inc(APart.Weight, 12);
+      Continue;
+    end;
+    if C >= 0 then
+    begin
+      if Plans[I].Node.Func = afCount then
+      begin
+        Inc(S.Cnt);
+        Continue;
+      end;
+      if ReadPlainNum(F[C].P, F[C].L, D) = nrNumber then
+        V := VNum(D)
+      else
+      begin
+        MakeText(Plans[I].Cols);
+        V := VStr(E.Fields[C]);
+      end;
+    end
+    else
+    begin
+      MakeText(Plans[I].Cols);
+      V := Plans[I].Node.Arg.Eval(E);
+      if V.Kind = skNull then Continue;
+    end;
+    AddValue(S^, Plans[I], V, APart, I, Local);
+  end;
+end;
+
+procedure TSqlWorker.PutRow(APart: TSqlPart; const R: TSqlRow);
+begin
+  if APart.RowCount = Length(APart.Rows) then
+    SetLength(APart.Rows, APart.RowCount * 2 + 64);
+  APart.Rows[APart.RowCount] := R;
+  Inc(APart.RowCount);
+  Inc(APart.Weight, 8 + 4 * (Length(R.Vals) + Length(R.Keys)));
+end;
+
+procedure TSqlWorker.DistinctRow(APart: TSqlPart);
+var
+  R: TSqlRow;
+  Key: string;
+  I: Integer;
+  H: Cardinal;
+begin
+  RawKey(RowCols, -1);
+  H := HashBytes(FRawP, FRawL);
+  if RowMap.Find(FRawP, FRawL, H) >= 0 then Exit;
+  RowMap.Add(FRawP, FRawL, H, 0);
+  MakeText(RepCols);
+  R := Run.EvalRow(E, 0);
+  Key := '';
+  for I := 0 to High(R.Vals) do
+    Key := Key + ValKey(R.Vals[I]) + #1;
+  if APart.RowCount >= Length(APart.Keys) then
+    SetLength(APart.Keys, APart.RowCount * 2 + 64);
+  APart.Keys[APart.RowCount] := Key;
+  PutRow(APart, R);
+end;
+
+procedure TSqlWorker.PlainRow(APart: TSqlPart);
+var
+  R: TSqlRow;
+  I: Integer;
+  D: Double;
+  Rel: Int64;
+  IsNum: Boolean;
+begin
+  Rel := APart.ResultCount;
+  Inc(APart.ResultCount);
+  if Run.Q.OrderBy.Count = 0 then
+  begin
+    { earlier parts are merged first: once the list is full this one has nothing to add }
+    if FMain.RowsFull or (APart.RowCount >= Run.Keep) then Exit;
+    MakeText(RowCols);
+    PutRow(APart, Run.EvalRow(E, Rel));
+    Exit;
+  end;
+  if Run.Keep <= 0 then Exit;
+  if FMain.EveryRow then
+  begin
+    MakeText(RepCols);
+    PutRow(APart, Run.EvalRow(E, Rel));
+    Exit;
+  end;
+  MakeText(OrderCols);
+  if FTry.Keys = nil then
+    SetLength(FTry.Keys, Length(OrderCol));
+  for I := 0 to High(OrderCol) do
+  begin
+    IsNum := False;
+    if OrderCol[I] >= 0 then
+    begin
+      if F[OrderCol[I]].L = 0 then
+        FTry.Keys[I] := VNull
+      else if ReadPlainNum(F[OrderCol[I]].P, F[OrderCol[I]].L, D) = nrNumber then
+        IsNum := True
+      else
+      begin
+        MakeText(OrderOne[I]);
+        FTry.Keys[I] := VStr(E.Fields[OrderCol[I]]);
+      end;
+    end
+    else
+      FTry.Keys[I] := Run.Q.OrderBy[I].Expr.Eval(E);
+    if not IsNum then
+    begin
+      if FTry.Keys[I].Kind = skNull then Continue;
+      IsNum := TryNumOf(FTry.Keys[I], D);
+    end;
+    if IsNum then
+    begin
+      FTry.Keys[I] := VNum(D);
+      APart.Seen[I].Num := True;
+      if not PlainOrder(D) then
+        APart.Seen[I].Fuzzy := True;
+    end
+    else
+      APart.Seen[I].Text := True;
+    if APart.Seen[I].Fuzzy or (APart.Seen[I].Num and APart.Seen[I].Text) then
+    begin
+      FMain.NeedEveryRow := True;
+      FScan.StopScan;
+      Exit;
+    end;
+  end;
+  FTry.Seq := Rel;
+  if SimpleRow and (Run.Rows.Count >= Run.Keep) and
+    (Run.CompareRows(FTry, Run.Rows[Run.Rows.Count - 1]) >= 0) then Exit;
+  MakeText(RowCols);
+  R.Keys := Copy(FTry.Keys);
+  R.Seq := Rel;
+  SetLength(R.Vals, Run.Final.Count);
+  for I := 0 to Run.Final.Count - 1 do
+    R.Vals[I] := Run.Final[I].Expr.Eval(E);
+  Run.AddTopK(R);
+end;
+
+{ One row that met the WHERE goes to its group, the DISTINCT rows or the rows to show. }
+procedure TSqlWorker.SelectRow(APart: TSqlPart);
+begin
+  if Run.HasAgg then
+    AggRow(APart)
+  else if Run.Q.Distinct then
+    DistinctRow(APart)
+  else
+    PlainRow(APart);
+  if APart.Weight > PART_MAX_WEIGHT then
+    Flush(APart);
+end;
+
+procedure TSqlWorker.ListLine(APart: TSqlPart; ALineNo: Int64);
+begin
+  if APart.LineNoCount < MAX_LINE_NUMBERS then
+  begin
+    if APart.LineNoCount >= Length(APart.LineNos) then
+      SetLength(APart.LineNos, APart.LineNoCount * 2 + 16);
+    APart.LineNos[APart.LineNoCount] := ALineNo;
+  end;
+  Inc(APart.LineNoCount);
+end;
+
+procedure TSqlWorker.PutChange(APart: TSqlPart; ALineNo: Int64; const AText: string);
+begin
+  { more than this is refused by the merge }
+  if APart.ChangeCount > MAX_CHANGED_LINES then Exit;
+  if APart.ChangeCount = Length(APart.Changes) then
+    SetLength(APart.Changes, APart.ChangeCount * 2 + 64);
+  APart.Changes[APart.ChangeCount].LineNo := ALineNo;
+  APart.Changes[APart.ChangeCount].Text := AText;
+  Inc(APart.ChangeCount);
+end;
+
+{ The join key (see JoinKeyText) as bytes, in FKeyP and FKeyL. }
+procedure TSqlWorker.ReadKey(const AField: TRowField; ABytes: TRowBytes);
+var
+  I: Integer;
+  AllDigits: Boolean;
+  S: string;
+  Fd: TRowField;
+begin
+  FKeyP := AField.P;
+  FKeyL := AField.L;
+  FKeyUnits := FKeyL;
+  if FKeyL = 0 then Exit;
+  AllDigits := True;
+  for I := 0 to FKeyL - 1 do
+    if not (FKeyP[I] in ['0'..'9']) then
+    begin
+      AllDigits := False;
+      Break;
+    end;
+  if AllDigits then
+  begin
+    while (FKeyL > 1) and (FKeyP^ = '0') do
+    begin
+      Inc(FKeyP);
+      Dec(FKeyL);
+    end;
+    FKeyUnits := FKeyL;
+    Exit;
+  end;
+  if ABytes = rbAscii then
+  begin
+    if Length(FKeyBuf) < FKeyL then
+      SetLength(FKeyBuf, FKeyL * 2);
+    for I := 0 to FKeyL - 1 do
+      if FKeyP[I] in ['a'..'z'] then
+        FKeyBuf[I] := AnsiChar(Ord(FKeyP[I]) - 32)
+      else
+        FKeyBuf[I] := FKeyP[I];
+    FKeyP := PAnsiChar(FKeyBuf);
+    Exit;
+  end;
+  S := '';
+  Fd := AField;
+  Rd.Text(Fd, ABytes, S);
+  S := JoinKeyText(S);
+  FKeyUnits := Length(S);
+  FKeyText := UnitsToBytes(S);
+  FKeyP := PAnsiChar(FKeyText);
+  FKeyL := Length(FKeyText);
+end;
+
+{ A data line of the file kept in memory: the key, then each column kept as length and bytes. }
+procedure TSqlWorker.BuildLine(APart: TSqlPart; ALineNo: Int64);
+var
+  I, N, Total: Integer;
+  Vals: TArray<RawByteString>;
+  B: TPartBuild;
+begin
+  Inc(APart.SideRows);
+  ReadKey(Rd.Fields[Run.Side[1 - Run.StreamSide].Key - FStreamOfs], Rd.Bytes);
+  if FKeyL = 0 then
+  begin
+    Inc(APart.Unmatched);
+    Exit;
+  end;
+  SetString(B.Key, FKeyP, FKeyL);
+  B.KeyCost := FKeyUnits * 2 + 24 + SizeOf(TJoinKey) + 32;
+  B.LineNo := ALineNo;
+  B.Cost := JOIN_ROW_BYTES + Length(FStream) * SizeOf(Pointer);
+  N := Length(FStream);
+  SetLength(Vals, N + Ord(FMain.BuildLine));
+  Total := 0;
+  for I := 0 to High(Vals) do
+  begin
+    if I < N then
+    begin
+      Vals[I] := Rd.Utf8Of(Rd.Fields[FStream[I] - FStreamOfs], Rd.Bytes);
+      if Vals[I] <> '' then
+        Inc(B.Cost, Rd.Units(Rd.Fields[FStream[I] - FStreamOfs], Rd.Bytes) * 2 + 24);
+    end
+    else
+    begin
+      Vals[I] := Rd.Utf8Of(Rd.Line, Rd.Bytes);
+      Inc(B.Cost, Rd.Units(Rd.Line, Rd.Bytes) * 2 + 24);
+    end;
+    Inc(Total, 4 + Length(Vals[I]));
+  end;
+  SetLength(B.Data, Total);
+  Total := 1;
+  for I := 0 to High(Vals) do
+  begin
+    N := Length(Vals[I]);
+    Move(N, B.Data[Total], 4);
+    if N > 0 then
+      Move(Vals[I][1], B.Data[Total + 4], N);
+    Inc(Total, 4 + N);
+  end;
+  if APart.BuildCount = Length(APart.Builds) then
+    SetLength(APart.Builds, APart.BuildCount * 2 + 256);
+  APart.Builds[APart.BuildCount] := B;
+  Inc(APart.BuildCount);
+end;
+
+{ A data line of the streamed file: one joined row per match (LEFT JOIN: one row even without a match). }
+procedure TSqlWorker.StreamLine(APart: TSqlPart; ALineNo: Int64);
+var
+  I, C, K, R: Integer;
+  P: PAnsiChar;
+begin
+  Inc(APart.SideRows);
+  for I := 0 to High(FStream) do
+    F[FStream[I]] := Rd.Fields[FStream[I] - FStreamOfs];
+  ReadKey(Rd.Fields[Run.Side[Run.StreamSide].Key - FStreamOfs], Rd.Bytes);
+  E.LineNo := 0;
+  E.LineNo2 := 0;
+  if Run.StreamSide = 0 then
+    E.LineNo := ALineNo
+  else
+    E.LineNo2 := ALineNo;
+  K := -1;
+  if FKeyL > 0 then
+    K := FMain.KeyMap.Find(FKeyP, FKeyL, HashBytes(FKeyP, FKeyL));
+  if K < 0 then
+  begin
+    Inc(APart.Unmatched);
+    if Run.Q.JoinLeft then
+    begin
+      Inc(FPair);
+      for I := 0 to High(FMain.BuildCols) do
+        F[FMain.BuildCols[I]].L := 0;
+      FBuiltLine.L := 0;
+      JoinedRow(APart);
+    end;
+    Exit;
+  end;
+  if Hits[K] < 2 then
+    Inc(Hits[K]);
+  R := FMain.Keys[K].First;
+  while (R >= 0) and not FScan.Aborted do
+  begin
+    Inc(FPair);
+    P := PAnsiChar(FMain.BuildRows[R].Data);
+    for I := 0 to High(FMain.BuildCols) do
+    begin
+      C := FMain.BuildCols[I];
+      F[C].L := PInteger(P)^;
+      Inc(P, 4);
+      F[C].P := P;
+      Inc(P, F[C].L);
+    end;
+    if FMain.BuildLine then
+    begin
+      FBuiltLine.L := PInteger(P)^;
+      FBuiltLine.P := P + 4;
+    end;
+    if Run.StreamSide = 0 then
+      E.LineNo2 := FMain.BuildRows[R].LineNo
+    else
+      E.LineNo := FMain.BuildRows[R].LineNo;
+    JoinedRow(APart);
+    R := FMain.BuildRows[R].Next;
+  end;
+end;
+
+procedure TSqlWorker.JoinedRow(APart: TSqlPart);
+begin
+  Inc(APart.Scanned);
+  if not WhereMet then Exit;
+  Inc(APart.Matched);
+  { lines of the FROM file, once each; only in file order when that is the streamed one }
+  if (Run.StreamSide = 0) and (E.LineNo <> FLastListed) and ((Run.Q.Where <> nil) or not Run.HasAgg) then
+  begin
+    FLastListed := E.LineNo;
+    ListLine(APart, E.LineNo);
+  end;
+  SelectRow(APart);
+end;
+
+{ The keys remembered from earlier parts may be dropped here, between two parts. }
+procedure TSqlWorker.StartPart;
+begin
+  Inc(FPartNo);
+  if (GroupDict.Count > WORKER_MAX_KEYS) or (GroupMap.Count > WORKER_MAX_KEYS * 2) or
+    (DistMap.Count > WORKER_MAX_KEYS * 2) or (GroupMap.DataLen + DistMap.DataLen > WORKER_MAX_BYTES) then
+  begin
+    GroupMap.Clear;
+    DistMap.Clear;
+    GroupDict.Clear;
+  end;
+  if (RowMap.Count > WORKER_MAX_KEYS * 2) or (RowMap.DataLen > WORKER_MAX_BYTES) then
+    RowMap.Clear;
+end;
+
+procedure TSqlWorker.EndPart(APart: TSqlPart);
+begin
+  if Run.Rows.Count > 0 then
+  begin
+    APart.Rows := Run.Rows.ToArray;
+    APart.RowCount := Length(APart.Rows);
+    Run.Rows.Clear;
+  end;
+end;
+
+{ Too much for one part (a join that multiplies rows, a column where all is different). }
+procedure TSqlWorker.Flush(APart: TSqlPart);
+begin
+  if not FScan.WaitTurn(APart) then Exit;
+  EndPart(APart);
+  FScan.MergePart(APart, 0);
+  APart.Clear;
+  StartPart;
+end;
+
+procedure TSqlWorker.DoLine(P: PAnsiChar; ALen: Integer; ALineNo: Int64; APart: TSqlPart);
+var
+  S, NewLine: string;
+  Env: TSqlEnv;
+  Spans: TFieldSpans;
+begin
+  if not Rd.Load(P, ALen) or (ALineNo = FSkipLine) then Exit;
+  Inc(FRow);
+  if Rd.Missed then
+    Inc(APart.Missed);
+  if Run.Joined then
+  begin
+    if FScan.FStep = JS_BUILD then
+      BuildLine(APart, ALineNo)
+    else
+      StreamLine(APart, ALineNo);
+    Exit;
+  end;
+  E.LineNo := ALineNo;
+  Inc(APart.Scanned);
+  if Run.Q.Kind = askAlter then
+  begin
+    Inc(APart.Matched);
+    if Run.Q.AlterOp = ALT_RENAME then Exit;
+    Rd.Text(Rd.Line, Rd.Bytes, S);
+    NewLine := Run.AlteredLine(S, ALineNo);
+    if NewLine <> S then
+      PutChange(APart, ALineNo, NewLine);
+    Exit;
+  end;
+  if not WhereMet then Exit;
+  Inc(APart.Matched);
+  if (Run.Q.Where <> nil) or not Run.HasAgg then
+    ListLine(APart, ALineNo);
+  case Run.Q.Kind of
+    askDelete:
+      PutChange(APart, ALineNo, '');
+    askUpdate:
+      begin
+        Rd.Text(Rd.Line, Rd.Bytes, S);
+        if Run.WebLog then
+        begin
+          { only the whole line can be assigned: no spans }
+          MakeText(SetCols);
+          NewLine := Run.UpdatedLine(S, E, Spans);
+        end
+        else
+        begin
+          Env := Default(TSqlEnv);
+          Env.Fields := SplitLine(S, Run.Delim, @Spans);
+          Env.LineNo := ALineNo;
+          Env.Line := S;
+          NewLine := Run.UpdatedLine(S, Env, Spans);
+        end;
+        if NewLine <> S then
+          PutChange(APart, ALineNo, NewLine);
+      end;
+  else
+    SelectRow(APart);
+  end;
+end;
+
+{ --- TSqlScanner ---------------------------------------------------------------------- }
+
+constructor TSqlScanner.Create(AMain: TSqlRun; AStep: Integer);
+begin
+  inherited Create;
+  FMain := AMain;
+  FStep := AStep;
+  Numbered := True;
+  FMask := GetExceptionMask;
+  FWorkers := TObjectList<TSqlWorker>.Create(True);
+  FWorkerLock := TCriticalSection.Create;
+end;
+
+destructor TSqlScanner.Destroy;
+begin
+  FWorkers.Free;
+  FCarryWorker.Free;
+  FWorkerLock.Free;
+  inherited;
+end;
+
+procedure TSqlScanner.Tick(APercent: Integer; var ACancel: Boolean);
+begin
+  ACancel := FMain.Cancelled;
+end;
+
+function TSqlScanner.NewPart: TBlockPart;
+var
+  P: TSqlPart;
+begin
+  P := TSqlPart.Create;
+  SetLength(P.Sums, FMain.Q.Aggs.Count);
+  SetLength(P.Seen, FMain.Q.OrderBy.Count);
+  Result := P;
+end;
+
+{ A thread takes its blocks in file order, so what its worker already sent is merged before what it
+  sends now. The lines that cross blocks are scanned by any thread, and have a worker of their own. }
+function TSqlScanner.WorkerFor(APart: TBlockPart): TSqlWorker;
+var
+  I: Integer;
+  Id: Cardinal;
+begin
+  SetExceptionMask(FMask);
+  if APart.Carry then
+  begin
+    if FCarryWorker = nil then
+      FCarryWorker := TSqlWorker.Create(Self);
+    Exit(FCarryWorker);
+  end;
+  Id := GetCurrentThreadId;
+  FWorkerLock.Enter;
+  try
+    for I := 0 to FWorkers.Count - 1 do
+      if FWorkers[I].FThread = Id then
+        Exit(FWorkers[I]);
+  finally
+    FWorkerLock.Leave;
+  end;
+  Result := TSqlWorker.Create(Self);
+  FWorkerLock.Enter;
+  try
+    FWorkers.Add(Result);
+  finally
+    FWorkerLock.Leave;
+  end;
+end;
+
+procedure TSqlScanner.ScanLines(P: PAnsiChar; ALen: Integer; APart: TBlockPart);
+var
+  Part: TSqlPart;
+  W: TSqlWorker;
+  At, Stop, N: Integer;
+  No: Int64;
+begin
+  Part := TSqlPart(APart);
+  try
+    W := WorkerFor(APart);
+    if FMain.Q.Kind = askInsert then
+    begin
+      { only where the data ends }
+      No := Part.BaseLine + Part.Lines;
+      Stop := ALen;
+      if (Stop > 0) and (Byte(P[Stop - 1]) = Term) then
+        Dec(Stop);
+      while (No > Part.BaseLine) and not Aborted do
+      begin
+        At := Stop;
+        while (At > 0) and (Byte(P[At - 1]) <> Term) do
+          Dec(At);
+        N := Stop - At;
+        if (N > 0) and (P[Stop - 1] = #13) then
+          Dec(N);
+        if W.Rd.Load(P + At, N) then
+        begin
+          Part.LastLine := No;
+          Break;
+        end;
+        Stop := At - 1;
+        Dec(No);
+      end;
+      Exit;
+    end;
+    W.StartPart;
+    No := Part.BaseLine;
+    At := 0;
+    while (At < ALen) and not Aborted do
+    begin
+      Stop := BlockFindByte(P, At, ALen, Term);
+      if Stop < 0 then
+        Stop := ALen;
+      Inc(No);
+      N := Stop - At;
+      if (N > 0) and (P[Stop - 1] = #13) then
+        Dec(N);
+      W.DoLine(P + At, N, No, Part);
+      At := Stop + 1;
+    end;
+    W.EndPart(Part);
+  except
+    { Told by the merge, if no earlier line has an error. }
+    on E: Exception do
+      Part.Err := E.Message;
+  end;
+end;
+
+procedure TSqlScanner.MergeGroups(P: TSqlPart);
+var
+  I, A, N: Integer;
+  G: TSqlGroup;
+  S: ^TAggState;
+begin
+  N := FMain.Q.Aggs.Count;
+  if Length(FMap) < P.GroupCount then
+    SetLength(FMap, P.GroupCount * 2);
+  for I := 0 to P.GroupCount - 1 do
+  begin
+    if not FMain.Groups.TryGetValue(P.Groups[I].Key, G) then
+    begin
+      if P.Groups[I].Known then
+        raise ESqlError.Create('internal error: group without its first line');
+      if FMain.Groups.Count >= MAX_GROUPS then
+        raise ESqlError.Create('more than 500000 groups; group by a column with fewer distinct values or add a WHERE');
+      G := TSqlGroup.Create;
+      G.Fields := P.Groups[I].Fields;
+      G.LineNo := P.Groups[I].LineNo;
+      G.Line := P.Groups[I].Line;
+      G.LineNo2 := P.Groups[I].LineNo2;
+      G.Line2 := P.Groups[I].Line2;
+      SetLength(G.Aggs, N);
+      G.Seq := FMain.Groups.Count;
+      FMain.GroupList.Add(G);
+      FMain.Groups.Add(P.Groups[I].Key, G);
+    end;
+    FMap[I] := G;
+    for A := 0 to N - 1 do
+      JoinTally(G.Aggs[A], P.Aggs[I * N + A]);
+  end;
+  for A := 0 to N - 1 do
+    for I := 0 to P.Sums[A].Count - 1 do
+    begin
+      S := @FMap[P.Sums[A].Groups[I]].Aggs[A];
+      S.Sum := S.Sum + P.Sums[A].Vals[I];
+    end;
+  for I := 0 to P.DistCount - 1 do
+    AddDistinct(FMap[P.Dists[I].Group].Aggs[P.Dists[I].Agg], FMain.Q.Aggs[P.Dists[I].Agg].Func,
+      P.Dists[I].Key, P.Dists[I].Val);
+end;
+
+procedure TSqlScanner.MergeRows(P: TSqlPart);
+var
+  I: Integer;
+  R: TSqlRow;
+begin
+  if FMain.Q.Distinct then
+  begin
+    for I := 0 to P.RowCount - 1 do
+    begin
+      if FMain.DistinctSet.ContainsKey(P.Keys[I]) then Continue;
+      if FMain.DistinctSet.Count >= MAX_DISTINCT then
+        raise ESqlError.Create('more than 2000000 distinct rows; add a WHERE or select fewer columns');
+      FMain.DistinctSet.Add(P.Keys[I], True);
+      R := P.Rows[I];
+      R.Seq := FMain.Seq;
+      Inc(FMain.Seq);
+      Inc(FMain.ResultCount);
+      if FMain.Q.OrderBy.Count > 0 then
+        FMain.AddTopK(R)
+      else if FMain.Rows.Count < FMain.Keep then
+        FMain.Rows.Add(R);
+    end;
+    Exit;
+  end;
+  if (FMain.Q.OrderBy.Count > 0) and not FMain.EveryRow then
+    for I := 0 to High(P.Seen) do
+    begin
+      FMain.Seen[I].Num := FMain.Seen[I].Num or P.Seen[I].Num;
+      FMain.Seen[I].Text := FMain.Seen[I].Text or P.Seen[I].Text;
+      if FMain.Seen[I].Num and FMain.Seen[I].Text then
+      begin
+        FMain.NeedEveryRow := True;
+        StopScan;
+        Exit;
+      end;
+    end;
+  for I := 0 to P.RowCount - 1 do
+  begin
+    R := P.Rows[I];
+    R.Seq := FMain.Seq + R.Seq;
+    if FMain.Q.OrderBy.Count > 0 then
+      FMain.AddTopK(R)
+    else if FMain.Rows.Count < FMain.Keep then
+      FMain.Rows.Add(R);
+  end;
+  if FMain.Rows.Count >= FMain.Keep then
+    FMain.RowsFull := True;
+  Inc(FMain.Seq, P.ResultCount);
+  Inc(FMain.ResultCount, P.ResultCount);
+end;
+
+procedure TSqlScanner.MergeBuilds(P: TSqlPart);
+var
+  I, K, N: Integer;
+  H: Cardinal;
+begin
+  for I := 0 to P.BuildCount - 1 do
+    with FMain do
+    begin
+      if BuildCount = Length(BuildRows) then
+        SetLength(BuildRows, BuildCount + BuildCount div 2 + 1024);
+      N := BuildCount;
+      BuildRows[N].Data := P.Builds[I].Data;
+      BuildRows[N].LineNo := P.Builds[I].LineNo;
+      BuildRows[N].Next := -1;
+      Inc(BuildBytes, P.Builds[I].Cost);
+      H := HashBytes(PAnsiChar(P.Builds[I].Key), Length(P.Builds[I].Key));
+      K := KeyMap.Find(PAnsiChar(P.Builds[I].Key), Length(P.Builds[I].Key), H);
+      if K >= 0 then
+      begin
+        BuildRows[Keys[K].Last].Next := N;
+        Keys[K].Last := N;
+        Inc(Keys[K].Count);
+      end
+      else
+      begin
+        if KeyCount = Length(Keys) then
+          SetLength(Keys, KeyCount + KeyCount div 2 + 1024);
+        Keys[KeyCount].First := N;
+        Keys[KeyCount].Last := N;
+        Keys[KeyCount].Count := 1;
+        Keys[KeyCount].Hits := 0;
+        KeyMap.Add(PAnsiChar(P.Builds[I].Key), Length(P.Builds[I].Key), H, KeyCount);
+        Inc(KeyCount);
+        Inc(BuildBytes, P.Builds[I].KeyCost);
+      end;
+      Inc(BuildCount);
+      if BuildBytes > Int64(JOIN_MAX_MB) * 1024 * 1024 then
+        raise ESqlError.Create('the join needs more than ' + IntToStr(JOIN_MAX_MB) + ' MB of memory for ' +
+          ExtractFileName(Side[1 - StreamSide].Path) + ' (stopped at line ' + IntToStr(P.Builds[I].LineNo) +
+          '). Use fewer columns of that file in the statement, or a smaller file with only the lines needed');
+    end;
+end;
+
+procedure TSqlScanner.MergePart(APart: TBlockPart; ABaseLine: Int64);
+var
+  P: TSqlPart;
+  I: Int64;
+  S: Integer;
+begin
+  if (FMain.Err <> '') or FMain.NeedEveryRow then Exit;
+  P := TSqlPart(APart);
+  try
+    Inc(FMain.Scanned, P.Scanned);
+    Inc(FMain.Matched, P.Matched);
+    Inc(FMain.Missed, P.Missed);
+    if P.LastLine > 0 then
+      FMain.LastDataLine := P.LastLine;
+    if FStep <> JS_FIRST then
+    begin
+      S := FMain.StreamSide;
+      if FStep = JS_BUILD then
+        S := 1 - S;
+      Inc(FMain.Side[S].Rows, P.SideRows);
+      Inc(FMain.Side[S].Unmatched, P.Unmatched);
+    end;
+    I := 0;
+    while (I < P.LineNoCount) and (I < MAX_LINE_NUMBERS) and (FMain.LineNoCount < MAX_LINE_NUMBERS) do
+    begin
+      FMain.ListLine(P.LineNos[I]);
+      Inc(I);
+    end;
+    Inc(FMain.LineNoCount, P.LineNoCount - I);
+    if FMain.HasAgg then
+      MergeGroups(P)
+    else if FMain.Q.Kind = askSelect then
+      MergeRows(P);
+    for S := 0 to P.ChangeCount - 1 do
+      FMain.AddChange(P.Changes[S].LineNo, P.Changes[S].Text);
+    if P.BuildCount > 0 then
+      MergeBuilds(P);
+    if P.Err <> '' then
+      raise ESqlError.Create(P.Err);
+  except
+    on E: Exception do
+    begin
+      FMain.Err := E.Message;
+      StopScan;
+    end;
+  end;
+end;
+
+{ --- running it --------------------------------------------------------------------- }
+
+type
+  { The first lines with text of a file. }
+  TSqlPeek = class
+  public
+    Enc: string;
+    Lines: TArray<string>;
+    FirstNo: Int64;
+    Run: TSqlRun;
+  end;
+
+procedure PeekVisit(ALine: PAnsiChar; ALen: Integer; ALineNo: Int64; var AStop: Boolean; AUser: Pointer);
+var
+  K: TSqlPeek;
+  S: string;
+begin
+  K := TSqlPeek(AUser);
+  if K.Run.Cancelled then
+  begin
+    AStop := True;
+    Exit;
+  end;
+  S := DecodeSqlLine(ALine, ALen, K.Enc);
+  if Trim(S) <> '' then
+  begin
+    if K.Lines = nil then
+      K.FirstNo := ALineNo;
+    K.Lines := K.Lines + [S];
+  end;
+  AStop := (Length(K.Lines) >= PEEK_LINES) or ((K.Lines <> nil) and (ALineNo >= K.FirstNo + 200)) or
+    (Length(S) > 1000000);
+end;
+
+{ A file that cannot be read is an error, never "no rows". }
+function TSqlRun.Peek(const APath, AEnc: string; out AFirstNo: Int64): TArray<string>;
+var
+  K: TSqlPeek;
+begin
+  Result := nil;
+  AFirstNo := 0;
+  K := TSqlPeek.Create;
+  try
+    K.Enc := AEnc;
+    K.Run := Self;
+    if not FastFileForEachRawLine(APath, PeekVisit, K) and not Stopped then
+      Err := 'could not read ' + APath;
+    Result := K.Lines;
+    AFirstNo := K.FirstNo;
+  finally
+    K.Free;
+  end;
+end;
+
+procedure TSqlRun.ClearResults;
+var
+  I: Integer;
+begin
+  Scanned := 0;
+  Matched := 0;
+  Missed := 0;
+  ResultCount := 0;
+  Seq := 0;
+  Rows.Clear;
+  RowsFull := False;
+  LineNos.Clear;
+  LineNoCount := 0;
+  for I := 0 to KeyCount - 1 do
+    Keys[I].Hits := 0;
+  Side[StreamSide].Rows := 0;
+  Side[StreamSide].Unmatched := 0;
+  Seen := nil;
+  SetLength(Seen, Q.OrderBy.Count);
+end;
+
+procedure TSqlRun.Scan(const APath: string; AStep: Integer);
+var
+  S: TSqlScanner;
+  Done: Boolean;
+
+  procedure AddHits(W: TSqlWorker);
+  var
+    I: Integer;
+  begin
+    if W <> nil then
+      for I := 0 to High(W.Hits) do
+        Inc(Keys[I].Hits, W.Hits[I]);
+  end;
+
+var
+  W: TSqlWorker;
+begin
+  if (Err <> '') or Stopped then Exit;
+  SetLength(Seen, Q.OrderBy.Count);
+  EveryRow := Keep > PRUNE_MAX_KEEP;
+  repeat
+    NeedEveryRow := False;
+    S := TSqlScanner.Create(Self, AStep);
+    try
+      Done := FastFileRunBlockScan(APath, S, S.Tick);
+      if FastFileScanLineWasCut then
+        LongLineCut := True;
+      if Done then
+      begin
+        for W in S.FWorkers do
+          AddHits(W);
+        AddHits(S.FCarryWorker);
+      end
+      else if NeedEveryRow and not Cancelled then
+      begin
+        ClearResults;
+        EveryRow := True;
+      end
+      else if not Cancelled and (Err = '') then
+        Err := 'could not read ' + APath;
+    finally
+      S.Free;
+    end;
+  until Done or (Err <> '') or Stopped;
+end;
+
+procedure TSqlRun.RunSingle(const APath: string);
+var
+  Sample: TArray<string>;
+begin
+  Enc := DetectTextFileEncoding(APath);
+  Sample := Peek(APath, Enc, HeaderLine);
+  if (Err <> '') or Stopped then Exit;
+  Setup(Sample);
+  if Sample = nil then Exit;
+  if UseHeader then
+    ProcessHeader(Sample[0], HeaderLine);
+  Scan(APath, JS_FIRST);
+end;
+
+procedure TSqlRun.RunJoin(const AFrom, AJoin: string);
+var
+  S, I: Integer;
+begin
+  Side[0].Path := AFrom;
+  Side[1].Path := AJoin;
+  for S := 0 to 1 do
+  begin
+    Side[S].Enc := DetectTextFileEncoding(Side[S].Path);
+    LayoutSide(S, Peek(Side[S].Path, Side[S].Enc, Side[S].HeaderLine));
+    if (Err <> '') or Stopped then Exit;
+  end;
+  BindJoin;
+  Scan(Side[1 - StreamSide].Path, JS_BUILD);
+  Scan(Side[StreamSide].Path, JS_STREAM);
+  if (Err <> '') or Stopped then Exit;
+  for I := 0 to KeyCount - 1 do
+    if Keys[I].Hits = 0 then
+      Inc(Side[1 - StreamSide].Unmatched, Keys[I].Count)
+    else if (Keys[I].Hits > 1) and (Keys[I].Count > 1) then
+      JoinRepeats := True;
+  if (Scanned = 0) or (Q.JoinLeft and (Side[0].Unmatched = Side[0].Rows)) then
+    Notes.Add('note=no key was found in both files. Compare a few keys of each file (SELECT key FROM file LIMIT 5): ' +
+      'other column, punctuation or prefix?');
+  if JoinRepeats then
+    Notes.Add('note=some keys repeat in both files, so rows multiply (every pair is one row): SUM and COUNT may ' +
+      'count the same source row more than once');
+end;
+
+{ --- tool ------------------------------------------------------------------------- }
 
 function OneLine(const S: string): string;
 begin
@@ -3360,16 +5768,16 @@ begin
   end;
 end;
 
-function ColumnsText(Run: TSqlRun): string;
+function ColumnsText(const ANames: TArray<string>): string;
 var
   I: Integer;
 begin
-  Result := IntToStr(Length(Run.Names)) + ': ';
-  for I := 0 to High(Run.Names) do
+  Result := IntToStr(Length(ANames)) + ': ';
+  for I := 0 to High(ANames) do
   begin
     if I > 0 then
       Result := Result + ' | ';
-    Result := Result + Run.Names[I];
+    Result := Result + ANames[I];
     if Length(Result) > 3000 then
     begin
       Result := Result + ' | ...';
@@ -3383,10 +5791,53 @@ const
     '[ORDER BY .. DESC] [LIMIT n]; UPDATE file SET col = .. WHERE ..; DELETE FROM file WHERE ..; ' +
     'INSERT INTO file (cols) VALUES (..); ALTER TABLE file ADD COLUMN c [DEFAULT ..] | DROP COLUMN c | ' +
     'RENAME COLUMN c TO d; TRUNCATE TABLE file. Text in single quotes, names with spaces in "double quotes". ' +
-    'No JOIN, UNION or subqueries.';
+    'Simple join of two selected files, SELECT only: FROM file a [LEFT] JOIN file2 b ON a.key = b.key. ' +
+    'No other JOIN, UNION or subqueries.';
+
+{ How FastFile read each file of the join. }
+procedure AddJoinText(Run: TSqlRun; SL: TStrings);
+const
+  WHO: array[0..1] of string = ('from_file', 'join_file');
+  HEADER: array[Boolean] of string = ('no (columns are c1, c2, ...)', 'yes');
+var
+  S: Integer;
+begin
+  for S := 0 to 1 do
+    if Run.Side[S].Ready then
+    begin
+      SL.Add(WHO[S] + '=' + Run.Side[S].Path);
+      if Run.Side[S].WebLog then
+        SL.Add('  name=' + Run.SideLabel(S) + ' format=web server access log')
+      else
+        SL.Add('  name=' + Run.SideLabel(S) + ' delimiter=' + DelimText(Run.Side[S].Delim) + ' header=' +
+          HEADER[Run.Side[S].UseHeader]);
+      SL.Add('  columns=' + ColumnsText(Run.Side[S].Names));
+      if Run.Err = '' then
+        SL.Add('  rows=' + IntToStr(Run.Side[S].Rows) + ' rows_without_match=' + IntToStr(Run.Side[S].Unmatched));
+    end;
+end;
+
+function JoinSidesOf(Run: TSqlRun): TArray<TAgentSqlJoinSide>;
+var
+  S: Integer;
+  Same: Boolean;
+begin
+  SetLength(Result, 2);
+  Same := SameText(ExtractFileName(Run.Side[0].Path), ExtractFileName(Run.Side[1].Path));
+  for S := 0 to 1 do
+  begin
+    if Same then
+      Result[S].Name := Run.Side[S].Path
+    else
+      Result[S].Name := ExtractFileName(Run.Side[S].Path);
+    Result[S].Key := Run.Names[Run.Side[S].Key];
+    Result[S].Rows := Run.Side[S].Rows;
+    Result[S].Unmatched := Run.Side[S].Unmatched;
+  end;
+end;
 
 function AgentToolSql(const APath, ASql, ADelimiter: string; AHeader, AMaxRows: Integer;
-  ACancelFlag: PInteger): TAgentSqlResult;
+  ACancelFlag: PInteger; const AJoinPath: string): TAgentSqlResult;
 var
   P: TSqlParser;
   Run: TSqlRun;
@@ -3430,17 +5881,25 @@ begin
       P.Free;
     end;
     Result.Kind := Run.Q.Kind;
-    Run.Enc := DetectTextFileEncoding(APath);
+    Run.Joined := Run.Q.JoinName <> '';
+    if Run.Joined and not FileExists(AJoinPath) then
+    begin
+      Result.Text := 'error=file "' + Run.Q.JoinName + '" after JOIN was not found';
+      Exit;
+    end;
     Run.DelimArg := ADelimiter;
     Run.HeaderArg := AHeader;
     Run.Cancel := ACancelFlag;
     Run.MaxRows := AMaxRows;
     try
-      FastFileForEachRawLine(APath, SqlVisit, Run);
+      if Run.Joined then
+        Run.RunJoin(APath, AJoinPath)
+      else
+        Run.RunSingle(APath);
       if (Run.Err = '') and not Run.Stopped then
       begin
         if not Run.Bound then
-          Run.Setup('');
+          Run.Setup(nil);
         Run.Finish;
       end;
     except
@@ -3457,17 +5916,25 @@ begin
     end;
     SL.Add('statement=' + KindName);
     SL.Add('sql=' + OneLine(Result.Sql));
-    SL.Add('path=' + APath);
-    if Run.Bound then
+    if Run.Joined then
+      AddJoinText(Run, SL)
+    else
+      SL.Add('path=' + APath);
+    if Run.Bound and not Run.Joined then
     begin
-      if Run.UseHeader then
+      if Run.WebLog then
+        SL.Add('format=web server access log (Common or Combined), header=no; empty and "-" are NULL')
+      else if Run.UseHeader then
         SL.Add('delimiter=' + DelimText(Run.Delim) + ' header=yes (first line, never changed)')
       else
         SL.Add('delimiter=' + DelimText(Run.Delim) + ' header=no (columns are c1, c2, ...)');
-      SL.Add('columns=' + ColumnsText(Run));
+      SL.Add('columns=' + ColumnsText(Run.Names));
     end;
     if Run.Err <> '' then
     begin
+      if Run.LongLineCut then
+        SL.Add('warning=a line longer than ' + IntToStr(FASTFILE_MAX_RAW_LINE_BYTES) +
+          ' bytes was cut; the rest of that line was not read');
       Result.Text := 'error=sql: ' + Run.Err + #13#10 + SL.Text + SQL_HELP;
       Exit;
     end;
@@ -3476,7 +5943,14 @@ begin
       Result.Text := 'error=stopped by the user' + #13#10 + SL.Text;
       Exit;
     end;
-    SL.Add('rows_scanned=' + IntToStr(Run.Scanned) + ' rows_matching_where=' + IntToStr(Run.Matched));
+    if Run.Joined then
+    begin
+      SL.Add('joined_rows=' + IntToStr(Run.Scanned) + ' rows_matching_where=' + IntToStr(Run.Matched));
+      Result.JoinSides := JoinSidesOf(Run);
+      Result.JoinRepeats := Run.JoinRepeats;
+    end
+    else
+      SL.Add('rows_scanned=' + IntToStr(Run.Scanned) + ' rows_matching_where=' + IntToStr(Run.Matched));
     if Run.Q.Kind = askSelect then
     begin
       H := '';
@@ -3527,13 +6001,28 @@ begin
     if (Run.LineNoCount > 0) and ((Run.Q.Where <> nil) or not Run.HasAgg) then
     begin
       SL.Add('line_numbers=' + Run.LineNos.ToString);
+      if Run.Joined then
+        SL.Add('note=line_numbers are lines of ' + ExtractFileName(APath) + ', each one listed once');
       if Run.LineNoCount > MAX_LINE_NUMBERS then
         SL.Add('note=only the first ' + IntToStr(MAX_LINE_NUMBERS) + ' of ' + IntToStr(Run.LineNoCount) +
           ' line numbers are listed');
     end;
+    if Run.Missed > 0 then
+      SL.Add('note=' + IntToStr(Run.Missed) + ' line(s) are not in the web log format: their columns are NULL, ' +
+        'only line and line_no have a value');
     for I := 0 to Run.Notes.Count - 1 do
       SL.Add(Run.Notes[I]);
+    if Run.LongLineCut then
+    begin
+      SL.Add('warning=a line longer than ' + IntToStr(FASTFILE_MAX_RAW_LINE_BYTES) +
+        ' bytes was cut; the rest of that line was not read');
+      Result.LongLineCut := True;
+    end;
     Result.Skipped := Run.Skipped.ToArray;
+    Result.WebLog := Run.WebLog and not Run.Joined;
+    Result.NoHeader := not Run.Joined and not Run.WebLog and not Run.UseHeader and (Run.Delim <> #0) and
+      (AHeader < 0);
+    Result.WebMissed := Run.Missed;
     Result.HasWhere := Run.Q.Where <> nil;
     Result.MatchedRows := Run.Matched;
     Result.Ok := True;
@@ -3542,6 +6031,87 @@ begin
     Tbl.Free;
     SL.Free;
     Run.Free;
+  end;
+end;
+
+function AgentSqlPaths(const ASql: string; AFiles: TStrings; var APath: string;
+  out AJoinPath, AErr: string): Boolean;
+
+  function SameName(const AFile, AName: string): Boolean;
+  begin
+    Result := SameText(ExtractFileName(AFile), AName) or
+      SameText(ChangeFileExt(ExtractFileName(AFile), ''), AName);
+  end;
+
+  { Full path, then file name, then file name without extension. '' (with AErr) when none or several match. }
+  function Pick(const AName: string): string;
+  var
+    N: string;
+    I, Hits, Step: Integer;
+  begin
+    N := StringReplace(Trim(AName), '/', '\', [rfReplaceAll]);
+    for I := 0 to AFiles.Count - 1 do
+      if SameText(ExpandFileName(AFiles[I]), N) then
+        Exit(AFiles[I]);
+    Result := '';
+    Hits := 0;
+    { a path that is not selected must not fall back to another folder }
+    if PosBMH('\', N) = 0 then
+      for Step := 0 to 1 do
+      begin
+        if Hits > 0 then
+          Break;
+        for I := 0 to AFiles.Count - 1 do
+          if ((Step = 0) and SameText(ExtractFileName(AFiles[I]), N)) or
+            ((Step = 1) and SameName(AFiles[I], N)) then
+          begin
+            Inc(Hits);
+            Result := AFiles[I];
+          end;
+      end;
+    if Hits > 1 then
+    begin
+      Result := '';
+      AErr := 'more than one selected file is called "' + AName +
+        '". In the sql, write the full path in double quotes and give each file an alias';
+    end
+    else if Hits = 0 then
+      AErr := 'file "' + AName + '" in the join is not one of the selected files';
+  end;
+
+var
+  P: TSqlParser;
+  Q: TSqlQuery;
+  F: string;
+begin
+  Result := True;
+  AJoinPath := '';
+  AErr := '';
+  P := TSqlParser.Create;
+  try
+    try
+      Q := P.Parse(ASql);
+    except
+      Exit;
+    end;
+    try
+      if Q.JoinName = '' then Exit;
+      AJoinPath := Pick(Q.JoinName);
+      if AJoinPath = '' then
+        Exit(False);
+      F := Pick(Q.FromName);
+      { several files with that name: the path sent with the statement decides }
+      if (F = '') and (APath <> '') and SameName(APath, Trim(Q.FromName)) then
+        F := APath;
+      if F = '' then
+        Exit(False);
+      APath := F;
+      AErr := '';
+    finally
+      Q.Free;
+    end;
+  finally
+    P.Free;
   end;
 end;
 

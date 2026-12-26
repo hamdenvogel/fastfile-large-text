@@ -1,7 +1,8 @@
 unit uFastFileAIClient;
 
 {
-  HTTPS POST to FastFile AI Gateway (JSON prompt -> JSON resposta).
+  POST to the FastFile AI gateway (JSON prompt -> JSON resposta), or to the server set in
+  Preferences (internal gateway, Ollama). With a server set, nothing goes to the gateway.
   WinInet only — matches existing MainUnit download stack (no extra SSL DLLs).
 }
 
@@ -14,6 +15,23 @@ type
   { Percent 0..100; APhase = connect|send|wait|recv. Called from WinInet / worker thread. }
   TFastFileAIProgressEvent = procedure(APercent: Integer; const APhase: string) of object;
 
+  TFastFileAIServer = record
+    { False = FastFile gateway. }
+    Custom: Boolean;
+    Secure: Boolean;
+    Loopback: Boolean;
+    Host: string;
+    Port: Word;
+    Path: string;
+    { Not blank = Ollama request format. }
+    Model: string;
+  end;
+
+{ Full http/https address. False if it is not one; blank is not accepted here. }
+function FastFileAIParseServerUrl(const AUrl: string; out AServer: TFastFileAIServer): Boolean;
+{ UTF-8 body: "prompt" only, or with "model" the fields Ollama's /api/generate needs. }
+function FastFileAIBuildPayload(const APrompt: WideString; const AModel: string): AnsiString;
+
 function FastFileAIInvokePrompt(const APrompt: WideString; out AAnswer: WideString;
   out AErrMsg: string; AOnProgress: TFastFileAIProgressEvent = nil): Boolean;
 { Unicode JSON string field (decodes \n \t \uXXXX). }
@@ -24,11 +42,16 @@ function UnescapeJsonUnicodeWide(const S: WideString): WideString;
 implementation
 
 uses
-  Windows, Winapi.WinInet, UnConsts;
+  Windows, Winapi.WinInet, UnConsts, uUserPrefs, uI18n;
 
 const
-  { WinInet: SSL hostname mismatch (proxy/antivirus MITM) — optional tolerance }
+  { WinInet: SSL hostname mismatch. Off unless the user opts in (proxy/antivirus). }
   FF_INET_FLAG_IGNORE_CERT_CN_INVALID = $00001000;
+  FF_INET_FLAG_NO_UI = $00000200;
+  FF_INET_ERR_SEC_CERT_DATE_INVALID = 12037;
+  FF_INET_ERR_SEC_CERT_CN_INVALID = 12038;
+  FF_INET_ERR_SEC_INVALID_CA = 12045;
+  FF_INET_ERR_SEC_INVALID_CERT = 12169;
   FF_INET_STATUS_RESOLVING_NAME = 10;
   FF_INET_STATUS_CONNECTING_TO_SERVER = 20;
   FF_INET_STATUS_CONNECTED_TO_SERVER = 21;
@@ -157,13 +180,132 @@ begin
   end;
 end;
 
-function BuildJsonPromptPayload(const PromptWide: WideString): AnsiString;
+{ num_ctx in few steps: Ollama reloads the model whenever it changes. }
+function OllamaContextFor(APromptBytes: Integer): Integer;
 var
-  Core: WideString;
+  Need: Integer;
 begin
-  Core := WideString('{"' + FASTFILE_AI_JSON_FIELD_PROMPT + '":"') + JsonEscapeWide(PromptWide) +
-    WideString('"}');
-  Result := Utf8EncodeWide(Core);
+  Need := APromptBytes div 3 + FASTFILE_AI_OLLAMA_CTX_REPLY;
+  Result := FASTFILE_AI_OLLAMA_CTX_MIN;
+  while (Result < Need) and (Result < FASTFILE_AI_OLLAMA_CTX_MAX) do
+    Result := Result * 2;
+end;
+
+function FastFileAIBuildPayload(const APrompt: WideString; const AModel: string): AnsiString;
+var
+  Prompt: AnsiString;
+begin
+  Prompt := Utf8EncodeWide(JsonEscapeWide(APrompt));
+  Result := '{';
+  if AModel <> '' then
+    Result := Result + '"model":"' + Utf8EncodeWide(JsonEscapeWide(WideString(AModel))) + '",';
+  Result := Result + '"' + AnsiString(FASTFILE_AI_JSON_FIELD_PROMPT) + '":"' + Prompt + '"';
+  if AModel <> '' then
+    Result := Result + ',"stream":false,"options":{"num_ctx":' +
+      AnsiString(IntToStr(OllamaContextFor(Length(Prompt)))) + '}';
+  Result := Result + '}';
+end;
+
+function AllCharsIn(const S: string; const AChars: TSysCharSet): Boolean;
+var
+  I: Integer;
+begin
+  Result := S <> '';
+  for I := 1 to Length(S) do
+    if not CharInSet(S[I], AChars) then
+      Exit(False);
+end;
+
+function FastFileAIParseServerUrl(const AUrl: string; out AServer: TFastFileAIServer): Boolean;
+var
+  S, Authority, PortText: string;
+  I, P, N: Integer;
+begin
+  Result := False;
+  AServer := Default(TFastFileAIServer);
+  AServer.Custom := True;
+  S := Trim(AUrl);
+  if not AllCharsIn(S, [#33..#126] - ['"', '<', '>', '\']) then Exit;
+  if SameText(Copy(S, 1, 8), 'https://') then
+  begin
+    AServer.Secure := True;
+    AServer.Port := INTERNET_DEFAULT_HTTPS_PORT;
+    Delete(S, 1, 8);
+  end
+  else if SameText(Copy(S, 1, 7), 'http://') then
+  begin
+    AServer.Port := INTERNET_DEFAULT_HTTP_PORT;
+    Delete(S, 1, 7);
+  end
+  else
+    Exit;
+  P := Pos('#', S);
+  if P > 0 then SetLength(S, P - 1);
+  P := Length(S) + 1;
+  for I := 1 to Length(S) do
+    if CharInSet(S[I], ['/', '?']) then
+    begin
+      P := I;
+      Break;
+    end;
+  Authority := Copy(S, 1, P - 1);
+  AServer.Path := Copy(S, P, MaxInt);
+  if (AServer.Path = '') or (AServer.Path[1] <> '/') then
+    AServer.Path := '/' + AServer.Path;
+
+  PortText := '';
+  if Copy(Authority, 1, 1) = '[' then
+  begin
+    P := Pos(']', Authority);
+    if P = 0 then Exit;
+    AServer.Host := LowerCase(Copy(Authority, 1, P));
+    if not AllCharsIn(Copy(Authority, 2, P - 2), ['0'..'9', 'a'..'f', 'A'..'F', ':', '.']) then Exit;
+    PortText := Copy(Authority, P + 1, MaxInt);
+    if (PortText <> '') and (PortText[1] <> ':') then Exit;
+  end
+  else
+  begin
+    P := Pos(':', Authority);
+    if P = 0 then P := Length(Authority) + 1;
+    AServer.Host := LowerCase(Copy(Authority, 1, P - 1));
+    { Rejects user:password@host too. }
+    if not AllCharsIn(AServer.Host, ['0'..'9', 'a'..'z', '-', '.', '_']) then Exit;
+    PortText := Copy(Authority, P, MaxInt);
+  end;
+  if PortText <> '' then
+  begin
+    Delete(PortText, 1, 1);
+    if not AllCharsIn(PortText, ['0'..'9']) or (Length(PortText) > 5) then Exit;
+    N := StrToInt(PortText);
+    if (N < 1) or (N > 65535) then Exit;
+    AServer.Port := N;
+  end;
+  AServer.Loopback := (AServer.Host = 'localhost') or (AServer.Host = '[::1]') or
+    ((Copy(AServer.Host, 1, 4) = '127.') and AllCharsIn(AServer.Host, ['0'..'9', '.']));
+  Result := True;
+end;
+
+{ False = an address is set but unusable. It must never fall back to the FastFile gateway. }
+function CurrentServer(out AServer: TFastFileAIServer; out AErrMsg: string): Boolean;
+var
+  Url, Model: string;
+begin
+  AErrMsg := '';
+  PrefAiServer(Url, Model);
+  if Url = '' then
+  begin
+    AServer := Default(TFastFileAIServer);
+    AServer.Secure := True;
+    AServer.Host := FASTFILE_AI_GATEWAY_HOST;
+    AServer.Port := INTERNET_DEFAULT_HTTPS_PORT;
+    AServer.Path := FASTFILE_AI_GATEWAY_PATH;
+    Exit(True);
+  end;
+  Result := FastFileAIParseServerUrl(Url, AServer);
+  if Result then
+    AServer.Model := Model
+  else
+    AErrMsg := Format(TrText('AI.ServerUrlInvalid'), [Url]);
 end;
 
 function StripUtf8Bom(const U: AnsiString): AnsiString;
@@ -310,6 +452,9 @@ begin
   Result := ExtractJsonStringFieldWide(JsonWide, FASTFILE_AI_JSON_FIELD_RESPOSTA);
   if Result = '' then
     Result := ExtractJsonStringFieldWide(JsonWide, 'Resposta');
+  { Ollama }
+  if Result = '' then
+    Result := ExtractJsonStringFieldWide(JsonWide, 'response');
   if Result = '' then
     Result := ExtractJsonStringFieldWide(JsonWide, 'user_message');
   if Result = '' then
@@ -346,21 +491,48 @@ begin
       12029: Result := 'A connection with the server could not be established';
       12030: Result := 'The connection with the server was terminated abnormally';
       12031: Result := 'The connection with the server was reset';
+      12037: Result := 'The server certificate has expired or is not yet valid';
+      12038: Result := 'The server certificate name does not match the host';
+      12045: Result := 'The server certificate was issued by an unknown authority';
       12152: Result := 'The server returned an invalid or unrecognized response';
       12157: Result := 'Secure channel error';
+      12169: Result := 'The server certificate is invalid';
       12175: Result := 'Security error (TLS)';
     end;
   Result := Format('%s (WinInet %u)', [Result, ACode]);
 end;
 
+function InetErrorIsCertFailure(ACode: DWORD): Boolean;
+begin
+  Result := (ACode = FF_INET_ERR_SEC_CERT_DATE_INVALID) or
+    (ACode = FF_INET_ERR_SEC_CERT_CN_INVALID) or
+    (ACode = FF_INET_ERR_SEC_INVALID_CA) or
+    (ACode = FF_INET_ERR_SEC_INVALID_CERT);
+end;
+
 function InetErrorIsTransient(ACode: DWORD): Boolean;
 begin
-  { 12002 (timeout) fica de fora: cada tentativa ja esperou FASTFILE_AI_GATEWAY_TIMEOUT_MS. }
+  { 12002 (timeout) fica de fora: cada tentativa ja esperou FASTFILE_AI_GATEWAY_TIMEOUT_MS.
+    Certificate failures are not retried: a second attempt would send the prompt again. }
+  if InetErrorIsCertFailure(ACode) then
+  begin
+    Result := False;
+    Exit;
+  end;
   Result := (ACode = 12029) or (ACode = 12030) or
     (ACode = 12031) or (ACode = 12152) or (ACode = 12157) or (ACode = 12175);
 end;
 
-function FastFileAIInvokePromptOnce(const APrompt: WideString; out AAnswer: WideString;
+function InetCertFailureMessage(ACode: DWORD; const AFallback: string): string;
+begin
+  if ACode = FF_INET_ERR_SEC_CERT_CN_INVALID then
+    Result := TrText('AI.CertNameInvalid')
+  else
+    Result := AFallback;
+end;
+
+function FastFileAIInvokePromptOnce(const AServer: TFastFileAIServer;
+  const APrompt: WideString; out AAnswer: WideString;
   out AErrMsg: string; AOnProgress: TFastFileAIProgressEvent; out AInetErr: DWORD): Boolean;
 var
   hInet, hConn, hReq: HINTERNET;
@@ -376,7 +548,7 @@ var
   WJson: WideString;
   TimeOut: DWORD;
   PreMsg: string;
-  InetFlags: DWORD;
+  InetFlags, AccessType: DWORD;
   RecvPct: Integer;
   PrevProgress: TFastFileAIProgressEvent;
 
@@ -400,14 +572,19 @@ begin
   AErrMsg := '';
   AInetErr := 0;
   PreMsg := '';
-  Body := BuildJsonPromptPayload(APrompt);
+  Body := FastFileAIBuildPayload(APrompt, AServer.Model);
   PrevProgress := GFastFileAIProgress;
   GFastFileAIProgress := AOnProgress;
   GFastFileAIProgTick := 0;
   GFastFileAIProgPct := 0;
   Report(4, 'connect');
 
-  hInet := InternetOpenA(PAnsiChar(AnsiString(FASTFILE_AI_USER_AGENT)), INTERNET_OPEN_TYPE_PRECONFIG,
+  { This PC: never through the Windows proxy. }
+  if AServer.Loopback then
+    AccessType := INTERNET_OPEN_TYPE_DIRECT
+  else
+    AccessType := INTERNET_OPEN_TYPE_PRECONFIG;
+  hInet := InternetOpenA(PAnsiChar(AnsiString(FASTFILE_AI_USER_AGENT)), AccessType,
     nil, nil, 0);
   if hInet = nil then
   begin
@@ -415,7 +592,10 @@ begin
     GFastFileAIProgress := PrevProgress;
     Exit;
   end;
-  TimeOut := FASTFILE_AI_GATEWAY_TIMEOUT_MS;
+  if AServer.Custom then
+    TimeOut := FASTFILE_AI_CUSTOM_TIMEOUT_MS
+  else
+    TimeOut := FASTFILE_AI_GATEWAY_TIMEOUT_MS;
   InternetSetOption(hInet, INTERNET_OPTION_CONNECT_TIMEOUT, @TimeOut, SizeOf(TimeOut));
   InternetSetOption(hInet, INTERNET_OPTION_RECEIVE_TIMEOUT, @TimeOut, SizeOf(TimeOut));
   InternetSetOption(hInet, INTERNET_OPTION_SEND_TIMEOUT, @TimeOut, SizeOf(TimeOut));
@@ -423,19 +603,30 @@ begin
   InternetSetOption(hInet, INTERNET_OPTION_DATA_SEND_TIMEOUT, @TimeOut, SizeOf(TimeOut));
   try
     InternetSetStatusCallback(hInet, @FastFileAIInetStatus);
-    hConn := InternetConnectA(hInet, PAnsiChar(AnsiString(FASTFILE_AI_GATEWAY_HOST)), INTERNET_DEFAULT_HTTPS_PORT,
+    hConn := InternetConnectA(hInet, PAnsiChar(AnsiString(AServer.Host)), AServer.Port,
       nil, nil, INTERNET_SERVICE_HTTP, 0, 0);
     if hConn = nil then
     begin
       AInetErr := GetLastError;
-      AErrMsg := 'InternetConnect: ' + InetErrorText(AInetErr);
+      AErrMsg := InetCertFailureMessage(AInetErr,
+        'InternetConnect: ' + InetErrorText(AInetErr));
       Exit;
     end;
     try
-      InetFlags := INTERNET_FLAG_SECURE or INTERNET_FLAG_NO_CACHE_WRITE or INTERNET_FLAG_RELOAD or
-        INTERNET_FLAG_KEEP_CONNECTION or FF_INET_FLAG_IGNORE_CERT_CN_INVALID;
+      InetFlags := INTERNET_FLAG_NO_CACHE_WRITE or INTERNET_FLAG_RELOAD or
+        INTERNET_FLAG_KEEP_CONNECTION or FF_INET_FLAG_NO_UI;
+      if AServer.Secure then
+      begin
+        InetFlags := InetFlags or INTERNET_FLAG_SECURE;
+        { Default: require the certificate name to match the AI host. }
+        if PrefAiIgnoreCertCnInvalid then
+          InetFlags := InetFlags or FF_INET_FLAG_IGNORE_CERT_CN_INVALID;
+      end;
+      { A redirect could take the prompt to a host the user did not choose. }
+      if AServer.Custom then
+        InetFlags := InetFlags or INTERNET_FLAG_NO_AUTO_REDIRECT;
       hReq := HttpOpenRequestA(hConn, PAnsiChar(AnsiString(FASTFILE_AI_HTTP_METHOD)),
-        PAnsiChar(AnsiString(FASTFILE_AI_GATEWAY_PATH)), nil, nil, nil, InetFlags, 0);
+        PAnsiChar(AnsiString(AServer.Path)), nil, nil, nil, InetFlags, 0);
       if hReq = nil then
       begin
         AErrMsg := 'HttpOpenRequest: ' + SysErrorMessage(GetLastError);
@@ -452,7 +643,8 @@ begin
           PAnsiChar(Body), Length(Body)) then
         begin
           AInetErr := GetLastError;
-          AErrMsg := 'HttpSendRequest: ' + InetErrorText(AInetErr);
+          AErrMsg := InetCertFailureMessage(AInetErr,
+            'HttpSendRequest: ' + InetErrorText(AInetErr));
           Exit;
         end;
         Report(36, 'wait');
@@ -543,15 +735,20 @@ const
 var
   Attempt: Integer;
   InetErr: DWORD;
+  Server: TFastFileAIServer;
 begin
   Result := False;
+  AAnswer := '';
+  if not CurrentServer(Server, AErrMsg) then Exit;
   for Attempt := 1 to MAX_ATTEMPTS do
   begin
-    Result := FastFileAIInvokePromptOnce(APrompt, AAnswer, AErrMsg, AOnProgress, InetErr);
+    Result := FastFileAIInvokePromptOnce(Server, APrompt, AAnswer, AErrMsg, AOnProgress, InetErr);
     if Result or not InetErrorIsTransient(InetErr) or (Attempt = MAX_ATTEMPTS) then
-      Exit;
+      Break;
     Sleep(800 * Attempt);
   end;
+  if not Result and Server.Custom then
+    AErrMsg := AErrMsg + Format(' [%s:%d]', [Server.Host, Server.Port]);
 end;
 
 end.

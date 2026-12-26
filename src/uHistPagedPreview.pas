@@ -11,7 +11,8 @@ unit uHistPagedPreview;
 interface
 
 uses
-  Windows, SysUtils, Classes, SyncObjs;
+  Windows, SysUtils, Classes, SyncObjs,
+  uPosBMH;
 
 const
   cFFPagedLinesPerBlock = 1024;
@@ -269,9 +270,9 @@ begin
   FFileTime := GetFileTime64(APath);
   FEnc := DetectTextFileEncoding(APath);
   FBomSkip := 0;
-  if Pos('UTF-8 (BOM)', FEnc) > 0 then
+  if PosBMH('UTF-8 (BOM)', FEnc) > 0 then
     FBomSkip := 3
-  else if (Pos('UTF-16 LE', FEnc) > 0) or (Pos('UTF-16 BE', FEnc) > 0) then
+  else if (PosBMH('UTF-16 LE', FEnc) > 0) or (PosBMH('UTF-16 BE', FEnc) > 0) then
     FBomSkip := 2;
   if FBomSkip > FFileSize then
     FBomSkip := 0;
@@ -642,7 +643,25 @@ var
         AddRange(L, L + Cnt - 1, 2);
     end
     else if Op = 'MRGF' then
-      AddRange(1, 1, 1)
+    begin
+      { Insertion point only — never use nCopied as a multi-million range. }
+      if SameText(JournalField(S, 3), 'after') then
+      begin
+        L := StrToInt64Def(JournalField(S, 4), 0);
+        if L >= 1 then
+          AddRange(L, L, 2);
+      end
+      else if SameText(JournalField(S, 3), 'end') then
+      begin
+        L := StrToInt64Def(JournalField(S, 4), 0);
+        if L <= 0 then
+          L := 1; { legacy end|0 }
+        if L >= 1 then
+          AddRange(L, L, 2);
+      end
+      else if SameText(JournalField(S, 3), 'beg') then
+        AddRange(1, 1, 2);
+    end
     else if (Op = 'EDT') or (Op = 'ANOL') then
       AddRange(L, L, 1)
     else if Op = 'INS' then

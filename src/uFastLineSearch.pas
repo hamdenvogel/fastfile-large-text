@@ -20,7 +20,8 @@ unit uFastLineSearch;
 interface
 
 uses
-  Windows, SysUtils, Classes, uTextEncoding;
+  Windows, SysUtils, Classes, uTextEncoding,
+  uPosBMH;
 
 type
   TFastLineMatcher = class
@@ -240,7 +241,7 @@ begin
   { Exige ida e volta: caractere sem representacao na codepage (vira '?')
     nao pode virar busca por bytes. }
   FByteMode := (Raw <> '') and (ACaseSensitive or IsAsciiOnlyText(ANeedleText)) and
-    (Pos(AnsiChar(ATermByte), Raw) = 0) and
+    (PosBMH(AnsiChar(ATermByte), Raw) = 0) and
     (FileBytesToUnicodeText(Raw, AEncoding) = ANeedleText);
 
   if FByteMode then
@@ -344,7 +345,7 @@ begin
     begin
       if (Cp >= $D800) and (Cp <= $DFFF) then Continue;
       WC := W[Cp - $80 + 1];
-      if (Ord(WC) >= $80) or (Pos(Char(WC), NeedleUp) = 0) then Continue;
+      if (Ord(WC) >= $80) or (PosBMH(Char(WC), NeedleUp) = 0) then Continue;
       if Cp < $800 then
         FRisk[$C0 or (Cp shr 6)] := True
       else
@@ -362,7 +363,7 @@ begin
       if MultiByteToWideChar(CodePage, 0, @SrcByte, 1, @WC, 1) <> 1 then Continue;
       Upper := UnicodeUpperCaseW(string(WC));
       if (Length(Upper) <> 1) or (Ord(Upper[1]) >= $80) then Continue;
-      if Pos(Upper, NeedleUp) = 0 then Continue;
+      if PosBMH(Upper, NeedleUp) = 0 then Continue;
       FRisk[I] := True;
       FHasRisk := True;
     end;

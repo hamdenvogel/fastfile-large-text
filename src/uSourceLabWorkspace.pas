@@ -13,7 +13,8 @@ uses
   Windows, Messages, SysUtils, Classes, Graphics, Controls, Forms, Dialogs,
   ExtCtrls, StdCtrls, Menus, Math,
   sSkinProvider, sPanel, sLabel, sButton, sCheckBox, sEdit, sGroupBox, sMemo,
-  sListBox, sSpeedButton, sScrollBox, sComboBox, sSplitter;
+  sListBox, sSpeedButton, sScrollBox, sComboBox, sSplitter,
+  uPosBMH;
 
 type
   TSourceLabPathFunc = function: string of object;
@@ -1430,13 +1431,13 @@ begin
   T := Trim(S);
   { Prefer fenced block anywhere in the reply (```lang ... ```). }
   OpenFence := '```';
-  P := Pos(OpenFence, T);
+  P := PosBMH(OpenFence, T);
   if P > 0 then
   begin
     Delete(T, 1, P + Length(OpenFence) - 1);
     { Drop optional language tag on the opening fence line. }
-    Q := Pos(#10, T);
-    R := Pos(#13, T);
+    Q := PosBMH(#10, T);
+    R := PosBMH(#13, T);
     if (R > 0) and ((Q = 0) or (R < Q)) then
       Q := R;
     if (Q > 0) and (Q <= 24) then
@@ -1444,7 +1445,7 @@ begin
     while (Length(T) > 0) and CharInSet(T[1], [#10, #13]) do
       Delete(T, 1, 1);
     CloseFence := '```';
-    Q := Pos(CloseFence, T);
+    Q := PosBMH(CloseFence, T);
     if Q > 0 then
       SetLength(T, Q - 1);
     T := Trim(T);
@@ -1538,7 +1539,7 @@ begin
     for I := 0 to SL.Count - 1 do
     begin
       Line := SL[I];
-      if Pos(#9, Line) > 0 then
+      if PosBMH(#9, Line) > 0 then
       begin
         OutLine := '';
         for J := 1 to Length(Line) do
@@ -1664,7 +1665,7 @@ begin
   { Double-escaped or plain-text dumps: still no real breaks → force \n / \t. }
   if (Newlines < 2) and (Length(T) > 80) then
   begin
-    if Pos('\' + 'n', T) > 0 then
+    if PosBMH('\' + 'n', T) > 0 then
     begin
       T := StringReplace(T, '\' + 'r' + '\' + 'n', #13#10, [rfReplaceAll]);
       T := StringReplace(T, '\' + 'n', #13#10, [rfReplaceAll]);

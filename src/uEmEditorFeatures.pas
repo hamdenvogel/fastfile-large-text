@@ -8,7 +8,8 @@ unit uEmEditorFeatures;
 interface
 
 uses
-  Classes, SysUtils;
+  Classes, SysUtils,
+  uPosBMH;
 
 type
   TFrequentStringsMode = (fsmLines, fsmWords, fsmCsvCells);
@@ -1711,7 +1712,7 @@ function SortKeyFromStored(const AStored: AnsiString): AnsiString;
 var
   P: Integer;
 begin
-  P := Pos(DEDUP_KEY_SEP, AStored);
+  P := PosBMH(DEDUP_KEY_SEP, AStored);
   if P > 0 then
     Result := Copy(AStored, 1, P - 1)
   else
@@ -1722,7 +1723,7 @@ function OutputLineFromStored(const AStored: AnsiString): AnsiString;
 var
   P: Integer;
 begin
-  P := Pos(DEDUP_KEY_SEP, AStored);
+  P := PosBMH(DEDUP_KEY_SEP, AStored);
   if P > 0 then
     Result := Copy(AStored, P + 1, MaxInt)
   else

@@ -6,7 +6,8 @@
 interface
 
 uses
-  SysUtils, Classes, uI18n;
+  SysUtils, Classes, uI18n,
+  uPosBMH;
 
 const
   PIPELINE_MAX_TURNS = 24;
@@ -161,7 +162,7 @@ begin
     begin
       Line := Trim(SL[I]);
       if Line = '' then Continue;
-      P := Pos('=', Line);
+      P := PosBMH('=', Line);
       if P <= 1 then Continue;
       K := Trim(Copy(Line, 1, P - 1));
       V := Trim(Copy(Line, P + 1, MaxInt));

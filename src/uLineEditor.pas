@@ -4,7 +4,8 @@ interface
 
 uses
   Windows, Messages, SysUtils, Variants, Classes, Graphics, Controls, Forms,
-  Dialogs, StdCtrls, ExtCtrls, Clipbrd, CheckLst, Generics.Collections, Menus;
+  Dialogs, StdCtrls, ExtCtrls, Clipbrd, CheckLst, Generics.Collections, Menus,
+  uPosBMH;
 
 type
   TOperationType = (otInsert, otReplace, otEdit, otDelete, otDuplicate);
@@ -947,7 +948,7 @@ begin
   if mmContent.SelLength > 0 then
   begin
     S := mmContent.SelText;
-    if (Pos(#13, S) = 0) and (Pos(#10, S) = 0) and (Length(S) <= 500) then
+    if (PosBMH(#13, S) = 0) and (PosBMH(#10, S) = 0) and (Length(S) <= 500) then
       FedtFind.Text := S;
   end;
   if FedtFind.CanFocus then

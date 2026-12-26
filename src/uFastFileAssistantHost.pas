@@ -8,7 +8,8 @@ unit uFastFileAssistantHost;
 interface
 
 uses
-  SysUtils;
+  SysUtils,
+  uPosBMH;
 
 const
   ASSISTANT_MAX_CHAIN = 8;
@@ -164,7 +165,7 @@ begin
   Ext := LowerCase(ExtractFileExt(Trim(APath)));
   if Ext = '' then Exit;
   Needle := ';' + Ext + ';';
-  Result := Pos(Needle, ';' + LowerCase(VALIDATABLE_SOURCE_EXTS) + ';') > 0;
+  Result := PosBMH(Needle, ';' + LowerCase(VALIDATABLE_SOURCE_EXTS) + ';') > 0;
 end;
 
 function ValidatableSourceOpenDialogFilter: string;

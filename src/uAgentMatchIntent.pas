@@ -23,7 +23,8 @@ function AgentAnswerClaimsQueue(const S: string): Boolean;
 implementation
 
 uses
-  Windows, SysUtils, Character;
+  Windows, SysUtils, Character,
+  uPosBMH;
 
 const
   { "not partial": checked first, so "sem ser parcial" wins over the bare word "parcial". }
@@ -272,7 +273,7 @@ begin
     if not (T[I].IsLetterOrDigit or (T[I].GetUnicodeCategory in
       [TUnicodeCategory.ucNonSpacingMark, TUnicodeCategory.ucCombiningMark])) then
       T[I] := ' ';
-  while Pos('  ', T) > 0 do
+  while PosBMH('  ', T) > 0 do
     T := StringReplace(T, '  ', ' ', [rfReplaceAll]);
   Result := ' ' + Trim(T) + ' ';
 end;
@@ -285,10 +286,10 @@ begin
   for W in AWords do
     if ACJK then
     begin
-      if Pos(Trim(AgentFoldText(W)), AFolded) > 0 then
+      if PosBMH(Trim(AgentFoldText(W)), AFolded) > 0 then
         Exit(True);
     end
-    else if Pos(AgentFoldText(W), AFolded) > 0 then
+    else if PosBMH(AgentFoldText(W), AFolded) > 0 then
       Exit(True);
   Result := False;
 end;
@@ -317,7 +318,7 @@ begin
       F := Trim(F)
     else if (W <> '') and (W[Length(W)] <> ' ') then
       F := TrimRight(F);
-    if (F <> '') and (Pos(F, AFolded) > 0) then
+    if (F <> '') and (PosBMH(F, AFolded) > 0) then
       Exit(True);
   end;
   Result := False;

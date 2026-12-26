@@ -12,10 +12,234 @@ vowel marks, or with the wrong sense, e.g. "Lines" -> strokes).
 _NAMES_AR = {
     "Arabic": "العربية",
     "Hebrew": "العبرية",
+    "Personal data":
+        "البيانات الشخصية",
+    "Personal data in %s: %s":
+        "بيانات شخصية في %s: %s",
+    "%s: %d. First and last line: %s. Masked sample: %s":
+        "%s: %d. السطر الأول والأخير: %s. عينة مقنّعة: %s",
+    "E-mail":
+        "البريد الإلكتروني",
+    "Card number":
+        "رقم البطاقة",
+    "Phone":
+        "الهاتف",
+    "Text files read: %d. Files with personal data: %d. Found: %s.":
+        "الملفات النصية المقروءة: %d. الملفات التي تحتوي على بيانات شخصية: %d. عُثر على: %s.",
+    "No e-mail, CPF, CNPJ, card number or phone was found in the %d text files read.":
+        "لم يُعثر على بريد إلكتروني أو CPF أو CNPJ أو رقم بطاقة أو هاتف في الملفات النصية المقروءة (%d).",
+    "The findings list the %d files with the most occurrences, out of %d.":
+        "تعرض النتائج الملفات الأكثر تكرارًا: %d من أصل %d.",
+    "Files not checked for personal data (binary, no access or count stopped): %d.":
+        "ملفات لم تُفحص بحثًا عن البيانات الشخصية (ثنائية أو تعذر الوصول أو توقف العدّ): %d.",
+    "looking for personal data in %s (file %d of %d)":
+        "جارٍ البحث عن بيانات شخصية في %s (الملف %d من %d)",
+    "Anonymize these values before sharing the file.":
+        "أخفِ هوية هذه القيم قبل مشاركة الملف.",
+    "CPF, CNPJ and card numbers count only with valid check digits, and phones only when formatted. Names and addresses are not counted.":
+        "لا تُحسب أرقام CPF وCNPJ والبطاقات إلا إذا كانت أرقام التحقق صحيحة، ولا تُحسب الهواتف إلا إذا كانت منسقة. لا تُحسب الأسماء والعناوين.",
+    "Compare folders":
+        "مقارنة المجلدات",
+    "Lists two folders side by side: extension, size and files only on one side. No AI. The first folder is the left side.":
+        "يعرض مجلدين جنبًا إلى جنب: الامتداد والحجم والملفات الموجودة في جانب واحد فقط. بلا ذكاء اصطناعي. المجلد الأول هو الجانب الأيسر.",
+    "Add exactly two folders to compare.":
+        "أضف مجلدين بالضبط للمقارنة.",
+    "Compare folders needs two folders. Remove files from the source list.":
+        "مقارنة المجلدات تحتاج إلى مجلدين. أزل الملفات من قائمة المصادر.",
+    "Folder comparison":
+        "مقارنة المجلدات",
+    "Left":
+        "اليسار",
+    "Right":
+        "اليمين",
+    "%s (%s): %d files, %d bytes":
+        "%s (%s): %d ملفات، %d بايت",
+    "Only on the left: %d. Only on the right: %d. Same size on both sides: %d. Different size: %d.":
+        "في اليسار فقط: %d. في اليمين فقط: %d. الحجم نفسه في الجانبين: %d. حجم مختلف: %d.",
+    "Extension, left files, left bytes, right files, right bytes":
+        "الامتداد، ملفات اليسار، بايتات اليسار، ملفات اليمين، بايتات اليمين",
+    "%s: left %d files, %d bytes; right %d files, %d bytes":
+        "%s: اليسار %d ملفات، %d بايت؛ اليمين %d ملفات، %d بايت",
+    "Only on the left":
+        "في اليسار فقط",
+    "Only on the right":
+        "في اليمين فقط",
+    "Same path, different size":
+        "المسار نفسه، حجم مختلف",
+    "none":
+        "لا شيء",
+    "Showing %d of %d.":
+        "عرض %d من %d.",
+    "The two folders have the same files and sizes.":
+        "المجلدان يحتويان على الملفات والأحجام نفسها.",
+    "Only on the left: %s":
+        "في اليسار فقط: %s",
+    "Only on the right: %s":
+        "في اليمين فقط: %s",
+    "Different size: %s":
+        "حجم مختلف: %s",
+    "This relative path is in the left folder and missing from the right folder.":
+        "هذا المسار النسبي موجود في المجلد الأيسر وغير موجود في المجلد الأيمن.",
+    "This relative path is in the right folder and missing from the left folder.":
+        "هذا المسار النسبي موجود في المجلد الأيمن وغير موجود في المجلد الأيسر.",
+    "Left: %d bytes. Right: %d bytes.":
+        "اليسار: %d بايت. اليمين: %d بايت.",
+    "Open the file to review it. This comparison does not change files.":
+        "افتح الملف لمراجعته. هذه المقارنة لا تغيّر الملفات.",
+    "%s: the file list was cut at MaxFiles=%d.":
+        "%s: قُطعت قائمة الملفات عند MaxFiles=%d.",
+    "%s: no files matched the current mask.":
+        "%s: لا توجد ملفات تطابق القناع الحالي.",
+    "%s  left %d bytes  right %d bytes":
+        "%s  اليسار %d بايت  اليمين %d بايت",
+    "Inventory only. This comparison does not use AI and does not change files.":
+        "جرد فقط. هذه المقارنة لا تستخدم الذكاء الاصطناعي ولا تغيّر الملفات.",
+    "Compares two folders side by side: extension, size and files only on one side. No AI.":
+        "يقارن مجلدين جنبًا إلى جنب: الامتداد والحجم والملفات الموجودة في جانب واحد فقط. بلا ذكاء اصطناعي.",
+    "Compare these two folders.":
+        "قارن هذين المجلدين.",
+    "Resume":
+        "استئناف",
+    "Runs only the specialists that did not finish. The request, sources, file list and finished results stay the same.":
+        "يشغّل فقط المتخصصين الذين لم ينتهوا. يبقى الطلب والمصادر وقائمة الملفات والنتائج الجاهزة كما هي.",
+    "Not finished: %s. Click Resume to run only what is missing.":
+        "لم يكتمل: %s. انقر على استئناف لتشغيل ما ينقص فقط.",
+    "Resuming: %s":
+        "جارٍ الاستئناف: %s",
+    "Resumed diagnosis. This part ran: %s. The file list, the counts and the other results come from the earlier part.":
+        "تشخيص مستأنف. شغّل هذا الجزء: %s. قائمة الملفات والأعداد والنتائج الأخرى من الجزء السابق.",
+    "If the diagnosis is stopped or a specialist fails, the Resume button runs only what is missing and keeps the finished results.":
+        "إذا أُوقف التشخيص أو فشل أحد المتخصصين، يشغّل زر استئناف ما ينقص فقط ويحتفظ بالنتائج الجاهزة.",
+    "Diagnose the structure, content and privacy of this folder.":
+        "شخّص بنية هذا المجلد ومحتواه وخصوصيته.",
+    "Files joined by key: %s (%s) = %s (%s)":
+        "الملفات المربوطة بالمفتاح: %s (%s) = %s (%s)",
+    "%s: %d row(s) read, %d without a match.":
+        "%s: عدد الصفوف المقروءة %d، بلا تطابق %d.",
+    "Note: some keys repeat in both files, so rows multiply and totals may count the same row more than once.":
+        "ملاحظة: تتكرر بعض المفاتيح في الملفين، لذلك تتضاعف الصفوف وقد تحسب المجاميع الصف نفسه أكثر من مرة.",
+    "Preview only: the result of the join was not saved to any file.":
+        "معاينة فقط: لم تُحفظ نتيجة الربط في أي ملف.",
+    "Joins two CSV files by a key column with SQL and shows a preview; nothing is saved.":
+        "يربط ملفي CSV بعمود مفتاح باستخدام SQL ويعرض معاينة؛ لا يُحفظ أي شيء.",
+    "Join clientes.csv and vendas.csv by customer id and show the total per customer.":
+        "اربط clientes.csv و vendas.csv بمعرّف العميل واعرض المجموع لكل عميل.",
 }
 _NAMES_HE = {
     "Arabic": "ערבית",
     "Hebrew": "עברית",
+    "Personal data":
+        "נתונים אישיים",
+    "Personal data in %s: %s":
+        "נתונים אישיים ב-%s: %s",
+    "%s: %d. First and last line: %s. Masked sample: %s":
+        "%s: %d. שורה ראשונה ואחרונה: %s. דוגמה ממוסכת: %s",
+    "E-mail":
+        "דוא\"ל",
+    "Card number":
+        "מספר כרטיס",
+    "Phone":
+        "טלפון",
+    "Text files read: %d. Files with personal data: %d. Found: %s.":
+        "קובצי טקסט שנקראו: %d. קבצים עם נתונים אישיים: %d. נמצאו: %s.",
+    "No e-mail, CPF, CNPJ, card number or phone was found in the %d text files read.":
+        "לא נמצאו דוא\"ל, CPF, CNPJ, מספר כרטיס או טלפון ב-%d קובצי הטקסט שנקראו.",
+    "The findings list the %d files with the most occurrences, out of %d.":
+        "הממצאים מציגים את הקבצים עם מספר המופעים הגבוה ביותר: %d מתוך %d.",
+    "Files not checked for personal data (binary, no access or count stopped): %d.":
+        "קבצים שלא נבדקו לאיתור נתונים אישיים (בינארי, אין גישה או שהספירה נעצרה): %d.",
+    "looking for personal data in %s (file %d of %d)":
+        "מחפש נתונים אישיים ב-%s (קובץ %d מתוך %d)",
+    "Anonymize these values before sharing the file.":
+        "יש להסתיר את זהות הערכים האלה לפני שיתוף הקובץ.",
+    "CPF, CNPJ and card numbers count only with valid check digits, and phones only when formatted. Names and addresses are not counted.":
+        "CPF, CNPJ ומספרי כרטיס נספרים רק עם ספרות ביקורת תקינות, וטלפונים רק כשהם מעוצבים. שמות וכתובות אינם נספרים.",
+    "Compare folders":
+        "השוואת תיקיות",
+    "Lists two folders side by side: extension, size and files only on one side. No AI. The first folder is the left side.":
+        "מציג שתי תיקיות זו לצד זו: סיומת, גודל וקבצים שנמצאים רק בצד אחד. בלי בינה מלאכותית. התיקייה הראשונה היא הצד השמאלי.",
+    "Add exactly two folders to compare.":
+        "הוסיפו בדיוק שתי תיקיות להשוואה.",
+    "Compare folders needs two folders. Remove files from the source list.":
+        "השוואת תיקיות דורשת שתי תיקיות. הסירו קבצים מרשימת המקורות.",
+    "Folder comparison":
+        "השוואת תיקיות",
+    "Left":
+        "שמאל",
+    "Right":
+        "ימין",
+    "%s (%s): %d files, %d bytes":
+        "%s (%s): %d קבצים, %d בתים",
+    "Only on the left: %d. Only on the right: %d. Same size on both sides: %d. Different size: %d.":
+        "רק בשמאל: %d. רק בימין: %d. אותו גודל בשני הצדדים: %d. גודל שונה: %d.",
+    "Extension, left files, left bytes, right files, right bytes":
+        "סיומת, קבצים בשמאל, בתים בשמאל, קבצים בימין, בתים בימין",
+    "%s: left %d files, %d bytes; right %d files, %d bytes":
+        "%s: שמאל %d קבצים, %d בתים; ימין %d קבצים, %d בתים",
+    "Only on the left":
+        "רק בשמאל",
+    "Only on the right":
+        "רק בימין",
+    "Same path, different size":
+        "אותו נתיב, גודל שונה",
+    "none":
+        "אין",
+    "Showing %d of %d.":
+        "מוצגים %d מתוך %d.",
+    "The two folders have the same files and sizes.":
+        "לשתי התיקיות אותם קבצים ואותם גדלים.",
+    "Only on the left: %s":
+        "רק בשמאל: %s",
+    "Only on the right: %s":
+        "רק בימין: %s",
+    "Different size: %s":
+        "גודל שונה: %s",
+    "This relative path is in the left folder and missing from the right folder.":
+        "הנתיב היחסי הזה נמצא בתיקייה השמאלית וחסר בתיקייה הימנית.",
+    "This relative path is in the right folder and missing from the left folder.":
+        "הנתיב היחסי הזה נמצא בתיקייה הימנית וחסר בתיקייה השמאלית.",
+    "Left: %d bytes. Right: %d bytes.":
+        "שמאל: %d בתים. ימין: %d בתים.",
+    "Open the file to review it. This comparison does not change files.":
+        "פתחו את הקובץ כדי לבדוק אותו. ההשוואה הזו אינה משנה קבצים.",
+    "%s: the file list was cut at MaxFiles=%d.":
+        "%s: רשימת הקבצים נחתכה ב-MaxFiles=%d.",
+    "%s: no files matched the current mask.":
+        "%s: אף קובץ לא תאם למסכה הנוכחית.",
+    "%s  left %d bytes  right %d bytes":
+        "%s  שמאל %d בתים  ימין %d בתים",
+    "Inventory only. This comparison does not use AI and does not change files.":
+        "מלאי בלבד. ההשוואה הזו אינה משתמשת בבינה מלאכותית ואינה משנה קבצים.",
+    "Compares two folders side by side: extension, size and files only on one side. No AI.":
+        "משווה שתי תיקיות זו לצד זו: סיומת, גודל וקבצים שנמצאים רק בצד אחד. בלי בינה מלאכותית.",
+    "Compare these two folders.":
+        "השוו את שתי התיקיות האלה.",
+    "Resume":
+        "המשך",
+    "Runs only the specialists that did not finish. The request, sources, file list and finished results stay the same.":
+        "מריץ רק את המומחים שלא סיימו. הבקשה, המקורות, רשימת הקבצים והתוצאות המוכנות נשארים ללא שינוי.",
+    "Not finished: %s. Click Resume to run only what is missing.":
+        "לא הסתיים: %s. לחצו על המשך כדי להריץ רק את מה שחסר.",
+    "Resuming: %s":
+        "ממשיך: %s",
+    "Resumed diagnosis. This part ran: %s. The file list, the counts and the other results come from the earlier part.":
+        "אבחון שהומשך. בחלק זה הורץ: %s. רשימת הקבצים, הספירות ושאר התוצאות הן מהחלק הקודם.",
+    "If the diagnosis is stopped or a specialist fails, the Resume button runs only what is missing and keeps the finished results.":
+        "אם האבחון נעצר או שמומחה נכשל, הלחצן המשך מריץ רק את מה שחסר ושומר את התוצאות המוכנות.",
+    "Diagnose the structure, content and privacy of this folder.":
+        "אבחנו את המבנה, התוכן והפרטיות של תיקייה זו.",
+    "Files joined by key: %s (%s) = %s (%s)":
+        "קבצים שצורפו לפי מפתח: %s (%s) = %s (%s)",
+    "%s: %d row(s) read, %d without a match.":
+        "%s: נקראו %d שורות, %d ללא התאמה.",
+    "Note: some keys repeat in both files, so rows multiply and totals may count the same row more than once.":
+        "הערה: יש מפתחות שחוזרים בשני הקבצים, ולכן השורות מוכפלות והסכומים עלולים לספור את אותה שורה יותר מפעם אחת.",
+    "Preview only: the result of the join was not saved to any file.":
+        "תצוגה מקדימה בלבד: תוצאת הצירוף לא נשמרה באף קובץ.",
+    "Joins two CSV files by a key column with SQL and shows a preview; nothing is saved.":
+        "מצרף שני קובצי CSV לפי עמודת מפתח באמצעות SQL ומציג תצוגה מקדימה; דבר אינו נשמר.",
+    "Join clientes.csv and vendas.csv by customer id and show the total per customer.":
+        "צרפו את clientes.csv ואת vendas.csv לפי מזהה הלקוח והציגו את הסכום לכל לקוח.",
 }
 
 _AR = {
@@ -191,6 +415,59 @@ _AR = {
     "German": "الألمانية",
     "Italian": "الإيطالية",
     "Greek": "اليونانية",
+    "Max files listed": "الحد الأقصى للملفات المدرجة",
+    "Lines per read": "الأسطر في كل قراءة",
+    "Search hits per search": "نتائج البحث في كل بحث",
+    "A large file is sampled: each read sends at most this many lines, each search at most this many hits. The whole file is never sent to the AI. These limits apply to the AI agent and the AI diagnosis.":
+        "يُؤخذ عيّنة من الملف الكبير: كل قراءة ترسل هذا العدد من الأسطر كحد أقصى، وكل بحث هذا العدد من النتائج كحد أقصى. لا يُرسل الملف بالكامل إلى الذكاء الاصطناعي أبدًا. تسري هذه الحدود على وكيل الذكاء الاصطناعي وتشخيص الذكاء الاصطناعي.",
+    "Lines in %s: %d with ERROR, %d with WARN":
+        "الأسطر في %s: %d تحتوي على ERROR و%d تحتوي على WARN",
+    "Lines with ERROR or FATAL: %d. First and last: %s.":
+        "الأسطر التي تحتوي على ERROR أو FATAL: %d. الأول والأخير: %s.",
+    "Lines with only WARN or WARNING: %d. First and last: %s.":
+        "الأسطر التي تحتوي على WARN أو WARNING فقط: %d. الأول والأخير: %s.",
+    "Highest concentration: %d in lines %s.":
+        "أعلى تركّز: %d في الأسطر %s.",
+    "To see only these lines, filter the file with: %s":
+        "لعرض هذه الأسطر فقط، رشّح الملف باستخدام: %s",
+    "%s: the count was stopped at your request. The counts cover only the first %d lines.":
+        "%s: توقف العدّ بناءً على طلبك. تشمل الأعداد أول %d من الأسطر فقط.",
+    "Log files not read (count stopped or no access): %d.":
+        "ملفات السجل التي لم تُقرأ (توقف العدّ أو تعذر الوصول): %d.",
+    "Log severity":
+        "خطورة السجلات",
+    "Log files read: %d. Lines with ERROR or FATAL: %d. Lines with only WARN or WARNING: %d.":
+        "ملفات السجل المقروءة: %d. الأسطر التي تحتوي على ERROR أو FATAL: %d. الأسطر التي تحتوي على WARN أو WARNING فقط: %d.",
+    "The findings list the %d log files with the most occurrences, out of %d.":
+        "تعرض النتائج ملفات السجل الأكثر تكرارًا: %d من أصل %d.",
+    "counting ERROR and WARN in %s (file %d of %d)":
+        "جارٍ عدّ ERROR وWARN في %s (الملف %d من %d)",
+    "Filter lines":
+        "ترشيح الأسطر",
+    "Opens the file of the selected log finding and applies the suggested filter. The file is not changed.":
+        "يفتح ملف نتيجة السجل المحددة ويطبق المرشح المقترح. لا يتغير الملف.",
+    "Applying the filter to %s: %s":
+        "جارٍ تطبيق المرشح على %s: %s",
+    "Counts the lines with ERROR and WARN in log files, shows where they are most concentrated and suggests a filter. The count is made on this computer.":
+        "يعدّ الأسطر التي تحتوي على ERROR وWARN في ملفات السجل، ويُظهر أين تتركز أكثر، ويقترح مرشحًا. يجري العدّ على هذا الكمبيوتر.",
+    "In these logs, which files have the most errors, and in which lines?":
+        "في هذه السجلات، ما الملفات التي تحتوي على أكبر عدد من الأخطاء، وفي أي أسطر؟",
+    "Use partial count":
+        "استخدام العدّ الجزئي",
+    "Stops the current count and continues the diagnosis with what was already read. The report says how far it went.":
+        "يوقف العدّ الحالي ويتابع التشخيص بما قُرئ حتى الآن. يذكر التقرير إلى أين وصل.",
+    "%s: a line longer than %d bytes was cut. The rest of that line was not read.":
+        "%s: تم قطع سطر أطول من %d بايت. لم يُقرأ باقي ذلك السطر.",
+    "The first line is data, not a header: the columns are c1, c2, c3... by position.":
+        "السطر الأول بيانات وليس رأسًا: الأعمدة هي c1 وc2 وc3... حسب الموضع.",
+    "Web server access log recognized. Columns: %s.":
+        "تم التعرف على سجل وصول لخادم ويب. الأعمدة: %s.",
+    "%d line(s) do not follow the log format; their columns are empty.":
+        "عدد الأسطر التي لا تتبع تنسيق السجل: %d؛ وأعمدتها فارغة.",
+    "A line longer than %d bytes was cut. The SQL result may miss data on that line.":
+        "تم قطع سطر أطول من %d بايت. قد تغفل نتيجة SQL بيانات ذلك السطر.",
+    "A line longer than %d bytes was cut. The counts skip the unread rest of that line.":
+        "تم قطع سطر أطول من %d بايت. تتجاهل الأعداد الجزء غير المقروء من ذلك السطر.",
 }
 
 _HE = {
@@ -366,6 +643,43 @@ _HE = {
     "German": "גרמנית",
     "Italian": "איטלקית",
     "Greek": "יוונית",
+    "Max files listed": "מספר קבצים מרבי ברשימה",
+    "Lines per read": "שורות בכל קריאה",
+    "Search hits per search": "תוצאות בכל חיפוש",
+    "A large file is sampled: each read sends at most this many lines, each search at most this many hits. The whole file is never sent to the AI. These limits apply to the AI agent and the AI diagnosis.":
+        "קובץ גדול נדגם: כל קריאה שולחת לכל היותר מספר שורות זה, וכל חיפוש לכל היותר מספר תוצאות זה. הקובץ כולו לעולם אינו נשלח ל-AI. מגבלות אלה חלות על סוכן ה-AI ועל אבחון ה-AI.",
+    "Lines in %s: %d with ERROR, %d with WARN":
+        "שורות ב-%s: %d עם ERROR, %d עם WARN",
+    "Lines with ERROR or FATAL: %d. First and last: %s.":
+        "שורות עם ERROR או FATAL: %d. ראשונה ואחרונה: %s.",
+    "Lines with only WARN or WARNING: %d. First and last: %s.":
+        "שורות עם WARN או WARNING בלבד: %d. ראשונה ואחרונה: %s.",
+    "Highest concentration: %d in lines %s.":
+        "הריכוז הגבוה ביותר: %d בשורות %s.",
+    "To see only these lines, filter the file with: %s":
+        "כדי לראות רק את השורות האלה, סננו את הקובץ באמצעות: %s",
+    "%s: the count was stopped at your request. The counts cover only the first %d lines.":
+        "%s: הספירה נעצרה לבקשתך. הספירות מכסות רק את %d השורות הראשונות.",
+    "Log files not read (count stopped or no access): %d.":
+        "קובצי יומן שלא נקראו (הספירה נעצרה או אין גישה): %d.",
+    "Log severity":
+        "חומרת היומנים",
+    "Log files read: %d. Lines with ERROR or FATAL: %d. Lines with only WARN or WARNING: %d.":
+        "קובצי יומן שנקראו: %d. שורות עם ERROR או FATAL: %d. שורות עם WARN או WARNING בלבד: %d.",
+    "The findings list the %d log files with the most occurrences, out of %d.":
+        "הממצאים מציגים את קובצי היומן עם מספר המופעים הגבוה ביותר: %d מתוך %d.",
+    "counting ERROR and WARN in %s (file %d of %d)":
+        "סופר ERROR ו-WARN ב-%s (קובץ %d מתוך %d)",
+    "Filter lines":
+        "סינון שורות",
+    "Opens the file of the selected log finding and applies the suggested filter. The file is not changed.":
+        "פותח את הקובץ של ממצא היומן שנבחר ומחיל את המסנן המוצע. הקובץ אינו משתנה.",
+    "Applying the filter to %s: %s":
+        "מחיל את המסנן על %s: %s",
+    "Counts the lines with ERROR and WARN in log files, shows where they are most concentrated and suggests a filter. The count is made on this computer.":
+        "סופר את השורות עם ERROR ו-WARN בקובצי יומן, מראה היכן הן מרוכזות ביותר ומציע מסנן. הספירה נעשית במחשב זה.",
+    "In these logs, which files have the most errors, and in which lines?":
+        "ביומנים האלה, באילו קבצים יש הכי הרבה שגיאות, ובאילו שורות?",
 }
 
 _AR.update({
@@ -553,6 +867,60 @@ _HE.update({
         "  אחרי אחרון, ראשון וכפתורי העמוד ממשיכים לעבוד; מצב העמוד\r\n"
         "    עוקב אחר שפת הממשק.\r\n"
     ),
+})
+
+_AR.update({
+    "Pause time":
+        "إيقاف المهلة مؤقتًا",
+    "Resume time":
+        "استئناف المهلة",
+    "Stops the countdown while you read the preview. The proposals wait for your decision; nothing is written until you click Accept.":
+        "يوقف العد التنازلي أثناء قراءة المعاينة. تنتظر المقترحات قرارك، ولا يُكتب أي شيء حتى تنقر على \"قبول\".",
+    "Resumes the countdown from where it stopped.":
+        "يستأنف العد التنازلي من حيث توقف.",
+    "Paused (%d s left)":
+        "متوقف مؤقتًا (بقي %d ث)",
+    "The countdown is paused and the proposals are kept. Accept or reject them, or resume the time. Sending another request discards them.":
+        "العد التنازلي متوقف مؤقتًا والمقترحات محفوظة. اقبلها أو ارفضها أو استأنف المهلة. إرسال طلب آخر يتجاهلها.",
+    "Attention: %s changed after these edits were proposed, so the line numbers may point to other text. Check the preview before applying.":
+        "تنبيه: تغيّر %s بعد اقتراح هذه التعديلات، وقد تشير أرقام الأسطر إلى نص آخر. تحقق من المعاينة قبل التطبيق.",
+    "Pause time stops the countdown while you read the proposed edits. Nothing is written until you click Accept.|Replace ; with , in lines 2 to 6 of clientes.csv.":
+        "يوقف زر إيقاف المهلة مؤقتًا العد التنازلي أثناء قراءة التعديلات المقترحة. لا يُكتب أي شيء حتى تنقر على \"قبول\".|استبدل ; بـ , في الأسطر من 2 إلى 6 من clientes.csv.",
+})
+
+_HE.update({
+    "Pause time":
+        "השהיית הזמן",
+    "Resume time":
+        "חידוש הזמן",
+    "Stops the countdown while you read the preview. The proposals wait for your decision; nothing is written until you click Accept.":
+        "עוצר את הספירה לאחור בזמן קריאת התצוגה המקדימה. ההצעות ממתינות להחלטתכם; לא נכתב כלום עד שתלחצו על אישור.",
+    "Resumes the countdown from where it stopped.":
+        "ממשיך את הספירה לאחור מהמקום שבו נעצרה.",
+    "Paused (%d s left)":
+        "מושהה (נותרו %d שנ')",
+    "The countdown is paused and the proposals are kept. Accept or reject them, or resume the time. Sending another request discards them.":
+        "הספירה לאחור מושהית וההצעות נשמרות. אשרו או דחו אותן, או חדשו את הזמן. שליחת בקשה אחרת מבטלת אותן.",
+    "Attention: %s changed after these edits were proposed, so the line numbers may point to other text. Check the preview before applying.":
+        "שימו לב: %s השתנה לאחר שהעריכות האלה הוצעו, ולכן מספרי השורות עשויים להצביע על טקסט אחר. בדקו את התצוגה המקדימה לפני ההחלה.",
+    "Pause time stops the countdown while you read the proposed edits. Nothing is written until you click Accept.|Replace ; with , in lines 2 to 6 of clientes.csv.":
+        "השהיית הזמן עוצרת את הספירה לאחור בזמן קריאת העריכות המוצעות. לא נכתב כלום עד שתלחצו על אישור.|החלף ; ב-, בשורות 2 עד 6 של clientes.csv.",
+    "Use partial count":
+        "שימוש בספירה חלקית",
+    "Stops the current count and continues the diagnosis with what was already read. The report says how far it went.":
+        "עוצר את הספירה הנוכחית וממשיך את האבחון עם מה שכבר נקרא. הדוח מציין עד לאן היא הגיעה.",
+    "%s: a line longer than %d bytes was cut. The rest of that line was not read.":
+        "%s: שורה ארוכה מ-%d בתים נחתכה. שאר השורה לא נקרא.",
+    "The first line is data, not a header: the columns are c1, c2, c3... by position.":
+        "השורה הראשונה היא נתונים ולא כותרת: העמודות הן c1, c2, c3... לפי המיקום.",
+    "Web server access log recognized. Columns: %s.":
+        "זוהה יומן גישה של שרת אינטרנט. עמודות: %s.",
+    "%d line(s) do not follow the log format; their columns are empty.":
+        "מספר השורות שאינן תואמות לתבנית היומן: %d; העמודות שלהן ריקות.",
+    "A line longer than %d bytes was cut. The SQL result may miss data on that line.":
+        "שורה ארוכה מ-%d בתים נחתכה. ייתכן שתוצאת ה-SQL תחסיר נתונים מאותה שורה.",
+    "A line longer than %d bytes was cut. The counts skip the unread rest of that line.":
+        "שורה ארוכה מ-%d בתים נחתכה. הספירה מדלגת על יתרת השורה שלא נקראה.",
 })
 
 OVERRIDES = {

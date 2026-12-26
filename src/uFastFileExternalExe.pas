@@ -8,7 +8,8 @@ unit uFastFileExternalExe;
 interface
 
 uses
-  SysUtils;
+  SysUtils,
+  uPosBMH;
 
 function FastFileDeployExePath(const AExeFileName: string): string;
 function FindValidExternalExecutable(const AExeFileName: string): string;
@@ -94,8 +95,8 @@ begin
     FS.ReadBuffer(Head, N);
     SetLength(S, N);
     Move(Head[0], S[1], N);
-    if (Pos('<!DOCTYPE', UpperCase(S)) > 0) or (Pos('<HTML', UpperCase(S)) > 0) or
-       (Pos('<HEAD', UpperCase(S)) > 0) then
+    if (PosBMH('<!DOCTYPE', UpperCase(S)) > 0) or (PosBMH('<HTML', UpperCase(S)) > 0) or
+       (PosBMH('<HEAD', UpperCase(S)) > 0) then
       Result := True;
   finally
     FS.Free;

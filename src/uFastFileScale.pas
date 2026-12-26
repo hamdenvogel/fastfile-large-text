@@ -8,7 +8,8 @@ unit uFastFileScale;
 interface
 
 uses
-  Windows, Messages, Types, Classes, Controls, Forms, SysUtils;
+  Windows, Messages, Types, Classes, Controls, Forms, SysUtils,
+  uPosBMH;
 
 function FfCurrentPPI: Integer;
 function FfPx(ADesignPx: Integer): Integer;
@@ -420,7 +421,7 @@ begin
     Exit;
   if PropIsTrue(C, 'AutoSize') or PropIsTrue(C, 'WordWrap') or PropIsFalse(C, 'ShowCaption') then Exit;
   Cap := THackControl(C).Caption;
-  if (Trim(Cap) = '') or (Pos(#10, Cap) > 0) or (Pos(#13, Cap) > 0) then Exit;
+  if (Trim(Cap) = '') or (PosBMH(#10, Cap) > 0) or (PosBMH(#13, Cap) > 0) then Exit;
   { Stretched or client-aligned controls are sized by their parent: hint only, never resized here. }
   CanGrow := (C.Align in [alNone, alLeft, alRight]) and
     not ((C.Align = alNone) and (akLeft in C.Anchors) and (akRight in C.Anchors));

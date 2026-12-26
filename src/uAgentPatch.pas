@@ -15,7 +15,8 @@ unit uAgentPatch;
 interface
 
 uses
-  Windows, SysUtils, Classes, Generics.Collections, uAnonymize, uFastFileAssistantHost;
+  Windows, SysUtils, Classes, Generics.Collections, uAnonymize, uFastFileAssistantHost,
+  uPosBMH;
 
 type
   { aekAction: a FastFile core action (Action.ActionId), run through the Assistant dispatcher on Accept. }
@@ -46,9 +47,11 @@ type
   end;
 
   TAgentApplyResult = record
-    Applied: Integer;
-    Missing: Integer;
+    Applied: Int64;
+    Missing: Int64;
     SameLayout: Boolean;
+    { The line index on disk already describes the written file. }
+    IndexReady: Boolean;
     Cancelled: Boolean;
     Err: string;
     Mode: string;
@@ -70,7 +73,7 @@ function AgentAnonPreview(AEdit: TAgentEdit; const AIndexPath: string; AMaxLines
 implementation
 
 uses
-  Math, uMergeApply, uAgentTools, uFastFilePaths, uTextEncoding, uEolPolicy,
+  Math, UnUtils, uMergeApply, uAgentTools, uFastFilePaths, uTextEncoding, uEolPolicy,
   uFileSessionHistory;
 
 function AgentSplitLines(const S: string): TStringList;
@@ -171,9 +174,23 @@ begin
   end;
 end;
 
+{ Lines recorded for the working index when it describes APath exactly (path, size and date); else 0. }
+function ExactIndexLines(const APath: string): Int64;
+var
+  Size: Int64;
+  Wt: TFileTime;
+begin
+  GetFileSizeAndWriteTime(APath, Size, Wt);
+  if not ReadLineIndexMetaFile(LineIndexCachePath, ExpandFileName(APath), Size, Wt, Result) then
+    Result := 0;
+end;
+
 function AnonymizeOne(AEdit: TAgentEdit; const AIndexPath: string;
   const ACancel: TFunc<Boolean>; out AErr: string; out ACancelled: Boolean): Boolean;
 var
+  IndexLines, Size: Int64;
+  Wt: TFileTime;
+  Idx: string;
   Ranges: TAnonRanges;
   StartOfs, EndOfs: Int64;
   R: TAnonJobResult;
@@ -185,14 +202,19 @@ begin
   AErr := '';
   ACancelled := False;
   SetLength(Ranges, 0);
+  { This writes: an index of another file, or of an older version, would hit the wrong lines. }
+  Idx := AIndexPath;
+  IndexLines := ExactIndexLines(AEdit.Path);
+  if IndexLines = 0 then
+    Idx := '';
   if (AEdit.LineStart > 1) or (AEdit.LineEnd > 0) then
   begin
-    if not AgentLineOffset(AEdit.Path, AEdit.LineStart, AIndexPath, nil, StartOfs) then
+    if not AgentLineOffset(AEdit.Path, AEdit.LineStart, Idx, nil, StartOfs) then
     begin
       AErr := 'line ' + IntToStr(AEdit.LineStart) + ' is past the end of the file';
       Exit;
     end;
-    if (AEdit.LineEnd <= 0) or not AgentLineOffset(AEdit.Path, AEdit.LineEnd + 1, AIndexPath, nil, EndOfs) then
+    if (AEdit.LineEnd <= 0) or not AgentLineOffset(AEdit.Path, AEdit.LineEnd + 1, Idx, nil, EndOfs) then
       EndOfs := FileSize64(AEdit.Path);
     SetLength(Ranges, 1);
     Ranges[0].Start := StartOfs;
@@ -223,6 +245,12 @@ begin
       AErr := 'anonymize failed';
     Exit;
   end;
+  { Same bytes per line: the index still holds, only the date of the file changed. }
+  if IndexLines > 0 then
+  begin
+    GetFileSizeAndWriteTime(AEdit.Path, Size, Wt);
+    SaveLineIndexCache(AEdit.Path, Size, IndexLines, Wt);
+  end;
   if AEdit.LineEnd > 0 then
     Count := AEdit.LineEnd - AEdit.LineStart + 1
   else
@@ -251,7 +279,8 @@ type
     constructor Create(const ASpillPath, AEnc: string);
     destructor Destroy; override;
     function AddText(const S: string): Int64;
-    procedure Add(AKind: TMaKind; ATgt, ASrc: Int64);
+    { AEnd: last line of a delete; one operation whatever the number of lines. }
+    procedure Add(AKind: TMaKind; ATgt, ASrc: Int64; AEnd: Int64 = 0);
     procedure AddEdit(E: TAgentEdit);
   end;
 
@@ -277,7 +306,7 @@ var
 begin
   B := UnicodeTextToFileBytes(S, Enc);
   { The spill separates lines with one LF byte and the reader trims a trailing CR byte. }
-  if (Pos(AnsiString(#10), B) > 0) or (Pos(AnsiString(#13), B) > 0) then
+  if (PosBMH(AnsiString(#10), B) > 0) or (PosBMH(AnsiString(#13), B) > 0) then
     raise Exception.Create('line edits are not supported for this file encoding (' + Enc + ')');
   if B <> '' then
     Spill.WriteBuffer(B[1], Length(B));
@@ -287,12 +316,13 @@ begin
   Result := SpillLine;
 end;
 
-procedure TOpBuilder.Add(AKind: TMaKind; ATgt, ASrc: Int64);
+procedure TOpBuilder.Add(AKind: TMaKind; ATgt, ASrc: Int64; AEnd: Int64);
 var
   Op: TMaOp;
 begin
   Op.Kind := AKind;
   Op.TgtLine := ATgt;
+  Op.TgtEnd := AEnd;
   Op.SrcLine := ASrc;
   Op.Seq := Seq;
   Inc(Seq);
@@ -306,12 +336,8 @@ var
 begin
   if E.Kind = aekDelete then
   begin
-    I := E.LineStart;
-    while I <= E.LineEnd do
-    begin
-      Add(makDelete, I, 0);
-      Inc(I);
-    end;
+    if E.LineEnd >= E.LineStart then
+      Add(makDelete, E.LineStart, 0, E.LineEnd);
     Exit;
   end;
   Lines := AgentSplitLines(E.NewText);
@@ -330,12 +356,8 @@ begin
       Add(makEdit, E.LineStart + I, AddText(Lines[I]));
     for I := Common to Lines.Count - 1 do
       Add(makInsert, E.LineEnd + 1, AddText(Lines[I]));
-    I := E.LineStart + Common;
-    while I <= E.LineEnd do
-    begin
-      Add(makDelete, I, 0);
-      Inc(I);
-    end;
+    if OldCount > Common then
+      Add(makDelete, E.LineStart + Common, 0, E.LineEnd);
   finally
     Lines.Free;
   end;
@@ -371,6 +393,7 @@ begin
       Inc(AResult.Applied, T.AppliedCount);
       Inc(AResult.Missing, T.MissingLines);
       AResult.SameLayout := AResult.SameLayout and T.SameLayout;
+      AResult.IndexReady := T.IndexReady;
       AResult.Mode := T.TimingText;
       if T.Cancelled then
       begin
@@ -410,6 +433,7 @@ begin
   AResult.Applied := 0;
   AResult.Missing := 0;
   AResult.SameLayout := True;
+  AResult.IndexReady := False;
   AResult.Cancelled := False;
   AResult.Err := '';
   AResult.Mode := '';

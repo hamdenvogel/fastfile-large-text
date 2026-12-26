@@ -3312,22 +3312,10 @@ object frmMain: TfrmMain
               ShowHint = True
               OnClick = btnEmptyInputFileClick
               ShowCaption = False
-            end
-            object btnReloadFromDisk: TsSpeedButton
-              Left = 579
-              Top = 1
-              Width = 28
-              Height = 19
-              Hint = 'Reload from disk (clear cache and reopen)'
-              Align = alRight
-              Flat = True
-              ParentShowHint = False
-              ShowHint = True
-              OnClick = btnReloadFromDiskClick
-              ShowCaption = False
+              ExplicitLeft = 579
             end
             object btnRecentMRU: TsSpeedButton
-              Left = 551
+              Left = 579
               Top = 1
               Width = 28
               Height = 19
@@ -3338,22 +3326,24 @@ object frmMain: TfrmMain
               ShowHint = True
               OnClick = btnRecentMRUClick
               ShowCaption = False
+              ExplicitLeft = 551
             end
             object btnRefreshView: TsSpeedButton
-              Left = 523
+              Left = 551
               Top = 1
               Width = 28
               Height = 19
-              Hint = 'Refresh list view (keep undo)'
+              Hint = 'Refresh list / reload from disk (clear cache and reopen)'
               Align = alRight
               Flat = True
               ParentShowHint = False
               ShowHint = True
               OnClick = btnRefreshViewClick
               ShowCaption = False
+              ExplicitLeft = 523
             end
             object btnReadFileF5: TsSpeedButton
-              Left = 495
+              Left = 523
               Top = 1
               Width = 28
               Height = 19
@@ -3365,12 +3355,13 @@ object frmMain: TfrmMain
               Visible = False
               OnClick = btnReadFileF5Click
               ShowCaption = False
+              ExplicitLeft = 495
             end
             object edtFileName: TsFilenameEdit
               Tag = 5
               Left = 1
               Top = 1
-              Width = 494
+              Width = 522
               Height = 19
               Align = alClient
               MaxLength = 255
@@ -3567,8 +3558,6 @@ object frmMain: TfrmMain
             ItemHeight = 13
             ParentFont = False
             TabOrder = 0
-            ExplicitLeft = 4
-            ExplicitTop = -5
           end
         end
       end

@@ -6,7 +6,7 @@ unit uUserPrefs;
 interface
 
 uses
-  SysUtils;
+  SysUtils, uAppLocale;
 
 const
   INI_SECTION_USER_PREFS = 'UserPrefs';
@@ -78,6 +78,15 @@ type
     ShowWorkflowWizard: Boolean;
     ShowLogSeverity: Boolean;
     ShowJsonPreview: Boolean;
+    { Off by default: HTTPS to the AI gateway must match the certificate host name. }
+    AiIgnoreCertCnInvalid: Boolean;
+    { Blank = FastFile AI gateway. Kept as typed, even if invalid: the AI client then
+      refuses to send, instead of falling back to the gateway. }
+    AiServerUrl: string;
+    AiServerModel: string;
+    { Regional formats: windows (default) | ui language | custom date pattern. }
+    LocaleMode: TAppLocaleMode;
+    LocaleCustomShortDate: string;
   end;
 
 procedure LoadUserPrefs(const AIniPath: string);
@@ -110,6 +119,12 @@ function PrefSplitPartsMax: Integer;
 function PrefShowWorkflowWizard: Boolean;
 function PrefShowLogSeverity: Boolean;
 function PrefShowJsonPreview: Boolean;
+function PrefAiIgnoreCertCnInvalid: Boolean;
+{ Safe to call from the AI worker threads. }
+procedure PrefAiServer(out AUrl, AModel: string);
+function PrefLocaleMode: TAppLocaleMode;
+function PrefLocaleCustomShortDate: string;
+procedure ApplyLocaleFromUserPrefs;
 function ClampUIScalePPI(AValue: Integer): Integer;
 
 function ClampUserPrefInt(AValue, AMin, AMax, ADefault: Integer): Integer;
@@ -117,11 +132,37 @@ function ClampUserPrefInt(AValue, AMin, AMax, ADefault: Integer): Integer;
 implementation
 
 uses
-  IniFiles, UnConsts;
+  Windows, IniFiles, UnConsts;
 
 var
   GPrefs: TUserPrefValues;
   GLoaded: Boolean = False;
+  { Copy read by worker threads. The lock is never deleted: a request can outlive the forms. }
+  GAiServerLock: TRTLCriticalSection;
+  GAiServerUrl: string;
+  GAiServerModel: string;
+
+procedure PublishAiServer;
+begin
+  EnterCriticalSection(GAiServerLock);
+  try
+    GAiServerUrl := GPrefs.AiServerUrl;
+    GAiServerModel := GPrefs.AiServerModel;
+  finally
+    LeaveCriticalSection(GAiServerLock);
+  end;
+end;
+
+procedure PrefAiServer(out AUrl, AModel: string);
+begin
+  EnterCriticalSection(GAiServerLock);
+  try
+    AUrl := GAiServerUrl;
+    AModel := GAiServerModel;
+  finally
+    LeaveCriticalSection(GAiServerLock);
+  end;
+end;
 
 function ClampUserPrefInt(AValue, AMin, AMax, ADefault: Integer): Integer;
 begin
@@ -164,6 +205,31 @@ begin
   V.ShowWorkflowWizard := True;
   V.ShowLogSeverity := True;
   V.ShowJsonPreview := True;
+  V.AiIgnoreCertCnInvalid := False;
+  V.AiServerUrl := '';
+  V.AiServerModel := '';
+  V.LocaleMode := almFollowWindows;
+  V.LocaleCustomShortDate := cAppLocaleDatePatterns[0];
+end;
+
+procedure ClampLocale(var V: TUserPrefValues);
+var
+  i: Integer;
+  Ok: Boolean;
+begin
+  if not (V.LocaleMode in [Low(TAppLocaleMode)..High(TAppLocaleMode)]) then
+    V.LocaleMode := almFollowWindows;
+  V.LocaleCustomShortDate := Trim(V.LocaleCustomShortDate);
+  Ok := False;
+  for i := Low(cAppLocaleDatePatterns) to High(cAppLocaleDatePatterns) do
+    if SameText(V.LocaleCustomShortDate, cAppLocaleDatePatterns[i]) then
+    begin
+      V.LocaleCustomShortDate := cAppLocaleDatePatterns[i];
+      Ok := True;
+      Break;
+    end;
+  if not Ok then
+    V.LocaleCustomShortDate := cAppLocaleDatePatterns[0];
 end;
 
 procedure ClampAll(var V: TUserPrefValues);
@@ -208,6 +274,9 @@ begin
     MIN_SPLIT_FILES_MAX, MAX_SPLIT_FILES_MAX, DEF_SPLIT_FILES_MAX);
   V.SplitPartsMax := ClampUserPrefInt(V.SplitPartsMax,
     MIN_SPLIT_PARTS_MAX, MAX_SPLIT_PARTS_MAX, DEF_SPLIT_PARTS_MAX);
+  V.AiServerUrl := Trim(V.AiServerUrl);
+  V.AiServerModel := Trim(V.AiServerModel);
+  ClampLocale(V);
 end;
 
 procedure EnsureLoaded;
@@ -222,6 +291,7 @@ begin
   ApplyDefaults(GPrefs);
   ClampAll(GPrefs);
   GLoaded := True;
+  PublishAiServer;
 end;
 
 function ReadPrefInt(Ini: TIniFile; const AKey: string; ADefault, AMin, AMax: Integer): Integer;
@@ -247,6 +317,7 @@ begin
   if (AIniPath = '') or (not FileExists(AIniPath)) then
   begin
     ClampAll(GPrefs);
+    PublishAiServer;
     Exit;
   end;
   Ini := TIniFile.Create(AIniPath);
@@ -298,10 +369,20 @@ begin
       'ShowLogSeverity', True);
     GPrefs.ShowJsonPreview := Ini.ReadBool(INI_SECTION_USER_PREFS,
       'ShowJsonPreview', True);
+    GPrefs.AiIgnoreCertCnInvalid := Ini.ReadBool(INI_SECTION_USER_PREFS,
+      'AiIgnoreCertCnInvalid', False);
+    GPrefs.AiServerUrl := Ini.ReadString(INI_SECTION_USER_PREFS, 'AiServerUrl', '');
+    GPrefs.AiServerModel := Ini.ReadString(INI_SECTION_USER_PREFS, 'AiServerModel', '');
+    GPrefs.LocaleMode := AppLocaleModeFromStr(
+      Ini.ReadString(INI_SECTION_USER_PREFS, 'LocaleMode', 'windows'));
+    GPrefs.LocaleCustomShortDate := Ini.ReadString(INI_SECTION_USER_PREFS,
+      'LocaleCustomShortDate', cAppLocaleDatePatterns[0]);
   finally
     Ini.Free;
   end;
   ClampAll(GPrefs);
+  PublishAiServer;
+  ApplyLocaleFromUserPrefs;
 end;
 
 procedure SaveUserPrefs(const AIniPath: string);
@@ -335,8 +416,16 @@ begin
     Ini.WriteInteger(INI_SECTION_USER_PREFS, 'SplitFilesMax', GPrefs.SplitFilesMax);
     Ini.WriteInteger(INI_SECTION_USER_PREFS, 'SplitPartsMax', GPrefs.SplitPartsMax);
     Ini.WriteBool(INI_SECTION_USER_PREFS, 'ShowWorkflowWizard', GPrefs.ShowWorkflowWizard);
-        Ini.WriteBool(INI_SECTION_USER_PREFS, 'ShowLogSeverity', GPrefs.ShowLogSeverity);
-        Ini.WriteBool(INI_SECTION_USER_PREFS, 'ShowJsonPreview', GPrefs.ShowJsonPreview);
+    Ini.WriteBool(INI_SECTION_USER_PREFS, 'ShowLogSeverity', GPrefs.ShowLogSeverity);
+    Ini.WriteBool(INI_SECTION_USER_PREFS, 'ShowJsonPreview', GPrefs.ShowJsonPreview);
+    Ini.WriteBool(INI_SECTION_USER_PREFS, 'AiIgnoreCertCnInvalid',
+      GPrefs.AiIgnoreCertCnInvalid);
+    Ini.WriteString(INI_SECTION_USER_PREFS, 'AiServerUrl', GPrefs.AiServerUrl);
+    Ini.WriteString(INI_SECTION_USER_PREFS, 'AiServerModel', GPrefs.AiServerModel);
+    Ini.WriteString(INI_SECTION_USER_PREFS, 'LocaleMode',
+      AppLocaleModeToStr(GPrefs.LocaleMode));
+    Ini.WriteString(INI_SECTION_USER_PREFS, 'LocaleCustomShortDate',
+      GPrefs.LocaleCustomShortDate);
   finally
     Ini.Free;
   end;
@@ -353,6 +442,14 @@ begin
   GPrefs := V;
   ClampAll(GPrefs);
   GLoaded := True;
+  PublishAiServer;
+  ApplyLocaleFromUserPrefs;
+end;
+
+procedure ApplyLocaleFromUserPrefs;
+begin
+  EnsureLoaded;
+  ApplyAppLocaleFromPrefs(GPrefs.LocaleMode, GPrefs.LocaleCustomShortDate);
 end;
 
 function PrefFilterRecentMax: Integer;
@@ -493,8 +590,28 @@ begin
   Result := GPrefs.ShowJsonPreview;
 end;
 
+function PrefAiIgnoreCertCnInvalid: Boolean;
+begin
+  EnsureLoaded;
+  Result := GPrefs.AiIgnoreCertCnInvalid;
+end;
+
+function PrefLocaleMode: TAppLocaleMode;
+begin
+  EnsureLoaded;
+  Result := GPrefs.LocaleMode;
+end;
+
+function PrefLocaleCustomShortDate: string;
+begin
+  EnsureLoaded;
+  Result := GPrefs.LocaleCustomShortDate;
+end;
+
 initialization
+  InitializeCriticalSection(GAiServerLock);
   ApplyDefaults(GPrefs);
   GLoaded := True;
+  ApplyLocaleFromUserPrefs;
 
 end.

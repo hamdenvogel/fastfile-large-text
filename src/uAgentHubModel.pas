@@ -9,7 +9,8 @@ unit uAgentHubModel;
 interface
 
 uses
-  Classes, SysUtils, Generics.Collections;
+  Classes, SysUtils, Generics.Collections,
+  uPosBMH;
 
 type
   THubRole = (
@@ -21,6 +22,9 @@ type
     hrActions);
 
   THubSeverity = (hsCritical, hsHigh, hsMedium, hsLow, hsInfo);
+
+  { What to ask the AI agent about a finding. }
+  THubAskKind = (hakFix, hakPrivacy, hakEmails);
 
   THubPhase = (
     hpIdle,
@@ -50,6 +54,13 @@ type
     Category: string;
     Evidence: THubEvidence;
     Recommendation: string;
+    { Read File filter for this finding; empty = none. Set by the host, never by the AI. }
+    FilterText: string;
+    { Set by the host when it knows the answer: its titles are translated, so
+      HubFindingAskKind cannot tell the kind by their words. }
+    HostAsk: Boolean;
+    HostAskKind: THubAskKind;
+    procedure Assign(ASource: THubFinding);
   end;
 
   THubTask = class
@@ -82,6 +93,7 @@ type
     RawAnswer: string;
     constructor Create(ARole: THubRole);
     destructor Destroy; override;
+    function Clone: THubAgentResult;
   end;
 
   THubExtStat = class
@@ -122,6 +134,12 @@ type
     Objective: string;
     ExecutiveSummary: string;
     InventorySection: string;
+    { ERROR/WARN totals, already translated; empty when no log file was read. }
+    LogSection: string;
+    { Personal data totals, already translated; empty when the privacy specialist is not in the plan. }
+    PrivacySection: string;
+    { Side-by-side folder inventory, already translated; empty when the run is not a folder comparison. }
+    CompareSection: string;
     Findings: TObjectList<THubFinding>;
     Limitations: TStringList;
     AgentResults: TObjectList<THubAgentResult>;
@@ -138,6 +156,13 @@ function HubSeverityId(ASev: THubSeverity): string;
 function HubSeverityFromId(const AId: string): THubSeverity;
 function HubPhaseId(APhase: THubPhase): string;
 function HubFindingPrefix(ARole: THubRole): string;
+{ First 1-based line in evidence.lines ("12", "12-20", "lines 12, 15"). 0 if none. }
+function HubEvidenceFirstLine(const ALines: string): Int64;
+{ From the privacy specialist, or with a personal data category. }
+function HubIsPrivacyFinding(AFinding: THubFinding): Boolean;
+{ hakEmails only when a privacy finding is about e-mails and nothing else;
+  any doubt falls back to hakPrivacy, whose request quotes the finding. }
+function HubFindingAskKind(AFinding: THubFinding): THubAskKind;
 
 { Tolerant JSON helpers for gateway replies. }
 function HubExtractJsonObject(const AText: string): string;
@@ -240,6 +265,58 @@ begin
   end;
 end;
 
+function HubEvidenceFirstLine(const ALines: string): Int64;
+var
+  I: Integer;
+  S, Num: string;
+begin
+  Result := 0;
+  S := Trim(ALines);
+  Num := '';
+  for I := 1 to Length(S) do
+    if CharInSet(S[I], ['0'..'9']) then
+      Num := Num + S[I]
+    else if Num <> '' then
+      Break;
+  if Num <> '' then
+    Result := StrToInt64Def(Num, 0);
+  if Result < 0 then
+    Result := 0;
+end;
+
+function HasAny(const S: string; const AStems: array of string): Boolean;
+var
+  I: Integer;
+begin
+  for I := Low(AStems) to High(AStems) do
+    if PosBMH(AStems[I], S) > 0 then
+      Exit(True);
+  Result := False;
+end;
+
+function HubIsPrivacyFinding(AFinding: THubFinding): Boolean;
+begin
+  Result := (AFinding <> nil) and ((AFinding.Role = hrPrivacy) or
+    HasAny(AnsiLowerCase(AFinding.Category), ['pii', 'priv', 'personal', 'pessoa', 'lgpd', 'gdpr']));
+end;
+
+function HubFindingAskKind(AFinding: THubFinding): THubAskKind;
+var
+  Title: string;
+begin
+  Result := hakFix;
+  if AFinding = nil then Exit;
+  if AFinding.HostAsk then
+    Exit(AFinding.HostAskKind);
+  if not HubIsPrivacyFinding(AFinding) then Exit;
+  Title := AnsiLowerCase(AFinding.Title);
+  Result := hakPrivacy;
+  if HasAny(Title, ['mail', 'correo', 'courriel', 'e-post']) and
+     not HasAny(Title, ['cpf', 'cnpj', 'ssn', 'iban', 'tel', 'fone', 'phone', 'card', 'cart',
+       'kart', 'kort', 'name', 'nome', 'nom', 'navn', 'namn', 'pass', 'document', 'dokument']) then
+    Result := hakEmails;
+end;
+
 constructor THubPlan.Create;
 begin
   inherited Create;
@@ -250,6 +327,42 @@ destructor THubPlan.Destroy;
 begin
   Tasks.Free;
   inherited;
+end;
+
+procedure THubFinding.Assign(ASource: THubFinding);
+begin
+  Id := ASource.Id;
+  Role := ASource.Role;
+  Title := ASource.Title;
+  Description := ASource.Description;
+  Severity := ASource.Severity;
+  Category := ASource.Category;
+  Evidence := ASource.Evidence;
+  Recommendation := ASource.Recommendation;
+  FilterText := ASource.FilterText;
+  HostAsk := ASource.HostAsk;
+  HostAskKind := ASource.HostAskKind;
+end;
+
+function THubAgentResult.Clone: THubAgentResult;
+var
+  I: Integer;
+  F: THubFinding;
+begin
+  Result := THubAgentResult.Create(Role);
+  Result.Summary := Summary;
+  Result.Confidence := Confidence;
+  Result.Recommendations.Assign(Recommendations);
+  Result.ToolCalls := ToolCalls;
+  Result.StatusOk := StatusOk;
+  Result.StatusNote := StatusNote;
+  Result.RawAnswer := RawAnswer;
+  for I := 0 to Findings.Count - 1 do
+  begin
+    F := THubFinding.Create;
+    F.Assign(Findings[I]);
+    Result.Findings.Add(F);
+  end;
 end;
 
 constructor THubAgentResult.Create(ARole: THubRole);
@@ -378,7 +491,7 @@ begin
   { Strip markdown fences. }
   if StartsText('```', S) then
   begin
-    I := Pos(#10, S);
+    I := PosBMH(#10, S);
     if I > 0 then
       Delete(S, 1, I);
     for I := Length(S) - 2 downto 1 do
@@ -389,7 +502,7 @@ begin
       end;
     S := Trim(S);
   end;
-  Start := Pos('{', S);
+  Start := PosBMH('{', S);
   if Start = 0 then Exit;
   Depth := 0;
   InStr := False;
@@ -474,8 +587,8 @@ var
   Suspicious: Boolean;
 begin
   Result := S;
-  Suspicious := (Pos('â€', S) > 0) or (Pos('Ã', S) > 0) or (Pos('Â', S) > 0) or
-    (Pos('ã€', S) > 0) or (Pos('â€™', S) > 0) or (Pos('â€œ', S) > 0);
+  Suspicious := (PosBMH('â€', S) > 0) or (PosBMH('Ã', S) > 0) or (PosBMH('Â', S) > 0) or
+    (PosBMH('ã€', S) > 0) or (PosBMH('â€™', S) > 0) or (PosBMH('â€œ', S) > 0);
   if not Suspicious then Exit;
   SetLength(B, Length(S));
   for I := 1 to Length(S) do
@@ -488,7 +601,7 @@ begin
   except
     Exit;
   end;
-  if (T = '') or (Pos(#$FFFD, T) > 0) then Exit;
+  if (T = '') or (PosBMH(#$FFFD, T) > 0) then Exit;
   if Length(T) >= Length(S) then Exit;
   Result := T;
 end;
@@ -506,7 +619,7 @@ var
 begin
   Result := '';
   Needle := '"' + AKey + '"';
-  P := Pos(Needle, AObj);
+  P := PosBMH(Needle, AObj);
   if P = 0 then Exit;
   I := P + Length(Needle);
   if not SkipWs(AObj, I) then Exit;
@@ -541,7 +654,7 @@ var
 begin
   Result := ADefault;
   Needle := '"' + AKey + '"';
-  P := Pos(Needle, AObj);
+  P := PosBMH(Needle, AObj);
   if P = 0 then Exit;
   I := P + Length(Needle);
   if not SkipWs(AObj, I) then Exit;
@@ -569,7 +682,7 @@ var
 begin
   Result := '';
   Needle := '"' + AKey + '"';
-  P := Pos(Needle, AObj);
+  P := PosBMH(Needle, AObj);
   if P = 0 then Exit;
   I := P + Length(Needle);
   if not SkipWs(AObj, I) then Exit;
@@ -660,6 +773,12 @@ begin
   ANext := AFrom;
   I := AFrom;
   if not SkipWs(S, I) then Exit;
+  { ANext of the previous object stops at the comma of the array. }
+  if S[I] = ',' then
+  begin
+    Inc(I);
+    if not SkipWs(S, I) then Exit;
+  end;
   if S[I] <> '{' then Exit;
   Depth := 0;
   InStr := False;
@@ -739,7 +858,7 @@ var
   Ev: string;
 begin
   Result := '';
-  P := Pos('"evidence"', AFindingObj);
+  P := PosBMH('"evidence"', AFindingObj);
   if P = 0 then Exit;
   J := P + Length('"evidence"');
   if not SkipWs(AFindingObj, J) then Exit;
@@ -827,6 +946,21 @@ begin
     SL.Add('## 2. Inventory');
     SL.Add(HubDisplayText(AReport.InventorySection));
     SL.Add('');
+    if AReport.LogSection <> '' then
+    begin
+      SL.Add(HubDisplayText(AReport.LogSection));
+      SL.Add('');
+    end;
+    if AReport.PrivacySection <> '' then
+    begin
+      SL.Add(HubDisplayText(AReport.PrivacySection));
+      SL.Add('');
+    end;
+    if AReport.CompareSection <> '' then
+    begin
+      SL.Add(HubDisplayText(AReport.CompareSection));
+      SL.Add('');
+    end;
     SL.Add('## 3. Findings');
     if AReport.Findings.Count = 0 then
       SL.Add('_No findings._')

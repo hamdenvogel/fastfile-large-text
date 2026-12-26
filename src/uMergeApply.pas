@@ -9,6 +9,10 @@ unit uMergeApply;
       linhas intactas entre alteracoes nao sao copiadas (so' as posicoes);
       ate' 64 MB a regravar -> escrita no proprio ficheiro (mesmo tamanho: instantaneo);
       caso geral          -> temporario na mesma pasta + ReplaceFile (troca atomica).
+  - Ficheiros grandes: a linha alvo e' localizada pelo indice (temp_ckpt.txt, so' quando
+    temp_index.meta descreve exactamente este ficheiro) e a gravacao passa por
+    uFastLineEdit.FastCommitRanges, que mantem o indice. Sem indice valido: varrimento.
+  - Apagar um intervalo e' uma unica operacao, seja qual for o numero de linhas.
   - O diario de sessao e' gravado num unico append no fim.
 }
 
@@ -31,12 +35,41 @@ const
 type
   TMaKind = (makEdit, makDelete, makInsert);
 
-  { TgtLine/SrcLine: 1-based, absolutos. Insert: inserir antes de TgtLine (alem do EOF = anexar). }
+  { TgtLine/SrcLine: 1-based, absolutos. Insert: inserir antes de TgtLine (alem do EOF = anexar).
+    TgtEnd: so' makDelete, ultima linha do intervalo (0 = so' TgtLine). }
   TMaOp = record
     Kind: TMaKind;
     TgtLine: Int64;
+    TgtEnd: Int64;
     SrcLine: Int64;
     Seq: Integer;
+  end;
+
+  { Troco da regiao reconstruida: bytes novos (FMem) ou trecho intacto do original. }
+  TMaPiece = record
+    Gap: Boolean;
+    Ofs: Int64;
+    Len: Int64;
+  end;
+
+  { Regiao reconstruida sem copiar as linhas intactas: guarda so' as posicoes delas. }
+  TMaRegion = class
+  private
+    FMem: TBytes;
+    FMemLen: NativeInt;
+    FPieces: TArray<TMaPiece>;
+    FCount: Integer;
+    FSize: Int64;
+    procedure AddPiece(AGap: Boolean; AOfs, ALen: Int64);
+    function GetPiece(I: Integer): TMaPiece;
+  public
+    procedure Write(P: PByte; Len: NativeInt); overload;
+    procedure Write(const S: RawByteString); overload;
+    procedure Keep(AOfs, ALen: Int64);
+    function MemPtr(AOfs: Int64): PByte;
+    property Size: Int64 read FSize;
+    property Count: Integer read FCount;
+    property Pieces[I: Integer]: TMaPiece read GetPiece;
   end;
 
   TMergeApplyThread = class(TThread)
@@ -54,8 +87,8 @@ type
     FSucceeded: Boolean;
     FCancelled: Boolean;
     FErrorMsg: string;
-    FMissing: Integer;
-    FApplied: Integer;
+    FMissing: Int64;
+    FApplied: Int64;
     FLastPermille: Integer;
     FBytesDone: Int64;
     FBytesTotal: Int64;
@@ -63,10 +96,14 @@ type
     FMode: string;
     FCancelPoll: TFunc<Boolean>;
     FSameLayout: Boolean;
+    FIndexReady: Boolean;
     function Stopped: Boolean;
     procedure Progress(APermille: Integer);
+    procedure NormalizeOps;
     procedure LoadSourceLines;
     procedure BuildAndCommit;
+    function CommitLargeFile(ARegion: TMaRegion; const AFirstChange, APrefixEnd,
+      ALinesBefore: Int64; const AId: TByHandleFileInformation): Boolean;
     procedure WriteJournal;
   protected
     procedure Execute; override;
@@ -77,10 +114,12 @@ type
     property Succeeded: Boolean read FSucceeded;
     property Cancelled: Boolean read FCancelled;
     property ErrorMsg: string read FErrorMsg;
-    property MissingLines: Integer read FMissing;
-    property AppliedCount: Integer read FApplied;
+    property MissingLines: Int64 read FMissing;
+    property AppliedCount: Int64 read FApplied;
     { So' edicoes com o mesmo numero de bytes: offsets das linhas (indice) continuam validos. }
     property SameLayout: Boolean read FSameLayout;
+    { O indice de linhas (temp_ckpt.txt) ja descreve o ficheiro gravado. }
+    property IndexReady: Boolean read FIndexReady;
     property BytesDone: Int64 read FBytesDone;
     property BytesTotal: Int64 read FBytesTotal;
     { Consultado pela propria thread (a cada bloco de 8 MB): cancela sem depender da UI. }
@@ -98,12 +137,16 @@ type
 implementation
 
 uses
-  uTextEncoding, uFileSessionHistory;
+  UnConsts, UnUtils, uTextEncoding, uFileSessionHistory, uFastFilePaths, uFastLineEdit;
 
 const
   cMaReadBuf = 8 * 1024 * 1024;
   cMaCopyBuf = 8 * 1024 * 1024;
   cMaInPlaceTail = Int64(64) * 1024 * 1024;
+  { Alteracoes no fim de um ficheiro grande: a cauda ate' aqui e' gravada com diario e indice. }
+  cMaIndexedTail = Int64(256) * 1024 * 1024;
+  { Depois de um salto pelo indice le-se pouco: podem ser milhares de saltos. }
+  cMaSeekRead = 128 * 1024;
   cMaExcerptBytes = 1024;
   cMaReplaceIgnoreMergeErrors = $00000002;
 
@@ -239,12 +282,15 @@ type
     FEof: Boolean;
     FPartial: Boolean;
     FTerm: Byte;
+    FReadLen: NativeInt;
     procedure Fill;
   public
     constructor Create(AH: THandle; AStartOfs: Int64; ATerm: Byte);
     function Offset: Int64;
     { Linha seguinte (Len inclui o terminador). P so' e' valido ate' a proxima chamada. }
     function NextLine(out P: PByte; out Len: NativeInt; out HasTerm: Boolean): Boolean;
+    { Passa a ler em AOfs se ai' comeca uma linha; False = nada muda. }
+    function SeekLine(AOfs: Int64): Boolean;
     { Salta N linhas; devolve quantas saltou (menos que N = EOF). ACheck=False interrompe. }
     function SkipLines(N: Int64; const ACheck: TFunc<Int64, Boolean>): Int64;
   end;
@@ -255,8 +301,30 @@ begin
   FH := AH;
   FTerm := ATerm;
   SetLength(FBuf, cMaReadBuf);
+  FReadLen := cMaReadBuf;
   FBufOfs := AStartOfs;
   MaSeek(FH, AStartOfs);
+end;
+
+function TMaLineReader.SeekLine(AOfs: Int64): Boolean;
+var
+  B: Byte;
+begin
+  Result := False;
+  if AOfs <= 0 then Exit;
+  MaSeek(FH, AOfs - 1);
+  if (MaReadAll(FH, @B, 1) <> 1) or (B <> FTerm) then
+  begin
+    MaSeek(FH, FBufOfs + FLen);
+    Exit;
+  end;
+  FBufOfs := AOfs;
+  FPos := 0;
+  FLen := 0;
+  FEof := False;
+  FPartial := False;
+  FReadLen := cMaSeekRead;
+  Result := True;
 end;
 
 procedure TMaLineReader.Fill;
@@ -273,8 +341,10 @@ begin
   end;
   if FLen >= Length(FBuf) then
     SetLength(FBuf, Length(FBuf) * 2);
-  if not ReadFile(FH, FBuf[FLen], DWORD(Length(FBuf) - FLen), Got, nil) then
+  if not ReadFile(FH, FBuf[FLen], DWORD(Min(Length(FBuf) - FLen, FReadLen)), Got, nil) then
     RaiseLastOSError;
+  if FReadLen < cMaReadBuf then
+    FReadLen := FReadLen * 2;
   if Got = 0 then
     FEof := True;
   Inc(FLen, Got);
@@ -352,34 +422,6 @@ begin
   end;
 end;
 
-type
-  { Troco da regiao reconstruida: bytes novos (FMem) ou trecho intacto do original. }
-  TMaPiece = record
-    Gap: Boolean;
-    Ofs: Int64;
-    Len: Int64;
-  end;
-
-  { Regiao reconstruida sem copiar as linhas intactas: guarda so' as posicoes delas. }
-  TMaRegion = class
-  private
-    FMem: TBytes;
-    FMemLen: NativeInt;
-    FPieces: TArray<TMaPiece>;
-    FCount: Integer;
-    FSize: Int64;
-    procedure AddPiece(AGap: Boolean; AOfs, ALen: Int64);
-    function GetPiece(I: Integer): TMaPiece;
-  public
-    procedure Write(P: PByte; Len: NativeInt); overload;
-    procedure Write(const S: RawByteString); overload;
-    procedure Keep(AOfs, ALen: Int64);
-    function MemPtr(AOfs: Int64): PByte;
-    property Size: Int64 read FSize;
-    property Count: Integer read FCount;
-    property Pieces[I: Integer]: TMaPiece read GetPiece;
-  end;
-
 procedure TMaRegion.AddPiece(AGap: Boolean; AOfs, ALen: Int64);
 begin
   if ALen <= 0 then Exit;
@@ -429,6 +471,71 @@ begin
   Result := @FMem[AOfs];
 end;
 
+{ TMaLineIndex }
+
+type
+  { Checkpoints do indice de linhas: a posicao da linha K * CKPT_INTERVAL + 1. }
+  TMaLineIndex = class
+  private
+    FH: THandle;
+    FCount: Int64;
+  public
+    { nil quando nao ha' indice deste ficheiro, com este tamanho e esta data. }
+    class function Open(const APath: string; ASize: Int64; const ATime: TFileTime): TMaLineIndex;
+    destructor Destroy; override;
+    { Checkpoint mais proximo, igual ou anterior a ALine. AOfs: 0-based. }
+    function Locate(ALine: Int64; out ABaseLine, AOfs: Int64): Boolean;
+  end;
+
+class function TMaLineIndex.Open(const APath: string; ASize: Int64;
+  const ATime: TFileTime): TMaLineIndex;
+var
+  H: THandle;
+  Lines, Again, Bytes, Stamp: Int64;
+begin
+  Result := nil;
+  if not ReadLineIndexMetaFile(LineIndexCachePath, ExpandFileName(APath), ASize, ATime, Lines) then
+    Exit;
+  { Partilha DELETE: a tela principal pode trocar o indice enquanto este esta' aberto. }
+  H := CreateFile(PChar(FastFileExeDirPath(TEMP_CKPT_FILE)), GENERIC_READ,
+    FILE_SHARE_READ or FILE_SHARE_WRITE or FILE_SHARE_DELETE, nil, OPEN_EXISTING,
+    FILE_ATTRIBUTE_NORMAL, 0);
+  if H = INVALID_HANDLE_VALUE then Exit;
+  Result := TMaLineIndex.Create;
+  Result.FH := H;
+  MaFileStamp(H, Bytes, Stamp);
+  Result.FCount := Bytes div INDEX_RECORD_SIZE;
+  if (Bytes mod INDEX_RECORD_SIZE <> 0) or
+     (Result.FCount <> 1 + (Lines - 1) div CKPT_INTERVAL) or
+     not ReadLineIndexMetaFile(LineIndexCachePath, ExpandFileName(APath), ASize, ATime, Again) or
+     (Again <> Lines) then
+    FreeAndNil(Result);
+end;
+
+destructor TMaLineIndex.Destroy;
+begin
+  if (FH <> 0) and (FH <> INVALID_HANDLE_VALUE) then
+    CloseHandle(FH);
+  inherited;
+end;
+
+function TMaLineIndex.Locate(ALine: Int64; out ABaseLine, AOfs: Int64): Boolean;
+var
+  K: Int64;
+  Rec: array[0..17] of AnsiChar;
+  S: AnsiString;
+begin
+  Result := False;
+  K := Min((ALine - 1) div CKPT_INTERVAL, FCount - 1);
+  if K < 0 then Exit;
+  MaSeek(FH, K * INDEX_RECORD_SIZE);
+  if MaReadAll(FH, @Rec[0], SizeOf(Rec)) <> SizeOf(Rec) then Exit;
+  SetString(S, PAnsiChar(@Rec[0]), SizeOf(Rec));
+  AOfs := Abs(StrToInt64Def(Trim(string(S)), 0)) - 1;
+  ABaseLine := K * CKPT_INTERVAL + 1;
+  Result := AOfs >= 0;
+end;
+
 { TMergeApplyThread }
 
 constructor TMergeApplyThread.Create(const ASrcPath, ATgtPath, ASpillDir, ASrcEnc,
@@ -464,6 +571,75 @@ begin
   if APermille - FLastPermille < 3 then Exit;
   FLastPermille := APermille;
   PostMessage(FWnd, FMsg, cMaMsgProgress, APermille);
+end;
+
+{ FOps ja ordenado. Junta remocoes seguidas num so' intervalo, parte-o onde ha' uma insercao
+  la' dentro e descarta edicoes de linhas apagadas. }
+procedure TMergeApplyThread.NormalizeOps;
+var
+  Res: TArray<TMaOp>;
+  n, i: Integer;
+  Open: Boolean;
+  Rng, Op: TMaOp;
+  LastEdit: Int64;
+
+  procedure Emit(const AOp: TMaOp);
+  begin
+    if n >= Length(Res) then
+      SetLength(Res, Max(256, n * 2));
+    Res[n] := AOp;
+    Inc(n);
+  end;
+
+begin
+  n := 0;
+  Open := False;
+  LastEdit := 0;
+  SetLength(Res, Length(FOps));
+  for i := 0 to High(FOps) do
+  begin
+    Op := FOps[i];
+    if Op.Kind = makDelete then
+    begin
+      Op.TgtEnd := Max(Op.TgtEnd, Op.TgtLine);
+      { Linha ja editada por uma operacao anterior: a primeira conta. }
+      Op.TgtLine := Max(Op.TgtLine, LastEdit + 1);
+      if Op.TgtLine > Op.TgtEnd then Continue;
+      if Open and (Op.TgtLine <= Rng.TgtEnd + 1) then
+        Rng.TgtEnd := Max(Rng.TgtEnd, Op.TgtEnd)
+      else
+      begin
+        if Open then Emit(Rng);
+        Rng := Op;
+        Open := True;
+      end;
+      Continue;
+    end;
+    if Open and (Op.TgtLine > Rng.TgtEnd) then
+    begin
+      Emit(Rng);
+      Open := False;
+    end;
+    if Open then
+    begin
+      if Op.Kind = makEdit then Continue;
+      if Op.TgtLine > Rng.TgtLine then
+      begin
+        LastEdit := Rng.TgtEnd;
+        Rng.TgtEnd := Op.TgtLine - 1;
+        Emit(Rng);
+        Rng.TgtLine := Op.TgtLine;
+        Rng.TgtEnd := LastEdit;
+        LastEdit := 0;
+      end;
+    end;
+    Emit(Op);
+    if Op.Kind = makEdit then
+      LastEdit := Op.TgtLine;
+  end;
+  if Open then Emit(Rng);
+  SetLength(Res, n);
+  FOps := Res;
 end;
 
 procedure TMergeApplyThread.LoadSourceLines;
@@ -577,6 +753,30 @@ var
   BomLen: Integer;
   TmpPath, Dir: string;
   Check, CopyCheck: TFunc<Int64, Boolean>;
+  Idx: TMaLineIndex;
+  Id: TByHandleFileInformation;
+  LinesBefore, Before, Gone: Int64;
+
+  { Avanca de Cur para ALine: pelo indice quando poupa leitura, senao linha a linha. }
+  procedure SkipTo(ALine: Int64);
+  var
+    BaseLine, BaseOfs: Int64;
+  begin
+    if (Idx <> nil) and (ALine - Cur > CKPT_INTERVAL) then
+    begin
+      if not Idx.Locate(ALine, BaseLine, BaseOfs) then
+        FreeAndNil(Idx)
+      else if BaseLine > Cur then
+      begin
+        if (BaseOfs > R.Offset) and (BaseOfs <= Sz0) and R.SeekLine(BaseOfs) then
+          Cur := BaseLine
+        else
+          FreeAndNil(Idx);
+      end;
+    end;
+    if ALine > Cur then
+      Inc(Cur, R.SkipLines(ALine - Cur, Check));
+  end;
 
   procedure EmitNew(AIdx: Integer; AWithEol: Boolean);
   begin
@@ -641,11 +841,17 @@ begin
   n := Length(FOps);
   t0 := GetTickCount;
   FSameLayout := True;
+  LinesBefore := 0;
+  Idx := nil;
   Region := TMaRegion.Create;
   try
     H := MaOpenRead(FTgtPath);
     try
       MaFileStamp(H, Sz0, Tm0);
+      if not GetFileInformationByHandle(H, Id) then
+        RaiseLastOSError;
+      if EncodedLineScanKindOf(FTgtEnc) = elskByte then
+        Idx := TMaLineIndex.Open(FTgtPath, Sz0, Id.ftLastWriteTime);
       EndsWithTerm := MaLastByte(H, Sz0) = FTgtTerm;
       BomLen := MaBomLen(H);
       R := TMaLineReader.Create(H, BomLen, FTgtTerm);
@@ -661,10 +867,10 @@ begin
           Inc(i);
         if i >= n then Exit;
         Cur := 1;
-        if FOps[i].TgtLine > 1 then
-          Inc(Cur, R.SkipLines(FOps[i].TgtLine - 1, Check));
+        SkipTo(FOps[i].TgtLine);
         if Stopped then Exit;
         FirstChange := R.Offset;
+        LinesBefore := Cur - 1;
         AtEof := False;
         { Tudo alem do EOF e a ultima linha (sem terminador) ficou antes da regiao. }
         PendingEol := (FirstChange >= Sz0) and (Sz0 > BomLen) and not EndsWithTerm;
@@ -681,7 +887,7 @@ begin
           if (not AtEof) and (Cur < L) then
           begin
             GapStart := R.Offset;
-            Inc(Cur, R.SkipLines(L - Cur, Check));
+            SkipTo(L);
             if Stopped then Exit;
             Region.Keep(GapStart, R.Offset - GapStart);
             if (R.Offset >= Sz0) and (R.Offset > GapStart) and not EndsWithTerm then
@@ -701,7 +907,13 @@ begin
             else
             begin
               FValid[i] := False;
-              Inc(FMissing);
+              Inc(FMissing, Max(Int64(1), FOps[i].TgtEnd - FOps[i].TgtLine + 1));
+              { Linha inexistente citada mais de uma vez conta uma so'. }
+              while (i + 1 < n) and (FOps[i + 1].Kind <> makInsert) and (FOps[i + 1].TgtLine = L) do
+              begin
+                Inc(i);
+                FValid[i] := False;
+              end;
             end;
             Inc(i);
             Continue;
@@ -710,6 +922,24 @@ begin
           begin
             FSameLayout := False;
             EmitNew(i, True);
+            Inc(i);
+            Continue;
+          end;
+          if (FOps[i].Kind = makDelete) and (FOps[i].TgtEnd > L) then
+          begin
+            Before := Cur;
+            SkipTo(FOps[i].TgtEnd + 1);
+            if Stopped then Exit;
+            Gone := Cur - Before;
+            if Gone <= 0 then
+            begin
+              AtEof := True;
+              Continue;
+            end;
+            Inc(FApplied, Gone);
+            Inc(FMissing, FOps[i].TgtEnd - L + 1 - Gone);
+            FOps[i].TgtEnd := L + Gone - 1;
+            FSameLayout := False;
             Inc(i);
             Continue;
           end;
@@ -784,6 +1014,14 @@ begin
     if Delta <> 0 then
       Inc(Moved, Tail);
     Inc(Cost, Moved);
+
+    if (Sz0 >= FAST_EDIT_MIN_BYTES) and
+       (FSameLayout or (Cost > cMaInPlaceTail) or (Sz0 - FirstChange <= cMaIndexedTail)) and
+       CommitLargeFile(Region, FirstChange, PrefixEnd, LinesBefore, Id) then
+    begin
+      FPhaseMs[2] := GetTickCount - t0;
+      Exit;
+    end;
 
     if Cost <= cMaInPlaceTail then
     begin
@@ -948,8 +1186,121 @@ begin
         DeleteFile(TmpPath);
     end;
   finally
+    Idx.Free;
     Region.Free;
   end;
+end;
+
+{ Ficheiro grande: diario ou temporario + rename (uFastLineEdit), leitura e escrita em
+  paralelo e indice pronto no fim. False = nada foi tocado; usar o caminho deste ficheiro. }
+function TMergeApplyThread.CommitLargeFile(ARegion: TMaRegion; const AFirstChange, APrefixEnd,
+  ALinesBefore: Int64; const AId: TByHandleFileInformation): Boolean;
+var
+  Ranges: TFastByteRanges;
+  n, k: Integer;
+  Pos, TermsBefore: Int64;
+  Pc: TMaPiece;
+  Pending: RawByteString;
+  H: THandle;
+  Res: TFastEditResult;
+  Space: EMaNoDiskSpace;
+
+  procedure Flush(AEnd: Int64);
+  begin
+    if (AEnd > Pos) or (Pending <> '') then
+    begin
+      if n >= Length(Ranges) then
+        SetLength(Ranges, Max(64, n * 2));
+      Ranges[n].Start0 := Pos;
+      Ranges[n].End0 := AEnd;
+      Ranges[n].Payload := Pending;
+      Inc(n);
+      Pending := '';
+    end;
+  end;
+
+  procedure AddPending(AOfs, ALen: Int64);
+  var
+    Old: NativeInt;
+  begin
+    Old := Length(Pending);
+    SetLength(Pending, Old + ALen);
+    Move(ARegion.MemPtr(AOfs)^, Pending[Old + 1], ALen);
+  end;
+
+begin
+  { Outro programa com o ficheiro aberto para escrita: o caminho antigo partilha a escrita. }
+  H := CreateFile(PChar(FTgtPath), GENERIC_READ or GENERIC_WRITE, FILE_SHARE_READ, nil,
+    OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, 0);
+  if H = INVALID_HANDLE_VALUE then
+    Exit(False);
+  CloseHandle(H);
+
+  n := 0;
+  Pos := AFirstChange;
+  for k := 0 to ARegion.Count - 1 do
+  begin
+    Pc := ARegion.Pieces[k];
+    if Pc.Gap then
+    begin
+      Flush(Pc.Ofs);
+      Pos := Pc.Ofs + Pc.Len;
+    end
+    else
+      AddPending(Pc.Ofs, Pc.Len);
+  end;
+  Flush(APrefixEnd);
+  SetLength(Ranges, n);
+  if n = 0 then
+    Exit(False);
+
+  Result := True;
+  if EncodedLineScanKindOf(FTgtEnc) = elskByte then
+    TermsBefore := ALinesBefore
+  else
+    TermsBefore := -1;
+  FBytesTotal := 0;
+  FBytesDone := 0;
+  try
+    FastCommitRanges(FTgtPath, FTgtTerm, Ranges, TermsBefore, AId, Res,
+      function: Boolean
+      begin
+        Result := Stopped;
+      end,
+      procedure(const ADone, ATotal: Int64)
+      begin
+        FBytesTotal := ATotal;
+        FBytesDone := ADone;
+        Progress(500 + Integer(ADone * 490 div Max(Int64(1), ATotal)));
+      end,
+      procedure
+      begin
+        if FWnd <> 0 then
+          SendMessage(FWnd, FMsg, cMaMsgRelease, LPARAM(Self));
+      end);
+  except
+    { Stopped continua True: Execute marca como cancelado. }
+    on EFastEditCancelled do
+      Exit;
+    on EFastEditFileChanged do
+      raise EMaFileChanged.Create('');
+    on E: EFastEditNoSpace do
+    begin
+      Space := EMaNoDiskSpace.Create('');
+      Space.Needed := E.Needed;
+      Space.FreeBytes := E.FreeBytes;
+      raise Space;
+    end;
+  end;
+  FIndexReady := Res.IndexReady;
+  case Res.Mode of
+    femInPlace: FMode := 'fast-in-place';
+    femShift: FMode := 'fast-shift';
+  else
+    FMode := 'fast-rewrite';
+  end;
+  FSucceeded := True;
+  Progress(1000);
 end;
 
 procedure TMergeApplyThread.WriteJournal;
@@ -957,6 +1308,7 @@ var
   Lines: TStringList;
   i, j, k: Integer;
   Mx: Integer;
+  Cnt: Int64;
 
   function NewTxt(AIdx: Integer): string;
   begin
@@ -990,17 +1342,14 @@ begin
           end;
         makDelete:
           begin
-            j := i;
-            while (j > 0) and FValid[j - 1] and (FOps[j - 1].Kind = makDelete) and
-                  (FOps[j - 1].TgtLine = FOps[j].TgtLine - 1) do
-              Dec(j);
-            k := i - j + 1;
-            if k = 1 then
+            { NormalizeOps ja juntou as remocoes seguidas. }
+            Cnt := FOps[i].TgtEnd - FOps[i].TgtLine + 1;
+            if Cnt = 1 then
               Lines.Add('DEL|' + IntToStr(FOps[i].TgtLine) + '|' +
                 FFHistorySanitizeField(OldTxt(i), Mx) + '|')
             else
-              Lines.Add('BDEL|' + IntToStr(FOps[j].TgtLine) + '|' + IntToStr(k) + '||');
-            i := j - 1;
+              Lines.Add('BDEL|' + IntToStr(FOps[i].TgtLine) + '|' + IntToStr(Cnt) + '||');
+            Dec(i);
           end;
         makInsert:
           begin
@@ -1040,11 +1389,6 @@ var
 begin
   t0 := GetTickCount;
   try
-    SetLength(FValid, Length(FOps));
-    SetLength(FNewBytes, Length(FOps));
-    SetLength(FOldBytes, Length(FOps));
-    for i := 0 to High(FValid) do
-      FValid[i] := True;
     { Mesmo destino: inserts antes da edicao/remocao da propria linha; depois ordem do diff. }
     TArray.Sort<TMaOp>(FOps, TComparer<TMaOp>.Construct(
       function(const A, B: TMaOp): Integer
@@ -1055,6 +1399,12 @@ begin
         if Result = 0 then
           Result := CompareValue(A.Seq, B.Seq);
       end));
+    NormalizeOps;
+    SetLength(FValid, Length(FOps));
+    SetLength(FNewBytes, Length(FOps));
+    SetLength(FOldBytes, Length(FOps));
+    for i := 0 to High(FValid) do
+      FValid[i] := True;
     Progress(0);
     LoadSourceLines;
     FPhaseMs[0] := GetTickCount - t0;

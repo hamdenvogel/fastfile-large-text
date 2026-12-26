@@ -132,7 +132,7 @@ begin
     Tok := Trim(Copy(Tokens, i, p - i));
     if Tok <> '' then
     begin
-      if (Length(Tok) <= 4) and (Pos('|', Tokens) > 0) then
+      if (Length(Tok) <= 4) and (PosBMH('|', Tokens) > 0) then
       begin
         if ContainsTokenAsWord(L, Tok) then
         begin
@@ -751,7 +751,7 @@ end;
 
 function LooksLikeInterrogativeAsk(const L: string): Boolean;
 begin
-  if Pos('?', L) > 0 then
+  if PosBMH('?', L) > 0 then
   begin
     Result := True;
     Exit;
@@ -905,8 +905,8 @@ begin
   end;
   Result := ContainsTokenAsWord(F, 'pdf') or ContainsTokenAsWord(F, 'docx') or
     ContainsTokenAsWord(F, 'odt') or ContainsTokenAsWord(F, 'rtf') or
-    (Pos('.pdf', F) > 0) or (Pos('.docx', F) > 0) or
-    (Pos('.odt', F) > 0) or (Pos('.rtf', F) > 0);
+    (PosBMH('.pdf', F) > 0) or (PosBMH('.docx', F) > 0) or
+    (PosBMH('.odt', F) > 0) or (PosBMH('.rtf', F) > 0);
   if Result then Exit;
   { "Word" as a format id — not the English noun in "find the word X". }
   Result := (PosBMH(' em word', F) > 0) or (PosBMH(' en word', F) > 0) or
@@ -953,9 +953,9 @@ begin
             else
             begin
               Tail := LowerCase(FoldDiacriticsForMatch(Copy(Src, j, 48)));
-              if (Pos('primeiras', Tail) = 0) and (Pos('primeras', Tail) = 0) and
-                 (Pos('first ', Tail) = 0) and (Pos('ersten', Tail) = 0) and
-                 (Pos('premieres', Tail) = 0) and (Pos('primi ', Tail) = 0) then
+              if (PosBMH('primeiras', Tail) = 0) and (PosBMH('primeras', Tail) = 0) and
+                 (PosBMH('first ', Tail) = 0) and (PosBMH('ersten', Tail) = 0) and
+                 (PosBMH('premieres', Tail) = 0) and (PosBMH('primi ', Tail) = 0) then
                 List.Add(Copy(Src, i, n));
             end;
         end;
@@ -1568,7 +1568,7 @@ begin
   if L = '' then Exit;
   L := FoldDiacriticsForMatch(L);
   L := StringReplace(L, '-', ' ', [rfReplaceAll]);
-  while Pos('  ', L) > 0 do
+  while PosBMH('  ', L) > 0 do
     L := StringReplace(L, '  ', ' ', [rfReplaceAll]);
 
   if ContainsAnyToken(L,
@@ -1956,9 +1956,9 @@ var
         begin
           { Skip "100 primeiras linhas" / "first 100 lines" sample-size cues. }
           Tail := LowerCase(FoldDiacriticsForMatch(Copy(Src, j, 48)));
-          if (Pos('primeiras', Tail) = 0) and (Pos('primeras', Tail) = 0) and
-             (Pos('first ', Tail) = 0) and (Pos('ersten', Tail) = 0) and
-             (Pos('premieres', Tail) = 0) and (Pos('primi ', Tail) = 0) then
+          if (PosBMH('primeiras', Tail) = 0) and (PosBMH('primeras', Tail) = 0) and
+             (PosBMH('first ', Tail) = 0) and (PosBMH('ersten', Tail) = 0) and
+             (PosBMH('premieres', Tail) = 0) and (PosBMH('primi ', Tail) = 0) then
             List.Add(Copy(Src, i, j - i));
         end;
         i := j;
@@ -2075,7 +2075,7 @@ begin
         if q <= Length(Src) then
         begin
           Body := Trim(Copy(Src, i + 1, q - i - 1));
-          if (Body <> '') and (Length(Body) <= 64) and (Pos('?', Body) = 0) then
+          if (Body <> '') and (Length(Body) <= 64) and (PosBMH('?', Body) = 0) then
             if not QuotedNeedleLooksLikeFileName(Body) then
               List.Add(Body);
           i := q + 1;
@@ -2497,14 +2497,14 @@ var
 begin
   L := LowerCase(AQuestion);
   Result :=
-    (Pos('descending', L) > 0) or (Pos('decrescente', L) > 0) or
-    (Pos('descendente', L) > 0) or (Pos('decroissant', L) > 0) or
-    (Pos('absteigend', L) > 0) or (Pos('malejaco', L) > 0) or
-    (Pos('malejąco', L) > 0) or (Pos('descrescator', L) > 0) or
-    (Pos('descrescător', L) > 0) or (Pos('csokkeno', L) > 0) or
-    (Pos('csökkenő', L) > 0) or (Pos('sestupne', L) > 0) or
-    (Pos('sestupně', L) > 0) or (Pos('降順', L) > 0) or
-    (Pos('降序', L) > 0) or (Pos('由大到小', L) > 0);
+    (PosBMH('descending', L) > 0) or (PosBMH('decrescente', L) > 0) or
+    (PosBMH('descendente', L) > 0) or (PosBMH('decroissant', L) > 0) or
+    (PosBMH('absteigend', L) > 0) or (PosBMH('malejaco', L) > 0) or
+    (PosBMH('malejąco', L) > 0) or (PosBMH('descrescator', L) > 0) or
+    (PosBMH('descrescător', L) > 0) or (PosBMH('csokkeno', L) > 0) or
+    (PosBMH('csökkenő', L) > 0) or (PosBMH('sestupne', L) > 0) or
+    (PosBMH('sestupně', L) > 0) or (PosBMH('降順', L) > 0) or
+    (PosBMH('降序', L) > 0) or (PosBMH('由大到小', L) > 0);
 end;
 
 function ColumnIndexFromQuestion(const AQuestion: string): Integer;
@@ -2521,7 +2521,7 @@ begin
   P := 0;
   for K := 0 to High(Keys) do
   begin
-    I := Pos(Keys[K], L);
+    I := PosBMH(Keys[K], L);
     if (I > 0) and ((P = 0) or (I < P)) then
       P := I + Length(Keys[K]);
   end;
@@ -3343,8 +3343,8 @@ begin
     if (AStep.LineNo <= 0) and (Trim(AStep.FilterText) = '') then
     begin
       AStep.FilterText := ExtractQuotedNeedlesFromText(AQuestion);
-      if Pos('|', AStep.FilterText) > 0 then
-        AStep.FilterText := Copy(AStep.FilterText, 1, Pos('|', AStep.FilterText) - 1);
+      if PosBMH('|', AStep.FilterText) > 0 then
+        AStep.FilterText := Copy(AStep.FilterText, 1, PosBMH('|', AStep.FilterText) - 1);
     end;
     Result := True;
     Exit;
@@ -3524,8 +3524,8 @@ begin
     if (AStep.LineNo <= 0) and (Trim(AStep.FilterText) = '') then
     begin
       Joined := ExtractQuotedNeedlesFromText(AQuestion);
-      if Pos('|', Joined) > 0 then
-        Joined := Copy(Joined, 1, Pos('|', Joined) - 1);
+      if PosBMH('|', Joined) > 0 then
+        Joined := Copy(Joined, 1, PosBMH('|', Joined) - 1);
       if Joined <> '' then
       begin
         AStep.FilterText := Joined;

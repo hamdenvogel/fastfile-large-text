@@ -31,7 +31,8 @@ function SourceToolMissingText(AKind: TSourceToolKind): string;
 implementation
 
 uses
-  Windows, SysUtils, Classes, Forms, IOUtils, StrUtils, uI18n, UnConsts;
+  Windows, SysUtils, Classes, Forms, IOUtils, StrUtils, uI18n, UnConsts,
+  uPosBMH;
 
 const
   JSON_MAX_DEPTH = 1000;
@@ -370,7 +371,7 @@ end;
 
 function InBarList(const AList, AName: string): Boolean;
 begin
-  Result := Pos('|' + AName + '|', AList) > 0;
+  Result := PosBMH('|' + AName + '|', AList) > 0;
 end;
 
 function CheckHtml(const S: string; out AErr: string): Boolean;
@@ -771,7 +772,7 @@ end;
 
 function IsLegacyCsc(const ACscPath: string): Boolean;
 begin
-  Result := Pos('\MICROSOFT.NET\FRAMEWORK', UpperCase(ACscPath)) > 0;
+  Result := PosBMH('\MICROSOFT.NET\FRAMEWORK', UpperCase(ACscPath)) > 0;
 end;
 
 function FindJavac: string;
@@ -1221,7 +1222,7 @@ begin
   try
     Launched := Run('library', '.dll');
     { Top-level statements (C# 9+) only build as an executable. }
-    if Launched and (not TimedOut) and (Code <> 0) and (Pos('CS8805', Output) > 0) then
+    if Launched and (not TimedOut) and (Code <> 0) and (PosBMH('CS8805', Output) > 0) then
       Launched := Run('exe', '.exe');
     Note := TrText('SrcVal.Cs.Scope');
     if IsLegacyCsc(Tool) then

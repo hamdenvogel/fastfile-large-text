@@ -117,7 +117,7 @@ begin
         Hit := 4
       else if Length(Tok) <= 8 then
         Hit := Length(Tok) + 4
-      else if Pos(' ', Tok) > 0 then
+      else if PosBMH(' ', Tok) > 0 then
         Hit := Length(Tok) * 2 + 10
       else
         Hit := Length(Tok) + 6;
@@ -233,7 +233,7 @@ begin
     if p > Length(SCORING_POLITENESS_TOKENS) then Break;
     i := p + 1;
   end;
-  while Pos('  ', L) > 0 do
+  while PosBMH('  ', L) > 0 do
     L := StringReplace(L, '  ', ' ', [rfReplaceAll]);
   Result := Trim(L);
 end;
@@ -1316,7 +1316,7 @@ begin
   if (L = '') or (AFamilyIds = '') then Exit;
   for i := 0 to High(GCaps) do
   begin
-    if Pos('|' + LowerCase(GCaps[i].ActionId) + '|', Ids) = 0 then
+    if PosBMH('|' + LowerCase(GCaps[i].ActionId) + '|', Ids) = 0 then
       Continue;
     Sc := ScoreCapability(L, GCaps[i]);
     if Sc > ABestScore then
@@ -1343,7 +1343,7 @@ function FirstPhrase(const Phrases: string): string;
 var
   p: Integer;
 begin
-  p := Pos('|', Phrases);
+  p := PosBMH('|', Phrases);
   if p > 0 then
     Result := Copy(Phrases, 1, p - 1)
   else

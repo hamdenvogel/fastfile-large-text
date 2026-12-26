@@ -7,7 +7,8 @@ interface
 uses
   Windows, Messages, SysUtils, Classes, Graphics, Controls, Forms, ExtCtrls, StdCtrls,
   Menus, Buttons, IniFiles, sPanel, sLabel, sButton, sSpeedButton, ImgList,
-  uFastFileFloatHost, uFastFileScale, uSearchCommands, uSoftPanelButtons;
+  uFastFileFloatHost, uFastFileScale, uSearchCommands, uSoftPanelButtons,
+  uPosBMH;
 
 type
   TFilterBarApplyEvent = procedure(Sender: TObject; const APattern: string) of object;
@@ -972,7 +973,7 @@ begin
   OneLine := StringReplace(Trim(APattern), #13#10, ' ', [rfReplaceAll]);
   OneLine := StringReplace(OneLine, #10, ' ', [rfReplaceAll]);
   OneLine := StringReplace(OneLine, #13, ' ', [rfReplaceAll]);
-  while Pos('  ', OneLine) > 0 do
+  while PosBMH('  ', OneLine) > 0 do
     OneLine := StringReplace(OneLine, '  ', ' ', [rfReplaceAll]);
   if Length(OneLine) > FILTER_RECENT_DISPLAY_MAX then
     Result := Copy(OneLine, 1, FILTER_RECENT_DISPLAY_MAX - 3) + '...'

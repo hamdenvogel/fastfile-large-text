@@ -18,6 +18,7 @@ type
   THistDetailItem = record
     Stamp: string;
     Op: string;           { rotulo ja' traduzido (EDT, INS, DEL, ...) }
+    RawOp: string;        { codigo do journal: EDT/INS/DEL/ANOL/... }
     Line: Integer;
     Before, After: string;
     HasLines: Boolean;
@@ -28,8 +29,12 @@ type
   end;
   THistDetailItems = array of THistDetailItem;
 
+  { Restaura o estado anterior do evento no ficheiro aberto (Read File). }
+  THistRestoreCallback = function(const AItem: THistDetailItem): Boolean of object;
+
 procedure ShowHistLineDetailDialog(AOwner: TComponent; const ASourceFile: string;
-  const AItems: THistDetailItems; AStartIndex: Integer);
+  const AItems: THistDetailItems; AStartIndex: Integer;
+  AOnRestore: THistRestoreCallback = nil);
 
 implementation
 
@@ -61,8 +66,9 @@ type
     CbDelim: TComboBox;
     ChkOnlyChanged, ChkWrap: TCheckBox;
     LvFields: TListView;
-    BtnPrevDiff, BtnNextDiff, BtnCopy, BtnExport, BtnClose: TButton;
+    BtnPrevDiff, BtnNextDiff, BtnCopy, BtnExport, BtnRestore, BtnClose: TButton;
     PmCopy, PmExport, PmEvents, PmFields: TPopupMenu;
+    FOnRestore: THistRestoreCallback;
 
     function S(AValue: Integer): Integer;
     function TextW(const AText: string): Integer;
@@ -98,6 +104,8 @@ type
     procedure WrapClick(Sender: TObject);
     procedure PrevDiffClick(Sender: TObject);
     procedure NextDiffClick(Sender: TObject);
+    procedure RestoreClick(Sender: TObject);
+    procedure UpdateRestoreEnabled;
     procedure CopyBtnClick(Sender: TObject);
     procedure ExportBtnClick(Sender: TObject);
     procedure CopyPopup(Sender: TObject);
@@ -111,7 +119,8 @@ type
     procedure FieldsResized(Sender: TObject);
   public
     constructor CreateDlg(AOwner: TComponent; const ASourceFile: string;
-      const AItems: THistDetailItems; AStartIndex: Integer);
+      const AItems: THistDetailItems; AStartIndex: Integer;
+      AOnRestore: THistRestoreCallback = nil);
   end;
 
 var
@@ -242,13 +251,15 @@ end;
 { ---------------------------------------------------------------------------- }
 
 constructor THistDetailForm.CreateDlg(AOwner: TComponent; const ASourceFile: string;
-  const AItems: THistDetailItems; AStartIndex: Integer);
+  const AItems: THistDetailItems; AStartIndex: Integer;
+  AOnRestore: THistRestoreCallback);
 var
   i: Integer;
 begin
   inherited CreateNew(AOwner);
   FItems := AItems;
   FSource := ASourceFile;
+  FOnRestore := AOnRestore;
   FCur := -1;
   BuildUi;
   FLoading := True;
@@ -381,6 +392,10 @@ begin
   BtnClose.ModalResult := mrCancel;
   BtnExport := NewButton(PnlBottom, TrText('HistDetail.Export') + ' '#$25BE, ExportBtnClick);
   BtnCopy := NewButton(PnlBottom, TrText('HistDetail.Copy') + ' '#$25BE, CopyBtnClick);
+  BtnRestore := NewButton(PnlBottom, TrText('HistDetail.Restore'), RestoreClick);
+  BtnRestore.Hint := TrText('HistDetail.RestoreHint');
+  BtnRestore.ShowHint := True;
+  BtnRestore.Visible := Assigned(FOnRestore);
   PmCopy := TPopupMenu.Create(Self);
   PmCopy.OnPopup := CopyPopup;
   PmExport := TPopupMenu.Create(Self);
@@ -566,6 +581,8 @@ begin
   PlaceRight(BtnClose, 90);
   PlaceRight(BtnExport, 110);
   PlaceRight(BtnCopy, 100);
+  if Assigned(BtnRestore) and BtnRestore.Visible then
+    PlaceRight(BtnRestore, 110);
   LblDiffPos.Width := Max(S(40), BtnCopy.Left - LblDiffPos.Left - S(8));
 end;
 
@@ -685,7 +702,38 @@ begin
   BtnNextDiff.Enabled := nRuns > 0;
   UpdateDiffPos;
   RefreshFields;
+  UpdateRestoreEnabled;
   LayoutHead;
+end;
+
+procedure THistDetailForm.UpdateRestoreEnabled;
+var
+  Op: string;
+  Ok: Boolean;
+begin
+  if not Assigned(BtnRestore) or not BtnRestore.Visible then Exit;
+  Ok := False;
+  if (FCur >= 0) and FItems[FCur].HasLines and (FItems[FCur].Line > 0) and
+     (FItems[FCur].TruncLimit = 0) then
+  begin
+    Op := UpperCase(Trim(FItems[FCur].RawOp));
+    if Op = '' then
+      Op := UpperCase(Trim(FItems[FCur].Op));
+    if (Op = 'EDT') or (Op = 'ANOL') then
+      Ok := FItems[FCur].Before <> ''
+    else if Op = 'DEL' then
+      Ok := FItems[FCur].Before <> ''
+    else if Op = 'INS' then
+      Ok := True;
+  end;
+  BtnRestore.Enabled := Ok;
+end;
+
+procedure THistDetailForm.RestoreClick(Sender: TObject);
+begin
+  if not Assigned(FOnRestore) or (FCur < 0) then Exit;
+  if FOnRestore(FItems[FCur]) then
+    ModalResult := mrOk;
 end;
 
 procedure THistDetailForm.ApplyWrap;
@@ -1196,12 +1244,13 @@ begin
 end;
 
 procedure ShowHistLineDetailDialog(AOwner: TComponent; const ASourceFile: string;
-  const AItems: THistDetailItems; AStartIndex: Integer);
+  const AItems: THistDetailItems; AStartIndex: Integer;
+  AOnRestore: THistRestoreCallback);
 var
   F: THistDetailForm;
 begin
   if Length(AItems) = 0 then Exit;
-  F := THistDetailForm.CreateDlg(AOwner, ASourceFile, AItems, AStartIndex);
+  F := THistDetailForm.CreateDlg(AOwner, ASourceFile, AItems, AStartIndex, AOnRestore);
   try
     F.ShowModal;
   finally

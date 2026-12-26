@@ -18,6 +18,11 @@ function PrepareProgressiveTextEdits(const AIndex: TProgressiveLineIndex;
   const AEncoding: string; const AEdits: TProgressiveTextEdits;
   out AIdentity: TByHandleFileInformation): TFastByteRanges;
 
+{ Content + line terminator (BOM kept on line 0). Empty Payload deletes the line. }
+function PrepareProgressiveDeleteRanges(const AIndex: TProgressiveLineIndex;
+  const AEncoding: string; const ALine0List: TArray<Int64>;
+  out AIdentity: TByHandleFileInformation): TFastByteRanges;
+
 implementation
 
 uses
@@ -72,6 +77,47 @@ begin
     Result[I].Payload := UnicodeTextToFileBytes(AEdits[I].Text, AEncoding);
     if FileBytesToUnicodeText(Result[I].Payload, AEncoding) <> AEdits[I].Text then
       raise EConvertError.Create('The edited text cannot be represented in the source encoding');
+  end;
+end;
+
+function PrepareProgressiveDeleteRanges(const AIndex: TProgressiveLineIndex;
+  const AEncoding: string; const ALine0List: TArray<Int64>;
+  out AIdentity: TByHandleFileInformation): TFastByteRanges;
+var
+  I: Integer;
+  StartEdit, EndEdit, StartRaw, EndRaw: Int64;
+  CurrentIdentity: TByHandleFileInformation;
+begin
+  FillChar(AIdentity, SizeOf(AIdentity), 0);
+  if not Assigned(AIndex) then
+    raise EArgumentNilException.Create('A progressive index is required');
+  if Length(ALine0List) = 0 then
+    raise EArgumentException.Create('At least one line is required');
+  if Trim(AEncoding) = '' then
+    raise EArgumentException.Create('A recognized source encoding is required');
+  SetLength(Result, Length(ALine0List));
+  for I := 0 to High(ALine0List) do
+  begin
+    if ALine0List[I] < 0 then
+      raise EArgumentException.Create('Deleted line numbers must be ordered and unique');
+    if I > 0 then
+      if ALine0List[I] <= ALine0List[I - 1] then
+        raise EArgumentException.Create('Deleted line numbers must be ordered and unique');
+    { Raw bounds include terminator; editable start skips BOM on line 0. }
+    if not AIndex.TryGetLineBounds(ALine0List[I], StartRaw, EndRaw) then
+      raise EArgumentOutOfRangeException.Create('Deleted line does not exist');
+    if not AIndex.TryGetEditableLineBounds(ALine0List[I], AEncoding,
+      StartEdit, EndEdit, CurrentIdentity) then
+      raise EArgumentOutOfRangeException.Create('Deleted line does not exist');
+    if I = 0 then
+      AIdentity := CurrentIdentity
+    else if not SameSource(AIdentity, CurrentIdentity) then
+      raise EReadError.Create('The source file changed while preparing deletes');
+    Result[I].Start0 := StartEdit;
+    Result[I].End0 := EndRaw;
+    if Result[I].End0 < Result[I].Start0 then
+      raise EArgumentOutOfRangeException.Create('Invalid delete byte range');
+    Result[I].Payload := '';
   end;
 end;
 

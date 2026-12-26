@@ -12,10 +12,16 @@ uses
   ExtCtrls, StdCtrls, Dialogs, Menus, Clipbrd,
   sSkinProvider, sPanel, sLabel, sButton, sCheckBox, sEdit, sGroupBox, sMemo,
   sListBox, sSplitter, sPageControl, sSpeedButton, sScrollBox,
-  uAgentTools, uAgentPrefs, uAgentHubModel;
+  uAgentTools, uAgentPrefs, uAgentHubModel, uAgentHub,
+  uPosBMH;
 
 type
   TAgentHubPathFunc = function: string of object;
+  { Fills the AI agent tab (request, sources, scan options) without running it.
+    False (with AWhy) when the agent cannot take the request now. }
+  TAgentHubContinueFunc = function(const APrompt: string; ARoots: TStrings;
+    const APrefs: TAgentPrefs; const ARunId, AFindingId: string;
+    out AWhy: string): Boolean of object;
 
   TfrmAgentHubWorkspace = class(TForm)
   private
@@ -25,12 +31,22 @@ type
     FBusy: Boolean;
     FAskBusy: Boolean;
     FCancel: Integer;
+    { SCAN_STATE_*: shared with the worker while it counts log lines or personal data. }
+    FScanState: Integer;
     FReport: THubReport;
+    { Last diagnosis, for Resume. The worker owns it while running (then it is nil here). }
+    FCheckpoint: THubCheckpoint;
     FPhase: THubPhase;
     FRecentPosted: Boolean;
     FRootRecentPosted: Boolean;
     FRootRecentDirty: Boolean;
     FLeftLayoutBusy: Boolean;
+    FRunId: string;
+    { Sources ('D|path' / 'F|path') and options of the run that produced FReport. }
+    FRunRoots: TStringList;
+    FRunPrefs: TAgentPrefs;
+    FListedFiles: Integer;
+    FFindingUiBusy: Boolean;
 
     pnlGuide: TsPanel;
     pbGuide: TPaintBox;
@@ -57,6 +73,7 @@ type
     pnlOptHost: TsPanel;
     pnlAgentHost: TsPanel;
     chkSubdirs: TsCheckBox;
+    chkCompare: TsCheckBox;
     lblMask: TsLabel;
     edtMask: TsEdit;
     lblDepth: TsLabel;
@@ -81,10 +98,13 @@ type
     memPrompt: TsMemo;
     pnlPromptTools: TsPanel;
     btnPromptTranslate, btnPromptSuggest, btnPromptHelp: TsSpeedButton;
-    btnPromptNew, btnPromptClear, btnPromptCopy, btnPromptAsk: TsSpeedButton;
+    btnPromptNew, btnPromptClear, btnPromptCopy, btnPromptAsk, btnPromptHistory: TsSpeedButton;
     pnlSend: TsPanel;
     btnSend: TsButton;
     btnStop: TsButton;
+    btnResume: TsButton;
+    { Ends the count that is running and goes on with what was read. Seen only then. }
+    btnPartial: TsButton;
     lblSendHint: TsLabel;
     lblStatus: TsLabel;
     grpResults: TsGroupBox;
@@ -94,6 +114,11 @@ type
     tabRevised: TsTabSheet;
     tabFiles: TsTabSheet;
     memAnswer: TsMemo;
+    pnlFindingBar: TsPanel;
+    lblFindingHint: TsLabel;
+    btnContinueAgent: TsButton;
+    btnFilterFinding: TsButton;
+    lstFindings: TsListBox;
     memEdits: TsMemo;
     memRevised: TsMemo;
     memFiles: TsMemo;
@@ -127,6 +152,21 @@ type
     procedure SetBusy(AValue: Boolean);
     procedure AppendTimeline(const ALine: string);
     procedure ShowReport;
+    procedure FillFindingsList;
+    procedure ShowFindingDetail(AIndex: Integer);
+    function ResolveFindingPath(const APath: string): string;
+    procedure OpenFinding(AIndex: Integer);
+    function FindingIndexFromReportLine(ALine: Integer): Integer;
+    function SelectedFinding: THubFinding;
+    function BuildAgentRequest(AFinding: THubFinding): string;
+    procedure UpdateContinueButton;
+    procedure FilterFindingClick(Sender: TObject);
+    procedure ContinueAgentClick(Sender: TObject);
+    procedure FindingClick(Sender: TObject);
+    procedure FindingDblClick(Sender: TObject);
+    procedure FindingKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
+    procedure AnswerMouseUp(Sender: TObject; Button: TMouseButton; Shift: TShiftState;
+      X, Y: Integer);
     procedure UpdateResultTabs;
     procedure RefreshRecentCombo;
     procedure RefreshRootRecentButton;
@@ -150,11 +190,20 @@ type
     procedure RecentClearAll(Sender: TObject);
     procedure SendClick(Sender: TObject);
     procedure StopClick(Sender: TObject);
+    procedure ResumeClick(Sender: TObject);
+    procedure PartialClick(Sender: TObject);
+    procedure UpdatePartialButton;
+    function CanResume: Boolean;
     procedure PromptKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
     procedure PromptTranslateClick(Sender: TObject);
     procedure PromptTranslateLangClick(Sender: TObject);
     procedure PromptSuggestClick(Sender: TObject);
     procedure PromptHelpClick(Sender: TObject);
+    procedure PromptHistoryClick(Sender: TObject);
+    procedure HistoryRestore(const APrompt: string; ARoots: TStrings);
+    procedure CompareModeClick(Sender: TObject);
+    procedure UpdateCompareMode;
+    procedure UpdateSampleHint;
     procedure ToolNewClick(Sender: TObject);
     procedure ToolClearClick(Sender: TObject);
     procedure ToolCopyClick(Sender: TObject);
@@ -171,8 +220,11 @@ type
     procedure WMRootRecentPopup(var Msg: TMessage); message WM_APP + 49;
   public
     OnGetOpenFile: TAgentHubPathFunc;
+    OnContinueInAgent: TAgentHubContinueFunc;
     destructor Destroy; override;
     procedure ApplyLanguage;
+    { After Preferences saved MaxFiles / MaxReadLines / MaxSearchHits. }
+    procedure ReloadScanCaps;
     procedure FitTexts;
     procedure ShowCapabilities;
     class function ExecuteEmbedded(AOwner: TComponent; AHost: TWinControl): TfrmAgentHubWorkspace;
@@ -182,10 +234,11 @@ implementation
 
 uses
   UnConsts,
-  Types, Math, uI18n, uAgentHub, uFastFileMsgDlg, uFastFileAIClient,
+  Types, Math, uI18n, uFastFileMsgDlg, uFastFileAIClient,
   uFastFileAssistant, uAICapabilitiesDlg, UnitPopupMruList, uMruFind,
   uFastFileAssistantHost, uFolderPickDlg, uSearchCommands, uSearchCommandDialog,
-  uBidiLayout;
+  uBidiLayout, uAgentRunHistory, uAgentRunHistoryDlg, uAgentLoop, uAgentFolderCompare,
+  uAgentLogScan;
 
 type
   THubResultMemo = class(TsMemo)
@@ -199,8 +252,12 @@ type
   public
     Phase: THubPhase;
     Detail: string;
+    { Status line only: not in the timeline nor in the run history. }
+    LabelOnly: Boolean;
     Report: THubReport;
+    Checkpoint: THubCheckpoint;
     Ok: Boolean;
+    destructor Destroy; override;
   end;
 
   TAskNote = class
@@ -216,12 +273,14 @@ type
     FWnd: HWND;
     FRoots: TStringList;
     FOptions: THubRunOptions;
-    FCancel: PInteger;
+    FCancel, FScanState: PInteger;
+    FCheckpoint: THubCheckpoint;
   protected
     procedure Execute; override;
   public
+    { Owns ARoots and ACheckpoint; the checkpoint goes back with the final message. }
     constructor Create(AWnd: HWND; ARoots: TStringList; const AOptions: THubRunOptions;
-      ACancel: PInteger);
+      ACancel, AScanState: PInteger; ACheckpoint: THubCheckpoint);
     destructor Destroy; override;
   end;
 
@@ -237,13 +296,23 @@ type
   end;
 
   THubStatusPoster = class
+  private
+    procedure Post(APhase: THubPhase; const ADetail: string; ALabelOnly: Boolean);
   public
     Wnd: HWND;
     procedure OnStatus(APhase: THubPhase; const ADetail: string);
+    procedure OnScan(APhase: THubPhase; const ADetail: string);
   end;
 
+destructor THubNote.Destroy;
+begin
+  Report.Free;
+  Checkpoint.Free;
+  inherited;
+end;
+
 constructor THubWorker.Create(AWnd: HWND; ARoots: TStringList;
-  const AOptions: THubRunOptions; ACancel: PInteger);
+  const AOptions: THubRunOptions; ACancel, AScanState: PInteger; ACheckpoint: THubCheckpoint);
 begin
   inherited Create(False);
   FreeOnTerminate := True;
@@ -251,6 +320,8 @@ begin
   FRoots := ARoots;
   FOptions := AOptions;
   FCancel := ACancel;
+  FScanState := AScanState;
+  FCheckpoint := ACheckpoint;
 end;
 
 destructor THubWorker.Destroy;
@@ -263,6 +334,7 @@ begin
       FRoots.Objects[I].Free;
     FRoots.Free;
   end;
+  FCheckpoint.Free;
   inherited;
 end;
 
@@ -302,12 +374,23 @@ begin
 end;
 
 procedure THubStatusPoster.OnStatus(APhase: THubPhase; const ADetail: string);
+begin
+  Post(APhase, ADetail, False);
+end;
+
+procedure THubStatusPoster.OnScan(APhase: THubPhase; const ADetail: string);
+begin
+  Post(APhase, ADetail, True);
+end;
+
+procedure THubStatusPoster.Post(APhase: THubPhase; const ADetail: string; ALabelOnly: Boolean);
 var
   N: THubNote;
 begin
   N := THubNote.Create;
   N.Phase := APhase;
   N.Detail := ADetail;
+  N.LabelOnly := ALabelOnly;
   if not PostMessage(Wnd, WM_APP + 70, 0, LPARAM(N)) then
     N.Free;
 end;
@@ -323,16 +406,16 @@ begin
   Poster := THubStatusPoster.Create;
   try
     Poster.Wnd := FWnd;
-    Ok := AgentHubRun(FRoots, FOptions, FCancel, Poster.OnStatus, Report);
+    Ok := AgentHubRun(FRoots, FOptions, FCancel, Poster.OnStatus, Report, FCheckpoint,
+      Poster.OnScan, FScanState);
     Note := THubNote.Create;
     Note.Ok := Ok;
     Note.Report := Report;
     Report := nil;
+    Note.Checkpoint := FCheckpoint;
+    FCheckpoint := nil;
     if not PostMessage(FWnd, WM_APP + 71, 0, LPARAM(Note)) then
-    begin
-      Note.Report.Free;
       Note.Free;
-    end;
   finally
     Report.Free;
     Poster.Free;
@@ -372,6 +455,8 @@ destructor TfrmAgentHubWorkspace.Destroy;
 begin
   FlushRootRecent;
   FReport.Free;
+  FCheckpoint.Free;
+  FRunRoots.Free;
   FRoots.Free;
   FRecent.Free;
   FRootRecent.Free;
@@ -534,6 +619,7 @@ begin
   Font.Size := 9;
   DoubleBuffered := True;
   FRoots := TObjectList.Create(True);
+  FRunRoots := TStringList.Create;
   FRecent := TStringList.Create;
   FRootRecent := TStringList.Create;
   LoadAgentRecent(FRecent);
@@ -542,7 +628,8 @@ begin
   FBusy := False;
   FAskBusy := False;
   FCancel := 0;
-  Def := DefaultAgentPrefs;
+  FScanState := SCAN_STATE_IDLE;
+  Def := LoadAgentPrefs;
 
   pnlGuide := MakePanel(Self, alTop, Dpi(56));
   pnlGuide.Padding.SetBounds(Dpi(10), Dpi(6), Dpi(10), Dpi(4));
@@ -588,6 +675,9 @@ begin
   grpOptions.Margins.SetBounds(Dpi(6), Dpi(2), Dpi(4), Dpi(2));
   pnlOptHost := GroupHost(grpOptions, True);
   chkSubdirs := MakeCheckFree(pnlOptHost, True);
+  chkCompare := MakeCheckFree(pnlOptHost, False);
+  chkCompare.OnClick := CompareModeClick;
+  chkCompare.ShowHint := True;
   pnlMaskRow := TsPanel.Create(Self);
   pnlMaskRow.Parent := pnlOptHost;
   pnlMaskRow.BevelOuter := bvNone;
@@ -688,6 +778,14 @@ begin
   btnSend.Font.Style := [fsBold];
   btnStop := MakeButton(pnlSend, Dpi(90), StopClick);
   btnStop.Enabled := False;
+  btnResume := MakeButton(pnlSend, Dpi(100), ResumeClick);
+  btnResume.Name := 'btnResume';
+  btnResume.ShowHint := True;
+  btnResume.Visible := False;
+  btnPartial := MakeButton(pnlSend, Dpi(130), PartialClick);
+  btnPartial.Name := 'btnPartial';
+  btnPartial.ShowHint := True;
+  btnPartial.Visible := False;
   lblSendHint := TsLabel.Create(Self);
   lblSendHint.Parent := pnlSend;
   lblSendHint.AutoSize := False;
@@ -707,6 +805,7 @@ begin
   btnPromptCopy.Tag := 1;
   btnPromptAsk := MakeToolBtn(pnlPromptTools, ToolAskClick);
   btnPromptAsk.Tag := 1;
+  btnPromptHistory := MakeToolBtn(pnlPromptTools, PromptHistoryClick);
 
   pnlRecentRow := MakePanel(Host, alTop, Dpi(30));
   pnlRecentCombo := TPanel.Create(Self);
@@ -789,7 +888,40 @@ begin
   memAnswer.Name := 'memAnswer';
   memAnswer.Clear;
   memAnswer.OnChange := AnswerChange;
+  memAnswer.OnMouseUp := AnswerMouseUp;
   tabEdits := MakeTab('Proposed edits');
+  pnlFindingBar := MakePanel(tabEdits, alTop, Dpi(34));
+  btnContinueAgent := MakeButton(pnlFindingBar, Dpi(170), ContinueAgentClick);
+  btnContinueAgent.Name := 'btnContinueAgent';
+  btnContinueAgent.AlignWithMargins := True;
+  btnContinueAgent.Margins.SetBounds(Dpi(4), Dpi(4), Dpi(4), Dpi(4));
+  btnContinueAgent.Align := alRight;
+  btnContinueAgent.ShowHint := True;
+  btnFilterFinding := MakeButton(pnlFindingBar, Dpi(130), FilterFindingClick);
+  btnFilterFinding.Name := 'btnFilterFinding';
+  btnFilterFinding.AlignWithMargins := True;
+  btnFilterFinding.Margins.SetBounds(Dpi(4), Dpi(4), 0, Dpi(4));
+  btnFilterFinding.Align := alRight;
+  btnFilterFinding.ShowHint := True;
+  btnFilterFinding.Enabled := False;
+  lblFindingHint := TsLabel.Create(Self);
+  lblFindingHint.Parent := pnlFindingBar;
+  lblFindingHint.AutoSize := False;
+  lblFindingHint.Layout := tlCenter;
+  lblFindingHint.EllipsisPosition := epEndEllipsis;
+  lblFindingHint.AlignWithMargins := True;
+  lblFindingHint.Margins.SetBounds(Dpi(6), Dpi(4), Dpi(6), Dpi(2));
+  lblFindingHint.Align := alClient;
+  lstFindings := TsListBox.Create(Self);
+  lstFindings.Parent := tabEdits;
+  lstFindings.Height := Dpi(140);
+  Stack(lstFindings, alTop);
+  lstFindings.AlignWithMargins := True;
+  lstFindings.Margins.SetBounds(Dpi(4), 0, Dpi(4), Dpi(2));
+  lstFindings.ShowHint := True;
+  lstFindings.OnClick := FindingClick;
+  lstFindings.OnDblClick := FindingDblClick;
+  lstFindings.OnKeyDown := FindingKeyDown;
   memEdits := MakeMemo(tabEdits, True);
   tabRevised := MakeTab('Revised prompt');
   memRevised := MakeMemo(tabRevised, True);
@@ -816,6 +948,7 @@ begin
   BidiKeepLtr(lstRoots);
   BidiKeepLtr(edtMask);
   BidiKeepLtr(memFiles);
+  BidiKeepLtr(lstFindings);
   BidiKeepLtr(memEdits);
 
   ApplyLanguage;
@@ -1032,6 +1165,10 @@ begin
     chkSubdirs.SetBounds(0, Y, HostW, RowH);
     Inc(Y, RowH + RowGap);
 
+    chkCompare.Align := alNone;
+    chkCompare.SetBounds(0, Y, HostW, RowH);
+    Inc(Y, RowH + RowGap);
+
     LabelW := Max(TextPx(lblMask.Font, lblMask.Caption), Dpi(64)) + Dpi(8);
     LabelW := Max(Dpi(64), Min(Dpi(110), LabelW));
     EdH := Max(Dpi(22), RowH - Dpi(2));
@@ -1136,6 +1273,22 @@ begin
   btnSend.SetBounds(X, (pnlSend.ClientHeight - btnSend.Height) div 2, btnSend.Width, btnSend.Height);
   Dec(X, Gap + btnStop.Width);
   btnStop.SetBounds(X, (pnlSend.ClientHeight - btnStop.Height) div 2, btnStop.Width, btnStop.Height);
+  if (btnResume <> nil) and btnResume.Visible then
+  begin
+    btnResume.Width := BtnW(btnResume, 90);
+    btnResume.Height := Dpi(26);
+    Dec(X, Gap + btnResume.Width);
+    btnResume.SetBounds(X, (pnlSend.ClientHeight - btnResume.Height) div 2,
+      btnResume.Width, btnResume.Height);
+  end;
+  if (btnPartial <> nil) and btnPartial.Visible then
+  begin
+    btnPartial.Width := BtnW(btnPartial, 110);
+    btnPartial.Height := Dpi(26);
+    Dec(X, Gap + btnPartial.Width);
+    btnPartial.SetBounds(X, (pnlSend.ClientHeight - btnPartial.Height) div 2,
+      btnPartial.Width, btnPartial.Height);
+  end;
   lblSendHint.SetBounds(Dpi(4), 0, Max(Dpi(40), X - Dpi(10)), pnlSend.ClientHeight);
   lblSendHint.Hint := lblSendHint.Caption;
 end;
@@ -1161,8 +1314,18 @@ begin
   btnRootRecent.Hint := TrText('Agent.RootRecentHint');
   btnSend.Caption := TrText('Hub.Analyze');
   btnStop.Caption := TrText('Hub.Stop');
-  lblSendHint.Caption := TrText('Hub.SendHint');
+  btnResume.Caption := TrText('Hub.Resume.Button');
+  btnResume.Hint := TrText('Hub.Resume.Hint');
+  btnPartial.Caption := TrText('Hub.Scan.UsePartial');
+  btnPartial.Hint := TrText('Hub.Scan.UsePartialHint');
+  UpdateSampleHint;
   chkSubdirs.Caption := TrText('Hub.IncludeSubdirs');
+  if chkCompare <> nil then
+  begin
+    chkCompare.Caption := TrText('Hub.Compare.Mode');
+    chkCompare.Hint := TrText('Hub.Compare.Hint');
+  end;
+  UpdateCompareMode;
   lblMask.Caption := TrText('Hub.Mask');
   lblDepth.Caption := TrText('Hub.Depth');
   lblMaxFiles.Caption := TrText('Hub.MaxFiles');
@@ -1175,6 +1338,25 @@ begin
   chkPrivacy.Caption := TrText('Hub.Role.privacy');
   chkActions.Caption := TrText('Hub.Role.actions');
   UpdateResultTabs;
+  if lblFindingHint <> nil then
+  begin
+    lblFindingHint.Caption := TrText('Hub.Finding.Hint');
+    lblFindingHint.Hint := TrText('Hub.Finding.Hint');
+  end;
+  if lstFindings <> nil then
+    lstFindings.Hint := TrText('Hub.Finding.Hint');
+  if btnContinueAgent <> nil then
+  begin
+    btnContinueAgent.Caption := TrText('Hub.Continue.Button');
+    btnContinueAgent.Hint := TrText('Hub.Continue.Hint');
+    btnContinueAgent.Width := TextPx(btnContinueAgent.Font, btnContinueAgent.Caption) + Dpi(28);
+  end;
+  if btnFilterFinding <> nil then
+  begin
+    btnFilterFinding.Caption := TrText('Hub.Log.FilterButton');
+    btnFilterFinding.Hint := TrText('Hub.Log.FilterHint');
+    btnFilterFinding.Width := TextPx(btnFilterFinding.Font, btnFilterFinding.Caption) + Dpi(28);
+  end;
   miRootRemove.Caption := TrText('Hub.Remove');
   miRootSelectAll.Caption := TrText('Hub.SelectAll');
   miRootRemoveAll.Caption := TrText('Hub.RemoveAll');
@@ -1185,6 +1367,8 @@ begin
   btnPromptSuggest.Hint := TrText('Assistant.RewriteHint');
   btnPromptHelp.Caption := TrText('AICaps.Button');
   btnPromptHelp.Hint := TrText('AICaps.ButtonHint.Hub');
+  btnPromptHistory.Caption := TrText('Agent.History');
+  btnPromptHistory.Hint := TrText('Agent.HistoryHint');
 
   btnPromptNew.Caption := TrText('Agent.ToolNew');
   btnRootsNew.Caption := TrText('Agent.ToolNew');
@@ -1219,6 +1403,7 @@ begin
   RefreshRootRecentButton;
   if not FBusy then
     lblStatus.Caption := TrText('Hub.Status.Ready');
+  UpdateSampleHint;
   FitTexts;
 end;
 
@@ -1284,7 +1469,7 @@ begin
         Cap := '[D] ' + R.Path
       else
         Cap := '[F] ' + R.Path;
-      if (Find = '') or (Pos(AnsiLowerCase(Find), AnsiLowerCase(Cap)) > 0) then
+      if (Find = '') or (PosBMH(AnsiLowerCase(Find), AnsiLowerCase(Cap)) > 0) then
         lstRoots.Items.AddObject(Cap, R);
     end;
   finally
@@ -1321,7 +1506,8 @@ end;
 
 function TfrmAgentHubWorkspace.ReadPrefs: TAgentPrefs;
 begin
-  Result := DefaultAgentPrefs;
+  { Caps that are not on this tab (read lines, search hits) come from the INI. }
+  Result := LoadAgentPrefs;
   Result.IncludeSubdirs := chkSubdirs.Checked;
   Result.Mask := Trim(edtMask.Text);
   if Result.Mask = '' then
@@ -1329,8 +1515,18 @@ begin
   Result.MaxDepth := StrToIntDef(Trim(edtDepth.Text), Result.MaxDepth);
   Result.MaxFiles := StrToIntDef(Trim(edtMaxFiles.Text), Result.MaxFiles);
   if Result.MaxDepth < 0 then Result.MaxDepth := 0;
-  if Result.MaxFiles < 1 then Result.MaxFiles := 1;
-  if Result.MaxFiles > 20000 then Result.MaxFiles := 20000;
+  if Result.MaxFiles < AGENT_MIN_MAX_FILES then Result.MaxFiles := AGENT_MIN_MAX_FILES;
+  if Result.MaxFiles > AGENT_MAX_MAX_FILES then Result.MaxFiles := AGENT_MAX_MAX_FILES;
+end;
+
+procedure TfrmAgentHubWorkspace.ReloadScanCaps;
+var
+  P: TAgentPrefs;
+begin
+  if edtMaxFiles = nil then Exit;
+  P := LoadAgentPrefs;
+  edtMaxFiles.Text := IntToStr(P.MaxFiles);
+  UpdateSampleHint;
 end;
 
 function TfrmAgentHubWorkspace.ForcedRolesText: string;
@@ -1366,6 +1562,10 @@ begin
   FBusy := AValue;
   btnSend.Enabled := not AValue and not FAskBusy;
   btnStop.Enabled := AValue;
+  btnPartial.Visible := False;
+  { UpdateCompareMode, below, lays out the send bar again. }
+  btnResume.Visible := not AValue and CanResume;
+  btnResume.Enabled := not FAskBusy;
   btnAddFiles.Enabled := not AValue;
   btnAddFolder.Enabled := not AValue;
   btnOpenFile.Enabled := not AValue;
@@ -1373,6 +1573,9 @@ begin
   btnSelectAll.Enabled := not AValue;
   btnRemoveAll.Enabled := not AValue;
   btnRootRecent.Enabled := (FRootRecent.Count > 0) and not AValue;
+  if chkCompare <> nil then
+    chkCompare.Enabled := not AValue;
+  UpdateCompareMode;
   pnlRecentCombo.Enabled := (FRecent.Count > 0) and not AValue and not FAskBusy;
   memPrompt.ReadOnly := AValue or FAskBusy;
   btnPromptTranslate.Enabled := not AValue and not FAskBusy;
@@ -1385,6 +1588,7 @@ begin
     btnAnswerExport.Enabled := Trim(memAnswer.Text) <> '';
     btnAnswerTranslate.Enabled := btnAnswerExport.Enabled and not AValue and not FAskBusy;
   end;
+  UpdateContinueButton;
 end;
 
 procedure TfrmAgentHubWorkspace.AnswerChange(Sender: TObject);
@@ -1432,36 +1636,392 @@ begin
     memRevised.Lines.Add(FormatDateTime('hh:nn:ss', Now) + '  ' + ALine);
 end;
 
-procedure TfrmAgentHubWorkspace.ShowReport;
+procedure TfrmAgentHubWorkspace.FillFindingsList;
 var
   I: Integer;
   F: THubFinding;
+  Cap: string;
+begin
+  if lstFindings = nil then Exit;
+  FFindingUiBusy := True;
+  lstFindings.Items.BeginUpdate;
+  try
+    lstFindings.Items.Clear;
+    if FReport = nil then Exit;
+    for I := 0 to FReport.Findings.Count - 1 do
+    begin
+      F := FReport.Findings[I];
+      Cap := Format('[%s] %s', [HubSeverityId(F.Severity), HubDisplayText(F.Title)]);
+      if Trim(F.Evidence.FilePath) <> '' then
+      begin
+        Cap := Cap + ' ' + #$2014 + ' ' + F.Evidence.FilePath;
+        if Trim(F.Evidence.Lines) <> '' then
+          Cap := Cap + ':' + Trim(F.Evidence.Lines);
+      end;
+      lstFindings.Items.AddObject(Cap, TObject(NativeInt(I)));
+    end;
+  finally
+    lstFindings.Items.EndUpdate;
+    FFindingUiBusy := False;
+  end;
+  if lstFindings.Items.Count > 0 then
+  begin
+    FFindingUiBusy := True;
+    try
+      lstFindings.ItemIndex := 0;
+    finally
+      FFindingUiBusy := False;
+    end;
+    ShowFindingDetail(0);
+  end
+  else
+    ShowFindingDetail(-1);
+  UpdateContinueButton;
+end;
+
+function TfrmAgentHubWorkspace.SelectedFinding: THubFinding;
+var
+  Idx: Integer;
+begin
+  Result := nil;
+  if (FReport = nil) or (lstFindings = nil) or (lstFindings.ItemIndex < 0) then Exit;
+  Idx := NativeInt(lstFindings.Items.Objects[lstFindings.ItemIndex]);
+  if (Idx >= 0) and (Idx < FReport.Findings.Count) then
+    Result := FReport.Findings[Idx];
+end;
+
+procedure TfrmAgentHubWorkspace.UpdateContinueButton;
+var
+  F: THubFinding;
+begin
+  F := SelectedFinding;
+  if btnContinueAgent <> nil then
+    btnContinueAgent.Enabled := not FBusy and (F <> nil);
+  if btnFilterFinding <> nil then
+    btnFilterFinding.Enabled := not FBusy and (F <> nil) and (F.FilterText <> '');
+end;
+
+{ View only: opens the file of a log finding and applies its suggested filter. }
+procedure TfrmAgentHubWorkspace.FilterFindingClick(Sender: TObject);
+var
+  F: THubFinding;
+  Path, Cur: string;
+  Pending: array[0..0] of TAssistantChainStep;
+begin
+  F := SelectedFinding;
+  if FBusy or (F = nil) or (F.FilterText = '') then Exit;
+  Path := ResolveFindingPath(F.Evidence.FilePath);
+  if (Path = '') or not FileExists(Path) then
+  begin
+    lblStatus.Caption := Format(TrText('Hub.Finding.Missing'), [F.Evidence.FilePath]);
+    Exit;
+  end;
+  lblStatus.Caption := Format(TrText('Hub.Log.Filtering'), [Path, F.FilterText]);
+  Cur := Trim(AssistantHostGetOpenFilePath);
+  if (Cur <> '') and SameFileName(ExpandFileName(Cur), Path) then
+  begin
+    AssistantHostShowTabRead;
+    AssistantHostApplyFilter(F.FilterText, False);
+  end
+  else
+  begin
+    Pending[0] := Default(TAssistantChainStep);
+    Pending[0].ActionId := 'apply_filter';
+    Pending[0].Path := Path;
+    Pending[0].FilterText := F.FilterText;
+    Pending[0].CaseSensitive := False;
+    AssistantHostSetChain(Pending, 1, True);
+    AssistantHostOpenAndRead(Path);
+  end;
+end;
+
+{ Request for the AI agent about one finding. The excerpt stays out and the model's texts
+  are masked: the request goes to the recent list and to the run history. }
+function TfrmAgentHubWorkspace.BuildAgentRequest(AFinding: THubFinding): string;
+
+  function Flat(const S: string): string;
+  begin
+    Result := StringReplace(HubDisplayText(Trim(S)), #13#10, ' ', [rfReplaceAll]);
+    Result := AgentRunMaskText(Result);
+  end;
+
+var
   SL: TStringList;
+  Path: string;
+begin
+  SL := TStringList.Create;
+  try
+    case HubFindingAskKind(AFinding) of
+      hakEmails: SL.Add(TrText('Hub.Continue.AskEmails'));
+      hakPrivacy: SL.Add(TrText('Hub.Continue.AskPrivacy'));
+    else
+      SL.Add(TrText('Hub.Continue.AskFix'));
+    end;
+    SL.Add('');
+    SL.Add(Format(TrText('Hub.Continue.Finding'), [AFinding.Id, Flat(AFinding.Title)]));
+    Path := Trim(AFinding.Evidence.FilePath);
+    if Path <> '' then
+    begin
+      if ResolveFindingPath(Path) <> '' then
+        Path := ResolveFindingPath(Path);
+      if Trim(AFinding.Evidence.Lines) <> '' then
+        SL.Add(Format(TrText('Hub.Continue.FileLines'), [Path, Trim(AFinding.Evidence.Lines)]))
+      else
+        SL.Add(Format(TrText('Hub.Continue.File'), [Path]));
+    end;
+    if Trim(AFinding.Recommendation) <> '' then
+      SL.Add(Format(TrText('Hub.Continue.Recommendation'), [Flat(AFinding.Recommendation)]));
+    Result := Trim(SL.Text);
+  finally
+    SL.Free;
+  end;
+end;
+
+procedure TfrmAgentHubWorkspace.ContinueAgentClick(Sender: TObject);
+var
+  F: THubFinding;
+  Why: string;
+begin
+  F := SelectedFinding;
+  if FBusy or (F = nil) or not Assigned(OnContinueInAgent) then Exit;
+  Why := '';
+  if OnContinueInAgent(BuildAgentRequest(F), FRunRoots, FRunPrefs, FRunId, F.Id, Why) then
+    AgentRunHistoryAddEvent(FRunId, 'continued in agent: finding ' + F.Id)
+  else if Why <> '' then
+    lblStatus.Caption := Why;
+end;
+
+procedure TfrmAgentHubWorkspace.ShowFindingDetail(AIndex: Integer);
+var
+  F: THubFinding;
+  SL: TStringList;
+begin
+  if memEdits = nil then Exit;
+  if (FReport = nil) or (FReport.Findings.Count = 0) or
+     (AIndex < 0) or (AIndex >= FReport.Findings.Count) then
+  begin
+    if (FReport = nil) or (FReport.Findings.Count = 0) then
+      memEdits.Text := TrText('Hub.EditsEmpty')
+    else
+      memEdits.Clear;
+    Exit;
+  end;
+  F := FReport.Findings[AIndex];
+  SL := TStringList.Create;
+  try
+    SL.Add(Format('[%s] %s', [HubSeverityId(F.Severity), HubDisplayText(F.Title)]));
+    if Trim(F.Id) <> '' then
+      SL.Add(F.Id);
+    if Trim(F.Description) <> '' then
+    begin
+      SL.Add('');
+      SL.Add(HubDisplayText(F.Description));
+    end;
+    if Trim(F.Evidence.FilePath) <> '' then
+    begin
+      SL.Add('');
+      SL.Add(F.Evidence.FilePath);
+      if Trim(F.Evidence.Lines) <> '' then
+        SL.Add(Trim(F.Evidence.Lines));
+    end;
+    if Trim(F.Evidence.Excerpt) <> '' then
+    begin
+      SL.Add('');
+      SL.Add(HubDisplayText(F.Evidence.Excerpt));
+    end;
+    if Trim(F.Recommendation) <> '' then
+    begin
+      SL.Add('');
+      SL.Add('-> ' + HubDisplayText(F.Recommendation));
+    end;
+    memEdits.Text := HubDisplayText(SL.Text);
+  finally
+    SL.Free;
+  end;
+end;
+
+function TfrmAgentHubWorkspace.ResolveFindingPath(const APath: string): string;
+var
+  P, Cand, Name: string;
+  I: Integer;
+  R: TAgentRoot;
+begin
+  Result := '';
+  P := Trim(APath);
+  P := StringReplace(P, '`', '', [rfReplaceAll]);
+  if (Length(P) >= 2) and
+     (((P[1] = '"') and (P[Length(P)] = '"')) or
+      ((P[1] = '''') and (P[Length(P)] = ''''))) then
+    P := Trim(Copy(P, 2, Length(P) - 2));
+  if P = '' then Exit;
+  if FileExists(P) then
+    Exit(ExpandFileName(P));
+  try
+    Cand := ExpandFileName(P);
+    if FileExists(Cand) then
+      Exit(Cand);
+  except
+  end;
+  Name := ExtractFileName(P);
+  for I := 0 to FRoots.Count - 1 do
+  begin
+    R := TAgentRoot(FRoots[I]);
+    if R.Kind = arkFile then
+    begin
+      if FileExists(R.Path) and
+         (SameFileName(R.Path, P) or
+          ((Name <> '') and SameFileName(ExtractFileName(R.Path), Name) and
+           ((ExtractFilePath(P) = '') or SameFileName(R.Path, P)))) then
+        Exit(R.Path);
+      Cand := IncludeTrailingPathDelimiter(ExtractFilePath(R.Path)) + P;
+      if FileExists(Cand) then
+        Exit(ExpandFileName(Cand));
+    end
+    else
+    begin
+      Cand := IncludeTrailingPathDelimiter(R.Path) + P;
+      if FileExists(Cand) then
+        Exit(ExpandFileName(Cand));
+    end;
+  end;
+end;
+
+procedure TfrmAgentHubWorkspace.OpenFinding(AIndex: Integer);
+var
+  F: THubFinding;
+  Path, Cur: string;
+  Line64: Int64;
+  Line: Integer;
+  Pending: array[0..0] of TAssistantChainStep;
+begin
+  if (FReport = nil) or (AIndex < 0) or (AIndex >= FReport.Findings.Count) then Exit;
+  F := FReport.Findings[AIndex];
+  if Trim(F.Evidence.FilePath) = '' then
+  begin
+    lblStatus.Caption := TrText('Hub.Finding.NoFile');
+    Exit;
+  end;
+  Path := ResolveFindingPath(F.Evidence.FilePath);
+  if (Path = '') or not FileExists(Path) then
+  begin
+    lblStatus.Caption := Format(TrText('Hub.Finding.Missing'), [F.Evidence.FilePath]);
+    Exit;
+  end;
+  Line64 := HubEvidenceFirstLine(F.Evidence.Lines);
+  Line := 0;
+  if (Line64 > 0) and (Line64 <= MaxInt) then
+    Line := Integer(Line64);
+  Cur := Trim(AssistantHostGetOpenFilePath);
+  if (Cur <> '') and SameFileName(ExpandFileName(Cur), Path) then
+  begin
+    AssistantHostShowTabRead;
+    if Line > 0 then
+      AssistantHostGotoLine(Line);
+  end
+  else
+  begin
+    if Line > 0 then
+    begin
+      Pending[0] := Default(TAssistantChainStep);
+      Pending[0].ActionId := 'goto_line';
+      Pending[0].Path := Path;
+      Pending[0].LineNo := Line;
+      AssistantHostSetChain(Pending, 1, True);
+    end;
+    AssistantHostOpenAndRead(Path);
+  end;
+  if Line > 0 then
+    lblStatus.Caption := Format(TrText('Hub.Finding.Opened'), [Path, Line])
+  else
+    lblStatus.Caption := Format(TrText('Hub.Finding.OpenedFile'), [Path]);
+end;
+
+function TfrmAgentHubWorkspace.FindingIndexFromReportLine(ALine: Integer): Integer;
+var
+  I, J, Best: Integer;
+  Line, Path, Id: string;
+begin
+  Result := -1;
+  if (FReport = nil) or (memAnswer = nil) then Exit;
+  if (ALine < 0) or (ALine >= memAnswer.Lines.Count) then Exit;
+  Best := -1;
+  for J := ALine downto 0 do
+  begin
+    Line := memAnswer.Lines[J];
+    for I := 0 to FReport.Findings.Count - 1 do
+    begin
+      Path := Trim(FReport.Findings[I].Evidence.FilePath);
+      Id := Trim(FReport.Findings[I].Id);
+      if ((Path <> '') and (PosBMH(AnsiLowerCase(Path), AnsiLowerCase(Line)) > 0)) or
+         ((Id <> '') and (PosBMH(AnsiLowerCase(Id), AnsiLowerCase(Line)) > 0)) then
+      begin
+        Best := I;
+        Break;
+      end;
+    end;
+    if Best >= 0 then
+      Break;
+    if (ALine - J) >= 6 then
+      Break;
+  end;
+  Result := Best;
+end;
+
+procedure TfrmAgentHubWorkspace.FindingClick(Sender: TObject);
+var
+  Idx: Integer;
+begin
+  if (lstFindings = nil) or (lstFindings.ItemIndex < 0) then Exit;
+  Idx := NativeInt(lstFindings.Items.Objects[lstFindings.ItemIndex]);
+  ShowFindingDetail(Idx);
+  UpdateContinueButton;
+  if FFindingUiBusy then Exit;
+  OpenFinding(Idx);
+end;
+
+procedure TfrmAgentHubWorkspace.FindingDblClick(Sender: TObject);
+begin
+  FindingClick(Sender);
+end;
+
+procedure TfrmAgentHubWorkspace.FindingKeyDown(Sender: TObject; var Key: Word;
+  Shift: TShiftState);
+begin
+  if Key = VK_RETURN then
+  begin
+    FindingClick(Sender);
+    Key := 0;
+  end;
+end;
+
+procedure TfrmAgentHubWorkspace.AnswerMouseUp(Sender: TObject; Button: TMouseButton;
+  Shift: TShiftState; X, Y: Integer);
+var
+  Idx: Integer;
+begin
+  if Button <> mbLeft then Exit;
+  if (memAnswer = nil) or (memAnswer.SelLength > 0) then Exit;
+  Idx := FindingIndexFromReportLine(memAnswer.CaretPos.Y);
+  if Idx < 0 then Exit;
+  if (lstFindings <> nil) and (Idx < lstFindings.Items.Count) then
+  begin
+    FFindingUiBusy := True;
+    try
+      lstFindings.ItemIndex := Idx;
+    finally
+      FFindingUiBusy := False;
+    end;
+  end;
+  ShowFindingDetail(Idx);
+  UpdateContinueButton;
+  OpenFinding(Idx);
+end;
+
+procedure TfrmAgentHubWorkspace.ShowReport;
 begin
   if FReport = nil then Exit;
   memAnswer.Text := HubDisplayText(FReport.Markdown);
-  if FReport.Findings.Count = 0 then
-    memEdits.Text := TrText('Hub.EditsEmpty')
-  else
-  begin
-    SL := TStringList.Create;
-    try
-      for I := 0 to FReport.Findings.Count - 1 do
-      begin
-        F := FReport.Findings[I];
-        SL.Add(Format('[%s] %s ' + #$2014 + ' %s',
-          [HubSeverityId(F.Severity), HubDisplayText(F.Title), F.Evidence.FilePath]));
-        if Trim(F.Description) <> '' then
-          SL.Add('  ' + HubDisplayText(F.Description));
-        if Trim(F.Recommendation) <> '' then
-          SL.Add('  -> ' + HubDisplayText(F.Recommendation));
-        SL.Add('');
-      end;
-      memEdits.Text := HubDisplayText(SL.Text);
-    finally
-      SL.Free;
-    end;
-  end;
+  FillFindingsList;
   if Trim(FReport.Objective) <> '' then
     memRevised.Text := HubDisplayText(FReport.Objective + sLineBreak + sLineBreak +
       FReport.ExecutiveSummary)
@@ -1937,6 +2497,8 @@ begin
     3:
       begin
         memAnswer.Clear;
+        if lstFindings <> nil then
+          lstFindings.Items.Clear;
         memEdits.Clear;
         memRevised.Clear;
         memFiles.Clear;
@@ -2028,12 +2590,12 @@ begin
     if N.Job in [1, 2, 4] then
     begin
       Resp := S;
-      P1 := Pos('"resposta"', LowerCase(S));
+      P1 := PosBMH('"resposta"', LowerCase(S));
       if P1 = 0 then
-        P1 := Pos('"answer"', LowerCase(S));
+        P1 := PosBMH('"answer"', LowerCase(S));
       if P1 > 0 then
       begin
-        P1 := Pos(':', S, P1);
+        P1 := PosBMHFrom(':', S, P1);
         if P1 > 0 then
         begin
           while (P1 <= Length(S)) and (S[P1] <> '"') do Inc(P1);
@@ -2071,10 +2633,162 @@ begin
   end;
 end;
 
+procedure TfrmAgentHubWorkspace.UpdateCompareMode;
+var
+  Cmp: Boolean;
+begin
+  Cmp := (chkCompare <> nil) and chkCompare.Checked;
+  if chkStruct <> nil then chkStruct.Enabled := not Cmp and not FBusy;
+  if chkContent <> nil then chkContent.Enabled := not Cmp and not FBusy;
+  if chkSql <> nil then chkSql.Enabled := not Cmp and not FBusy;
+  if chkPrivacy <> nil then chkPrivacy.Enabled := not Cmp and not FBusy;
+  if chkActions <> nil then chkActions.Enabled := not Cmp and not FBusy;
+  if btnSend <> nil then
+  begin
+    if Cmp then
+      btnSend.Caption := TrText('Hub.Compare.Button')
+    else
+      btnSend.Caption := TrText('Hub.Analyze');
+    LayoutSendBar;
+  end;
+end;
+
+procedure TfrmAgentHubWorkspace.CompareModeClick(Sender: TObject);
+begin
+  UpdateCompareMode;
+end;
+
+procedure TfrmAgentHubWorkspace.UpdateSampleHint;
+var
+  P: TAgentPrefs;
+  Listed: Integer;
+begin
+  if lblSendHint = nil then Exit;
+  P := ReadPrefs;
+  Listed := FListedFiles;
+  if Listed > 0 then
+    lblSendHint.Caption := Format(TrText('Agent.SampleListed'),
+      [Listed, P.MaxReadLines, P.MaxSearchHits])
+  else
+    lblSendHint.Caption := Format(TrText('Agent.SampleLimits'),
+      [P.MaxFiles, P.MaxReadLines, P.MaxSearchHits, AGENT_PROMPT_FILES]);
+  lblSendHint.ShowHint := True;
+  lblSendHint.Hint := lblSendHint.Caption;
+end;
+
+procedure TfrmAgentHubWorkspace.PromptHistoryClick(Sender: TObject);
+begin
+  ShowAgentRunHistory(Self, HistoryRestore);
+end;
+
+procedure TfrmAgentHubWorkspace.HistoryRestore(const APrompt: string; ARoots: TStrings);
+var
+  I: Integer;
+  Spec, Path: string;
+  Kind: TAgentRootKind;
+begin
+  if FBusy or FAskBusy then
+  begin
+    lblStatus.Caption := TrText('AICaps.Busy');
+    Exit;
+  end;
+  if Trim(APrompt) <> '' then
+    memPrompt.Text := APrompt;
+  if (ARoots <> nil) and (ARoots.Count > 0) then
+  begin
+    ClearRoots;
+    for I := 0 to ARoots.Count - 1 do
+    begin
+      Spec := ARoots[I];
+      if Copy(Spec, 1, 2) = 'D|' then
+      begin
+        Kind := arkFolder;
+        Path := Copy(Spec, 3, MaxInt);
+      end
+      else if Copy(Spec, 1, 2) = 'F|' then
+      begin
+        Kind := arkFile;
+        Path := Copy(Spec, 3, MaxInt);
+      end
+      else
+      begin
+        Path := Spec;
+        if DirectoryExists(Path) then
+          Kind := arkFolder
+        else
+          Kind := arkFile;
+      end;
+      if ((Kind = arkFolder) and DirectoryExists(Path)) or
+        ((Kind = arkFile) and FileExists(Path)) then
+        AddRoot(Kind, Path);
+    end;
+  end;
+  lblStatus.Caption := TrText('Agent.HistoryRestored');
+end;
+
 procedure TfrmAgentHubWorkspace.StopClick(Sender: TObject);
 begin
   FCancel := 1;
   lblStatus.Caption := TrText('Hub.Status.Stopping');
+  UpdatePartialButton;
+  if FRunId <> '' then
+    AgentRunHistoryAddEvent(FRunId, 'stop requested');
+end;
+
+procedure TfrmAgentHubWorkspace.PartialClick(Sender: TObject);
+begin
+  { Nothing happens when the count has just finished. }
+  if InterlockedCompareExchange(FScanState, SCAN_STATE_STOP, SCAN_STATE_RUNNING) <>
+    SCAN_STATE_RUNNING then Exit;
+  btnPartial.Enabled := False;
+  if FRunId <> '' then
+    AgentRunHistoryAddEvent(FRunId, 'partial count requested');
+end;
+
+{ Shown while a count runs; called with every status message of the worker. }
+procedure TfrmAgentHubWorkspace.UpdatePartialButton;
+var
+  Counting: Boolean;
+begin
+  Counting := FBusy and (FCancel = 0) and (FScanState <> SCAN_STATE_IDLE);
+  btnPartial.Enabled := FScanState = SCAN_STATE_RUNNING;
+  if btnPartial.Visible = Counting then Exit;
+  btnPartial.Visible := Counting;
+  LayoutSendBar;
+end;
+
+function TfrmAgentHubWorkspace.CanResume: Boolean;
+begin
+  Result := (FCheckpoint <> nil) and FCheckpoint.CanResume;
+end;
+
+{ Same request, sources and options as the run on screen, whatever the tab shows now.
+  The previous report stays until the new one is ready. }
+procedure TfrmAgentHubWorkspace.ResumeClick(Sender: TObject);
+var
+  Opt: THubRunOptions;
+  CP: THubCheckpoint;
+  FromRun, Line: string;
+begin
+  if FBusy or FAskBusy or not CanResume then Exit;
+  FromRun := FRunId;
+  Opt := FCheckpoint.Options;
+  FRunId := AgentRunHistoryBegin(arhHub, Opt.Request, FRunRoots, FRunPrefs);
+  AgentRunHistorySetResumed(FRunId, FromRun);
+  AgentRunHistoryAddEvent(FromRun, 'resumed in run ' + FRunId);
+  AgentLog('hub history run ' + FRunId + ' resumed from ' + FromRun);
+  Opt.HistoryId := FRunId;
+
+  FCancel := 0;
+  FScanState := SCAN_STATE_IDLE;
+  Line := Format(TrText('Hub.Resume.Status'), [FCheckpoint.PendingText]);
+  memRevised.Clear;
+  AppendTimeline(Line);
+  CP := FCheckpoint;
+  FCheckpoint := nil;
+  SetBusy(True);
+  lblStatus.Caption := Line;
+  THubWorker.Create(Handle, TStringList.Create, Opt, @FCancel, @FScanState, CP);
 end;
 
 procedure TfrmAgentHubWorkspace.SendClick(Sender: TObject);
@@ -2088,9 +2802,11 @@ var
   Hit: TSearchHit;
   Mark: Boolean;
   Pending: array[0..0] of TAssistantChainStep;
+  WhyLeft, WhyRight, WhyKey, RunPrompt: string;
 begin
   if FBusy or FAskBusy then Exit;
-  if IsSearchCommandLauncher(memPrompt.Text) then
+  if ((chkCompare = nil) or not chkCompare.Checked) and
+     IsSearchCommandLauncher(memPrompt.Text) then
   begin
     Roots := TStringList.Create;
     try
@@ -2123,19 +2839,69 @@ begin
     FastFileMsgInfo(TrText('Hub.NeedSources'));
     Exit;
   end;
-  if Trim(memPrompt.Text) = '' then
+  if (chkCompare <> nil) and chkCompare.Checked then
+  begin
+    Roots := TStringList.Create;
+    try
+      for I := 0 to FRoots.Count - 1 do
+      begin
+        R := TAgentRoot(FRoots[I]);
+        if R.Kind = arkFolder then
+          Roots.AddObject('D|' + R.Path, R)
+        else
+          Roots.AddObject('F|' + R.Path, R);
+      end;
+      if not FolderCompareRootsOk(Roots, WhyLeft, WhyRight, WhyKey) then
+      begin
+        FastFileMsgInfo(TrText(WhyKey));
+        Exit;
+      end;
+    finally
+      Roots.Free;
+    end;
+  end
+  else if Trim(memPrompt.Text) = '' then
   begin
     FastFileMsgInfo(TrText('Hub.NeedPrompt'));
     Exit;
   end;
-  RememberAgentPrompt(FRecent, memPrompt.Text);
-  SaveAgentRecent(FRecent);
-  RefreshRecentCombo;
+  RunPrompt := Trim(memPrompt.Text);
+  if (chkCompare <> nil) and chkCompare.Checked and (RunPrompt = '') then
+    RunPrompt := TrText('Hub.Compare.Mode');
+  if Trim(memPrompt.Text) <> '' then
+  begin
+    RememberAgentPrompt(FRecent, memPrompt.Text);
+    SaveAgentRecent(FRecent);
+    RefreshRecentCombo;
+  end;
   FlushRootRecent;
 
+  Roots := TStringList.Create;
+  try
+    for I := 0 to FRoots.Count - 1 do
+    begin
+      R := TAgentRoot(FRoots[I]);
+      if R.Kind = arkFolder then
+        Roots.Add('D|' + R.Path)
+      else
+        Roots.Add('F|' + R.Path);
+    end;
+    FRunRoots.Assign(Roots);
+    FRunPrefs := ReadPrefs;
+    FRunId := AgentRunHistoryBegin(arhHub, RunPrompt, Roots, FRunPrefs);
+  finally
+    Roots.Free;
+  end;
+  AgentLog('hub history run ' + FRunId);
+
   FCancel := 0;
+  FScanState := SCAN_STATE_IDLE;
+  FListedFiles := 0;
   FreeAndNil(FReport);
+  FreeAndNil(FCheckpoint);
   memAnswer.Clear;
+  if lstFindings <> nil then
+    lstFindings.Items.Clear;
   memEdits.Clear;
   memRevised.Clear;
   memFiles.Clear;
@@ -2153,10 +2919,12 @@ begin
     Roots.AddObject(CopyRoot.Path, CopyRoot);
   end;
   Opt := DefaultHubRunOptions;
-  Opt.Request := Trim(memPrompt.Text);
+  Opt.Request := RunPrompt;
   Opt.Prefs := ReadPrefs;
   Opt.ForcedRoles := ForcedRolesText;
-  THubWorker.Create(Handle, Roots, Opt, @FCancel);
+  Opt.HistoryId := FRunId;
+  Opt.CompareFolders := (chkCompare <> nil) and chkCompare.Checked;
+  THubWorker.Create(Handle, Roots, Opt, @FCancel, @FScanState, THubCheckpoint.Create);
 end;
 
 procedure TfrmAgentHubWorkspace.WMHubStatus(var Msg: TMessage);
@@ -2168,14 +2936,30 @@ begin
   if N = nil then Exit;
   try
     FPhase := N.Phase;
+    if (N.Phase = hpDiscovery) and (StrToIntDef(N.Detail, -1) >= 0) then
+    begin
+      FListedFiles := StrToIntDef(N.Detail, 0);
+      UpdateSampleHint;
+    end;
     PhaseKey := 'Hub.Phase.' + HubPhaseId(N.Phase);
     Line := TrText(PhaseKey);
     if Line = PhaseKey then
       Line := HubPhaseId(N.Phase);
     if N.Detail <> '' then
       Line := Line + ' ' + #$2014 + ' ' + HubDisplayText(N.Detail);
+    UpdatePartialButton;
+    if N.LabelOnly then
+    begin
+      { After Stop, the line keeps saying that it is stopping. }
+      if FBusy and (FCancel = 0) then
+        lblStatus.Caption := Line;
+      Exit;
+    end;
     AppendTimeline(Line);
     lblStatus.Caption := Line;
+    if FRunId <> '' then
+      AgentRunHistoryAddEvent(FRunId, Line);
+    AgentLog('hub ' + Line);
   finally
     N.Free;
   end;
@@ -2184,28 +2968,63 @@ end;
 procedure TfrmAgentHubWorkspace.WMHubDone(var Msg: TMessage);
 var
   N: THubNote;
+  I: Integer;
+  LeftText: string;
 begin
   N := THubNote(Msg.LParam);
   if N = nil then Exit;
   try
-    FreeAndNil(FReport);
-    FReport := N.Report;
-    N.Report := nil;
-    SetBusy(False);
-    if FCancel <> 0 then
+    { A resumed run that did not finish leaves the previous report on screen. }
+    if N.Ok or (FReport = nil) then
     begin
-      lblStatus.Caption := TrText('Hub.Status.Cancelled');
-      AppendTimeline(TrText('Hub.Status.Cancelled'));
+      FreeAndNil(FReport);
+      FReport := N.Report;
+      N.Report := nil;
+    end;
+    FreeAndNil(FCheckpoint);
+    FCheckpoint := N.Checkpoint;
+    N.Checkpoint := nil;
+    SetBusy(False);
+    LeftText := '';
+    if CanResume then
+      LeftText := ' ' + Format(TrText('Hub.Resume.Left'), [FCheckpoint.PendingText]);
+    if (FCancel <> 0) and not N.Ok then
+    begin
+      lblStatus.Caption := TrText('Hub.Status.Cancelled') + LeftText;
+      AppendTimeline(lblStatus.Caption);
+      if FRunId <> '' then
+      begin
+        AgentRunHistorySetAnswer(FRunId, '', 'cancelled');
+        AgentRunHistoryFinish(FRunId, arsCancelled);
+      end;
     end
     else if (FReport <> nil) and N.Ok then
     begin
       ShowReport;
-      lblStatus.Caption := Format(TrText('Hub.Status.Done'), [FReport.Findings.Count]);
+      lblStatus.Caption := Format(TrText('Hub.Status.Done'), [FReport.Findings.Count]) + LeftText;
+      if FRunId <> '' then
+      begin
+        for I := 0 to FReport.Findings.Count - 1 do
+          AgentRunHistoryAddEvent(FRunId, Format('finding %s [%s] %s %s %s',
+            [FReport.Findings[I].Id,
+             HubSeverityId(FReport.Findings[I].Severity),
+             FReport.Findings[I].Title,
+             FReport.Findings[I].Evidence.FilePath,
+             FReport.Findings[I].Evidence.Lines]));
+        AgentRunHistorySetAnswer(FRunId, FReport.Markdown, '');
+        AgentRunHistoryFinish(FRunId, arsDone);
+      end;
+      UpdateSampleHint;
     end
     else
     begin
-      lblStatus.Caption := TrText('Hub.Status.Failed');
-      AppendTimeline(TrText('Hub.Status.Failed'));
+      lblStatus.Caption := TrText('Hub.Status.Failed') + LeftText;
+      AppendTimeline(lblStatus.Caption);
+      if FRunId <> '' then
+      begin
+        AgentRunHistorySetAnswer(FRunId, '', 'failed');
+        AgentRunHistoryFinish(FRunId, arsFailed);
+      end;
     end;
   finally
     N.Free;

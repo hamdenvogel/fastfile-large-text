@@ -145,6 +145,12 @@ const
   FASTFILE_AI_GATEWAY_PATH = '/default/grod_prod_lambda';
   FASTFILE_AI_AWS_REGION = 'us-east-2';
   FASTFILE_AI_GATEWAY_TIMEOUT_MS = 120000;
+  { Address set in Preferences: a local model is slower, and Ollama cuts a prompt larger
+    than num_ctx without any error. }
+  FASTFILE_AI_CUSTOM_TIMEOUT_MS = 300000;
+  FASTFILE_AI_OLLAMA_CTX_MIN = 8192;
+  FASTFILE_AI_OLLAMA_CTX_MAX = 32768;
+  FASTFILE_AI_OLLAMA_CTX_REPLY = 2048;
   FASTFILE_AI_USER_AGENT = 'FastFile/AI';
   FASTFILE_AI_HTTP_METHOD = 'POST';
   FASTFILE_AI_JSON_MEDIA_TYPE = 'application/json; charset=utf-8';

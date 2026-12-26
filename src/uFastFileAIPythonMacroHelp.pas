@@ -326,7 +326,7 @@ begin
   begin
     while (I <= Length(L)) and (L[I] = ' ') do Inc(I);
     Result := (I <= Length(L)) and CharInSet(L[I], ['=', ':', '[', '.', '(']) and
-      not ((I < Length(L)) and (L[I] = ':') and (L[I + 1] = ' ') and (Pos('=', L) = 0));
+      not ((I < Length(L)) and (L[I] = ':') and (L[I + 1] = ' ') and (PosBMH('=', L) = 0));
   end;
 end;
 
@@ -521,7 +521,7 @@ begin
   N := LowerCase(Note);
   Result := False;
   for I := Low(WORDS) to High(WORDS) do
-    if Pos(WORDS[I], N) > 0 then
+    if PosBMH(WORDS[I], N) > 0 then
       Exit(True);
 end;
 

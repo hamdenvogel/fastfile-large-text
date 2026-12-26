@@ -24,7 +24,8 @@ implementation
 uses
   UnConsts,
   Windows, Messages, SysUtils, Classes, Graphics, Controls, Forms, StdCtrls, ExtCtrls, Dialogs,
-  Clipbrd, Math, uI18n, uFastFileScale, uSourceCodeHelpDlg, uBidiLayout;
+  Clipbrd, Math, uI18n, uFastFileScale, uSourceCodeHelpDlg, uBidiLayout,
+  uPosBMH;
 
 const
   SEC_AGENT = 0;
@@ -44,15 +45,18 @@ type
   end;
 
 const
-  CAP_ITEMS: array[0..39] of TCapItem = (
+  CAP_ITEMS: array[0..46] of TCapItem = (
     (Key: 'AICaps.Item.Describe'; Section: SEC_AGENT),
     (Key: 'AICaps.Item.Macro'; Section: SEC_AGENT),
     (Key: 'AICaps.Item.Multi'; Section: SEC_AGENT),
     (Key: 'AICaps.Item.Count'; Section: SEC_AGENT),
     (Key: 'AICaps.Item.Analyze'; Section: SEC_AGENT),
     (Key: 'AICaps.Item.Sql'; Section: SEC_AGENT),
+    (Key: 'AICaps.Item.SqlJoin'; Section: SEC_AGENT),
     (Key: 'AICaps.Item.SqlChange'; Section: SEC_AGENT),
     (Key: 'AICaps.Item.Edits'; Section: SEC_AGENT),
+    (Key: 'AICaps.Item.PauseTime'; Section: SEC_AGENT),
+    (Key: 'AICaps.Item.HistoryAgent'; Section: SEC_AGENT),
     (Key: 'AICaps.Item.Anon'; Section: SEC_AGENT),
     (Key: 'AICaps.Item.Exact'; Section: SEC_AGENT),
     (Key: 'AICaps.Item.Open'; Section: SEC_VIEW),
@@ -76,14 +80,18 @@ const
     (Key: 'AICaps.Item.Chain'; Section: SEC_AI),
     (Key: 'AICaps.Item.AgentMode'; Section: SEC_ASSIST),
     (Key: 'AICaps.Item.HubInventory'; Section: SEC_HUB),
+    (Key: 'AICaps.Item.HubCompare'; Section: SEC_HUB),
     (Key: 'AICaps.Item.HubStructure'; Section: SEC_HUB),
     (Key: 'AICaps.Item.HubContent'; Section: SEC_HUB),
+    (Key: 'AICaps.Item.HubLog'; Section: SEC_HUB),
     (Key: 'AICaps.Item.HubSql'; Section: SEC_HUB),
     (Key: 'AICaps.Item.HubPrivacy'; Section: SEC_HUB),
     (Key: 'AICaps.Item.HubActions'; Section: SEC_HUB),
     (Key: 'AICaps.Item.HubMulti'; Section: SEC_HUB),
     (Key: 'AICaps.Item.HubReport'; Section: SEC_HUB),
+    (Key: 'AICaps.Item.HubResume'; Section: SEC_HUB),
     (Key: 'AICaps.Item.HubToAgent'; Section: SEC_HUB),
+    (Key: 'AICaps.Item.HistoryHub'; Section: SEC_HUB),
     (Key: 'AICaps.Item.SearchCommands'; Section: SEC_HUB));
 
   AGENT_SECTIONS: array[0..3] of Integer = (SEC_AGENT, SEC_VIEW, SEC_TOOLS, SEC_AI);
@@ -147,7 +155,7 @@ var
   P: Integer;
 begin
   S := TrText(AKey);
-  P := Pos('|', S);
+  P := PosBMH('|', S);
   if P = 0 then
   begin
     ADesc := S;
@@ -433,7 +441,7 @@ begin
       if Needle <> '' then
       begin
         SplitItem(CAP_ITEMS[I].Key, Desc, Ex);
-        if (Pos(Needle, AnsiLowerCase(Desc)) = 0) and (Pos(Needle, AnsiLowerCase(Ex)) = 0) then
+        if (PosBMH(Needle, AnsiLowerCase(Desc)) = 0) and (PosBMH(Needle, AnsiLowerCase(Ex)) = 0) then
           Continue;
       end;
       if not HeaderAdded then

@@ -5,7 +5,8 @@ unit uFileOpenPolicy;
 interface
 
 uses
-  Classes, SysUtils;
+  Classes, SysUtils,
+  uPosBMH;
 
 const
   MAX_GB_FILE_INDEXED_DEFAULT = 9999;
@@ -116,7 +117,7 @@ begin
     S := Ini.ReadString(APPLICATION_NAME, INI_KEY_INSTANT_FALLBACK_FILES, '');
     while S <> '' do
     begin
-      P := Pos('|', S);
+      P := PosBMH('|', S);
       if P > 0 then
       begin
         Part := Copy(S, 1, P - 1);

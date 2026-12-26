@@ -4,7 +4,8 @@ interface
 
 uses
   Windows, Messages, SysUtils, Variants, Classes, Graphics, Controls, Forms,
-  Dialogs, StdCtrls, ExtCtrls, Math, UnConsts;
+  Dialogs, StdCtrls, ExtCtrls, Math, UnConsts,
+  uPosBMH;
 
 type
   TfrmExportDialog = class(TForm)
@@ -96,7 +97,7 @@ begin
 
     for i := 0 to Parts.Count - 1 do
     begin
-      if Pos('-', Parts[i]) > 0 then
+      if PosBMH('-', Parts[i]) > 0 then
       begin
         Range.Clear;
         Range.Delimiter := '-';

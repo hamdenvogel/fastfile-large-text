@@ -8,7 +8,8 @@ unit uAgentLoop;
 interface
 
 uses
-  Classes, uAgentPrefs, uAgentPatch;
+  Classes, uAgentPrefs, uAgentPatch,
+  uPosBMH;
 
 type
   TAgentLoopClient = class
@@ -20,6 +21,8 @@ type
     procedure QueueEdit(AEdit: TAgentEdit); virtual; abstract;
     { View-only core action (AEdit.Kind = aekAction), run after the answer. Takes ownership. }
     procedure RunAfter(AEdit: TAgentEdit); virtual; abstract;
+    { One tool finished. Default: ignore. }
+    procedure ToolRan(const ATool, AResult: string); virtual;
   end;
 
 procedure AgentExecute(const AUserPrompt: string; AFiles: TStrings;
@@ -32,7 +35,8 @@ implementation
 
 uses
   SysUtils, StrUtils, uAgentProtocol, uAgentTools, uFastFileAIClient, uFastFilePaths, UnConsts,
-  uAnonymize, uI18n, uUserPrefs, uAgentActions, uFastFileAssistantHost, uAgentMatchIntent, uAgentSql, uAgentTargets,
+  uAnonymize, uI18n, uUserPrefs, uAgentActions, uFastFileAssistantHost, uAgentMatchIntent, uAgentSql, uAgentSqlRow,
+  uAgentTargets,
   uAgentDescribe, uSearchCommands;
 
 const
@@ -103,6 +107,10 @@ begin
   Result := Assigned(CancelPtr) and (CancelPtr^ <> 0);
 end;
 
+procedure TAgentLoopClient.ToolRan(const ATool, AResult: string);
+begin
+end;
+
 procedure AgentLog(const AText: string);
 var
   FN: string;
@@ -138,7 +146,7 @@ end;
 { The provider rejects replies where the model tried a native function call (HTTP 400 tool_use_failed). }
 function IsNativeToolCallError(const AErr: string): Boolean;
 begin
-  Result := (Pos('tool_use_failed', AErr) > 0) or (Pos('Tool choice is none', AErr) > 0);
+  Result := (PosBMH('tool_use_failed', AErr) > 0) or (PosBMH('Tool choice is none', AErr) > 0);
 end;
 
 function InvokeAgentTurn(const APrompt: string; AClient: TAgentLoopClient;
@@ -191,7 +199,7 @@ begin
       Continue;
     end;
     // Empty resposta is a model miss, not a transport failure. Ask twice more, the second time for a short reply.
-    if (EmptyRetries < 2) and (Pos('No "resposta" field', AErr) > 0) then
+    if (EmptyRetries < 2) and (PosBMH('No "resposta" field', AErr) > 0) then
     begin
       Inc(EmptyRetries);
       AgentLog('empty resposta, retry ' + IntToStr(EmptyRetries));
@@ -240,10 +248,10 @@ begin
     begin
       Line := SL[I];
       if Copy(Line, 1, 20) <> 'file matching_lines=' then Continue;
-      P := Pos(' ', Copy(Line, 21, MaxInt));
+      P := PosBMH(' ', Copy(Line, 21, MaxInt));
       if P = 0 then Continue;
       Hits := Copy(Line, 21, P - 1);
-      P := Pos(' path=', Line);
+      P := PosBMH(' path=', Line);
       if P = 0 then Continue;
       Path := Copy(Line, P + 6, MaxInt);
       Res.Add('  - ' + ExtractFileName(Path) + ': ' + Hits);
@@ -326,7 +334,7 @@ begin
   Parts := S.Split([',', ';']);
   for Part in Parts do
   begin
-    P := Pos('-', Part);
+    P := PosBMH('-', Part);
     if P = 0 then
     begin
       if StrToInt64Def(Trim(Part), 0) < 1 then Exit;
@@ -432,13 +440,13 @@ var
   P: Integer;
 begin
   Result := AgentToolReadLines(APath, ALine, 1, nil, AIndexPath);
-  P := Pos('|', Result);
+  P := PosBMH('|', Result);
   if (P = 0) or (Copy(Result, 1, 6) = 'error=') or (Copy(Result, 1, 6) = 'lines=') then
     Exit('');
   Result := Copy(Result, P + 1, MaxInt);
-  P := Pos(#13, Result);
+  P := PosBMH(#13, Result);
   if P = 0 then
-    P := Pos(#10, Result);
+    P := PosBMH(#10, Result);
   if P > 0 then
     SetLength(Result, P - 1);
 end;
@@ -472,7 +480,7 @@ begin
   Script := Trim(P.Script);
   if Script = '' then
     Exit('error=python_macro needs "script" with def transform(line, ctx): ... returning the new line or None.');
-  if Pos('def transform', Script) = 0 then
+  if PosBMH('def transform', Script) = 0 then
     Exit('error=the script must define transform(line, ctx) (one line in, the new line or None out). Resend ' +
       'python_macro with "def transform(line, ctx):" in "script".');
   if Length(Script) > AGENT_MACRO_MAX_CHARS then
@@ -540,7 +548,7 @@ begin
   L := StringReplace(L, 'whole word', '', [rfReplaceAll]);
   L := StringReplace(L, 'whole_word', '', [rfReplaceAll]);
   for I := 0 to High(DOC_TOKENS) do
-    if Pos(DOC_TOKENS[I], L) > 0 then
+    if PosBMH(DOC_TOKENS[I], L) > 0 then
       Exit(True);
 end;
 
@@ -645,7 +653,7 @@ begin
     Kinds.Sorted := True;
     Kinds.Duplicates := dupIgnore;
     for I := 0 to ADone.Count - 1 do
-      Kinds.Add(Copy(ADone[I], 1, Pos('|', ADone[I]) - 1));
+      Kinds.Add(Copy(ADone[I], 1, PosBMH('|', ADone[I]) - 1));
     for I := 0 to Kinds.Count - 1 do
     begin
       Kind := Kinds[I];
@@ -701,6 +709,23 @@ begin
       Result := Result + Format(TrText('Agent.SqlChanges'), [R.ChangedLines, Length(R.Changes)]);
     Exit;
   end;
+  if Length(R.JoinSides) = 2 then
+  begin
+    Result := Result + Format(TrText('Agent.SqlJoin'), [R.JoinSides[0].Name, R.JoinSides[0].Key,
+      R.JoinSides[1].Name, R.JoinSides[1].Key]) + #13#10;
+    for I := 0 to 1 do
+      Result := Result + Format(TrText('Agent.SqlJoinSide'), [R.JoinSides[I].Name, R.JoinSides[I].Rows,
+        R.JoinSides[I].Unmatched]) + #13#10;
+    if R.JoinRepeats then
+      Result := Result + TrText('Agent.SqlJoinRepeat') + #13#10;
+    Result := Result + TrText('Agent.SqlJoinPreview') + #13#10#13#10;
+  end;
+  if R.WebLog then
+    Result := Result + Format(TrText('Agent.SqlWebLog'), [string.Join(', ', WEB_COLUMNS)]) + #13#10;
+  if R.WebMissed > 0 then
+    Result := Result + Format(TrText('Agent.SqlWebMissed'), [R.WebMissed]) + #13#10;
+  if R.NoHeader then
+    Result := Result + TrText('Agent.SqlNoHeader') + #13#10;
   if R.HasWhere then
     Result := Result + Format(TrText('Agent.TotalFound'), [R.MatchedRows]) + #13#10;
   if R.ShownRows < R.TotalRows then
@@ -710,6 +735,9 @@ begin
   Result := Result + #13#10 + R.Table;
   for I := 0 to High(R.Skipped) do
     Result := Result + #13#10#13#10 + Format(TrText('Agent.SqlSkipped'), [R.Skipped[I].Expr, R.Skipped[I].Count]);
+  if R.LongLineCut then
+    Result := Result + #13#10#13#10 + Format(TrText('Agent.SqlLongLine'),
+      [FASTFILE_MAX_RAW_LINE_BYTES]);
 end;
 
 { The request is itself a SQL statement: run it without the model. False (with ANote for the model) when it
@@ -717,7 +745,7 @@ end;
 function TryDirectSql(const AUserPrompt: string; AFiles: TStrings; const APrefs: TAgentPrefs;
   AClient: TAgentLoopClient; out AAnswer, ANote: string): Boolean;
 var
-  Sql, Err, Path: string;
+  Sql, Err, Path, JoinPath: string;
   R: TAgentSqlResult;
   Queued: Integer;
 begin
@@ -742,6 +770,14 @@ begin
       AgentFileAllowed(APrefs.OpenPath, AFiles) then
       Path := ExpandFileName(APrefs.OpenPath);
   end;
+  if not AgentSqlPaths(Sql, AFiles, Path, JoinPath, Err) then
+  begin
+    ANote := 'The user typed this SQL join and FastFile did not run it: ' + Err + '. Selected files:' +
+      SelectedPathsText(AFiles) + #13#10 + 'Run it with the sql tool only if one of these is clearly the file ' +
+      'meant; otherwise ask the user to add the missing file in Sources. Answer in the app UI language: ' +
+      AppLanguageCode(GetCurrentLanguage) + '.';
+    Exit;
+  end;
   if Path = '' then
   begin
     ANote := 'The user typed this SQL statement, but it does not name one of the selected files. Run it with ' +
@@ -749,7 +785,7 @@ begin
     Exit;
   end;
   AClient.Status('sql');
-  R := AgentToolSql(Path, Sql, '', -1, AGENT_SQL_ROWS, AClient.CancelPtr);
+  R := AgentToolSql(Path, Sql, '', -1, AGENT_SQL_ROWS, AClient.CancelPtr, JoinPath);
   if AClient.Cancelled then Exit;
   if not R.Ok then
   begin
@@ -781,7 +817,7 @@ begin
   Parts := ARange.Split([',']);
   for S in Parts do
   begin
-    P := Pos('-', S);
+    P := PosBMH('-', S);
     if P = 0 then
     begin
       if StrToInt64Def(Trim(S), 0) > 0 then
@@ -815,7 +851,7 @@ var
   P, I: Integer;
 begin
   Result := -1;
-  P := Pos(#10 + AKey, #10 + AText);
+  P := PosBMH(#10 + AKey, #10 + AText);
   if P = 0 then Exit;
   I := P + Length(AKey);
   P := I;
@@ -992,7 +1028,7 @@ var
   RunPrefs: TAgentPrefs;
   SqlRes, LastSql: TAgentSqlResult;
   Totals, PerFileDone, Targets: TStringList;
-  Missing, LastMissing, Kind: string;
+  Missing, LastMissing, Kind, JoinPath, JoinErr: string;
   EachNudges, EachStalls: Integer;
   TargetMode: TAgentTargetMode;
   SearchCommand: TSearchCommand;
@@ -1226,7 +1262,7 @@ begin
     if (Parsed.Tool = atkInsert) and (Parsed.StartLine < 1) and AgentFileAllowed(Parsed.Path, AFiles) then
     begin
       Raw := AgentToolReadLines(Parsed.Path, -1, 1, nil, '');
-      Parsed.StartLine := StrToInt64Def(Copy(Raw, 1, Pos('|', Raw) - 1), 0) + 1;
+      Parsed.StartLine := StrToInt64Def(Copy(Raw, 1, PosBMH('|', Raw) - 1), 0) + 1;
       Parsed.EndLine := Parsed.StartLine;
     end;
     if Parsed.Tool in [atkCount, atkSearch, atkAction] then
@@ -1234,11 +1270,11 @@ begin
     Key := '';
     if Parsed.Tool in [atkEdit, atkInsert, atkDelete, atkAnonymize, atkAction, atkSql, atkAssistant, atkMacro] then
       Key := #1 + ProposalKey(Parsed) + #1;
-    if (Key <> '') and (Pos(Key, Seen) > 0) then
+    if (Key <> '') and (PosBMH(Key, Seen) > 0) then
       ToolOut := 'ok=this exact ' + Parsed.RawTool + ' already ran or was queued earlier in this request; ' +
         'it was not repeated. Do not send it again; continue or finish with the answer.'
     else if (Parsed.Tool = atkEdit) and (Parsed.StartLine = Parsed.EndLine) and (Parsed.NewText <> '') and
-      (Pos(#10, Parsed.NewText) = 0) and AgentFileAllowed(Parsed.Path, AFiles) and (Pos(Key, Warned) = 0) then
+      (PosBMH(#10, Parsed.NewText) = 0) and AgentFileAllowed(Parsed.Path, AFiles) and (PosBMH(Key, Warned) = 0) then
     begin
       Orig := CurrentLineText(Parsed.Path, Parsed.StartLine, AgentIndexPathFor(APrefs, Parsed.Path));
       if (Length(Parsed.NewText) < Length(Orig)) and EndsText(Parsed.NewText, Orig) then
@@ -1302,7 +1338,7 @@ begin
           if Copy(ToolOut, 1, 6) <> 'error=' then
           begin
             LastCount := ToolOut;
-            if (Pos(#10'stopped=yes', ToolOut) = 0) and (ToolInt64(ToolOut, 'matching_lines=') >= 0) then
+            if (PosBMH(#10'stopped=yes', ToolOut) = 0) and (ToolInt64(ToolOut, 'matching_lines=') >= 0) then
               AddTotal(Totals, ToolInt64(ToolOut, 'matching_lines='), '"' + Parsed.Needle + '"');
           end;
         end;
@@ -1321,7 +1357,7 @@ begin
       atkAction:
         begin
           ToolOut := HandleAction(Parsed, AFiles, RunPrefs, AClient, Queued, Totals);
-          if Pos('will run in the main window', ToolOut) > 0 then
+          if PosBMH('will run in the main window', ToolOut) > 0 then
           begin
             Inc(RunAfters);
             // Later actions without a path follow the file this one opened, not the one open before.
@@ -1333,7 +1369,10 @@ begin
           end;
         end;
       atkSql:
-        if Parsed.Path = '' then
+        if not AgentSqlPaths(Parsed.Sql, AFiles, Parsed.Path, JoinPath, JoinErr) then
+          ToolOut := 'error=' + JoinErr + '. If the user named that file, tell them it is not selected. ' +
+            'Selected files:' + SelectedPathsText(AFiles)
+        else if Parsed.Path = '' then
           ToolOut := 'error="path" is required for sql when several files are selected. Retry with one of these ' +
             'exact paths:' + SelectedPathsText(AFiles)
         else if not AgentFileAllowed(Parsed.Path, AFiles) then
@@ -1342,7 +1381,7 @@ begin
         begin
           AClient.Status('sql');
           SqlRes := AgentToolSql(Parsed.Path, Parsed.Sql, Parsed.AnonDelimiter, Parsed.SqlHeader,
-            AGENT_SQL_ROWS, AClient.CancelPtr);
+            AGENT_SQL_ROWS, AClient.CancelPtr, JoinPath);
           if not SqlRes.Ok then
             ToolOut := Clip(SqlRes.Text, AGENT_TOOL_CHARS)
           else if SqlRes.Kind = askSelect then
@@ -1396,6 +1435,7 @@ begin
     Transcript := Transcript + #13#10 + 'TOOL ' + ToolOut;
     AgentLog('tool ' + Parsed.RawTool + ' turn ' + IntToStr(Turn) + ': ' +
       Clip(StringReplace(ToolOut, #10, ' ', [rfReplaceAll]), 300));
+    AClient.ToolRan(Parsed.RawTool, ToolOut);
   end;
   AgentLog('turn limit');
   if AAnswer <> '' then

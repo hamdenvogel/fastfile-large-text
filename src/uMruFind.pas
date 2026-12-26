@@ -4,7 +4,8 @@ unit uMruFind;
 interface
 
 uses
-  SysUtils, uI18n;
+  SysUtils, uI18n,
+  uPosBMH;
 
 const
   MRU_OBJ_MORE = -1;
@@ -33,7 +34,7 @@ begin
     Exit;
   end;
   Hay := AnsiLowerCase(AItem);
-  Result := Pos(Needle, Hay) > 0;
+  Result := PosBMH(Needle, Hay) > 0;
 end;
 
 function MruFindItemCaption: string;

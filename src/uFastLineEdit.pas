@@ -3,16 +3,18 @@ unit uFastLineEdit;
 {
   Edicao rapida de linhas em ficheiros grandes (inserir, substituir, apagar).
 
-  Usa o indice de linhas ja existente (temp_ckpt.txt e, quando existe, temp.txt),
-  validado por temp_index.meta (caminho, tamanho e data), para chegar a linha alvo
-  lendo no maximo CKPT_INTERVAL linhas. Depois escolhe o modo mais barato:
+  A linha alvo e encontrada por uLineLocator, que so usa o indice se temp_index.meta
+  descrever este ficheiro (caminho, tamanho e data). Depois escolhe o modo mais barato:
 
   - femInPlace: o conteudo novo tem o mesmo tamanho e os terminadores nas mesmas
     posicoes; grava so esses bytes. Os indices continuam validos.
-  - femShift: desloca o sufixo dentro do proprio ficheiro. O arquivo de recuperacao guarda a
-    zona editada e o sufixo, para recuperar mesmo uma deslocacao interrompida.
-  - femRewrite: copia prefixo, conteudo novo e sufixo para um temporario no mesmo
-    volume e renomeia por cima (o original fica intacto ate ao fim).
+  - femShift: desloca o sufixo dentro do proprio ficheiro. O diario guarda o sufixo
+    inteiro a partir da primeira alteracao, para a recuperacao repor o original byte
+    a byte. Sem espaco para esse diario, o sufixo anda em blocos, cada um copiado
+    antes de ser deslocado.
+  - femRewrite: alteracao na metade inicial, ou sufixo grande ao encolher: copia
+    prefixo+payload+sufixo para um temporario no mesmo volume e renomeia (original
+    intacto ate ao fim).
 
   femInPlace e femShift alteram o ficheiro original. Antes disso gravam um arquivo de recuperacao
   (.ffj em fastfile_temp); se a aplicacao cair a meio, RecoverInterruptedFastEdits
@@ -38,6 +40,11 @@ type
   TFastEditMode = (femNone, femInPlace, femShift, femRewrite);
 
   EFastEditCancelled = class(Exception);
+  EFastEditFileChanged = class(EInvalidOpException);
+  EFastEditNoSpace = class(Exception)
+  public
+    Needed, FreeBytes: Int64;
+  end;
 
   TFastEditRequest = record
     FileName: string;
@@ -105,6 +112,20 @@ procedure FastEditByteRanges(const AFileName: string; const ARanges: TFastByteRa
   const AExpectedFile: TByHandleFileInformation; out ARes: TFastEditResult;
   const AShouldStop: TFastEditShouldStop; const AOnProgress: TFastEditProgress);
 
+{ Varios intervalos (ordenados, sem sobreposicao, bytes do ficheiro original) com o
+  original sempre recuperavel: diario do sufixo quando a alteracao fica perto do fim,
+  senao temporario + rename. Nunca desloca o sufixo sem diario.
+  ATermsBefore: terminadores antes do primeiro intervalo; se temp_index.meta descrever
+  este ficheiro, o indice de linhas sai pronto na mesma passada (ARes.IndexReady).
+  -1 = nao manter o indice.
+  ABeforeSwap: antes de trocar o ficheiro ou o indice; quem os tiver abertos fecha-os.
+  Levanta EFastEditCancelled, EFastEditFileChanged ou EFastEditNoSpace com o ficheiro intacto. }
+procedure FastCommitRanges(const AFileName: string; const ATermByte: Byte;
+  const ARanges: TFastByteRanges; const ATermsBefore: Int64;
+  const AExpectedFile: TByHandleFileInformation; out ARes: TFastEditResult;
+  const AShouldStop: TFastEditShouldStop; const AOnProgress: TFastEditProgress;
+  const ABeforeSwap: TProc);
+
 type
   { Mesclar linhas: uma linha substituida por Payload (bytes novos com terminador). }
   TFastReplaceEntry = record
@@ -129,7 +150,7 @@ implementation
 
 uses
   Math, System.Threading, UnConsts, UnBufferedTextWriter, uLineIndexScan, uFastFilePaths,
-  UnUtils, ThreadFileLog;
+  UnUtils, ThreadFileLog, uLineLocator, uBlockTotals;
 
 const
   {$IFDEF WIN64}
@@ -138,7 +159,6 @@ const
   COPY_BLOCK_BYTES = 16 * 1024 * 1024;
   {$ENDIF}
   { ~CKPT_INTERVAL linhas tipicas; saltos curtos (mescla) nao leem 1 MB cada. }
-  LOCATE_BLOCK_BYTES = 64 * 1024;
   OLD_LINE_CAPTURE_MAX = 16 * 1024 * 1024;
   IN_PLACE_MAX_BYTES = 64 * 1024 * 1024;
   FREE_SPACE_MARGIN = Int64(64) * 1024 * 1024;
@@ -148,6 +168,7 @@ const
   RECOVERY_MAGIC_V1: array[0..3] of AnsiChar = 'FFJ1';
   RECOVERY_MAGIC_V2: array[0..3] of AnsiChar = 'FFJ2';
   RECOVERY_MAGIC_V3: array[0..3] of AnsiChar = 'FFJ3';
+  RECOVERY_MAGIC_V4: array[0..3] of AnsiChar = 'FFJ4';
   RECOVERY_FILE_EXT = '.ffj';
   RECOVERY_STATE_OFFSET = 4;
   RECOVERY_STATE_WRITING = 0;
@@ -200,10 +221,13 @@ type
     FSpans: TArray<TReplaceSpan>;
     FAppend: RawByteString;
     FFirstStart: Int64;
+    FCheckIdentity: Boolean;
+    FExpected: TByHandleFileInformation;
+    FLocator: TLineLocator;
+    FBlockShift: Boolean;
     procedure Validate;
     function ReadIndexRecord(AStream: TStream; const AIndex: Int64): Int64;
     function ReadByteAt(const AOffset: Int64): Byte;
-    procedure SkipTerms(var AOff, ATerms: Int64; ANeed: Int64);
     function LocateLine(const ALine: Int64): TLineLoc;
     function LocateLineFrom(const AFrom: TLineLoc; const ALine: Int64): TLineLoc;
     function CaptureFirstLine(const AStart, AEnd: Int64): RawByteString;
@@ -229,7 +253,11 @@ type
     function WriteRecoveryFile(const AStart, ABackupEnd, AOldSize, AFeedFrom,
       AFeedDelta: Int64): TStream;
     function WriteSparseRecoveryFile: TStream;
+    function WriteBlockRecoveryFile: TStream;
+    procedure AppendRecoveryBlock(ARecovery: TStream; const AStart, ALen: Int64);
     procedure MoveSuffix(ATarget: TStream; const AFrom, AOldSize, ADelta: Int64);
+    procedure MoveSuffixBlocks(ATarget: TStream; ARecovery: TStream;
+      const AFrom, AOldSize, ADelta: Int64);
     procedure FeedFileRange(const AFrom, ATo, AOutDelta: Int64);
     function CountTermsInRange(const AFrom, ATo: Int64): Int64;
     function CountTermsInPayload(const APayload: RawByteString): Int64;
@@ -247,12 +275,17 @@ type
     procedure InvalidateMatchingIndex(const AActual: TByHandleFileInformation);
     function OpenTargetReadWrite: TStream;
     procedure FillTelemetry(var ARes: TFastEditResult; const ASuffix: Int64);
+    procedure CommitSpans(const ATermsBefore, ADelta: Int64; const AAllSame, AKeepIndex: Boolean;
+      const ABeforeSwap: TProc; var ARes: TFastEditResult);
   public
     constructor Create(const AReq: TFastEditRequest;
       const AShouldStop: TFastEditShouldStop; const AOnProgress: TFastEditProgress);
     destructor Destroy; override;
     procedure Run(var ARes: TFastEditResult);
     procedure RunMulti(const AEntries: TFastReplaceEntries; const AEol: RawByteString;
+      var ARes: TFastEditResult);
+    procedure RunCommit(const ARanges: TFastByteRanges; const ATermsBefore: Int64;
+      const AExpectedFile: TByHandleFileInformation; const ABeforeSwap: TProc;
       var ARes: TFastEditResult);
   end;
 
@@ -427,6 +460,81 @@ begin
   end;
 end;
 
+function ReadBlockRecoveryHeader(AStream: TStream; out ATarget: string;
+  out AOldSize: Int64; out AState: Integer): Boolean;
+var
+  Magic: array[0..3] of AnsiChar;
+  PathLen: Integer;
+begin
+  Result := False;
+  ATarget := '';
+  AOldSize := 0;
+  AState := RECOVERY_STATE_WRITING;
+  AStream.Position := 0;
+  if AStream.Read(Magic[0], 4) <> 4 then Exit;
+  if not CompareMem(@Magic[0], @RECOVERY_MAGIC_V4[0], 4) then Exit;
+  if AStream.Read(AState, SizeOf(AState)) <> SizeOf(AState) then Exit;
+  if AStream.Read(AOldSize, SizeOf(AOldSize)) <> SizeOf(AOldSize) then Exit;
+  if AStream.Read(PathLen, SizeOf(PathLen)) <> SizeOf(PathLen) then Exit;
+  if (PathLen <= 0) or (PathLen > 32767) or (AOldSize < 0) then Exit;
+  SetLength(ATarget, PathLen);
+  if AStream.Read(ATarget[1], PathLen * SizeOf(Char)) <> PathLen * SizeOf(Char) then Exit;
+  Result := True;
+end;
+
+procedure WriteBlockRecoveryHeader(AStream: TStream; const ATarget: string;
+  const AOldSize: Int64);
+var
+  State, PathLen: Integer;
+begin
+  AStream.WriteBuffer(RECOVERY_MAGIC_V4[0], 4);
+  State := RECOVERY_STATE_WRITING;
+  AStream.WriteBuffer(State, SizeOf(State));
+  AStream.WriteBuffer(AOldSize, SizeOf(AOldSize));
+  PathLen := Length(ATarget);
+  AStream.WriteBuffer(PathLen, SizeOf(PathLen));
+  if PathLen > 0 then
+    AStream.WriteBuffer(ATarget[1], PathLen * SizeOf(Char));
+end;
+
+procedure RestoreBlockRecoveryFile(ARecoveryStream: TStream; const ATarget: string;
+  const AOldSize: Int64);
+var
+  T: TStream;
+  Buf: TBytes;
+  Start, Len, Left, DataLeft: Int64;
+  N: Integer;
+begin
+  SetLength(Buf, Min(COPY_BLOCK_BYTES, 8 * 1024 * 1024));
+  T := OpenSeqReadWrite(ATarget);
+  try
+    while ARecoveryStream.Position < ARecoveryStream.Size do
+    begin
+      DataLeft := ARecoveryStream.Size - ARecoveryStream.Position;
+      { Bloco incompleto no fim: a queda ocorreu antes de o original ser deslocado. }
+      if DataLeft < 16 then Break;
+      ARecoveryStream.ReadBuffer(Start, SizeOf(Start));
+      ARecoveryStream.ReadBuffer(Len, SizeOf(Len));
+      if (Start < 0) or (Len < 0) or (Start > AOldSize) or (Len > AOldSize - Start) then
+        raise Exception.Create('Invalid block edit recovery file range');
+      if Len > ARecoveryStream.Size - ARecoveryStream.Position then Break;
+      T.Position := Start;
+      Left := Len;
+      while Left > 0 do
+      begin
+        N := Integer(Min(Int64(Length(Buf)), Left));
+        ARecoveryStream.ReadBuffer(Buf[0], N);
+        T.WriteBuffer(Buf[0], N);
+        Dec(Left, N);
+      end;
+    end;
+    T.Size := AOldSize;
+    FlushStream(T);
+  finally
+    T.Free;
+  end;
+end;
+
 procedure RestoreSparseRecoveryFile(ARecoveryStream: TStream; const ATarget: string;
   const AOldSize: Int64);
 var
@@ -485,7 +593,7 @@ var
   RecoveryStream: TFileStream;
   Start, BackupEnd, OldSize: Int64;
   State: Integer;
-  Restored, Drop, Sparse: Boolean;
+  Restored, Drop, Sparse, Blocks: Boolean;
 begin
   Result := 0;
   Dir := FastFileTempDir;
@@ -505,7 +613,16 @@ begin
       Drop := True;
       try
         try
-          if ReadRecoveryHeader(RecoveryStream, Target, Start, BackupEnd, OldSize, State, Sparse) and
+          Blocks := ReadBlockRecoveryHeader(RecoveryStream, Target, OldSize, State);
+          if Blocks then
+          begin
+            if (State = RECOVERY_STATE_COMMITTED) and FileExists(Target) then
+            begin
+              RestoreBlockRecoveryFile(RecoveryStream, Target, OldSize);
+              Restored := True;
+            end;
+          end
+          else if ReadRecoveryHeader(RecoveryStream, Target, Start, BackupEnd, OldSize, State, Sparse) and
              (State = RECOVERY_STATE_COMMITTED) then
           begin
             if FileExists(Target) then
@@ -543,14 +660,13 @@ begin
   end;
 end;
 
-{ Crescimento: shift. Encolher: shift se 2*sufixo < ficheiro. }
+{ Metade final: shift com diario do sufixo. Metade inicial: rewrite 1×
+  (o original fica intacto ate ao rename). }
 function ChooseFastEditMode(const ADelta, ASuffix, AFileSize: Int64;
   const ASameLayout: Boolean): TFastEditMode;
 begin
   if (ADelta = 0) and ASameLayout then
     Result := femInPlace
-  else if ADelta >= 0 then
-    Result := femShift
   else if (Int64(2) * ASuffix) < AFileSize then
     Result := femShift
   else
@@ -576,8 +692,11 @@ end;
 destructor TFastLineEditor.Destroy;
 begin
   DiscardIndexes;
+  FLocator.Free;
   FCkpt.Free;
   FSrc.Free;
+  { An edited line may keep the size of the file, and the file may grow before the next count. }
+  BlockTotalsDrop(FPath);
   inherited;
 end;
 
@@ -651,67 +770,45 @@ begin
   FCkpt := TFileStream.Create(FCkptPath, fmOpenRead or fmShareDenyNone);
   if ReadIndexRecord(FCkpt, 0) <> 1 then
     raise EFastEditNotApplicable.Create('checkpoint index does not start at 1');
+  FreeAndNil(FLocator);
+  FLocator := TLineLocator.Create(FPath);
+  FLocator.IndexOnly := True;
+  if not FLocator.Indexed then
+    raise EFastEditNotApplicable.Create('line index does not match the file');
 end;
 
-{ Inicio da linha ALine: salta pelo checkpoint e conta no maximo CKPT_INTERVAL - 1
-  terminadores. Alem do EOF devolve Offset0 = FSize e o total de terminadores. }
+{ Inicio da linha ALine, por uLineLocator. Alem do EOF devolve Offset0 = FSize. }
 function TFastLineEditor.LocateLine(const ALine: Int64): TLineLoc;
 var
-  L, K: Int64;
+  L, Ofs: Int64;
 begin
   L := Max(ALine, Int64(1));
-  K := (L - 1) div CKPT_INTERVAL;
-  if K > FCkptCount - 1 then
-    K := FCkptCount - 1;
-  Result.Offset0 := ReadIndexRecord(FCkpt, K) - 1;
-  Result.TermsBefore := K * CKPT_INTERVAL;
-  if (Result.Offset0 < 0) or (Result.Offset0 > FSize) then
-    raise EFastEditNotApplicable.Create('checkpoint offset out of range');
-  if (Result.Offset0 > 0) and (ReadByteAt(Result.Offset0 - 1) <> FReq.TermByte) then
-    raise EFastEditNotApplicable.Create('checkpoint offset is not a line start');
-  SkipTerms(Result.Offset0, Result.TermsBefore, L - 1 - Result.TermsBefore);
-end;
-
-{ Avanca AOff para depois de ANeed terminadores (ou ate FSize). }
-procedure TFastLineEditor.SkipTerms(var AOff, ATerms: Int64; ANeed: Int64);
-var
-  N, I: Integer;
-  Term: Byte;
-begin
-  Term := FReq.TermByte;
-  while (ANeed > 0) and (AOff < FSize) do
+  Result.TermsBefore := L - 1;
+  if FLocator = nil then
   begin
-    N := Integer(Min(Int64(LOCATE_BLOCK_BYTES), FSize - AOff));
-    FSrc.Position := AOff;
-    FSrc.ReadBuffer(FBuf[0], N);
-    I := 0;
-    while I < N do
-    begin
-      if FBuf[I] = Term then
-      begin
-        Inc(ATerms);
-        Dec(ANeed);
-        if ANeed = 0 then
-        begin
-          AOff := AOff + I + 1;
-          Exit;
-        end;
-      end;
-      Inc(I);
-    end;
-    Inc(AOff, N);
+    FLocator := TLineLocator.Create(FPath);
+    FLocator.IndexOnly := True;
   end;
+  if not FLocator.Indexed then
+    raise EFastEditNotApplicable.Create('line index does not match the file');
+  if FLocator.Locate(L, Ofs) then
+    Result.Offset0 := Ofs
+  else if L > FMetaLines then
+  begin
+    Result.Offset0 := FSize;
+    if FMetaLines > 0 then
+      Result.TermsBefore := FMetaLines - 1;
+  end
+  else
+    raise EFastEditNotApplicable.Create('line not found');
 end;
 
-{ Como LocateLine, mas continua a partir de AFrom (linha anterior ja localizada)
-  quando nenhum checkpoint fica mais perto da linha pedida. }
+{ Como LocateLine; AFrom permanece na assinatura dos chamadores da mescla. }
 function TFastLineEditor.LocateLineFrom(const AFrom: TLineLoc; const ALine: Int64): TLineLoc;
 begin
-  if (ALine - 1 < AFrom.TermsBefore) or
-     (((ALine - 1) div CKPT_INTERVAL) * CKPT_INTERVAL > AFrom.TermsBefore) then
-    Exit(LocateLine(ALine));
-  Result := AFrom;
-  SkipTerms(Result.Offset0, Result.TermsBefore, ALine - 1 - AFrom.TermsBefore);
+  if AFrom.Offset0 < 0 then
+    raise EFastEditNotApplicable.Create('previous line offset');
+  Result := LocateLine(ALine);
 end;
 
 function TFastLineEditor.CaptureFirstLine(const AStart, AEnd: Int64): RawByteString;
@@ -1048,6 +1145,35 @@ begin
   end;
 end;
 
+function TFastLineEditor.WriteBlockRecoveryFile: TStream;
+var
+  RecoveryPath: string;
+begin
+  RecoveryPath := NewRecoveryFilePath;
+  Result := TFileStream.Create(RecoveryPath, fmCreate or fmShareExclusive);
+  try
+    WriteBlockRecoveryHeader(Result, FPath, FSize);
+    FRecoveryDataOffset := Result.Position;
+    FRecoveryBytes := 0;
+    { COMMITTED ja aqui: se cair depois de aumentar o ficheiro, a recuperacao trunca. }
+    SetRecoveryState(Result, RECOVERY_STATE_COMMITTED);
+  except
+    Result.Free;
+    UnUtils.TryDeleteFileWithRetry(RecoveryPath, 6, 40);
+    raise;
+  end;
+end;
+
+procedure TFastLineEditor.AppendRecoveryBlock(ARecovery: TStream; const AStart, ALen: Int64);
+begin
+  ARecovery.Position := ARecovery.Size;
+  ARecovery.WriteBuffer(AStart, SizeOf(AStart));
+  ARecovery.WriteBuffer(ALen, SizeOf(ALen));
+  CopyRange(FSrc, AStart, AStart + ALen, ARecovery, High(Int64), 0, True);
+  FlushStream(ARecovery);
+  Inc(FRecoveryBytes, ALen);
+end;
+
 { Desloca [AFrom, AOldSize) de ADelta bytes dentro do ficheiro. }
 procedure TFastLineEditor.MoveSuffix(ATarget: TStream; const AFrom, AOldSize, ADelta: Int64);
 var
@@ -1070,6 +1196,7 @@ begin
         Pos := AOldSize;
         while Pos > AFrom do
         begin
+          CheckStop;
           N := Integer(Min(Int64(COPY_BLOCK_BYTES), Pos - AFrom));
           Dec(Pos, N);
           Reader.Position := Pos;
@@ -1085,6 +1212,7 @@ begin
         Pos := AFrom;
         while Pos < AOldSize do
         begin
+          CheckStop;
           N := Integer(Min(Int64(COPY_BLOCK_BYTES), AOldSize - Pos));
           Reader.Position := Pos;
           Reader.ReadBuffer(Bufs[Cur][0], N);
@@ -1105,6 +1233,39 @@ begin
   end;
   if ADelta < 0 then
     ATarget.Size := AOldSize + ADelta;
+end;
+
+{ Sem espaco para o diario do sufixo inteiro: cada bloco e copiado antes de ser deslocado. }
+procedure TFastLineEditor.MoveSuffixBlocks(ATarget: TStream; ARecovery: TStream;
+  const AFrom, AOldSize, ADelta: Int64);
+var
+  Pos, Len: Int64;
+  N: Integer;
+begin
+  if ADelta <= 0 then
+    raise Exception.Create('block shift requires growth');
+  if FSrc = nil then
+    FSrc := OpenSeqRead(FPath);
+  ATarget.Size := AOldSize + ADelta;
+  Pos := AOldSize;
+  while Pos > AFrom do
+  begin
+    CheckStop;
+    Len := Min(Int64(COPY_BLOCK_BYTES), Pos - AFrom);
+    Dec(Pos, Len);
+    AppendRecoveryBlock(ARecovery, Pos, Len);
+    FSrc.Position := Pos;
+    ATarget.Position := Pos + ADelta;
+    while Len > 0 do
+    begin
+      N := Integer(Min(Int64(Length(FBuf)), Len));
+      FSrc.ReadBuffer(FBuf[0], N);
+      ATarget.WriteBuffer(FBuf[0], N);
+      Dec(Len, N);
+      Progress(N);
+    end;
+    FlushStream(ATarget);
+  end;
 end;
 
 function TFastLineEditor.CountTermsInPayload(const APayload: RawByteString): Int64;
@@ -1231,7 +1392,15 @@ begin
     RecoveryPath := '';
   FreeAndNil(ATarget);
   try
-    if (ARecoveryStream <> nil) and ReadRecoveryHeader(ARecoveryStream, Path, St, BackupEnd, OldSize, State, Sparse) then
+    if (ARecoveryStream <> nil) and ReadBlockRecoveryHeader(ARecoveryStream, Path, OldSize, State) then
+    begin
+      RestoreBlockRecoveryFile(ARecoveryStream, Path, OldSize);
+      FreeAndNil(ARecoveryStream);
+      if RecoveryPath <> '' then
+        UnUtils.TryDeleteFileWithRetry(RecoveryPath, 6, 40);
+      LogAsync(FastFileRuntimeLogPath, '[EditFast] edit failed, original restored: ' + Path);
+    end
+    else if (ARecoveryStream <> nil) and ReadRecoveryHeader(ARecoveryStream, Path, St, BackupEnd, OldSize, State, Sparse) then
     begin
       if Sparse then
         RestoreSparseRecoveryFile(ARecoveryStream, Path, OldSize)
@@ -1301,7 +1470,7 @@ begin
      (AActual.nFileSizeLow <> AExpectedFile.nFileSizeLow) or
      (AActual.ftLastWriteTime.dwHighDateTime <> AExpectedFile.ftLastWriteTime.dwHighDateTime) or
      (AActual.ftLastWriteTime.dwLowDateTime <> AExpectedFile.ftLastWriteTime.dwLowDateTime) then
-    raise EInvalidOpException.Create('File changed since the line index was built');
+    raise EFastEditFileChanged.Create('File changed since the line index was built');
 end;
 
 procedure TFastLineEditor.InvalidateMatchingIndex(const AActual: TByHandleFileInformation);
@@ -1317,78 +1486,14 @@ end;
 procedure TFastLineEditor.RunByteRange(const AStart0, AEnd0: Int64;
   const AExpectedFile: TByHandleFileInformation; var ARes: TFastEditResult);
 var
-  Target, RecoveryStream: TStream;
-  Actual: TByHandleFileInformation;
-  ExpectedSize, Delta, Suffix, BackupEnd, FreeBytes, Required: Int64;
-  RecoveryPath: string;
-  T0: UInt64;
+  Ranges: TFastByteRanges;
 begin
-  T0 := GetTickCount64;
-  ExpectedSize := (Int64(AExpectedFile.nFileSizeHigh) shl 32) or
-    AExpectedFile.nFileSizeLow;
-  if (AStart0 < 0) or (AEnd0 < AStart0) or (AEnd0 > ExpectedSize) then
-    raise EArgumentOutOfRangeException.Create('Invalid edit byte range');
-  Delta := Int64(Length(FReq.Payload)) - (AEnd0 - AStart0);
-  if (Delta > 0) and (ExpectedSize > High(Int64) - Delta) then
-    raise EArgumentOutOfRangeException.Create('Edited file size exceeds Int64');
-  CheckStop;
-  Target := OpenTargetReadWrite;
-  RecoveryStream := nil;
-  RecoveryPath := '';
-  try
-    CheckExpectedFile(Target, AExpectedFile, Actual);
-
-    FSize := ExpectedSize;
-    FSrc := OpenSeqRead(FPath);
-    Suffix := FSize - AEnd0;
-    if Delta = 0 then
-    begin
-      ARes.Mode := femInPlace;
-      BackupEnd := AEnd0;
-    end
-    else
-    begin
-      ARes.Mode := femShift;
-      BackupEnd := FSize;
-    end;
-    Required := BackupEnd - AStart0;
-    if Required > High(Int64) - FREE_SPACE_MARGIN then
-      raise EArgumentOutOfRangeException.Create('Edit recovery size exceeds Int64');
-    Inc(Required, FREE_SPACE_MARGIN);
-    if UnUtils.VolumeFreeBytes(EnsureFastFileTempDir, FreeBytes) and
-       (FreeBytes < Required) then
-      raise Exception.CreateFmt('Not enough free disk space for the edit recovery file ' +
-        '(%d MB needed, %d MB free).', [Required shr 20, FreeBytes shr 20]);
-
-    InvalidateMatchingIndex(Actual);
-    FProgressTotal := BackupEnd - AStart0;
-    if (Delta <> 0) and (FProgressTotal <= High(Int64) - Suffix) then
-      Inc(FProgressTotal, Suffix);
-    RecoveryStream := WriteRecoveryFile(AStart0, BackupEnd, FSize, High(Int64), 0);
-    if RecoveryStream is TFileStream then
-      RecoveryPath := TFileStream(RecoveryStream).FileName;
-    try
-      FreeAndNil(FSrc);
-      ApplyShift(Target, AStart0, AEnd0, Delta);
-      SetRecoveryState(RecoveryStream, RECOVERY_STATE_DONE);
-    except
-      RestoreFailedEdit(RecoveryStream, Target);
-      raise;
-    end;
-    FreeAndNil(Target);
-    FreeAndNil(RecoveryStream);
-    if RecoveryPath <> '' then
-      UnUtils.TryDeleteFileWithRetry(RecoveryPath, 6, 40);
-    ARes.SizeBefore := FSize;
-    ARes.SizeAfter := FSize + Delta;
-    ARes.TargetExists := True;
-    ARes.IndexReady := False;
-    ARes.DataMs := Int64(GetTickCount64 - T0);
-    FillTelemetry(ARes, Suffix);
-  finally
-    RecoveryStream.Free;
-    Target.Free;
-  end;
+  { Um único intervalo: reutiliza RunByteRanges (rewrite cedo, diário mínimo). }
+  SetLength(Ranges, 1);
+  Ranges[0].Start0 := AStart0;
+  Ranges[0].End0 := AEnd0;
+  Ranges[0].Payload := FReq.Payload;
+  RunByteRanges(Ranges, AExpectedFile, ARes);
 end;
 
 procedure TFastLineEditor.Run(var ARes: TFastEditResult);
@@ -1451,20 +1556,39 @@ begin
   T0 := GetTickCount64;
 
   ARes.Mode := ChooseFastEditMode(Delta, Suffix, FSize, SameLayout);
-  if (FReq.Kind = fekReplace) and (ARes.Mode = femRewrite) then
-    ARes.Mode := femShift;
+  FBlockShift := False;
 
-  { O deslocamento sobrescreve o sufixo em ambos os sentidos. }
+  { Diario do sufixo a partir de S. Sem espaco: rewrite, ou blocos se o rewrite tambem nao couber. }
   if ARes.Mode = femShift then
   begin
     RecoverySpaceRequired := (FSize - S) + FREE_SPACE_MARGIN;
     if UnUtils.VolumeFreeBytes(EnsureFastFileTempDir, FreeBytes) and
        (FreeBytes < RecoverySpaceRequired) then
     begin
-      if FReq.Kind = fekReplace then
+      if UnUtils.VolumeFreeBytes(FPath, FreeBytes) and
+         (FreeBytes >= FSize + Max(Delta, Int64(0)) + FREE_SPACE_MARGIN) then
+        ARes.Mode := femRewrite
+      else if (Delta >= 0) and UnUtils.VolumeFreeBytes(EnsureFastFileTempDir, FreeBytes) and
+         (FreeBytes >= Int64(COPY_BLOCK_BYTES) + FREE_SPACE_MARGIN) then
+        FBlockShift := True
+      else if FReq.Kind = fekReplace then
         raise Exception.CreateFmt('Not enough free disk space for the edit recovery file ' +
-          '(%d MB needed, %d MB free).', [RecoverySpaceRequired shr 20, FreeBytes shr 20]);
-      ARes.Mode := femRewrite;
+          '(%d MB needed, %d MB free).', [RecoverySpaceRequired shr 20, FreeBytes shr 20])
+      else
+        ARes.Mode := femRewrite;
+    end;
+  end
+  else if ARes.Mode = femRewrite then
+  begin
+    if UnUtils.VolumeFreeBytes(FPath, FreeBytes) and
+       (FreeBytes < FSize + Max(Delta, Int64(0)) + FREE_SPACE_MARGIN) then
+    begin
+      if (Delta >= 0) and UnUtils.VolumeFreeBytes(EnsureFastFileTempDir, FreeBytes) and
+         (FreeBytes >= Int64(COPY_BLOCK_BYTES) + FREE_SPACE_MARGIN) then
+      begin
+        ARes.Mode := femShift;
+        FBlockShift := True;
+      end;
     end;
   end;
 
@@ -1514,25 +1638,69 @@ begin
       BeginIndexes(Loc.TermsBefore);
       if ARes.Mode = femShift then
       begin
-        FProgressTotal := (FSize - S) + Suffix;
         if Length(FReq.Payload) > 0 then
           FBuilder.Feed(PByte(PAnsiChar(FReq.Payload)), Length(FReq.Payload), S);
         if Delta >= 0 then
-          RecoveryStream := WriteRecoveryFile(S, FSize, FSize, High(Int64), 0)
+        begin
+          if FBlockShift then
+          begin
+            { Sem espaco para o sufixo inteiro: diario da zona e de cada bloco. }
+            FProgressTotal := Suffix + Max(Int64(0), E - S);
+            RecoveryStream := WriteBlockRecoveryFile;
+            try
+              if RecoveryStream is TFileStream then
+                RecoveryPath := TFileStream(RecoveryStream).FileName;
+              if E > S then
+                AppendRecoveryBlock(RecoveryStream, S, E - S);
+              BuildShiftedIndexTail(E, Delta, CountTermsInRange(S, E),
+                CountTermsInPayload(FReq.Payload));
+              MoveSuffixBlocks(Target, RecoveryStream, E, FSize, Delta);
+              if Length(FReq.Payload) > 0 then
+              begin
+                Target.Position := S;
+                Target.WriteBuffer(FReq.Payload[1], Length(FReq.Payload));
+              end;
+              FlushStream(Target);
+              SetRecoveryState(RecoveryStream, RECOVERY_STATE_DONE);
+            except
+              RestoreFailedEdit(RecoveryStream, Target);
+              raise;
+            end;
+          end
+          else
+          begin
+            { Diario do sufixo [S, FSize) antes de deslocar; a recuperacao repoem o original. }
+            FProgressTotal := 2 * (FSize - S);
+            RecoveryStream := WriteRecoveryFile(S, FSize, FSize, High(Int64), 0);
+            try
+              if RecoveryStream is TFileStream then
+                RecoveryPath := TFileStream(RecoveryStream).FileName;
+              BuildShiftedIndexTail(E, Delta, CountTermsInRange(S, E),
+                CountTermsInPayload(FReq.Payload));
+              FreeAndNil(FSrc);
+              ApplyShift(Target, S, E, Delta);
+              SetRecoveryState(RecoveryStream, RECOVERY_STATE_DONE);
+            except
+              RestoreFailedEdit(RecoveryStream, Target);
+              raise;
+            end;
+          end;
+        end
         else
+        begin
+          { Encolher com sufixo pequeno: diário do sufixo + deslocação. }
+          FProgressTotal := (FSize - S) + Suffix;
           RecoveryStream := WriteRecoveryFile(S, FSize, FSize, E, Delta);
-        try
-          if RecoveryStream is TFileStream then
-            RecoveryPath := TFileStream(RecoveryStream).FileName;
-          if Delta >= 0 then
-            BuildShiftedIndexTail(E, Delta, CountTermsInRange(S, E),
-              CountTermsInPayload(FReq.Payload));
-          FreeAndNil(FSrc);
-          ApplyShift(Target, S, E, Delta);
-          SetRecoveryState(RecoveryStream, RECOVERY_STATE_DONE);
-        except
-          RestoreFailedEdit(RecoveryStream, Target);
-          raise;
+          try
+            if RecoveryStream is TFileStream then
+              RecoveryPath := TFileStream(RecoveryStream).FileName;
+            FreeAndNil(FSrc);
+            ApplyShift(Target, S, E, Delta);
+            SetRecoveryState(RecoveryStream, RECOVERY_STATE_DONE);
+          except
+            RestoreFailedEdit(RecoveryStream, Target);
+            raise;
+          end;
         end;
         FreeAndNil(Target);
         FreeAndNil(RecoveryStream);
@@ -1625,13 +1793,14 @@ procedure TFastLineEditor.RunByteRanges(const ARanges: TFastByteRanges;
   const AExpectedFile: TByHandleFileInformation; var ARes: TFastEditResult);
 var
   I: Integer;
-  Target, RecoveryStream: TStream;
+  Target, RecoveryStream, Dst: TStream;
   Actual: TByHandleFileInformation;
-  NewSize, SpanSize, BackupBytes, Required, FreeBytes: Int64;
+  NewSize, SpanSize, ZoneBytes, Required, FreeBytes, NetDelta: Int64;
   LastEnd, Suffix: Int64;
   AllSame: Boolean;
-  RecoveryPath: string;
+  RecoveryPath, Tmp, Err: string;
   T0: UInt64;
+  Done: Boolean;
 begin
   if Length(ARanges) = 0 then
     raise EArgumentException.Create('At least one edit byte range is required');
@@ -1641,7 +1810,7 @@ begin
   NewSize := FSize;
   AllSame := True;
   LastEnd := 0;
-  BackupBytes := 0;
+  ZoneBytes := 0;
   SetLength(FSpans, Length(ARanges));
   SetLength(FEntries, Length(ARanges));
   for I := 0 to High(ARanges) do
@@ -1658,7 +1827,7 @@ begin
     if NewSize > High(Int64) - Length(ARanges[I].Payload) then
       raise EArgumentOutOfRangeException.Create('Edited file size exceeds Int64');
     Inc(NewSize, Length(ARanges[I].Payload));
-    Inc(BackupBytes, SpanSize);
+    Inc(ZoneBytes, SpanSize);
     if SpanSize <> Length(ARanges[I].Payload) then AllSame := False;
     FSpans[I].S := ARanges[I].Start0;
     FSpans[I].E := ARanges[I].End0;
@@ -1668,62 +1837,174 @@ begin
   end;
   FFirstStart := ARanges[0].Start0;
   Suffix := FSize - LastEnd;
-  if not AllSame then BackupBytes := FSize - FFirstStart;
-  if BackupBytes > High(Int64) - FREE_SPACE_MARGIN then
-    raise EArgumentOutOfRangeException.Create('Edit recovery size exceeds Int64');
-  Required := BackupBytes + FREE_SPACE_MARGIN;
+  NetDelta := NewSize - FSize;
+  if AllSame then
+    ARes.Mode := femInPlace
+  else
+    ARes.Mode := ChooseFastEditMode(NetDelta, Suffix, FSize, False);
+  { Espaço livre: diario do sufixo / temp de rewrite / um bloco. }
+  FBlockShift := False;
+  case ARes.Mode of
+    femInPlace:
+      Required := ZoneBytes + FREE_SPACE_MARGIN;
+    femShift:
+      Required := (FSize - FFirstStart) + FREE_SPACE_MARGIN;
+  else
+    Required := NewSize + FREE_SPACE_MARGIN;
+  end;
+  if Required < FREE_SPACE_MARGIN then
+    Required := FREE_SPACE_MARGIN;
   CheckStop;
   T0 := GetTickCount64;
-  Target := OpenTargetReadWrite;
+  Target := nil;
   RecoveryStream := nil;
   RecoveryPath := '';
+  FRecoveryBytes := 0;
   try
-    CheckExpectedFile(Target, AExpectedFile, Actual);
-    if UnUtils.VolumeFreeBytes(EnsureFastFileTempDir, FreeBytes) and
-       (FreeBytes < Required) then
-      raise Exception.CreateFmt('Not enough free disk space for the edit recovery file ' +
-        '(%d MB needed, %d MB free).', [Required shr 20, FreeBytes shr 20]);
-    FSrc := OpenSeqRead(FPath);
-    InvalidateMatchingIndex(Actual);
-    FProgressTotal := BackupBytes;
-    if AllSame then
-    begin
-      ARes.Mode := femInPlace;
-      RecoveryStream := WriteSparseRecoveryFile;
-    end
+    if ARes.Mode in [femInPlace, femShift] then
+      Target := OpenTargetReadWrite;
+    if Assigned(Target) then
+      CheckExpectedFile(Target, AExpectedFile, Actual)
     else
     begin
-      ARes.Mode := femShift;
-      RecoveryStream := WriteRecoveryFile(FFirstStart, FSize, FSize, High(Int64), 0);
-    end;
-    if RecoveryStream is TFileStream then
-      RecoveryPath := TFileStream(RecoveryStream).FileName;
-    try
-      FreeAndNil(FSrc);
-      if AllSame then
-      begin
-        for I := 0 to High(FSpans) do
-          if Length(FEntries[I].Payload) > 0 then
-          begin
-            Target.Position := FSpans[I].S;
-            Target.WriteBuffer(FEntries[I].Payload[1], Length(FEntries[I].Payload));
-          end;
-      end
-      else
-      begin
-        Target.Position := FFirstStart;
-        WriteStitched(RecoveryStream, FRecoveryDataOffset - FFirstStart,
-          Target, False, FSize);
-        Target.Size := NewSize;
+      { Rewrite: validar identidade sem manter o handle de escrita aberto. }
+      Target := OpenTargetReadWrite;
+      try
+        CheckExpectedFile(Target, AExpectedFile, Actual);
+      finally
+        FreeAndNil(Target);
       end;
-      FlushStream(Target);
-      SetRecoveryState(RecoveryStream, RECOVERY_STATE_DONE);
-    except
-      RestoreFailedEdit(RecoveryStream, Target);
-      raise;
     end;
-    FreeAndNil(Target);
-    FreeAndNil(RecoveryStream);
+    if UnUtils.VolumeFreeBytes(EnsureFastFileTempDir, FreeBytes) and
+       (FreeBytes < Required) then
+    begin
+      if (ARes.Mode <> femInPlace) and (NetDelta >= 0) and
+         (FreeBytes >= Int64(COPY_BLOCK_BYTES) + FREE_SPACE_MARGIN) then
+      begin
+        ARes.Mode := femShift;
+        FBlockShift := True;
+        if Target = nil then
+          Target := OpenTargetReadWrite;
+      end
+      else if (ARes.Mode = femShift) and
+         UnUtils.VolumeFreeBytes(FPath, FreeBytes) and
+         (FreeBytes >= NewSize + FREE_SPACE_MARGIN) then
+        ARes.Mode := femRewrite
+      else
+        raise Exception.CreateFmt('Not enough free disk space for the edit recovery file ' +
+          '(%d MB needed, %d MB free).', [Required shr 20, FreeBytes shr 20]);
+    end;
+    FSrc := OpenSeqRead(FPath);
+    InvalidateMatchingIndex(Actual);
+
+    case ARes.Mode of
+      femInPlace:
+        begin
+          FProgressTotal := ZoneBytes;
+          RecoveryStream := WriteSparseRecoveryFile;
+          if RecoveryStream is TFileStream then
+            RecoveryPath := TFileStream(RecoveryStream).FileName;
+          try
+            FreeAndNil(FSrc);
+            for I := 0 to High(FSpans) do
+              if Length(FEntries[I].Payload) > 0 then
+              begin
+                Target.Position := FSpans[I].S;
+                Target.WriteBuffer(FEntries[I].Payload[1], Length(FEntries[I].Payload));
+              end;
+            FlushStream(Target);
+            SetRecoveryState(RecoveryStream, RECOVERY_STATE_DONE);
+          except
+            RestoreFailedEdit(RecoveryStream, Target);
+            raise;
+          end;
+          FreeAndNil(Target);
+          FreeAndNil(RecoveryStream);
+        end;
+      femShift:
+        if FBlockShift then
+        begin
+          { Sem espaco para o sufixo inteiro: diario da zona e de cada bloco. }
+          FProgressTotal := (FSize - FFirstStart) + Suffix;
+          RecoveryStream := WriteBlockRecoveryFile;
+          if RecoveryStream is TFileStream then
+            RecoveryPath := TFileStream(RecoveryStream).FileName;
+          try
+            if LastEnd > FFirstStart then
+              AppendRecoveryBlock(RecoveryStream, FFirstStart, LastEnd - FFirstStart);
+            MoveSuffixBlocks(Target, RecoveryStream, LastEnd, FSize, NetDelta);
+            Target.Position := FFirstStart;
+            { O bloco da zona vem depois do cabecalho FFJ4 e dos 16 bytes do registo. }
+            WriteStitched(RecoveryStream, (FRecoveryDataOffset + 16) - FFirstStart,
+              Target, False, LastEnd);
+            Target.Size := NewSize;
+            FlushStream(Target);
+            SetRecoveryState(RecoveryStream, RECOVERY_STATE_DONE);
+          except
+            RestoreFailedEdit(RecoveryStream, Target);
+            raise;
+          end;
+          FreeAndNil(Target);
+          FreeAndNil(RecoveryStream);
+        end
+        else
+        begin
+          { Diario do sufixo [FirstStart, FSize) + costura. O original so muda
+            depois de o diario estar gravado. }
+          FProgressTotal := (FSize - FFirstStart) + Suffix;
+          RecoveryStream := WriteRecoveryFile(FFirstStart, FSize, FSize, High(Int64), 0);
+          if RecoveryStream is TFileStream then
+            RecoveryPath := TFileStream(RecoveryStream).FileName;
+          try
+            FreeAndNil(FSrc);
+            Target.Position := FFirstStart;
+            WriteStitched(RecoveryStream, FRecoveryDataOffset - FFirstStart,
+              Target, False, FSize);
+            Target.Size := NewSize;
+            FlushStream(Target);
+            SetRecoveryState(RecoveryStream, RECOVERY_STATE_DONE);
+          except
+            RestoreFailedEdit(RecoveryStream, Target);
+            raise;
+          end;
+          FreeAndNil(Target);
+          FreeAndNil(RecoveryStream);
+        end;
+    else
+      begin
+        { Apagar cedo / encolher com sufixo grande: rewrite 1× (temp + rename). }
+        ARes.Mode := femRewrite;
+        FProgressTotal := FSize;
+        FRecoveryBytes := 0;
+        Tmp := FastFileScratchTempPathNearFile('edit', FPath);
+        if UnUtils.VolumeFreeBytes(Tmp, FreeBytes) and
+           (FreeBytes < NewSize + FREE_SPACE_MARGIN) then
+          raise Exception.CreateFmt('Not enough free disk space to save the edit ' +
+            '(%d MB needed, %d MB free).',
+            [(NewSize + FREE_SPACE_MARGIN) shr 20, FreeBytes shr 20]);
+        FreeAndNil(Target);
+        Done := False;
+        Dst := OpenSeqCreate(Tmp);
+        try
+          try
+            CopyRange(FSrc, 0, FFirstStart, Dst, High(Int64), 0, True);
+            WriteStitched(FSrc, 0, Dst, True, FSize);
+            FlushStream(Dst);
+            FreeAndNil(Dst);
+            FreeAndNil(FSrc);
+            if not UnUtils.TryRenameTempOverTarget(Tmp, FPath, Err) then
+              raise Exception.Create(Err);
+            Done := True;
+          finally
+            Dst.Free;
+          end;
+        finally
+          if not Done then
+            UnUtils.TryDeleteFileWithRetry(Tmp, 6, 40);
+        end;
+      end;
+    end;
+
     if RecoveryPath <> '' then
       UnUtils.TryDeleteFileWithRetry(RecoveryPath, 6, 40);
     ARes.SizeBefore := FSize;
@@ -1735,6 +2016,8 @@ begin
   finally
     RecoveryStream.Free;
     Target.Free;
+    FSrc.Free;
+    FSrc := nil;
   end;
 end;
 
@@ -1744,16 +2027,10 @@ var
   I, NSpans: Integer;
   Loc, Prev, Next, FirstLoc: TLineLoc;
   HavePrev, AllSame: Boolean;
-  LastEnd, CurLine, Delta, FreeBytes, Sz, Suffix: Int64;
+  CurLine, Delta: Int64;
   T0: UInt64;
-  Target, RecoveryStream, Dst: TStream;
-  RecoveryPath, Tmp, Err: string;
-  Wt: TFileTime;
-  Done: Boolean;
 begin
   T0 := GetTickCount64;
-  RecoveryPath := '';
-  FRecoveryBytes := 0;
   FEntries := AEntries;
   Validate;
   ARes.SizeBefore := FSize;
@@ -1808,12 +2085,8 @@ begin
   FFirstStart := FirstLoc.Offset0;
   Delta := Length(FAppend);
   AllSame := FAppend = '';
-  LastEnd := FFirstStart;
   for I := 0 to NSpans - 1 do
-  begin
     Inc(Delta, Int64(Length(FEntries[FSpans[I].Entry].Payload)) - (FSpans[I].E - FSpans[I].S));
-    LastEnd := FSpans[I].E;
-  end;
   if AllSame then
     for I := 0 to NSpans - 1 do
       if not ((Length(FEntries[FSpans[I].Entry].Payload) = FSpans[I].E - FSpans[I].S) and
@@ -1824,8 +2097,6 @@ begin
       end;
   ARes.TargetExists := True;
   ARes.LocateMs := Int64(GetTickCount64 - T0);
-  T0 := GetTickCount64;
-  Suffix := FSize - LastEnd;
 
   if NSpans + Length(FAppend) = 0 then
   begin
@@ -1835,17 +2106,59 @@ begin
     ARes.IndexReady := True;
     Exit;
   end;
+  CommitSpans(FirstLoc.TermsBefore, Delta, AllSame, True, nil, ARes);
+end;
 
-  if AllSame then
+{ Grava FSpans/FEntries/FAppend. O original so' muda com o diario ja gravado, ou por
+  rename de um temporario completo. AKeepIndex: Validate correu e FCkpt esta aberto. }
+procedure TFastLineEditor.CommitSpans(const ATermsBefore, ADelta: Int64;
+  const AAllSame, AKeepIndex: Boolean; const ABeforeSwap: TProc; var ARes: TFastEditResult);
+var
+  I: Integer;
+  FreeBytes, Sz, Zone: Int64;
+  T0: UInt64;
+  Target, RecoveryStream, Dst: TStream;
+  RecoveryPath, Tmp, Err: string;
+  Wt: TFileTime;
+  Done: Boolean;
+  Space: EFastEditNoSpace;
+
+  procedure CheckIdentity(AStream: TStream);
+  var
+    Actual: TByHandleFileInformation;
+  begin
+    if FCheckIdentity then
+      CheckExpectedFile(AStream, FExpected, Actual);
+  end;
+
+  procedure BeforeSwap;
+  begin
+    if Assigned(ABeforeSwap) then
+      ABeforeSwap();
+  end;
+
+  procedure FinishIndexes;
+  begin
+    if not AKeepIndex then Exit;
+    ARes.LineCountAfter := FBuilder.LineCount + 1;
+    ARes.IndexReady := CommitIndexes;
+  end;
+
+begin
+  T0 := GetTickCount64;
+  RecoveryPath := '';
+  FRecoveryBytes := 0;
+  { O diario e a regravacao comecam na primeira alteracao, nao na ultima. }
+  Zone := FSize - FFirstStart;
+  if AAllSame then
     ARes.Mode := femInPlace
+  else if Int64(2) * Zone < FSize then
+    ARes.Mode := femShift
   else
-    ARes.Mode := femShift;
-
+    ARes.Mode := femRewrite;
   if (ARes.Mode = femShift) and UnUtils.VolumeFreeBytes(EnsureFastFileTempDir, FreeBytes) and
-     (FreeBytes < (FSize - FFirstStart) + FREE_SPACE_MARGIN) then
-    raise Exception.CreateFmt('Not enough free disk space for the edit recovery file ' +
-      '(%d MB needed, %d MB free).',
-      [((FSize - FFirstStart) + FREE_SPACE_MARGIN) shr 20, FreeBytes shr 20]);
+     (FreeBytes < Zone + FREE_SPACE_MARGIN) then
+    ARes.Mode := femRewrite;
 
   Target := nil;
   if ARes.Mode in [femInPlace, femShift] then
@@ -1863,17 +2176,19 @@ begin
   end;
 
   try
+    if Target <> nil then
+      CheckIdentity(Target);
     case ARes.Mode of
       femInPlace:
         begin
           FProgressTotal := 0;
-          for I := 0 to NSpans - 1 do
+          for I := 0 to High(FSpans) do
             Inc(FProgressTotal, FSpans[I].E - FSpans[I].S);
           RecoveryStream := WriteSparseRecoveryFile;
           try
             if RecoveryStream is TFileStream then
               RecoveryPath := TFileStream(RecoveryStream).FileName;
-            for I := 0 to NSpans - 1 do
+            for I := 0 to High(FSpans) do
             begin
               Target.Position := FSpans[I].S;
               Target.WriteBuffer(FEntries[FSpans[I].Entry].Payload[1],
@@ -1891,13 +2206,14 @@ begin
             UnUtils.TryDeleteFileWithRetry(RecoveryPath, 6, 40);
           RecoveryPath := '';
           ARes.LineCountAfter := FMetaLines;
-          ARes.IndexReady := True;
+          ARes.IndexReady := AKeepIndex;
         end;
       femShift:
         begin
-          { Multi: arquivo de recuperacao do sufixo + stitch. }
-          FProgressTotal := 2 * (FSize - FFirstStart);
-          BeginIndexes(FirstLoc.TermsBefore);
+          { Alteracao perto do fim: diario do sufixo + costura (custo ~sufixo). }
+          FProgressTotal := 2 * Zone;
+          if AKeepIndex then
+            BeginIndexes(ATermsBefore);
           RecoveryStream := WriteRecoveryFile(FFirstStart, FSize, FSize, High(Int64), 0);
           try
             if RecoveryStream is TFileStream then
@@ -1913,18 +2229,24 @@ begin
           end;
           FreeAndNil(Target);
           FreeAndNil(RecoveryStream);
-          ARes.LineCountAfter := FBuilder.LineCount + 1;
-          ARes.IndexReady := CommitIndexes;
+          BeforeSwap;
+          FinishIndexes;
         end;
     else
       begin
         FProgressTotal := FSize;
-        BeginIndexes(FirstLoc.TermsBefore);
         Tmp := FastFileScratchTempPathNearFile('merge', FPath);
         if UnUtils.VolumeFreeBytes(Tmp, FreeBytes) and
-           (FreeBytes < FSize + Delta + FREE_SPACE_MARGIN) then
-          raise Exception.CreateFmt('Not enough free disk space to save the merge ' +
-            '(%d MB needed, %d MB free).', [(FSize + Delta) shr 20, FreeBytes shr 20]);
+           (FreeBytes < FSize + ADelta + FREE_SPACE_MARGIN) then
+        begin
+          Space := EFastEditNoSpace.CreateFmt('Not enough free disk space to save the merge ' +
+            '(%d MB needed, %d MB free).', [(FSize + ADelta) shr 20, FreeBytes shr 20]);
+          Space.Needed := FSize + ADelta;
+          Space.FreeBytes := FreeBytes;
+          raise Space;
+        end;
+        if AKeepIndex then
+          BeginIndexes(ATermsBefore);
         Done := False;
         Dst := OpenSeqCreate(Tmp);
         try
@@ -1933,6 +2255,9 @@ begin
             WriteStitched(FSrc, 0, Dst, True, FSize);
             FlushStream(Dst);
             FreeAndNil(Dst);
+            CheckStop;
+            CheckIdentity(FSrc);
+            BeforeSwap;
             FreeAndNil(FSrc);
             if not UnUtils.TryRenameTempOverTarget(Tmp, FPath, Err) then
               raise Exception.Create(Err);
@@ -1944,8 +2269,7 @@ begin
           if not Done then
             UnUtils.TryDeleteFileWithRetry(Tmp, 6, 40);
         end;
-        ARes.LineCountAfter := FBuilder.LineCount + 1;
-        ARes.IndexReady := CommitIndexes;
+        FinishIndexes;
       end;
     end;
     if RecoveryPath <> '' then
@@ -1958,10 +2282,91 @@ begin
   ARes.SizeAfter := Sz;
   if ARes.IndexReady then
     SaveLineIndexCache(FPath, Sz, ARes.LineCountAfter, Wt)
-  else
+  else if AKeepIndex then
     UnUtils.TryDeleteFileWithRetry(LineIndexCachePath, 6, 40);
   ARes.DataMs := Int64(GetTickCount64 - T0);
-  FillTelemetry(ARes, Suffix);
+  FillTelemetry(ARes, Zone);
+end;
+
+procedure TFastLineEditor.RunCommit(const ARanges: TFastByteRanges; const ATermsBefore: Int64;
+  const AExpectedFile: TByHandleFileInformation; const ABeforeSwap: TProc;
+  var ARes: TFastEditResult);
+var
+  I: Integer;
+  LastEnd, Delta, Span: Int64;
+  Loc: TLineLoc;
+  KeepIndex, AllSame: Boolean;
+  Actual: TByHandleFileInformation;
+begin
+  if Length(ARanges) = 0 then
+    raise EArgumentException.Create('At least one edit byte range is required');
+  KeepIndex := False;
+  Loc.TermsBefore := 0;
+  if ATermsBefore >= 0 then
+    try
+      Validate;
+      Loc := LocateLine(ATermsBefore + 1);
+      { O indice tem de concordar com quem localizou o intervalo (linha 1: BOM). }
+      KeepIndex := (Loc.Offset0 = ARanges[0].Start0) or (ATermsBefore = 0);
+    except
+      on E: EFastEditNotApplicable do
+        LogAsync(FastFileRuntimeLogPath, '[EditFast] index not kept: ' + E.Message);
+    end;
+  if FSrc = nil then
+    FSrc := OpenSeqRead(FPath);
+  FSize := (Int64(AExpectedFile.nFileSizeHigh) shl 32) or AExpectedFile.nFileSizeLow;
+  FExpected := AExpectedFile;
+  FCheckIdentity := True;
+  CheckExpectedFile(FSrc, AExpectedFile, Actual);
+  ARes.SizeBefore := FSize;
+
+  SetLength(FSpans, Length(ARanges));
+  SetLength(FEntries, Length(ARanges));
+  FAppend := '';
+  LastEnd := 0;
+  Delta := 0;
+  AllSame := True;
+  for I := 0 to High(ARanges) do
+  begin
+    if (ARanges[I].Start0 < LastEnd) or (ARanges[I].End0 < ARanges[I].Start0) or
+       (ARanges[I].End0 > FSize) then
+      raise EArgumentOutOfRangeException.Create('Invalid or overlapping edit byte ranges');
+    LastEnd := ARanges[I].End0;
+    Span := ARanges[I].End0 - ARanges[I].Start0;
+    Inc(Delta, Int64(Length(ARanges[I].Payload)) - Span);
+    FSpans[I].S := ARanges[I].Start0;
+    FSpans[I].E := ARanges[I].End0;
+    FSpans[I].Entry := I;
+    FEntries[I].Payload := ARanges[I].Payload;
+    if AllSame then
+      AllSame := (Length(ARanges[I].Payload) = Span) and
+        SameTermLayoutAt(ARanges[I].Start0, ARanges[I].Payload);
+  end;
+  FFirstStart := ARanges[0].Start0;
+  ARes.TargetExists := True;
+  CommitSpans(Loc.TermsBefore, Delta, AllSame, KeepIndex, ABeforeSwap, ARes);
+end;
+
+procedure FastCommitRanges(const AFileName: string; const ATermByte: Byte;
+  const ARanges: TFastByteRanges; const ATermsBefore: Int64;
+  const AExpectedFile: TByHandleFileInformation; out ARes: TFastEditResult;
+  const AShouldStop: TFastEditShouldStop; const AOnProgress: TFastEditProgress;
+  const ABeforeSwap: TProc);
+var
+  Req: TFastEditRequest;
+  Ed: TFastLineEditor;
+begin
+  ARes := Default(TFastEditResult);
+  Req := Default(TFastEditRequest);
+  Req.FileName := AFileName;
+  Req.Kind := fekReplace;
+  Req.TermByte := ATermByte;
+  Ed := TFastLineEditor.Create(Req, AShouldStop, AOnProgress);
+  try
+    Ed.RunCommit(ARanges, ATermsBefore, AExpectedFile, ABeforeSwap, ARes);
+  finally
+    Ed.Free;
+  end;
 end;
 
 function TryFastMultiReplace(const AFileName: string; const ATermByte: Byte;

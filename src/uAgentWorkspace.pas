@@ -11,7 +11,8 @@ interface
 uses
   Windows, Messages, SysUtils, Classes, Graphics, Controls, Forms, Contnrs, ExtCtrls, StdCtrls, Menus,
   sPanel, sLabel, sButton, sEdit, sMemo, sListBox, sCheckbox, sSplitter, sGroupBox, sPageControl,
-  sSpeedButton, uAgentPrefs, uAgentTools, uAgentPatch;
+  sSpeedButton, uAgentPrefs, uAgentTools, uAgentPatch, uAgentDecision,
+  uPosBMH;
 
 type
   TAgentPathProc = procedure(const APath: string) of object;
@@ -51,6 +52,11 @@ type
     procedure RunCoreActions(AList: TObjectList);
     { Hands ARequest to the Assistant panel; its reply is appended to the answer (AssistantReplied). }
     procedure PromptHelpClick(Sender: TObject);
+    procedure PromptHistoryClick(Sender: TObject);
+    procedure HistoryRestore(const APrompt: string; ARoots: TStrings);
+    procedure RestoreRoots(ARoots: TStrings);
+    procedure ClearOrigin;
+    procedure UpdateSampleHint;
     procedure RunAssistantRequest(const ARequest: string);
     procedure AssistantReplied(const AText: string);
     procedure AcceptAction(AIndex: Integer);
@@ -158,8 +164,13 @@ type
     procedure UpdateEditButtons;
     procedure UpdateToolButtons;
     procedure AnswerChange(Sender: TObject);
-    { Proposed edits wait PrefAgentDecisionSeconds for a decision, then are discarded. }
+    { Proposed edits wait PrefAgentDecisionSeconds for a decision, then are discarded.
+      The user can pause that time while reading the preview; a pause never accepts anything. }
     procedure DecisionTimer(Sender: TObject);
+    procedure PauseDecisionClick(Sender: TObject);
+    function PauseCaption(APaused: Boolean): string;
+    { Extra line for the confirmation when a file changed after its proposals arrived. }
+    function ChangedWarning(AEdits: TObjectList; AOnly: TAgentEdit): string;
     procedure RestartDecision;
     procedure StopDecision;
     procedure HoldDecision;
@@ -167,7 +178,6 @@ type
     procedure UpdateDecisionLabel;
     procedure ExpireEdits;
     procedure ExpirePaint(Sender: TObject);
-    function DecisionSecondsLeft: Integer;
   public
     pnlTop: TsPanel;
     lblGuide: TsLabel;
@@ -275,12 +285,11 @@ type
     pbExpire: TPaintBox;
     FExpireText: string;
     tmrDecision: TTimer;
-    FDecisionLeftMs: Integer;
-    FDecisionTotalMs: Integer;
-    FDecisionTick: Cardinal;
-    { > 0 while a confirmation is open: the countdown pauses. }
-    FDecisionHold: Integer;
-    FDecisionExpired: Boolean;
+    FClock: TAgentDecisionClock;
+    FVersions: TAgentFileVersions;
+    btnPause: TsButton;
+    { Pause button of the enlarged preview; nil while that window is closed. }
+    FZoomPause: TsButton;
     FZoomForm: TForm;
     FZoomCaption: string;
     FEdits: TObjectList;
@@ -296,7 +305,7 @@ type
     btnPromptNew, btnPromptClear, btnPromptCopy, btnPromptAsk: TsSpeedButton;
     btnRootsNew, btnRootsClear, btnRootsCopy, btnRootsAsk: TsSpeedButton;
     btnAnswerNew, btnAnswerClear, btnAnswerCopy, btnAnswerAsk: TsSpeedButton;
-    btnPromptTranslate, btnPromptSuggest, btnPromptHelp: TsSpeedButton;
+    btnPromptTranslate, btnPromptSuggest, btnPromptHelp, btnPromptHistory: TsSpeedButton;
     btnAnswerLastFile: TsSpeedButton;
     mnuTranslate: TPopupMenu;
     FAskLink: TObject;
@@ -314,9 +323,14 @@ type
     FApplyReleased: Boolean;
     FAppliedFiles: Integer;
     FDropped: Integer;
-    FMissing: Integer;
+    FMissing: Int64;
     FOpenPath: string;
     FIndexPath: string;
+    FRunId: string;
+    { Diagnosis run and finding the current request came from; recorded by StartRun
+      while the request still names the finding. }
+    FOriginRun: string;
+    FOriginFinding: string;
     OnGetOpenFile: TAgentPathFunc;
     OnReleaseFile: TAgentPathProc;
     OnRefreshFile: TAgentPathProc;
@@ -326,10 +340,17 @@ type
     { Core features outside the Assistant catalog (new file, preferences...). }
     OnRunExtraAction: TAgentActionProc;
     procedure ApplyLanguage;
+    { After Preferences saved MaxFiles / MaxReadLines / MaxSearchHits. }
+    procedure ReloadScanCaps;
     { Re-measure captions and row heights (language, font or UI scale changed). }
     procedure FitTexts;
     { Requests from the Assistant panel (uAgentBridge): run on one file, then accept / reject / stop. }
     function RunExternal(const APrompt, APath: string; out AWhy: string): Boolean;
+    { "Continue in AI agent" of the diagnosis tab: fills request, sources and scan options.
+      Does not run anything; the user reviews and sends. }
+    function PrepareFromDiagnosis(const APrompt: string; ARoots: TStrings; const APrefs: TAgentPrefs;
+      const ARunId, AFindingId: string; out AWhy: string): Boolean;
+    procedure FocusPrompt;
     procedure AcceptAllExternal;
     procedure RejectAllExternal;
     procedure StopExternal;
@@ -356,7 +377,7 @@ uses
   uCompareMergeUI, uMergeApply, UnitPopupMruList, uMruFind, uAgentActions, uFastFileAssistantHost,
   uFastFileAIClient, uAgentProtocol, uFastFileAssistant, uSmoothLoading, sSkinProvider, GraphUtil, uAnonymize,
   uExportDoneDlg, uAgentBridge, uUserPrefs, uAICapabilitiesDlg, uFastFileScale, uFolderPickDlg,
-  uBidiLayout;
+  uBidiLayout, uAgentRunHistory, uAgentRunHistoryDlg;
 
 const
   WM_AGENT_STATUS = WM_APP + 40;
@@ -398,6 +419,7 @@ type
   public
     Wnd: HWND;
     Cancel: Integer;
+    RunId: string;
   end;
 
   TAgentPoster = class(TAgentLoopClient)
@@ -406,6 +428,7 @@ type
     procedure Status(const AText: string); override;
     procedure QueueEdit(AEdit: TAgentEdit); override;
     procedure RunAfter(AEdit: TAgentEdit); override;
+    procedure ToolRan(const ATool, AResult: string); override;
   end;
 
   TAgentWorkThread = class(TThread)
@@ -468,15 +491,15 @@ end;
 { Provider rejections where the model tried a native function call (HTTP 400 tool_use_failed). }
 function FriendlyAiError(const AErr: string): string;
 begin
-  if (AErr = 'model_tool_call') or (Pos('tool_use_failed', AErr) > 0) or
-    (Pos('Tool choice is none', AErr) > 0) then
+  if (AErr = 'model_tool_call') or (PosBMH('tool_use_failed', AErr) > 0) or
+    (PosBMH('Tool choice is none', AErr) > 0) then
     Result := TrText('Agent.ModelToolCall')
-  else if (Pos('"resposta"', AErr) > 0) then
+  else if (PosBMH('"resposta"', AErr) > 0) then
     Result := TrText('Agent.AskNoAnswer')
   else if AErr = 'no client' then
     Result := TrText('Assistant.Error.Network')
   else if StartsText('HTTP ', AErr) or StartsText('Internet', AErr) or StartsText('HttpOpenRequest', AErr) or
-    StartsText('HttpSendRequest', AErr) or (Pos('gzip', AErr) > 0) or (Pos('UTF-8', AErr) > 0) then
+    StartsText('HttpSendRequest', AErr) or (PosBMH('gzip', AErr) > 0) or (PosBMH('UTF-8', AErr) > 0) then
     Result := TrText('Assistant.Error.Network') + ' (' + AErr + ')'
   else
     Result := AErr;
@@ -515,6 +538,13 @@ begin
   N := TAgentNote.Create;
   N.Edit := AEdit;
   PostNote(Link.Wnd, WM_AGENT_RUNAFTER, N);
+end;
+
+procedure TAgentPoster.ToolRan(const ATool, AResult: string);
+begin
+  if (Link <> nil) and (Link.RunId <> '') then
+    AgentRunHistoryAddEvent(Link.RunId, ATool + ': ' +
+      AgentRunClip(AResult, AGENT_RUN_CLIP_TOOL));
 end;
 
 procedure TAgentWorkThread.ScanTick(AListed: Integer; var ACancel: Boolean);
@@ -745,6 +775,7 @@ var
       btnPromptTranslate := MakeToolBtn(Bar, ATag, PromptTranslateClick);
       btnPromptSuggest := MakeToolBtn(Bar, ATag, PromptSuggestClick);
       btnPromptHelp := MakeToolBtn(Bar, ATag, PromptHelpClick);
+      btnPromptHistory := MakeToolBtn(Bar, ATag, PromptHistoryClick);
     end;
     ANew := MakeToolBtn(Bar, ATag, ToolNewClick);
     AClear := MakeToolBtn(Bar, ATag, ToolClearClick);
@@ -1094,7 +1125,12 @@ begin
   btnReject.SetBounds(132, 6, 120, 30);
   btnAcceptAll := MakeButton(pnlActions, 150, AcceptAllClick);
   btnAcceptAll.SetBounds(258, 6, 150, 30);
+  btnPause := MakeButton(pnlActions, 130, PauseDecisionClick);
+  btnPause.ShowHint := True;
+  btnPause.Visible := False;
 
+  FClock := TAgentDecisionClock.Create;
+  FVersions := TAgentFileVersions.Create;
   pbExpire := TPaintBox.Create(Self);
   pbExpire.Parent := pnlActions;
   pbExpire.ParentFont := False;
@@ -1329,12 +1365,22 @@ begin
   btnAcceptAll.SetBounds(X, Gap, BtnW(btnAcceptAll, 130), Dpi(30));
   pnlActions.Height := Dpi(42);
   X := btnAcceptAll.Left + btnAcceptAll.Width + Dpi(10);
+  if (btnPause <> nil) and btnPause.Visible then
+  begin
+    { Same width for both captions, so nothing moves when the time is paused or resumed. }
+    W := Max(Dpi(110), Max(TextPx(btnPause.Font, PauseCaption(False)),
+      TextPx(btnPause.Font, PauseCaption(True))) + Dpi(28));
+    btnPause.SetBounds(X, Gap, W, Dpi(30));
+    Inc(X, W + Dpi(10));
+  end;
   if (pbExpire <> nil) and pbExpire.Visible then
   begin
     { Widest caption this language can show, so the badge does not jump while counting down.
       Padding + stopwatch + gap + text + padding (see ExpirePaint). }
     W := Max(TextPx(pbExpire.Font, Format(TrText('Agent.ExpireIn'), [MAX_AGENT_DECISION_SECONDS])),
-      TextPx(pbExpire.Font, TrText('Agent.ExpiredShort'))) + Dpi(12) + Dpi(18) + Dpi(7) + Dpi(14);
+      TextPx(pbExpire.Font, TrText('Agent.ExpiredShort')));
+    W := Max(W, TextPx(pbExpire.Font, Format(TrText('Agent.PausedLeft'), [MAX_AGENT_DECISION_SECONDS]))) +
+      Dpi(12) + Dpi(18) + Dpi(7) + Dpi(14);
     pbExpire.SetBounds(X, Gap, W, Dpi(30));
     Inc(X, W + Dpi(10));
   end;
@@ -1679,6 +1725,7 @@ end;
 procedure TfrmAgentWorkspace.MaskChange(Sender: TObject);
 begin
   edtMask.Hint := edtMask.Text;
+  UpdateSampleHint;
 end;
 
 procedure TfrmAgentWorkspace.OptionsLinkClick(Sender: TObject);
@@ -1886,6 +1933,8 @@ begin
   ClearRoots;
   FreeAndNil(FRoots);
   FreeAndNil(FEdits);
+  FreeAndNil(FClock);
+  FreeAndNil(FVersions);
   FreeAndNil(FPreviewRows);
   FreeAndNil(FRunAfter);
   FreeAndNil(FRecent);
@@ -1901,19 +1950,32 @@ begin
   edtMask.Text := P.Mask;
   edtDepth.Text := IntToStr(P.MaxDepth);
   edtMaxFiles.Text := IntToStr(P.MaxFiles);
+  UpdateSampleHint;
 end;
 
 function TfrmAgentWorkspace.ReadOptions: TAgentPrefs;
 begin
-  Result := DefaultAgentPrefs;
+  { Caps that are not on this tab (read lines, search hits) come from the INI. }
+  Result := LoadAgentPrefs;
   Result.IncludeSubdirs := chkSubdirs.Checked;
   Result.Mask := Trim(edtMask.Text);
   if Result.Mask = '' then
     Result.Mask := DefaultAgentPrefs.Mask;
   Result.MaxDepth := ClampAgentInt(StrToIntDef(Trim(edtDepth.Text), Result.MaxDepth), 0, 32, Result.MaxDepth);
-  Result.MaxFiles := ClampAgentInt(StrToIntDef(Trim(edtMaxFiles.Text), Result.MaxFiles), 1, 20000, Result.MaxFiles);
+  Result.MaxFiles := ClampAgentInt(StrToIntDef(Trim(edtMaxFiles.Text), Result.MaxFiles),
+    AGENT_MIN_MAX_FILES, AGENT_MAX_MAX_FILES, Result.MaxFiles);
   edtDepth.Text := IntToStr(Result.MaxDepth);
   edtMaxFiles.Text := IntToStr(Result.MaxFiles);
+end;
+
+procedure TfrmAgentWorkspace.ReloadScanCaps;
+var
+  P: TAgentPrefs;
+begin
+  if edtMaxFiles = nil then Exit;
+  P := LoadAgentPrefs;
+  edtMaxFiles.Text := IntToStr(P.MaxFiles);
+  UpdateSampleHint;
 end;
 
 procedure TfrmAgentWorkspace.StoreOptions;
@@ -2179,6 +2241,7 @@ begin
   Fit(btnPromptTranslate);
   Fit(btnPromptSuggest);
   Fit(btnPromptHelp);
+  Fit(btnPromptHistory);
   Fit(btnPromptNew);
   Fit(btnPromptClear);
   Fit(btnPromptCopy);
@@ -2893,6 +2956,7 @@ end;
 
 procedure TfrmAgentWorkspace.RecentPick(Sender: TObject; const AValue: string; AIndex: Integer);
 begin
+  ClearOrigin;
   memPrompt.Text := MemoText(AValue);
   PromptChange(nil);
   memPrompt.SelStart := Length(memPrompt.Text);
@@ -3190,6 +3254,8 @@ begin
   end;
   if FEdits.Count = 0 then Exit;
   StopDecision;
+  if FRunId <> '' then
+    AgentRunHistoryAddDecision(FRunId, 'rejected', 'all');
   FEdits.Clear;
   lstEdits.Items.Clear;
   ShowPreview;
@@ -3219,17 +3285,161 @@ begin
   UpdateEditButtons;
 end;
 
+procedure TfrmAgentWorkspace.UpdateSampleHint;
+var
+  P: TAgentPrefs;
+  Listed: Integer;
+begin
+  if lblSendHint = nil then Exit;
+  P := ReadOptions;
+  Listed := 0;
+  if lstIncluded <> nil then
+    Listed := lstIncluded.Items.Count;
+  if Listed > 0 then
+    lblSendHint.Caption := Format(TrText('Agent.SampleListed'),
+      [Listed, P.MaxReadLines, P.MaxSearchHits])
+  else
+    lblSendHint.Caption := Format(TrText('Agent.SampleLimits'),
+      [P.MaxFiles, P.MaxReadLines, P.MaxSearchHits, AGENT_PROMPT_FILES]);
+  lblSendHint.ShowHint := True;
+  lblSendHint.Hint := lblSendHint.Caption;
+end;
+
+procedure TfrmAgentWorkspace.PromptHistoryClick(Sender: TObject);
+begin
+  ShowAgentRunHistory(Self, HistoryRestore);
+end;
+
+procedure TfrmAgentWorkspace.HistoryRestore(const APrompt: string; ARoots: TStrings);
+begin
+  if FBusy or FAskBusy then
+  begin
+    lblStatus.Caption := TrText('AICaps.Busy');
+    Exit;
+  end;
+  ClearOrigin;
+  if Trim(APrompt) <> '' then
+  begin
+    memPrompt.Text := MemoText(APrompt);
+    PromptChange(nil);
+  end;
+  RestoreRoots(ARoots);
+  lblStatus.Caption := TrText('Agent.HistoryRestored');
+end;
+
+procedure TfrmAgentWorkspace.ClearOrigin;
+begin
+  FOriginRun := '';
+  FOriginFinding := '';
+end;
+
+function TfrmAgentWorkspace.PrepareFromDiagnosis(const APrompt: string; ARoots: TStrings;
+  const APrefs: TAgentPrefs; const ARunId, AFindingId: string; out AWhy: string): Boolean;
+var
+  Old: string;
+begin
+  Result := False;
+  AWhy := '';
+  if FBusy or FAskBusy or FApplyRunning then
+  begin
+    AWhy := TrText('Agent.Bridge.Busy');
+    Exit;
+  end;
+  if Trim(APrompt) = '' then Exit;
+  { The request being written is replaced: keep it in the recent requests. }
+  Old := Trim(memPrompt.Text);
+  if (Old <> '') and (Old <> Trim(MemoText(APrompt))) then
+  begin
+    RememberAgentPrompt(FRecent, memPrompt.Text);
+    SaveAgentRecent(FRecent);
+    RefreshRecentCombo;
+  end;
+  memPrompt.Text := MemoText(APrompt);
+  PromptChange(nil);
+  chkSubdirs.Checked := APrefs.IncludeSubdirs;
+  edtMask.Text := APrefs.Mask;
+  edtDepth.Text := IntToStr(APrefs.MaxDepth);
+  edtMaxFiles.Text := IntToStr(APrefs.MaxFiles);
+  RestoreRoots(ARoots);
+  FOriginRun := ARunId;
+  FOriginFinding := AFindingId;
+  SaveSession;
+  UpdateSampleHint;
+  lblStatus.Caption := Format(TrText('Hub.Continue.Ready'), [AFindingId]);
+  AgentLog('diagnosis -> agent: ' + ARunId + ' ' + AFindingId);
+  Result := True;
+end;
+
+procedure TfrmAgentWorkspace.FocusPrompt;
+begin
+  if memPrompt.CanFocus then
+    memPrompt.SetFocus;
+end;
+
+{ ARoots: 'D|path' / 'F|path' (or a bare path). Replaces the sources; missing paths are skipped. }
+procedure TfrmAgentWorkspace.RestoreRoots(ARoots: TStrings);
+var
+  I: Integer;
+  Spec, Path: string;
+  Kind: TAgentRootKind;
+begin
+  if (ARoots <> nil) and (ARoots.Count > 0) then
+  begin
+    ClearRoots;
+    for I := 0 to ARoots.Count - 1 do
+    begin
+      Spec := ARoots[I];
+      if Copy(Spec, 1, 2) = 'D|' then
+      begin
+        Kind := arkFolder;
+        Path := Copy(Spec, 3, MaxInt);
+      end
+      else if Copy(Spec, 1, 2) = 'F|' then
+      begin
+        Kind := arkFile;
+        Path := Copy(Spec, 3, MaxInt);
+      end
+      else
+      begin
+        Path := Spec;
+        if DirectoryExists(Path) then
+          Kind := arkFolder
+        else
+          Kind := arkFile;
+      end;
+      if ((Kind = arkFolder) and DirectoryExists(Path)) or
+        ((Kind = arkFile) and FileExists(Path)) then
+        AddRoot(Kind, Path);
+    end;
+    RefreshRootList;
+  end;
+end;
+
 procedure TfrmAgentWorkspace.StartRun(ARoots: TStringList);
 var
   P: TAgentPrefs;
   Thr: TAgentWorkThread;
   Link: TAgentLink;
+  Specs: TStringList;
 begin
   StoreOptions;
   RememberAgentPrompt(FRecent, memPrompt.Text);
   SaveAgentRecent(FRecent);
   RefreshRecentCombo;
   P := ReadOptions;
+  if (FRunId <> '') and (FEdits <> nil) and (FEdits.Count > 0) then
+    AgentRunHistoryAddDecision(FRunId, 'discarded', 'new request');
+  Specs := TStringList.Create;
+  try
+    if ARoots <> nil then
+      Specs.Assign(ARoots);
+    FRunId := AgentRunHistoryBegin(arhAgent, memPrompt.Text, Specs, P);
+  finally
+    Specs.Free;
+  end;
+  if (FOriginFinding <> '') and (PosBMH(FOriginFinding, memPrompt.Text) > 0) then
+    AgentRunHistorySetOrigin(FRunId, FOriginRun, FOriginFinding);
+  AgentLog('history run ' + FRunId);
   FOpenPath := '';
   FIndexPath := '';
   if Assigned(OnGetOpenFile) then
@@ -3240,8 +3450,8 @@ begin
     FIndexPath := '';
   P.OpenPath := FOpenPath;
   P.IndexPath := FIndexPath;
-  FDecisionExpired := False;
   StopDecision;
+  FVersions.Clear;
   FEdits.Clear;
   FRunAfter.Clear;
   lstEdits.Items.Clear;
@@ -3249,6 +3459,7 @@ begin
   FCancel := 0;
   Link := TAgentLink.Create;
   Link.Wnd := Handle;
+  Link.RunId := FRunId;
   FLink := Link;
   FLinkRef := Link;
   lstIncluded.Items.Clear;
@@ -3500,6 +3711,11 @@ begin
     lblStatus.Caption := Format(TrText('Files ready: %d'), [lstIncluded.Items.Count]);
     if (lstIncluded.Items.Count > 0) and (lstIncluded.Items.Count >= StrToIntDef(edtMaxFiles.Text, MaxInt)) then
       lblStatus.Caption := lblStatus.Caption + '  ' + TrText('List capped at the max file count.');
+    if FRunId <> '' then
+      AgentRunHistorySetFiles(FRunId, lstIncluded.Items,
+        (lstIncluded.Items.Count > 0) and
+        (lstIncluded.Items.Count >= StrToIntDef(edtMaxFiles.Text, MaxInt)));
+    UpdateSampleHint;
   finally
     N.Free;
   end;
@@ -3604,7 +3820,11 @@ begin
   try
     if (N.Edit = nil) or (FEdits = nil) then Exit;
     FEdits.Add(N.Edit);
+    if N.Edit.Kind <> aekAction then
+      FVersions.Remember(N.Edit.Path);
     lstEdits.Items.Add(EditCaption(N.Edit));
+    if FRunId <> '' then
+      AgentRunHistoryAddProposal(FRunId, EditCaption(N.Edit));
     N.Edit := nil;
     UpdateResultTabs;
   finally
@@ -3767,6 +3987,8 @@ begin
   if (Path <> '') and Assigned(OnBeforeWrite) and AgentActionMutatesFile(E.Action.ActionId) and
      not OnBeforeWrite(Path) then
     Exit;
+  if FRunId <> '' then
+    AgentRunHistoryAddDecision(FRunId, 'accepted', EditCaption(E));
   One := TObjectList.Create(True);
   try
     One.Add(E.Clone);
@@ -3827,6 +4049,16 @@ begin
       lblStatus.Caption := TrText('The model stopped after the turn limit.')
     else
       lblStatus.Caption := FriendlyAiError(N.Err);
+    if FRunId <> '' then
+    begin
+      AgentRunHistorySetAnswer(FRunId, memAnswer.Text, N.Err);
+      if N.Err = 'stopped' then
+        AgentRunHistoryFinish(FRunId, arsStopped)
+      else if (N.Err <> '') and (N.Err <> 'turn limit') then
+        AgentRunHistoryFinish(FRunId, arsFailed)
+      else
+        AgentRunHistoryFinish(FRunId, arsDone);
+    end;
     if lstEdits.Items.Count > 0 then
     begin
       pgResults.ActivePage := tabEdits;
@@ -3877,7 +4109,7 @@ begin
   Result.Text := AText;
   for I := Result.Count - 1 downto 0 do
   begin
-    Bar := Pos('|', Result[I]);
+    Bar := PosBMH('|', Result[I]);
     if (Bar > 0) and (Bar < 14) and (StrToInt64Def(Trim(Copy(Result[I], 1, Bar - 1)), -1) >= 0) then
       Result[I] := Copy(Result[I], Bar + 1, MaxInt)
     else
@@ -4017,7 +4249,7 @@ begin
             for I := 0 to LeftL.Count - 1 do
             begin
               S := LeftL[I];
-              Bar := Pos('| ', S);
+              Bar := PosBMH('| ', S);
               if (Length(S) < 3) or (Bar < 3) then
                 PvRow(SL, PV_CTX, '', S)
               else if S[1] = '-' then
@@ -4244,7 +4476,7 @@ begin
   AList.ItemHeight := C.TextHeight('Wg') + Dpi(6);
   MaxG := 3;
   for I := 0 to FPreviewRows.Count - 1 do
-    MaxG := Max(MaxG, Pos(#9, FPreviewRows[I]) - 1);
+    MaxG := Max(MaxG, PosBMH(#9, FPreviewRows[I]) - 1);
   AList.Tag := C.TextWidth(StringOfChar('0', MaxG)) + Dpi(26);
   W := AList.ClientWidth - GetSystemMetrics(SM_CXVSCROLL) - Dpi(10);
   AList.Items.BeginUpdate;
@@ -4254,7 +4486,7 @@ begin
     begin
       Kind := NativeInt(FPreviewRows.Objects[I]);
       S := FPreviewRows[I];
-      P := Pos(#9, S);
+      P := PosBMH(#9, S);
       G := Copy(S, 1, P - 1);
       T := Copy(S, P + 1, MaxInt);
       C.Font.Assign(AList.Font);
@@ -4313,7 +4545,7 @@ begin
   Code := NativeInt(LB.Items.Objects[Index]);
   Kind := Code and 15;
   S := LB.Items[Index];
-  P := Pos(#9, S);
+  P := PosBMH(#9, S);
   G := Copy(S, 1, P - 1);
   T := Copy(S, P + 1, MaxInt);
   C.Font.Assign(LB.Font);
@@ -4449,6 +4681,16 @@ begin
     B := AddBtn(btnAccept.Caption, mrYes);
     B.Enabled := btnAccept.Enabled;
     B.Default := B.Enabled;
+    if FClock.Running then
+    begin
+      { Created with the wider caption; UpdateDecisionLabel sets the right one. }
+      if TextPx(F.Font, PauseCaption(True)) > TextPx(F.Font, PauseCaption(False)) then
+        FZoomPause := AddBtn(PauseCaption(True), mrNone)
+      else
+        FZoomPause := AddBtn(PauseCaption(False), mrNone);
+      FZoomPause.ShowHint := True;
+      FZoomPause.OnClick := PauseDecisionClick;
+    end;
 
     L := TListBox.Create(F);
     L.Name := 'lstZoom';
@@ -4476,6 +4718,7 @@ begin
     R := F.ShowModal;
   finally
     FZoomForm := nil;
+    FZoomPause := nil;
     F.Free;
   end;
   if R = mrYes then
@@ -4569,7 +4812,7 @@ begin
       for I := 0 to FPreviewRows.Count - 1 do
       begin
         S := FPreviewRows[I];
-        P := Pos(#9, S);
+        P := PosBMH(#9, S);
         case NativeInt(FPreviewRows.Objects[I]) of
           PV_DEL: S := '- ' + Copy(S, 1, P - 1) + ' | ' + Copy(S, P + 1, MaxInt);
           PV_ADD: S := '+ ' + Copy(S, P + 1, MaxInt);
@@ -4665,10 +4908,7 @@ begin
     StopDecision;
     Exit;
   end;
-  FDecisionExpired := False;
-  FDecisionTotalMs := PrefAgentDecisionSeconds * 1000;
-  FDecisionLeftMs := FDecisionTotalMs;
-  FDecisionTick := GetTickCount;
+  FClock.Start(PrefAgentDecisionSeconds * 1000, GetTickCount);
   tmrDecision.Enabled := False;
   tmrDecision.Enabled := True;
   UpdateDecisionLabel;
@@ -4678,47 +4918,127 @@ procedure TfrmAgentWorkspace.StopDecision;
 begin
   if tmrDecision <> nil then
     tmrDecision.Enabled := False;
-  FDecisionLeftMs := 0;
+  FClock.Stop;
   UpdateDecisionLabel;
-end;
-
-function TfrmAgentWorkspace.DecisionSecondsLeft: Integer;
-begin
-  Result := (Max(FDecisionLeftMs, 0) + 999) div 1000;
 end;
 
 procedure TfrmAgentWorkspace.HoldDecision;
 begin
-  Inc(FDecisionHold);
+  if FClock <> nil then
+    FClock.Hold;
 end;
 
 procedure TfrmAgentWorkspace.ReleaseDecision;
 begin
-  if FDecisionHold > 0 then
-    Dec(FDecisionHold);
+  if FClock <> nil then
+    FClock.Release;
+end;
+
+function TfrmAgentWorkspace.PauseCaption(APaused: Boolean): string;
+begin
+  if APaused then
+    Result := #$25B6 + '  ' + TrText('Agent.ResumeTime')
+  else
+    Result := #$275A#$275A + '  ' + TrText('Agent.PauseTime');
+end;
+
+{ Only the clock changes here: the proposals stay as they are, waiting for Accept or Reject. }
+procedure TfrmAgentWorkspace.PauseDecisionClick(Sender: TObject);
+var
+  S: string;
+begin
+  if (FClock = nil) or not FClock.SetPaused(not FClock.Paused, GetTickCount) then Exit;
+  S := IntToStr(FClock.SecondsLeft) + ' s left';
+  if FClock.Paused then
+  begin
+    AgentLog('decision time paused, ' + S);
+    if FRunId <> '' then
+      AgentRunHistoryAddDecision(FRunId, 'time-paused', S);
+  end
+  else
+  begin
+    AgentLog('decision time resumed, ' + S);
+    if FRunId <> '' then
+      AgentRunHistoryAddDecision(FRunId, 'time-resumed', S);
+  end;
+  UpdateDecisionLabel;
+end;
+
+function TfrmAgentWorkspace.ChangedWarning(AEdits: TObjectList; AOnly: TAgentEdit): string;
+var
+  I: Integer;
+  E: TAgentEdit;
+  Names: TStringList;
+begin
+  Result := '';
+  Names := TStringList.Create;
+  try
+    for I := 0 to AEdits.Count - 1 do
+    begin
+      E := TAgentEdit(AEdits[I]);
+      if ((AOnly <> nil) and (E <> AOnly)) or (E.Kind = aekAction) then Continue;
+      if (Names.IndexOf(ExtractFileName(E.Path)) < 0) and FVersions.Changed(E.Path) then
+        Names.Add(ExtractFileName(E.Path));
+    end;
+    if Names.Count = 0 then Exit;
+    AgentLog('changed since the proposal: ' + Names.CommaText);
+    { The preview is keyed by the file version: this shows the lines as they are now. }
+    ShowPreview;
+    Names.LineBreak := ', ';
+    Result := #13#10#13#10 + Format(TrText('Agent.ChangedSince'),
+      [Copy(Names.Text, 1, Length(Names.Text) - Length(Names.LineBreak))]);
+  finally
+    Names.Free;
+  end;
 end;
 
 procedure TfrmAgentWorkspace.UpdateDecisionLabel;
 var
   Show, Counting: Boolean;
   S: string;
+
+  { Runs on every tick: touch the button only when something changed. }
+  procedure UpdatePauseButton(B: TsButton);
+  var
+    Cap: string;
+  begin
+    if B = nil then Exit;
+    Cap := PauseCaption(FClock.Paused);
+    if B.Caption <> Cap then
+      B.Caption := Cap;
+    if FClock.Paused then
+      Cap := TrText('Agent.ResumeTimeHint')
+    else
+      Cap := TrText('Agent.PauseTimeHint');
+    if B.Hint <> Cap then
+      B.Hint := Cap;
+  end;
+
 begin
-  if (pbExpire = nil) or (tmrDecision = nil) then Exit;
-  Counting := tmrDecision.Enabled and (FDecisionLeftMs > 0) and not FDecisionExpired;
-  Show := Counting or FDecisionExpired;
-  if FDecisionExpired then
+  if (pbExpire = nil) or (tmrDecision = nil) or (FClock = nil) then Exit;
+  Counting := tmrDecision.Enabled and FClock.Running;
+  Show := Counting or FClock.Expired;
+  if FClock.Expired then
   begin
     FExpireText := TrText('Agent.ExpiredShort');
     pbExpire.Hint := Format(TrText('Agent.EditsExpired'), [PrefAgentDecisionSeconds]);
   end
+  else if Counting and FClock.Paused then
+  begin
+    FExpireText := Format(TrText('Agent.PausedLeft'), [FClock.SecondsLeft]);
+    pbExpire.Hint := TrText('Agent.PausedHint');
+  end
   else if Counting then
   begin
-    FExpireText := Format(TrText('Agent.ExpireIn'), [DecisionSecondsLeft]);
+    FExpireText := Format(TrText('Agent.ExpireIn'), [FClock.SecondsLeft]);
     pbExpire.Hint := Format(TrText('Agent.ExpireHint'), [PrefAgentDecisionSeconds]);
   end;
-  if pbExpire.Visible <> Show then
+  UpdatePauseButton(btnPause);
+  UpdatePauseButton(FZoomPause);
+  if (pbExpire.Visible <> Show) or (btnPause.Visible <> Counting) then
   begin
     pbExpire.Visible := Show;
+    btnPause.Visible := Counting;
     FitTexts;
   end;
   if Show then
@@ -4735,9 +5055,6 @@ begin
 end;
 
 procedure TfrmAgentWorkspace.DecisionTimer(Sender: TObject);
-var
-  Tick: Cardinal;
-  Delta: Integer;
 begin
   if (csDestroying in ComponentState) or (FEdits = nil) then Exit;
   if FEdits.Count = 0 then
@@ -4745,16 +5062,11 @@ begin
     StopDecision;
     Exit;
   end;
-  Tick := GetTickCount;
-  Delta := Integer(Tick - FDecisionTick);
-  FDecisionTick := Tick;
-  { Writing, or a confirmation is open: the user is acting, keep the time left. }
-  if FBusy or (FDecisionHold > 0) then Exit;
-  Dec(FDecisionLeftMs, Max(Delta, 0));
-  if FDecisionLeftMs <= 0 then
-    ExpireEdits
-  else
-    UpdateDecisionLabel;
+  { Paused, writing, or a confirmation is open: the time left is kept. }
+  case FClock.Tick(GetTickCount, FBusy) of
+    actExpired: ExpireEdits;
+    actCounting: UpdateDecisionLabel;
+  end;
 end;
 
 { Drawn 4x larger and scaled down with HALFTONE so the pill and the stopwatch get smooth edges;
@@ -4776,7 +5088,8 @@ begin
   H := pbExpire.Height;
   if (W <= 0) or (H <= 0) then Exit;
   Frac := 0;
-  if FDecisionExpired then
+  if FClock = nil then Exit;
+  if FClock.Expired then
   begin
     Fill := $00F4F2F2;
     Edge := $00CEC8C8;
@@ -4784,12 +5097,18 @@ begin
   end
   else
   begin
-    if FDecisionTotalMs > 0 then
-      Frac := EnsureRange(FDecisionLeftMs / FDecisionTotalMs, 0, 1);
-    if FDecisionLeftMs <= 5000 then
+    Frac := EnsureRange(FClock.Fraction, 0, 1);
+    if FClock.Paused then
+    begin
+      { Paused: calm blue, even in the last seconds. }
+      Fill := $00FDF3E8;
+      Edge := $00E6BE96;
+      Ink := $00824614;
+    end
+    else if FClock.LeftMs <= 5000 then
     begin
       { Last seconds: red, with a soft pulse every second. }
-      if (FDecisionLeftMs mod 1000) >= 500 then
+      if (FClock.LeftMs mod 1000) >= 500 then
         Fill := $00DCDCFF
       else
         Fill := $00EEEEFF;
@@ -4846,7 +5165,13 @@ begin
       Inner := Rad - Stroke div 2 - Dpi(2) * SS;
       Pen.Width := 1;
       Brush.Color := Ink;
-      if FDecisionExpired then
+      if FClock.Paused then
+      begin
+        { Two bars instead of the shrinking sector. }
+        Rectangle(CX - Inner div 2, CY - Inner div 2, CX - Inner div 6, CY + Inner div 2);
+        Rectangle(CX + Inner div 6, CY - Inner div 2, CX + Inner div 2, CY + Inner div 2);
+      end
+      else if FClock.Expired then
       begin
         Pen.Width := Stroke;
         MoveTo(CX, CY);
@@ -4889,15 +5214,13 @@ var
   S: string;
 begin
   tmrDecision.Enabled := False;
-  FDecisionLeftMs := 0;
   if (FEdits = nil) or (FEdits.Count = 0) then
   begin
-    UpdateDecisionLabel;
+    StopDecision;
     Exit;
   end;
   if FZoomForm <> nil then
     FZoomForm.ModalResult := mrCancel;
-  FDecisionExpired := True;
   FEdits.Clear;
   lstEdits.Items.Clear;
   ShowPreview;
@@ -4906,6 +5229,8 @@ begin
   lblStatus.Caption := S;
   UpdateDecisionLabel;
   AgentLog('proposed edits expired after ' + IntToStr(PrefAgentDecisionSeconds) + ' s');
+  if FRunId <> '' then
+    AgentRunHistoryAddDecision(FRunId, 'expired', IntToStr(PrefAgentDecisionSeconds) + ' s');
   if FExternal then
     AgentBridgeNotify(abeApplied, S, '', 0);
 end;
@@ -5004,12 +5329,21 @@ begin
     OnRefreshFile(APath);
   { Lines moved: the open file's line index may be rebuilt later; an old one still lands on line
     starts and would point previews/anonymize at the wrong lines. Scan the file instead. }
-  if (Stage = cFFMergeHookReload) and (IndexPathFor(APath) <> '') then
+  if (Stage = cFFMergeHookReload) and not R.IndexReady and (IndexPathFor(APath) <> '') then
     FIndexPath := '';
   if (R.Applied > 0) and Assigned(OnHistoryTouched) then
     OnHistoryTouched(APath);
+  if FRunId <> '' then
+  begin
+    if AOk then
+      AgentRunHistoryAddDecision(FRunId, 'accepted', APath)
+    else
+      AgentRunHistoryAddDecision(FRunId, 'apply-failed', APath);
+  end;
   Inc(FMissing, R.Missing);
   if not AOk then Exit;
+  if FVersions <> nil then
+    FVersions.AfterWrite(APath);
   Inc(FAppliedFiles);
   if FEdits = nil then Exit;
 
@@ -5139,6 +5473,8 @@ begin
               begin
                 FApplyTarget := Path;
                 FApplyReleased := False;
+                if FVersions <> nil then
+                  FVersions.BeforeWrite(Path);
                 Ip := IndexPathFor(Path);
                 lblStatus.Caption := Format(TrText('Applying edits... %d%%'), [0]) + '  ' + ExtractFileName(Path);
                 BeginWait(3, TrText('AI agent') + ' - ' + TrText('Working...'), lblStatus.Caption);
@@ -5223,7 +5559,7 @@ begin
       Exit;
     end;
     if not MessageBoxTrYesNo(Format(TrText('Apply the edit to %s?'), [E.Path]) + #13#10#13#10 +
-      EditCaption(E), TrText('AI agent')) then
+      EditCaption(E) + ChangedWarning(FEdits, E), TrText('AI agent')) then
       Exit;
     Jobs := TObjectList.Create(True);
     Jobs.Add(E.Clone);
@@ -5244,6 +5580,8 @@ begin
   HoldDecision;
   try
     if not MessageBoxTrYesNo(TrText('Discard this edit?'), TrText('AI agent')) then Exit;
+    if (FRunId <> '') and (lstEdits.ItemIndex >= 0) then
+      AgentRunHistoryAddDecision(FRunId, 'rejected', lstEdits.Items[lstEdits.ItemIndex]);
     RemoveEditAt(lstEdits.ItemIndex);
   finally
     ReleaseDecision;
@@ -5268,7 +5606,8 @@ begin
       MessageBoxTrInfo(TrText('Agent.ActionsOneByOne'), TrText('AI agent'));
       Exit;
     end;
-    if not MessageBoxTrYesNo(TrText('Apply every proposed edit?'), TrText('AI agent')) then Exit;
+    if not MessageBoxTrYesNo(TrText('Apply every proposed edit?') + ChangedWarning(FEdits, nil),
+      TrText('AI agent')) then Exit;
     Jobs := TObjectList.Create(True);
     for I := 0 to FEdits.Count - 1 do
       if TAgentEdit(FEdits[I]).Kind <> aekAction then
@@ -5330,7 +5669,7 @@ begin
   lblDepth.Caption := TrText('Max folder depth');
   lblMaxFiles.Caption := TrText('Max files');
   memPrompt.TextHint := TrText('Describe what you want from these files.');
-  lblSendHint.Caption := TrText('Agent.SendHint');
+  UpdateSampleHint;
   lblRecent.Caption := TrText('Agent.Recent');
   RefreshRecentCombo;
   lblEditsNote.Caption := TrText('Agent.EditsNote');
@@ -5347,6 +5686,8 @@ begin
   btnPromptSuggest.Hint := TrText('Assistant.RewriteHint');
   btnPromptHelp.Caption := TrText('AICaps.Button');
   btnPromptHelp.Hint := TrText('AICaps.ButtonHint.Agent');
+  btnPromptHistory.Caption := TrText('Agent.History');
+  btnPromptHistory.Hint := TrText('Agent.HistoryHint');
   btnPromptNew.Caption := TrText('Agent.ToolNew');
   btnRootsNew.Caption := btnPromptNew.Caption;
   btnAnswerNew.Caption := btnPromptNew.Caption;

@@ -19,7 +19,8 @@
 interface
 
 uses
-  Windows, SysUtils, Classes;
+  Windows, SysUtils, Classes,
+  uPosBMH;
 
 const
   { Prefixo das notas UNDO/REDO do historico de sessao vindas da descaracterizacao. }
@@ -186,7 +187,7 @@ function AnonEstimateJournalBytes(AScopeBytes: Int64; AChangedRatio: Double): In
 implementation
 
 uses
-  Math, DateUtils, System.Threading, Generics.Collections, uTextEncoding, uFastFilePaths;
+  Math, DateUtils, System.Threading, Generics.Collections, uTextEncoding, uFastFilePaths, uBlockTotals;
 
 const
   ANON_WINDOW = 16 * 1024 * 1024;
@@ -474,9 +475,9 @@ begin
   FillChar(GLowGrp, SizeOf(GLowGrp), rgNone);
   for C := '0' to '9' do SetLow(Ord(C), ccDigit, rgDigit);
   for C := 'A' to 'Z' do
-    if Pos(C, 'AEIOU') > 0 then SetLow(Ord(C), ccUpper, rgAUV) else SetLow(Ord(C), ccUpper, rgAUC);
+    if PosBMH(C, 'AEIOU') > 0 then SetLow(Ord(C), ccUpper, rgAUV) else SetLow(Ord(C), ccUpper, rgAUC);
   for C := 'a' to 'z' do
-    if Pos(C, 'aeiou') > 0 then SetLow(Ord(C), ccLower, rgALV) else SetLow(Ord(C), ccLower, rgALC);
+    if PosBMH(C, 'aeiou') > 0 then SetLow(Ord(C), ccLower, rgALV) else SetLow(Ord(C), ccLower, rgALC);
   for I := $C0 to $DE do
     SetLow(I, ccUpper, rgLUV);
   for I := $DF to $FF do
@@ -733,7 +734,7 @@ begin
     begin
       Part := Trim(Parts[I]);
       if Part = '' then Continue;
-      P := Pos('-', Part);
+      P := PosBMH('-', Part);
       if P > 0 then
       begin
         A := StrToIntDef(Trim(Copy(Part, 1, P - 1)), -1);
@@ -2789,6 +2790,7 @@ begin
     R.FCancel := ACancel;
     Result := R.Apply(ATarget, AJournal, AOptions, AEncoding, ARanges);
   finally
+    BlockTotalsDrop(ATarget);
     R.Free;
   end;
   Result.ElapsedMs := GetTickCount - T0;
@@ -2806,6 +2808,7 @@ begin
     R.FProgress := AProgress;
     Result := R.Swap(AKind, ATarget, AJournal);
   finally
+    BlockTotalsDrop(ATarget);
     R.Free;
   end;
   Result.ElapsedMs := GetTickCount - T0;
@@ -2835,9 +2838,9 @@ var
   H: THandle;
 begin
   Result := False;
-  P1 := Pos('_', AName);
+  P1 := PosBMH('_', AName);
   if P1 = 0 then Exit;
-  P2 := Pos('_', Copy(AName, P1 + 1, MaxInt));
+  P2 := PosBMH('_', Copy(AName, P1 + 1, MaxInt));
   if P2 = 0 then Exit;
   Pid := StrToIntDef(Copy(AName, P1 + 1, P2 - 1), 0);
   if Pid = 0 then Exit;

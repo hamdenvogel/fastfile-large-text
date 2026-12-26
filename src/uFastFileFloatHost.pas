@@ -9,7 +9,8 @@ unit uFastFileFloatHost;
 interface
 
 uses
-  Classes, Controls, Forms, ExtCtrls, Windows, Messages, uFastFileScale;
+  Classes, Controls, Forms, ExtCtrls, Windows, Messages, uFastFileScale,
+  uPosBMH;
 
 type
   TFastFileGripKind = (fgTop, fgBottom);
@@ -703,11 +704,11 @@ begin
     Exit;
   end;
   C := UpperCase(ACtl.ClassName);
-  Result := (Pos('EDIT', C) > 0) or (Pos('MEMO', C) > 0) or
-    (Pos('COMBO', C) > 0) or (Pos('BUTTON', C) > 0) or
-    (Pos('CHECK', C) > 0) or (Pos('RADIO', C) > 0) or
-    (Pos('SCROLL', C) > 0) or (Pos('SPLIT', C) > 0) or
-    (Pos('GRIP', C) > 0) or (Pos('TRACK', C) > 0);
+  Result := (PosBMH('EDIT', C) > 0) or (PosBMH('MEMO', C) > 0) or
+    (PosBMH('COMBO', C) > 0) or (PosBMH('BUTTON', C) > 0) or
+    (PosBMH('CHECK', C) > 0) or (PosBMH('RADIO', C) > 0) or
+    (PosBMH('SCROLL', C) > 0) or (PosBMH('SPLIT', C) > 0) or
+    (PosBMH('GRIP', C) > 0) or (PosBMH('TRACK', C) > 0);
 end;
 
 procedure AttachPanelDrag(ARoot: TControl; ADown: TMouseEvent;

@@ -3,7 +3,8 @@ unit uSearchCommands;
 interface
 
 uses
-  SysUtils, Classes, System.RegularExpressions;
+  SysUtils, Classes, System.RegularExpressions,
+  uPosBMH;
 
 type
   ESearchCommand = class(Exception);
@@ -127,7 +128,7 @@ var
     C: TSearchCommand;
     Matcher: TSearchMatcher;
   begin
-    if (Pos(#10, S) > 0) or (Pos(#13, S) > 0) or not IsSearchCommand(S) then
+    if (PosBMH(#10, S) > 0) or (PosBMH(#13, S) > 0) or not IsSearchCommand(S) then
       raise ESearchCommand.Create(TrText('SearchCmd.AIInvalid'));
     C := ParseSearchCommand(S);
     Matcher := TSearchMatcher.Create(C);
@@ -296,8 +297,8 @@ begin
   if Result.Help then Exit;
   if not HavePattern or (Result.Pattern = '') then
     raise ESearchCommand.Create(TrText('SearchCmd.Pattern'));
-  if (Pos(#0, Result.Pattern) > 0) or (Pos(#0, Result.FileGlob) > 0) or
-    (Pos(#0, Result.FilePath) > 0) then
+  if (PosBMH(#0, Result.Pattern) > 0) or (PosBMH(#0, Result.FileGlob) > 0) or
+    (PosBMH(#0, Result.FilePath) > 0) then
     raise ESearchCommand.Create(TrText('SearchCmd.Arguments'));
   if (Result.Kind = sckGlob) and
     (Result.FileGlob <> '') then
@@ -311,8 +312,8 @@ function ValidateSearchFile(const APath: string): string;
 var
   Stream: TFileStream;
 begin
-  if (Trim(APath) = '') or (Pos(#0, APath) > 0) or
-    (Pos('*', APath) > 0) or (Pos('?', APath) > 0) then
+  if (Trim(APath) = '') or (PosBMH(#0, APath) > 0) or
+    (PosBMH('*', APath) > 0) or (PosBMH('?', APath) > 0) then
     raise ESearchCommand.CreateFmt(TrText('SearchCmd.Read'), [APath]);
   Result := ExpandFileName(APath);
   if not FileExists(Result) or DirectoryExists(Result) then
@@ -517,9 +518,9 @@ begin
   if FCommand.Regex or FCommand.WholeWord then
     Result := ExecGroups(AText)
   else if FCommand.IgnoreCase then
-    Result := Pos(FLowerPattern, AnsiLowerCase(AText)) > 0
+    Result := PosBMH(FLowerPattern, AnsiLowerCase(AText)) > 0
   else
-    Result := Pos(FCommand.Pattern, AText) > 0;
+    Result := PosBMH(FCommand.Pattern, AText) > 0;
   if FCommand.Invert then
   begin
     Result := not Result;

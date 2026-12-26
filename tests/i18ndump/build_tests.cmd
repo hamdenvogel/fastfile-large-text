@@ -1,0 +1,85 @@
+@echo off
+call "%ProgramFiles(x86)%\Embarcadero\Studio\21.0\bin\rsvars.bat"
+if errorlevel 1 exit /b 1
+cd /d "%~dp0"
+if not exist dcu mkdir dcu
+set S=..\..\src;..\..\src\FastMM4-master;..\..\src\FastCode.Libraries-0.6.4;..\..\..\acnt_reg;..\..\..\Findfile
+set NS=Vcl;Vcl.Imaging;Vcl.Touch;Vcl.Samples;Vcl.Shell;System;Xml;Data;Datasnap;Web;Soap;Winapi;System.Win;Data.Win;Datasnap.Win;Web.Win;Soap.Win;Xml.Win
+dcc64 -B -Q -NS%NS% -U%S% -I%S% -R%S% -E. -NUdcu LanguageTests.dpr
+if errorlevel 1 exit /b 1
+LanguageTests.exe "%~dp0..\.."
+if errorlevel 1 exit /b 1
+dcc64 -B -Q -NS%NS% -U%S% -I%S% -R%S% -E. -NUdcu ..\agent\NewLanguagesTest.dpr
+if errorlevel 1 exit /b 1
+NewLanguagesTest.exe
+if errorlevel 1 exit /b 1
+dcc64 -B -Q -NS%NS% -U%S% -I%S% -R%S% -E. -NUdcu ..\agent\HubContinueTest.dpr
+if errorlevel 1 exit /b 1
+HubContinueTest.exe
+if errorlevel 1 exit /b 1
+dcc64 -B -Q -NS%NS% -U%S% -I%S% -R%S% -E. -NUdcu ..\agent\AiServerTest.dpr
+if errorlevel 1 exit /b 1
+AiServerTest.exe
+if errorlevel 1 exit /b 1
+dcc64 -B -Q -NS%NS% -U%S% -I%S% -R%S% -E. -NUdcu ..\agent\HubLogScanTest.dpr
+if errorlevel 1 exit /b 1
+HubLogScanTest.exe
+if errorlevel 1 exit /b 1
+dcc64 -B -Q -NS%NS% -U%S% -I%S% -R%S% -E. -NUdcu ..\agent\HubPrivacyScanTest.dpr
+if errorlevel 1 exit /b 1
+HubPrivacyScanTest.exe
+if errorlevel 1 exit /b 1
+dcc64 -B -Q -NS%NS% -U%S% -I%S% -R%S% -E. -NUdcu ..\agent\HubFolderCompareTest.dpr
+if errorlevel 1 exit /b 1
+HubFolderCompareTest.exe
+if errorlevel 1 exit /b 1
+dcc64 -B -Q -NS%NS% -U%S% -I%S% -R%S% -E. -NUdcu ..\agent\HubResumeTest.dpr
+if errorlevel 1 exit /b 1
+HubResumeTest.exe
+if errorlevel 1 exit /b 1
+dcc64 -B -Q -NS%NS% -U%S% -I%S% -R%S% -E. -NUdcu ..\agent\AgentSqlJoinTest.dpr
+if errorlevel 1 exit /b 1
+AgentSqlJoinTest.exe
+if errorlevel 1 exit /b 1
+dcc64 -B -Q -NS%NS% -U%S% -I%S% -R%S% -E. -NUdcu ..\agent\AgentPauseTest.dpr
+if errorlevel 1 exit /b 1
+AgentPauseTest.exe
+if errorlevel 1 exit /b 1
+dcc64 -B -Q -NS%NS% -U%S% -I%S% -R%S% -E. -NUdcu ..\agent\AgentBigWriteTest.dpr
+if errorlevel 1 exit /b 1
+AgentBigWriteTest.exe
+if errorlevel 1 exit /b 1
+dcc64 -B -Q -NS%NS% -U%S% -I%S% -R%S% -E. -NUdcu ..\agent\AgentLineIndexTest.dpr
+if errorlevel 1 exit /b 1
+AgentLineIndexTest.exe
+if errorlevel 1 exit /b 1
+dcc64 -B -Q -NS%NS% -U%S% -I%S% -R%S% -E. -NUdcu ..\agent\AgentStaleIndexTest.dpr
+if errorlevel 1 exit /b 1
+AgentStaleIndexTest.exe
+if errorlevel 1 exit /b 1
+dcc64 -B -Q -NS%NS% -U%S% -I%S% -R%S% -E. -NUdcu ..\agent\FastEditGrowTest.dpr
+if errorlevel 1 exit /b 1
+FastEditGrowTest.exe
+if errorlevel 1 exit /b 1
+dcc64 -B -Q -NS%NS% -U%S% -I%S% -R%S% -E. -NUdcu ..\agent\LongLineScanTest.dpr
+if errorlevel 1 exit /b 1
+LongLineScanTest.exe
+if errorlevel 1 exit /b 1
+dcc64 -B -Q -NS%NS% -U%S% -I%S% -R%S% -E. -NUdcu ..\agent\BlockReaderTest.dpr
+if errorlevel 1 exit /b 1
+BlockReaderTest.exe
+if errorlevel 1 exit /b 1
+dcc64 -B -Q -NS%NS% -U%S% -I%S% -R%S% -E. -NUdcu ..\agent\BlockScanTest.dpr
+if errorlevel 1 exit /b 1
+BlockScanTest.exe
+if errorlevel 1 exit /b 1
+dcc64 -B -Q -NS%NS% -U%S% -I%S% -R%S% -E. -NUdcu ..\agent\BlockTotalsTest.dpr
+if errorlevel 1 exit /b 1
+BlockTotalsTest.exe
+if errorlevel 1 exit /b 1
+dcc64 -B -Q -NS%NS% -U%S% -I%S% -R%S% -E. -NUdcu ..\agent\SqlBlockTest.dpr
+if errorlevel 1 exit /b 1
+SqlBlockTest.exe
+if errorlevel 1 exit /b 1
+python -m unittest discover -s . -p test_extra_i18n.py
+if errorlevel 1 exit /b 1

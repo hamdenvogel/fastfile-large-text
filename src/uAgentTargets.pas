@@ -10,7 +10,8 @@
 interface
 
 uses
-  Classes;
+  Classes,
+  uPosBMH;
 
 type
   TAgentTargetMode = (
@@ -444,7 +445,7 @@ var
 begin
   for I := 0 to High(CJK_ORD) do
   begin
-    Pos0 := Pos(CJK_ORD[I].W, F);
+    Pos0 := PosBMH(CJK_ORD[I].W, F);
     while Pos0 > 0 do
     begin
       { "倒数第二" also contains "第二", "最後から2番目" also contains "最後". }
@@ -470,11 +471,11 @@ begin
       begin
         Ex := False;
         for W in CJK_EXCEPT_BEFORE do
-          if (Pos(W, F) > 0) and (Pos(W, F) < Pos0) and (Pos0 - Pos(W, F) <= 6) then
+          if (PosBMH(W, F) > 0) and (PosBMH(W, F) < Pos0) and (Pos0 - PosBMH(W, F) <= 6) then
             Ex := True;
         S := Copy(F, Best, 4);
         for W in CJK_EXCEPT_AFTER do
-          if Pos(W, S) > 0 then
+          if PosBMH(W, S) > 0 then
             Ex := True;
         AddOrdinal(P, CJK_ORD[I].V, 1, Ex);
       end;
@@ -519,9 +520,9 @@ begin
   begin
     Name := Trim(AgentFoldText(ExtractFileName(AFiles[I])));
     Base := Trim(AgentFoldText(ChangeFileExt(ExtractFileName(AFiles[I]), '')));
-    At := Pos(' ' + Name + ' ', F);
+    At := PosBMH(' ' + Name + ' ', F);
     if (At = 0) and (Length(Base) >= 4) then
-      At := Pos(' ' + Base + ' ', F);
+      At := PosBMH(' ' + Base + ' ', F);
     if At > 0 then
     begin
       K := TokenAt(F, At + 1);

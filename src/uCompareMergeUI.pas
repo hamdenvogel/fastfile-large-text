@@ -7,7 +7,8 @@ uses
   Windows, Messages, SysUtils, Classes, Graphics, Controls, Forms, Dialogs,
   StdCtrls, ExtCtrls, ComCtrls, Menus, Grids,
   uLineDiffCore, uHistPagedPreview, sSpeedButton, sPanel, uFastFileFloatHost,
-  uHistChangedIndex, uMergeApply, System.Generics.Collections, System.Generics.Defaults,
+  uHistChangedIndex, uMergeApply, uHistLineDetailDlg,
+  System.Generics.Collections, System.Generics.Defaults,
   sToolEdit;
 
 const
@@ -246,7 +247,12 @@ type
     FAnonDropLine: Integer;
     FJrnSort: Integer;
     FpnJrnTools: TPanel;
-    FbtnJrnAll, FbtnJrnDel, FbtnJrnSort, FbtnJrnExport, FbtnJrnAI: TButton;
+    FbtnJrnAll, FbtnJrnDel, FbtnJrnSort, FbtnJrnExport, FbtnJrnAI, FbtnJrnRestore: TButton;
+    { Diff WinMerge-like: Prev/Next + location pane (mapa da faixa atual, nao do ficheiro GB). }
+    FbtnDiffPrev, FbtnDiffNext: TButton;
+    FlblDiffNav: TLabel;
+    FpbDiffMap: TPaintBox;
+    FDiffNavIdx: Integer;
     { Pesquisa por data: lista "Linhas alteradas" e eventos da sessao. }
     FdeChgFrom, FdeChgTo, FdeJrnFrom, FdeJrnTo: TsDateEdit;
     FlblChgFrom, FlblChgTo, FlblJrnFrom, FlblJrnTo: TLabel;
@@ -437,6 +443,9 @@ type
     procedure edtHistDateKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
     procedure HistDateClearClick(Sender: TObject);
     function HistDateQueryOf(ADFrom, ADTo: TsDateEdit): THistDateQuery;
+    { True if journal raw line passes active left (Changed) and/or right (Events)
+      date filters. Per-line "Events for line N" used to ignore dates entirely. }
+    function HistEventPassesDateFilters(const ARaw: string): Boolean;
     procedure ApplyHistDateFilterHints;
     procedure CreateHistDateRow(AParent: TWinControl; out AFrom, ATo: TsDateEdit;
       out ALblFrom, ALblTo: TLabel; out AClr: TButton);
@@ -472,7 +481,22 @@ type
     procedure FreeDiffRows;
     procedure LayoutDiffListViews;
     procedure LayoutDiffHeaderControls;
+    procedure EnsureDiffNavControls;
+    procedure UpdateDiffNavCaptions;
+    procedure UpdateDiffNavState;
+    procedure DiffNavClick(Sender: TObject);
+    procedure NavigateDiff(ADir: Integer);
+    procedure JumpDiffRow(ARow: Integer);
+    function DiffChangeCount: Integer;
+    function DiffChangeIndexOfRow(ARow: Integer): Integer;
+    function DiffRowOfChangeIndex(AChangeIx: Integer): Integer;
+    procedure pbDiffMapPaint(Sender: TObject);
+    procedure pbDiffMapMouseDown(Sender: TObject; Button: TMouseButton;
+      Shift: TShiftState; X, Y: Integer);
     procedure UpdateFastLargeFilesCaption;
+    function RestoreJournalItem(const AItem: THistDetailItem): Boolean;
+    function RestoreJournalRow(ARow: Integer): Boolean;
+    function HistDetailRestoreHandler(const AItem: THistDetailItem): Boolean;
     procedure LayoutHistoryTab;
     procedure FitToMonitorWorkArea;
     procedure HistPaneSplitterMouseDown(Sender: TObject; Button: TMouseButton;
@@ -525,6 +549,7 @@ type
     procedure EnsureHistShowAllCheckBox;
     procedure EnsureChangedLinesList;
     procedure SyncChangedLinesFromJournalRow(ARow: Integer);
+    procedure SyncChangedLinesFromPreviewLine(ALine1Based: Integer);
     procedure UpdateHistPreviewColWidths(ACw: Integer);
     function HistJournalFloating: Boolean;
     function HistPreviewFloating: Boolean;
@@ -622,12 +647,12 @@ implementation
 {$R *.dfm}
 
 uses
-  Math, ClipBrd, CommCtrl, sDateUtils,
+  Math, Types, ClipBrd, CommCtrl, sDateUtils,
   uI18n, uFileSessionHistory, uSmoothLoading, uLineEditor, UnConsts,
   StrUtils, uAnonymize, uDiskSpaceCheck, uTextEncoding, uFastFileMsgDlg, uUserPrefs,
   uFastFilePaths, uMruFind, UnitPopupMruList, uFastFileScale, uEolPolicy,
-  uFastFileAssistant, uAssistantPipelineStore, uHistLineDetailDlg, uExportDoneDlg,
-  uBidiLayout;
+  uFastFileAssistant, uAssistantPipelineStore, uExportDoneDlg,
+  uBidiLayout, MainUnit;
 
 function SetWindowTheme(hwnd: HWND; pszSubAppName, pszSubIdList: PWideChar): HRESULT; stdcall;
   external 'uxtheme.dll' name 'SetWindowTheme';
@@ -1071,9 +1096,9 @@ begin
 
   Enc := DetectTextFileEncoding(AFileName);
   BomSkip := 0;
-  if Pos('UTF-8 (BOM)', Enc) > 0 then
+  if PosBMH('UTF-8 (BOM)', Enc) > 0 then
     BomSkip := 3
-  else if (Pos('UTF-16 LE', Enc) > 0) or (Pos('UTF-16 BE', Enc) > 0) then
+  else if (PosBMH('UTF-16 LE', Enc) > 0) or (PosBMH('UTF-16 BE', Enc) > 0) then
     BomSkip := 2;
   Term := Byte(LineTermCharForFile(AFileName));
 
@@ -1697,12 +1722,15 @@ begin
     FbtnJrnSort := TButton.Create(Self);
     FbtnJrnExport := TButton.Create(Self);
     FbtnJrnAI := TButton.Create(Self);
+    FbtnJrnRestore := TButton.Create(Self);
     FbtnJrnAll.Tag := 1;
     FbtnJrnDel.Tag := 2;
     FbtnJrnSort.Tag := 3;
     FbtnJrnExport.Tag := 4;
     FbtnJrnAI.Tag := 5;
-    for Btn in TArray<TButton>.Create(FbtnJrnAll, FbtnJrnDel, FbtnJrnSort, FbtnJrnExport, FbtnJrnAI) do
+    FbtnJrnRestore.Tag := 6;
+    for Btn in TArray<TButton>.Create(FbtnJrnAll, FbtnJrnDel, FbtnJrnSort, FbtnJrnExport,
+      FbtnJrnAI, FbtnJrnRestore) do
     begin
       Btn.Parent := FpnJrnTools;
       Btn.OnClick := JrnToolClick;
@@ -2142,7 +2170,7 @@ begin
   while rest <> '' do
   begin
     { SysUtils.Pos — fiavel em Unicode (PosBMH usa Byte(WideChar) no ramo multi-char). }
-    p := Pos('|', rest);
+    p := PosBMH('|', rest);
     if p = 0 then
     begin
       Parts.Add(rest);
@@ -2620,12 +2648,46 @@ begin
     end;
     if op = 'MRGF' then
     begin
-      if Parts.Count >= 4 then
+      { Summary only — never expand copied line bodies here. }
+      OutLines.Add(Format('%s  [MRGF]  %s', [ts, TrText('Hist.MergeFiles.Title')]));
+      if Parts.Count >= 9 then
+      begin
+        if Trim(Parts[8]) = '1' then
+          OutLines.Add('  ' + Format(TrText('Hist.MergeFiles.SourceSelf: %s'),
+            [HistSanitizeJournalExcerpt(Parts[2], 80)]))
+        else
+          OutLines.Add('  ' + Format(TrText('Hist.MergeFiles.Source: %s'),
+            [HistSanitizeJournalExcerpt(Parts[2], 80)]));
+        if SameText(Trim(Parts[3]), 'end') then
+          OutLines.Add('  ' + TrText('Hist.MergeFiles.PosEnd'))
+        else if SameText(Trim(Parts[3]), 'after') then
+          OutLines.Add('  ' + Format(TrText('Hist.MergeFiles.PosAfter: %d'),
+            [StrToIntDef(Trim(Parts[4]), 0)]))
+        else
+          OutLines.Add('  ' + TrText('Hist.MergeFiles.PosBeginning'));
+        L := StrToIntDef(Trim(Parts[5]), 0);
+        cnt := StrToIntDef(Trim(Parts[6]), 0);
+        PosN := StrToIntDef(Trim(Parts[7]), 0);
+        if (L > 0) and (cnt >= L) then
+        begin
+          if PosN > 0 then
+            OutLines.Add('  ' + Format(TrText('Hist.MergeFiles.CopiedRangeCount: %d %d %d'),
+              [L, cnt, PosN]))
+          else
+            OutLines.Add('  ' + Format(TrText('Hist.MergeFiles.CopiedRange: %d %d'),
+              [L, cnt]));
+        end
+        else if PosN > 0 then
+          OutLines.Add('  ' + Format(TrText('Hist.MergeFiles.CopiedFullCount: %d'), [PosN]))
+        else
+          OutLines.Add('  ' + TrText('Hist.MergeFiles.CopiedFull'));
+      end
+      else if Parts.Count >= 4 then
         OutLines.Add(Format(TrText('Merge files: %s — %s'),
           [HistSanitizeJournalExcerpt(Parts[2], 80),
            HistSanitizeJournalExcerpt(Parts[3], 80)]))
       else
-        OutLines.Add(TrText('Merge files'));
+        OutLines.Add('  ' + TrText('Merge files'));
       Exit;
     end;
     if (op = 'UNDO') or (op = 'REDO') then
@@ -2702,7 +2764,7 @@ begin
     end;
 
     OutLines.Add(Format('%s  [%s]  %s', [ts, op, HistSanitizeJournalExcerpt(
-      Copy(S, Pos('|', S) + 1, MaxInt), 160)]));
+      Copy(S, PosBMH('|', S) + 1, MaxInt), 160)]));
   finally
     Parts.Free;
   end;
@@ -2743,8 +2805,25 @@ begin
     if Parts.Count < 3 then Exit;
     op := UpperCase(Trim(Parts[1]));
     if (op = 'EDT') or (op = 'INS') or (op = 'DEL') or (op = 'BINS') or (op = 'BAUT') or (op = 'BDEL') or
-       (op = 'MDLT') or (op = 'MRGF') or (op = 'ANON') or (op = 'ANOL') then
+       (op = 'MDLT') or (op = 'ANON') or (op = 'ANOL') then
       Result := StrToIntDef(Trim(Parts[2]), 0)
+    else if op = 'MRGF' then
+    begin
+      { Parts[2]=src, [3]=pos, [4]=atLine. Marker only — never nCopied. }
+      if Parts.Count >= 5 then
+      begin
+        if SameText(Trim(Parts[3]), 'after') then
+          Result := StrToIntDef(Trim(Parts[4]), 0)
+        else if SameText(Trim(Parts[3]), 'end') then
+        begin
+          Result := StrToIntDef(Trim(Parts[4]), 0);
+          if Result <= 0 then
+            Result := 1; { legacy end|0 }
+        end
+        else if SameText(Trim(Parts[3]), 'beg') then
+          Result := 1;
+      end;
+    end
     else if op = 'RPLALL' then
       Result := 1;
   finally
@@ -2766,10 +2845,34 @@ begin
     HistSplitPipeFields(S, Parts);
     if Parts.Count < 3 then Exit;
     op := UpperCase(Trim(Parts[1]));
-    if (op = 'EDT') or (op = 'INS') or (op = 'DEL') or (op = 'MRGF') or (op = 'ANOL') then
+    if (op = 'EDT') or (op = 'INS') or (op = 'DEL') or (op = 'ANOL') then
     begin
       AStart := StrToIntDef(Trim(Parts[2]), 0);
       AEnd := AStart;
+    end
+    else if op = 'MRGF' then
+    begin
+      { Never treat nCopied as a paint span — marker line only. }
+      if Parts.Count >= 5 then
+      begin
+        if SameText(Trim(Parts[3]), 'after') then
+        begin
+          AStart := StrToIntDef(Trim(Parts[4]), 0);
+          AEnd := AStart;
+        end
+        else if SameText(Trim(Parts[3]), 'end') then
+        begin
+          AStart := StrToIntDef(Trim(Parts[4]), 0);
+          if AStart <= 0 then
+            AStart := 1; { legacy end|0 }
+          AEnd := AStart;
+        end
+        else if SameText(Trim(Parts[3]), 'beg') then
+        begin
+          AStart := 1;
+          AEnd := 1;
+        end;
+      end;
     end
     else if (op = 'BINS') or (op = 'BAUT') or (op = 'BDEL') or (op = 'MDLT') then
     begin
@@ -2819,9 +2922,9 @@ begin
     HistSplitPipeFields(S, Parts);
     if Parts.Count < 2 then Exit;
     op := UpperCase(HistSanitizeText(Parts[1]));
-    if (op = 'EDT') or (op = 'MDLT') or (op = 'MRGF') or (op = 'ANON') or (op = 'ANOL') then
+    if (op = 'EDT') or (op = 'MDLT') or (op = 'ANON') or (op = 'ANOL') then
       Result := 1
-    else if (op = 'INS') or (op = 'BINS') or (op = 'BAUT') then
+    else if (op = 'INS') or (op = 'BINS') or (op = 'BAUT') or (op = 'MRGF') then
       Result := 2
     else if (op = 'DEL') or (op = 'BDEL') then
       Result := 3
@@ -2861,6 +2964,15 @@ begin
         newEx := Parts[4];
       Result := HistEditChangeSummary(oldEx, newEx);
       Result := HistTruncateJournalLine(Result, 160);
+    end
+    else if op = 'MRGF' then
+    begin
+      if Parts.Count >= 3 then
+        Result := HistTruncateJournalLine(
+          TrText('Hist.MergeFiles.Title') + ': ' +
+          HistSanitizeJournalExcerpt(Parts[2], 80), 160)
+      else
+        Result := TrText('Hist.MergeFiles.Title');
     end
     else
       Result := FormatHistJournalLineForDisplay(S);
@@ -2981,8 +3093,25 @@ begin
   end;
   if op = 'MRGF' then
   begin
-    if maxL >= 1 then
-      LineKinds[1] := 1;
+    { Mark insertion point only — never paint nCopied as a million-line span. }
+    L := 0;
+    if Parts.Count >= 5 then
+    begin
+      if SameText(Trim(Parts[3]), 'after') then
+        L := StrToIntDef(Trim(Parts[4]), 0)
+      else if SameText(Trim(Parts[3]), 'end') then
+      begin
+        L := StrToIntDef(Trim(Parts[4]), 0);
+        if L <= 0 then
+          L := 1; { legacy end|0 }
+      end
+      else if SameText(Trim(Parts[3]), 'beg') then
+        L := 1;
+    end
+    else
+      L := 1;
+    if (L >= 1) and (L <= maxL) then
+      LineKinds[L] := 2;
     Exit;
   end;
   if op = 'ANON' then
@@ -3576,6 +3705,8 @@ begin
       hasDiff := True;
       Break;
     end;
+  FForm.FDiffNavIdx := -1;
+  FForm.UpdateDiffNavState;
   if not hasDiff then
     MessageDlg(TrText('There is no difference between the files.'), mtInformation, [mbOK], 0)
   else if FForm.FDiffMergeOkMsg then
@@ -4022,7 +4153,7 @@ begin
     for i := 0 to SL.Count - 1 do
     begin
       S := SL[i];
-      p := Pos(#9, S);
+      p := PosBMH(#9, S);
       if p > 1 then
         ADict.AddOrSetValue(Copy(S, p + 1, MaxInt), StrToInt64Def(Copy(S, 1, p - 1), 0));
     end;
@@ -4145,7 +4276,7 @@ begin
             Move(Buf[0], Raw[1], p);
           { UTF8ToString nao levanta excecao; journals antigos em ANSI caem no fallback. }
           Line := UTF8ToString(Raw);
-          if Pos(#$FFFD, Line) > 0 then
+          if PosBMH(#$FFFD, Line) > 0 then
             Line := string(AnsiString(Raw));
           Line := TrimRight(Line);
           if (Length(Line) > 0) and (Line[1] = #$FEFF) then
@@ -4522,9 +4653,11 @@ begin
     RefreshChangedLinesView;
     Exit;
   end;
-  { Chamado a cada mudanca do diario: sem alteracao no ficheiro nao ha' trabalho. }
+  { Diario inalterado: nao reindexar, mas reaplicar filtro (cache do journal pode
+    ter MRGF/eventos que a lista da esquerda precisa reflectir). }
   if Assigned(FChgIdx) and (FChgIdx.JournalSize = Sz) and (FChgIdx.JournalTime = Tm) then
   begin
+    RebuildChgOrder;
     RefreshChangedLinesView;
     Exit;
   end;
@@ -4915,6 +5048,11 @@ begin
     FbtnJrnExport.Hint := TrText('Hist.Tool.ExportHint');
     FbtnJrnAI.Caption := TrText('Hist.Tool.AI');
     FbtnJrnAI.Hint := TrText('Hist.Tool.AIHint');
+    if Assigned(FbtnJrnRestore) then
+    begin
+      FbtnJrnRestore.Caption := TrText('Hist.Tool.Restore');
+      FbtnJrnRestore.Hint := TrText('Hist.Tool.RestoreHint');
+    end;
     ApplyHistDateFilterHints;
     LayoutJrnTools;
   end;
@@ -4988,8 +5126,8 @@ end;
 
 procedure TfrmCompareMerge.LayoutJrnTools;
 var
-  Btns: array[0..4] of TButton;
-  i, x, w: Integer;
+  Btns: array[0..5] of TButton;
+  i, x, w, n: Integer;
   Bmp: TBitmap;
   BL: IInterface;
 begin
@@ -5000,12 +5138,17 @@ begin
   Btns[2] := FbtnJrnSort;
   Btns[3] := FbtnJrnExport;
   Btns[4] := FbtnJrnAI;
+  Btns[5] := FbtnJrnRestore;
+  n := 5;
+  if not Assigned(FbtnJrnRestore) then
+    n := 4;
   x := 4;
   Bmp := TBitmap.Create;
   try
     Bmp.Canvas.Font.Assign(FbtnJrnAll.Font);
-    for i := 0 to 4 do
+    for i := 0 to n do
     begin
+      if not Assigned(Btns[i]) then Continue;
       w := Bmp.Canvas.TextWidth(Btns[i].Caption) + 18;
       if w < 52 then
         w := 52;
@@ -5021,10 +5164,31 @@ end;
 
 procedure TfrmCompareMerge.RebuildChgOrder;
 var
-  i, n, m: Integer;
+  i, n, m, L0, L1: Integer;
   R: THciRec;
   Ts: TArray<Int64>;
   Ln: TArray<Integer>;
+  CacheHitLines: TDictionary<Integer, Boolean>;
+  EvTs, D0, D1, Q0, Q1: Int64;
+  Raw: string;
+
+  function RecOverlapsChgDate(const ARec: THciRec): Boolean;
+  begin
+    { Intervalo [FirstTs..LastTs] intersecta o filtro — nao so' os extremos
+      "dentro" do dia (ex.: First=set, Last=dez com filtro dez). }
+    if (ARec.FirstTs <= 0) and (ARec.LastTs <= 0) then
+      Exit(False);
+    D0 := ARec.FirstTs div 1000000;
+    D1 := ARec.LastTs div 1000000;
+    if D0 <= 0 then D0 := D1;
+    if D1 <= 0 then D1 := D0;
+    Q0 := FChgDateQ.DayFrom;
+    Q1 := FChgDateQ.DayTo;
+    if Q0 <= 0 then Q0 := 0;
+    if Q1 <= 0 then Q1 := 99991231;
+    Result := (D0 <= Q1) and (D1 >= Q0);
+  end;
+
 begin
   FChgOrder := nil;
   FChgOrderRev := nil;
@@ -5035,37 +5199,79 @@ begin
   SetLength(FChgOrder, n);
   SetLength(Ts, n);
   SetLength(Ln, n);
-  m := 0;
-  for i := 0 to n - 1 do
+  CacheHitLines := nil;
+  if FChgFiltered and Assigned(FJournalCacheRaws) and Assigned(FJournalCacheLineNums) then
   begin
-    R := FChgIdx.Get(i);
-    Ts[i] := R.LastTs;
-    Ln[i] := R.Ln0;
-    if FChgFiltered and not HciStampMatches(FChgDateQ, R.LastTs) and
-       not HciStampMatches(FChgDateQ, R.FirstTs) then
-      Continue;
-    FChgOrder[m] := i;
-    Inc(m);
-  end;
-  SetLength(FChgOrder, m);
-  if FChgSort <> 0 then
-    TArray.Sort<Integer>(FChgOrder, TComparer<Integer>.Construct(
-      function(const A, B: Integer): Integer
+    { Eventos MRGF/etc. ja' visiveis a direita (cache) devem puxar a linha a esquerda
+      mesmo se FirstTs/LastTs do indice ainda nao reflectirem o merge. }
+    CacheHitLines := TDictionary<Integer, Boolean>.Create;
+    try
+      for i := 0 to FJournalCacheRaws.Count - 1 do
       begin
-        case FChgSort of
-          1: Result := CompareValue(Ts[B], Ts[A]);
-          2: Result := CompareValue(Ts[A], Ts[B]);
+        Raw := FJournalCacheRaws[i];
+        if Raw = '' then Continue;
+        EvTs := HciStampFromText(Copy(Raw, 1, 19));
+        if not HciStampMatches(FChgDateQ, EvTs) then Continue;
+        L0 := Integer(FJournalCacheLineNums[i]);
+        if Assigned(FJournalCacheLineEnds) and (i < FJournalCacheLineEnds.Count) then
+          L1 := Integer(FJournalCacheLineEnds[i])
         else
-          Result := CompareValue(Ln[B], Ln[A]);
+          L1 := L0;
+        if L0 <= 0 then Continue;
+        CacheHitLines.AddOrSetValue(L0, True);
+        { Spans pequenos (BINS/etc.): marcar linhas cobertas. Nunca expandir MRGF. }
+        if (L1 > L0) and (L1 - L0 < 1000) then
+          while L0 < L1 do
+          begin
+            Inc(L0);
+            CacheHitLines.AddOrSetValue(L0, True);
+          end;
+      end;
+    except
+      FreeAndNil(CacheHitLines);
+      raise;
+    end;
+  end;
+  try
+    m := 0;
+    for i := 0 to n - 1 do
+    begin
+      R := FChgIdx.Get(i);
+      Ts[i] := R.LastTs;
+      Ln[i] := R.Ln0;
+      if FChgFiltered then
+      begin
+        if not RecOverlapsChgDate(R) then
+        begin
+          if (CacheHitLines = nil) or not CacheHitLines.ContainsKey(R.Ln0) then
+            Continue;
         end;
-        if Result = 0 then
-          Result := CompareValue(Ln[A], Ln[B]);
-      end));
-  SetLength(FChgOrderRev, n);
-  for i := 0 to n - 1 do
-    FChgOrderRev[i] := -1;
-  for i := 0 to m - 1 do
-    FChgOrderRev[FChgOrder[i]] := i;
+      end;
+      FChgOrder[m] := i;
+      Inc(m);
+    end;
+    SetLength(FChgOrder, m);
+    if FChgSort <> 0 then
+      TArray.Sort<Integer>(FChgOrder, TComparer<Integer>.Construct(
+        function(const A, B: Integer): Integer
+        begin
+          case FChgSort of
+            1: Result := CompareValue(Ts[B], Ts[A]);
+            2: Result := CompareValue(Ts[A], Ts[B]);
+          else
+            Result := CompareValue(Ln[B], Ln[A]);
+          end;
+          if Result = 0 then
+            Result := CompareValue(Ln[A], Ln[B]);
+        end));
+    SetLength(FChgOrderRev, n);
+    for i := 0 to n - 1 do
+      FChgOrderRev[i] := -1;
+    for i := 0 to m - 1 do
+      FChgOrderRev[FChgOrder[i]] := i;
+  finally
+    FreeAndNil(CacheHitLines);
+  end;
 end;
 
 function TfrmCompareMerge.ChgViewCount: Integer;
@@ -5387,8 +5593,8 @@ begin
     begin
       if FAnonDropLine <> 0 then Exit;
       Legacy := TrText('Anon.HistoryNote');
-      if Pos('%', Legacy) > 0 then
-        Legacy := Copy(Legacy, 1, Pos('%', Legacy) - 1);
+      if PosBMH('%', Legacy) > 0 then
+        Legacy := Copy(Legacy, 1, PosBMH('%', Legacy) - 1);
       Result := StartsText(ANON_HIST_NOTE_MARK, TrimLeft(Parts[2])) or
         ((Trim(Legacy) <> '') and StartsText(Legacy, TrimLeft(Parts[2])));
       Exit;
@@ -5960,6 +6166,25 @@ begin
   Result.Valid := True;
 end;
 
+function TfrmCompareMerge.HistEventPassesDateFilters(const ARaw: string): Boolean;
+var
+  Ts: Int64;
+  Head: string;
+begin
+  Result := True;
+  if not FChgDateQ.Active and not FJrnDateQ.Active then Exit;
+  Head := Trim(ARaw);
+  if Length(Head) < 10 then Exit(False);
+  Ts := HciStampFromText(Copy(Head, 1, 19));
+  if Ts <= 0 then Exit(False);
+  { Left period (Changed lines) and right period (Session events) both apply
+    when set — intersection. Fixes "events on the right outside the period". }
+  if FChgDateQ.Active and not HciStampMatches(FChgDateQ, Ts) then
+    Exit(False);
+  if FJrnDateQ.Active and not HciStampMatches(FJrnDateQ, Ts) then
+    Exit(False);
+end;
+
 procedure TfrmCompareMerge.edtHistDateChange(Sender: TObject);
 var
   Ln: Integer;
@@ -5969,7 +6194,7 @@ var
 
   procedure Tint(DE: TsDateEdit);
   begin
-    if (DE.Date = NullDate) and (Pos(' ', DE.Text) = 0) and (Trim(DE.Text) <> '') then
+    if (DE.Date = NullDate) and (PosBMH(' ', DE.Text) = 0) and (Trim(DE.Text) <> '') then
       DE.Color := $00DDDDFF
     else if DE.Date <> NullDate then
       DE.Color := $00DDFFFF
@@ -6014,17 +6239,21 @@ begin
     FChgPage := 0;
     RefreshChangedLinesView;
     if (Ln = 0) or not ChgSelectLine(Ln, False) then
+    begin
       if Assigned(FlbChangedLines) then
         FlbChangedLines.ItemIndex := -1;
+      { Left period left no selection — do not keep stale "Events for line N". }
+      FJournalPreviewHiliteIdx := -1;
+      FreeAndNil(FChgEvtRaw);
+      FChgEvtLine := 0;
+    end;
+    RequestApplyJournalDisplayMode;
   end
   else
   begin
     FJrnDateQ := Q;
-    { A vista por linha raramente tem eventos no periodo: filtrar sobre toda a sessao. }
-    if Q.Active and Assigned(FchkHistShowAll) and not FchkHistShowAll.Checked then
-      FchkHistShowAll.Checked := True
-    else
-      RequestApplyJournalDisplayMode;
+    { Keep current view mode; per-line events now honor the date filter too. }
+    RequestApplyJournalDisplayMode;
   end;
   ApplyHistToolCaptions;
 end;
@@ -6328,6 +6557,7 @@ begin
   Root := FpmJrnCtx.Items;
   Mi := AddHistCtxItem(Root, 'Hist.Ctx.ShowDetail', 5, JrnCtxClick, HasEv and HasRow);
   Mi.Default := True;
+  AddHistCtxItem(Root, 'Hist.Ctx.Restore', 6, JrnCtxClick, HasEv and HasRow);
   AddHistCtxItem(Root, '-', 0, nil);
   AddHistCtxItem(Root, 'Hist.Ctx.CopyEvent', 1, JrnCtxClick, HasEv);
   AddHistCtxItem(Root, 'Hist.Ctx.CopyRow', 2, JrnCtxClick, HasRow);
@@ -6380,6 +6610,7 @@ begin
     3: S := BuildJournalText(False);
     4: S := JrnAllEventsText;
     5: ShowJournalLineDetail(FJrnPopRow);
+    6: RestoreJournalRow(FJrnPopRow);
     20:
       begin
         st := JrnEventStart(FJrnPopRow);
@@ -6425,6 +6656,7 @@ begin
       AItem.Stamp := HistSanitizeText(Parts[0]);
     if Parts.Count > 1 then
       op := UpperCase(HistSanitizeText(Parts[1]));
+    AItem.RawOp := op;
     if op = 'ANOL' then
       AItem.Op := TrText('Anon.Hist.Tag')
     else
@@ -6496,7 +6728,7 @@ begin
     Inc(n);
   end;
   if n = 0 then Exit;
-  ShowHistLineDetailDialog(Self, Trim(FDefaultLeft), Items, StartIx);
+  ShowHistLineDetailDialog(Self, Trim(FDefaultLeft), Items, StartIx, HistDetailRestoreHandler);
 end;
 
 procedure TfrmCompareMerge.sgJournalDblClick(Sender: TObject);
@@ -6532,6 +6764,142 @@ begin
     3: ShowHistSortMenu(2, FbtnJrnSort);
     4: ExportJournalEvents;
     5: AskAiAboutHistory(BuildJournalText(True));
+    6:
+      if FJournalGridSelLine >= 0 then
+        RestoreJournalRow(FJournalGridSelLine)
+      else if Assigned(FsgJournal) then
+        RestoreJournalRow(FsgJournal.Row);
+  end;
+end;
+
+function TfrmCompareMerge.HistDetailRestoreHandler(const AItem: THistDetailItem): Boolean;
+begin
+  Result := RestoreJournalItem(AItem);
+end;
+
+function TfrmCompareMerge.RestoreJournalRow(ARow: Integer): Boolean;
+var
+  st: Integer;
+  Item: THistDetailItem;
+begin
+  Result := False;
+  if FClosing or not Assigned(FJournalRaws) then Exit;
+  st := JrnEventStart(ARow);
+  if st < 0 then Exit;
+  HistBuildDetailItem(FJournalRaws[st], JrnEventText(st), Item);
+  Result := RestoreJournalItem(Item);
+end;
+
+function TfrmCompareMerge.RestoreJournalItem(const AItem: THistDetailItem): Boolean;
+{ Restaura EDT/DEL/INS (e ANOL como EDT) no ficheiro aberto do Read File.
+  Usa ApplyEditWithUndo -> TEditFileThread (fast/progressive + SmoothLoading).
+  Nao carrega o ficheiro GB inteiro. }
+var
+  Op, OpenPath, HistPath, Current: string;
+  Line: Int64;
+  EditOp: TOperationType;
+  NewContent, OldContent: string;
+begin
+  Result := False;
+  if FClosing then Exit;
+
+  Op := UpperCase(Trim(AItem.RawOp));
+  if Op = '' then
+    Op := UpperCase(Trim(AItem.Op));
+  Line := AItem.Line;
+
+  if not AItem.HasLines or (Line < 1) then
+  begin
+    MessageDlg(TrText('Hist.Restore.Unsupported'), mtInformation, [mbOK], 0);
+    Exit;
+  end;
+  if AItem.TruncLimit > 0 then
+  begin
+    MessageDlg(Format(TrText('Hist.Restore.Truncated'), [AItem.TruncLimit]),
+      mtWarning, [mbOK], 0);
+    Exit;
+  end;
+  if (Op <> 'EDT') and (Op <> 'DEL') and (Op <> 'INS') and (Op <> 'ANOL') then
+  begin
+    MessageDlg(TrText('Hist.Restore.Unsupported'), mtInformation, [mbOK], 0);
+    Exit;
+  end;
+  if ((Op = 'EDT') or (Op = 'ANOL') or (Op = 'DEL')) and (AItem.Before = '') then
+  begin
+    MessageDlg(TrText('Hist.Restore.Unsupported'), mtInformation, [mbOK], 0);
+    Exit;
+  end;
+
+  if not Assigned(frmMain) then
+  begin
+    MessageDlg(TrText('Hist.Restore.NeedOpenFile'), mtWarning, [mbOK], 0);
+    Exit;
+  end;
+  OpenPath := ExpandFileName(Trim(frmMain.CurrentEffectiveFilePath));
+  HistPath := ExpandFileName(Trim(FDefaultLeft));
+  if (OpenPath = '') or (HistPath = '') or not SameText(OpenPath, HistPath) then
+  begin
+    MessageDlg(TrText('Hist.Restore.NeedOpenFile'), mtWarning, [mbOK], 0);
+    Exit;
+  end;
+  if frmMain.IndexFileLineCount <= 0 then
+  begin
+    MessageDlg(TrText('Hist.Restore.NeedOpenFile'), mtWarning, [mbOK], 0);
+    Exit;
+  end;
+
+  if MessageDlg(Format(TrText('Hist.Restore.Confirm'), [Op, Integer(Line)]),
+    mtConfirmation, [mbYes, mbNo], 0) <> mrYes then
+    Exit;
+
+  try
+    if Op = 'INS' then
+    begin
+      { Desfaz insercao: remove a linha atual na posicao do evento. }
+      if Line > frmMain.IndexFileLineCount then
+      begin
+        MessageDlg(TrText('Hist.Restore.Unsupported'), mtWarning, [mbOK], 0);
+        Exit;
+      end;
+      Current := frmMain.GetLineContent(Line - 1);
+      if (AItem.After <> '') and (Current <> AItem.After) then
+        if MessageDlg(TrText('Hist.Restore.LineMismatch'), mtConfirmation, [mbYes, mbNo], 0) <> mrYes then
+          Exit;
+      EditOp := otDelete;
+      OldContent := Current;
+      NewContent := '';
+    end
+    else if Op = 'DEL' then
+    begin
+      { Reinsere o texto removido. }
+      EditOp := otInsert;
+      OldContent := '';
+      NewContent := AItem.Before;
+    end
+    else
+    begin
+      { EDT / ANOL: volta o texto anterior. }
+      if Line > frmMain.IndexFileLineCount then
+      begin
+        MessageDlg(TrText('Hist.Restore.Unsupported'), mtWarning, [mbOK], 0);
+        Exit;
+      end;
+      Current := frmMain.GetLineContent(Line - 1);
+      if (AItem.After <> '') and (Current <> AItem.After) then
+        if MessageDlg(TrText('Hist.Restore.LineMismatch'), mtConfirmation, [mbYes, mbNo], 0) <> mrYes then
+          Exit;
+      EditOp := otEdit;
+      OldContent := Current;
+      NewContent := AItem.Before;
+    end;
+
+    { SmoothLoading e' mostrado por TEditFileThread.Create (ShowUI=True). }
+    Result := frmMain.ApplyHistoryRestoreEdit(EditOp, Line, OldContent, NewContent);
+    if not Result then
+      MessageDlg(TrText('Hist.Restore.Failed'), mtWarning, [mbOK], 0);
+  except
+    on E: Exception do
+      MessageDlg(Format(TrText('Hist.Restore.FailedDetail'), [E.Message]), mtError, [mbOK], 0);
   end;
 end;
 
@@ -6543,6 +6911,7 @@ var
   Starts, Counts: TArray<Integer>;
   NewBuf, NewEx, NewRaw: TStringList;
   NewNums, NewTags: TList;
+  UseDateFilter: Boolean;
 
   procedure AppendRow(AIdx: Integer);
   begin
@@ -6566,7 +6935,10 @@ var
   end;
 
 begin
-  if ((FJrnSort = 0) and not FJrnDateQ.Active) or (Buf = nil) or (Buf.Count < 2) then Exit;
+  { De/Ate' on the right always filters the full journal view. Per-line events
+    are filtered in ApplyJournalDisplayMode via HistEventPassesDateFilters. }
+  UseDateFilter := FJrnDateQ.Active and FHistShowAllJournal;
+  if ((FJrnSort = 0) and not UseDateFilter) or (Buf = nil) or (Buf.Count < 2) then Exit;
   if not Assigned(FJournalRaws) or (FJournalRaws.Count <> Buf.Count) then Exit;
   n := 0;
   i := 1;
@@ -6595,14 +6967,14 @@ begin
       Keys[n] := '';
     Inc(n);
   end;
-  if (n < 2) and not FJrnDateQ.Active then Exit;
+  if (n < 2) and not UseDateFilter then Exit;
   nAll := 0;
   nKeep := 0;
   for gi := 0 to n - 1 do
   begin
     if Keys[gi] <> '' then
       Inc(nAll);
-    if FJrnDateQ.Active and (Keys[gi] <> '') and
+    if UseDateFilter and (Keys[gi] <> '') and
        not HciStampMatches(FJrnDateQ, HciStampFromText(Keys[gi])) then
       Continue;
     Idx[nKeep] := gi;
@@ -6631,7 +7003,7 @@ begin
   NewTags := TList.Create;
   try
     AppendRow(0);
-    if FJrnDateQ.Active then
+    if UseDateFilter then
       NewBuf[0] := NewBuf[0] + '   ' +
         Format(TrText('Hist.DateFilter.Shown: %d %d'), [nShown, nAll]);
     for gi := 0 to nKeep - 1 do
@@ -6647,7 +7019,7 @@ begin
       for i := 0 to Counts[Idx[gi]] - 1 do
         AppendRow(Starts[Idx[gi]] + i);
     end;
-    if FJrnDateQ.Active and (nShown = 0) then
+    if UseDateFilter and (nShown = 0) then
     begin
       if FJrnDateQ.Valid then
         NewBuf.Add(TrText('Hist.DateFilter.NoMatch'))
@@ -6698,6 +7070,22 @@ begin
   Ln0 := R.Ln0;
   if Ln0 < 1 then Exit;
   ClearHistJournalOverlay;
+  { Vista por linha: limpar De/Ate' do diario para nao esconder INS/EDT/DEL
+    fora do periodo (ex.: evento de 29/11 com filtro padrao 01/12..hoje).
+    O periodo continua a aplicar-se em «Mostrar todo o historico». }
+  if FJrnDateQ.Active and Assigned(FdeJrnFrom) and Assigned(FdeJrnTo) then
+  begin
+    FDateSyncing := True;
+    try
+      FdeJrnFrom.Date := NullDate;
+      FdeJrnTo.Date := NullDate;
+    finally
+      FDateSyncing := False;
+    end;
+    FJrnDateQ := Default(THistDateQuery);
+    FdeJrnFrom.Color := clWindow;
+    FdeJrnTo.Color := clWindow;
+  end;
   if FHistShowAllJournal and Assigned(FchkHistShowAll) then
   begin
     FJournalPreviewHiliteIdx := Ln0 - 1;
@@ -6923,6 +7311,7 @@ begin
       nEvents := 0;
       for i := 0 to FJournalCacheLines.Count - 1 do
       begin
+        if not HistEventPassesDateFilters(CacheRaw(i)) then Continue;
         Ln0 := Integer(FJournalCacheLineNums[i]);
         Ln1 := Integer(FJournalCacheLineEnds[i]);
         Tg := Integer(FJournalCacheTags[i]);
@@ -6952,6 +7341,7 @@ begin
           for i := 0 to FChgEvtRaw.Count - 1 do
           begin
             S := FChgEvtRaw[i];
+            if not HistEventPassesDateFilters(S) then Continue;
             HistParseJournalLineSpan(S, Ln0, Ln1);
             if Ln0 <= 0 then Continue;
             Tg := HistParseJournalTag(S);
@@ -6985,6 +7375,7 @@ begin
           Ln1 := Integer(FJournalCacheLineEnds[i]);
           if Ln0 <= 0 then Continue;
           if (wantLine < Ln0) or (wantLine > Ln1) then Continue;
+          if not HistEventPassesDateFilters(CacheRaw(i)) then Continue;
           Tg := Integer(FJournalCacheTags[i]);
           Ex := FJournalCacheExcerpts[i];
           if (Ln0 = wantLine) and (Copy(FJournalCacheLines[i], 1, 1) <> ' ') then
@@ -7089,27 +7480,27 @@ begin
   if Result = 0 then Result := 1;
   LowLine := AnsiLowerCase(ALine);
 
-  if (Pos('antes:', LowLine) > 0) or (Pos('before:', LowLine) > 0) or
-     (Pos('vorher:', LowLine) > 0) or (Pos('prima:', LowLine) > 0) or
-     (Pos('przed:', LowLine) > 0) or (Pos('pred:', LowLine) > 0) or
-     (Pos('exclu', LowLine) > 0) or (Pos('deleted:', LowLine) > 0) or
-     (Pos('removed:', LowLine) > 0) or (Pos('removido:', LowLine) > 0) or
-     (Pos('eliminat', LowLine) > 0) or (Pos('entfernt:', LowLine) > 0) then
+  if (PosBMH('antes:', LowLine) > 0) or (PosBMH('before:', LowLine) > 0) or
+     (PosBMH('vorher:', LowLine) > 0) or (PosBMH('prima:', LowLine) > 0) or
+     (PosBMH('przed:', LowLine) > 0) or (PosBMH('pred:', LowLine) > 0) or
+     (PosBMH('exclu', LowLine) > 0) or (PosBMH('deleted:', LowLine) > 0) or
+     (PosBMH('removed:', LowLine) > 0) or (PosBMH('removido:', LowLine) > 0) or
+     (PosBMH('eliminat', LowLine) > 0) or (PosBMH('entfernt:', LowLine) > 0) then
   begin
     Result := 3;
     Exit;
   end;
-  if (Pos('depois:', LowLine) > 0) or (Pos('after:', LowLine) > 0) or
-     (Pos('nachher:', LowLine) > 0) or (Pos('dopo:', LowLine) > 0) or
-     (Pos('appended:', LowLine) > 0) or (Pos('acrescent', LowLine) > 0) or
-     (Pos('inserted:', LowLine) > 0) or (Pos('inserid', LowLine) > 0) or
-     (Pos('ajout', LowLine) > 0) or (Pos('eingef', LowLine) > 0) then
+  if (PosBMH('depois:', LowLine) > 0) or (PosBMH('after:', LowLine) > 0) or
+     (PosBMH('nachher:', LowLine) > 0) or (PosBMH('dopo:', LowLine) > 0) or
+     (PosBMH('appended:', LowLine) > 0) or (PosBMH('acrescent', LowLine) > 0) or
+     (PosBMH('inserted:', LowLine) > 0) or (PosBMH('inserid', LowLine) > 0) or
+     (PosBMH('ajout', LowLine) > 0) or (PosBMH('eingef', LowLine) > 0) then
   begin
     Result := 2;
     Exit;
   end;
 
-  ArrowPos := Pos('->', ALine);
+  ArrowPos := PosBMH('->', ALine);
   if ArrowPos > 0 then
   begin
     p := 1;
@@ -7391,7 +7782,7 @@ begin
   else
     C.TextOut(x, 2, TrText('Journal colors:') + ' ');
   Inc(x, C.TextWidth(TrText('Journal colors:') + ' ') + 4);
-  Chip(' ' + TrText('HistLegend.Inserted') + ' (INS/BINS/BAUT) ', BrushForHistTag(2));
+  Chip(' ' + TrText('HistLegend.Inserted') + ' (INS/BINS/BAUT/MRGF) ', BrushForHistTag(2));
   Chip(' ' + TrText('HistLegend.Deleted') + ' (DEL/BDEL) ', BrushForHistTag(3));
   Chip(' ' + TrText('HistLegend.Edited') + ' (EDT) ', BrushForHistTag(1));
   Chip(' ' + TrText('HistLegend.UndoRedo') + ' ', BrushForHistTag(5));
@@ -7954,8 +8345,8 @@ begin
     FsgJournal.Canvas.Font.Style := [];
   FsgJournal.Canvas.FillRect(R);
   R.Left := R.Left + 4;
-  pOn := Pos(cHistMarkOn, txt);
-  pOff := Pos(cHistMarkOff, txt);
+  pOn := PosBMH(cHistMarkOn, txt);
+  pOff := PosBMH(cHistMarkOff, txt);
   if (pOn > 0) and (pOff > pOn) then
   begin
     x := R.Left;
@@ -7998,8 +8389,8 @@ begin
         FsgJournal.Canvas.Pen.Width := 1;
         Inc(x, 2);
       end;
-      pOn := Pos(cHistMarkOn, sPost);
-      pOff := Pos(cHistMarkOff, sPost);
+      pOn := PosBMH(cHistMarkOn, sPost);
+      pOff := PosBMH(cHistMarkOff, sPost);
     end;
     if (x < R.Right) and (sPost <> '') then
     begin
@@ -8085,6 +8476,24 @@ begin
   FSyncingChangedLines := True;
   try
     ChgSelectLine(Ln0, False);
+  finally
+    FSyncingChangedLines := False;
+  end;
+end;
+
+procedure TfrmCompareMerge.SyncChangedLinesFromPreviewLine(ALine1Based: Integer);
+{ Preview -> lista "Linhas alteradas": so' seleciona se a linha existir na lista. }
+var
+  R: THciRec;
+begin
+  if FClosing or FSyncingChangedLines then Exit;
+  if ALine1Based < 1 then Exit;
+  if not Assigned(FlbChangedLines) or not FlbChangedLines.Visible then Exit;
+  if not Assigned(FChgIdx) or (FChgIdx.Count = 0) then Exit;
+  if ChgRecAt(FlbChangedLines.ItemIndex, R) and (R.Ln0 = ALine1Based) then Exit;
+  FSyncingChangedLines := True;
+  try
+    ChgSelectLine(ALine1Based, False);
   finally
     FSyncingChangedLines := False;
   end;
@@ -8204,6 +8613,7 @@ begin
   ClearHistJournalOverlay;
   FJournalPreviewHiliteIdx := ARow - 1;
   FsgHist.Invalidate;
+  SyncChangedLinesFromPreviewLine(ARow);
   if not FHistShowAllJournal then
     RequestApplyJournalDisplayMode;
 end;
@@ -8219,11 +8629,15 @@ begin
     if FJournalPreviewHiliteIdx <> (ARow - 1) then
     begin
       FJournalPreviewHiliteIdx := ARow - 1;
+      SyncChangedLinesFromPreviewLine(ARow);
       if not FHistShowAllJournal then
         RequestApplyJournalDisplayMode;
     end
     else
+    begin
       FJournalPreviewHiliteIdx := ARow - 1;
+      SyncChangedLinesFromPreviewLine(ARow);
+    end;
   end;
 end;
 
@@ -9185,6 +9599,7 @@ begin
   if It = nil then Exit;
   FJournalPreviewHiliteIdx := It.Index;
   EnsureHistPreviewItemText(It.Index);
+  SyncChangedLinesFromPreviewLine(It.Index + 1);
   HistClearNativeSelection;
   lvHistFile.Invalidate;
 end;
@@ -9328,6 +9743,7 @@ end;
 procedure TfrmCompareMerge.lvMergeListSelectItem(Sender: TObject; Item: TListItem; Selected: Boolean);
 var
   LV: TListView;
+  Ix: Integer;
 begin
   if not (Sender is TListView) then Exit;
   LV := TListView(Sender);
@@ -9336,6 +9752,12 @@ begin
   if (LV = lvLeft) or (LV = lvRight) then
   begin
     if LV = lvLeft then FDiffScrollLastSource := 1 else FDiffScrollLastSource := 2;
+    Ix := DiffChangeIndexOfRow(Item.Index);
+    if Ix >= 0 then
+    begin
+      FDiffNavIdx := Ix;
+      UpdateDiffNavState;
+    end;
     { Nao sincronizar scroll aqui: MakeVisible/WM_VSCROLL ja' passam pelo LvDiff*WndProc;
       DiffApply no OnSelectItem podia reentrar e travar a UI ao combinar com copiar/aplicar. }
   end;
@@ -9430,6 +9852,269 @@ begin
     Format(TrText('Fast mode for large files (auto range above %d MB)'), [forceMB]);
 end;
 
+function TfrmCompareMerge.DiffChangeCount: Integer;
+var
+  i: Integer;
+begin
+  Result := 0;
+  if not Assigned(FDiffRows) then Exit;
+  for i := 0 to FDiffRows.Count - 1 do
+    if PFFDiffRow(FDiffRows[i])^.Kind <> ffdkEqual then
+      Inc(Result);
+end;
+
+function TfrmCompareMerge.DiffChangeIndexOfRow(ARow: Integer): Integer;
+var
+  i, n: Integer;
+begin
+  Result := -1;
+  if not Assigned(FDiffRows) or (ARow < 0) or (ARow >= FDiffRows.Count) then Exit;
+  if PFFDiffRow(FDiffRows[ARow])^.Kind = ffdkEqual then Exit;
+  n := 0;
+  for i := 0 to ARow do
+    if PFFDiffRow(FDiffRows[i])^.Kind <> ffdkEqual then
+    begin
+      Result := n;
+      Inc(n);
+    end;
+end;
+
+function TfrmCompareMerge.DiffRowOfChangeIndex(AChangeIx: Integer): Integer;
+var
+  i, n: Integer;
+begin
+  Result := -1;
+  if not Assigned(FDiffRows) or (AChangeIx < 0) then Exit;
+  n := 0;
+  for i := 0 to FDiffRows.Count - 1 do
+    if PFFDiffRow(FDiffRows[i])^.Kind <> ffdkEqual then
+    begin
+      if n = AChangeIx then
+      begin
+        Result := i;
+        Exit;
+      end;
+      Inc(n);
+    end;
+end;
+
+procedure TfrmCompareMerge.JumpDiffRow(ARow: Integer);
+var
+  Top: Integer;
+begin
+  if not Assigned(FDiffRows) or (ARow < 0) or (ARow >= FDiffRows.Count) then Exit;
+  if Assigned(lvLeft) and (ARow < lvLeft.Items.Count) then
+  begin
+    lvLeft.ClearSelection;
+    lvLeft.Items[ARow].Selected := True;
+    lvLeft.Items[ARow].Focused := True;
+  end;
+  if Assigned(lvRight) and (ARow < lvRight.Items.Count) then
+  begin
+    lvRight.ClearSelection;
+    lvRight.Items[ARow].Selected := True;
+    lvRight.Items[ARow].Focused := True;
+  end;
+  Top := Max(0, ARow - 3);
+  FFListViewSetExactTopIndex(lvLeft, Top);
+  FFListViewSetExactTopIndex(lvRight, Top);
+  FDiffSyncLastTopL := Top;
+  FDiffNavIdx := DiffChangeIndexOfRow(ARow);
+  UpdateDiffNavState;
+  if Assigned(FpbDiffMap) then
+    FpbDiffMap.Invalidate;
+end;
+
+procedure TfrmCompareMerge.NavigateDiff(ADir: Integer);
+var
+  Total, NextIx, Row: Integer;
+begin
+  Total := DiffChangeCount;
+  if Total <= 0 then Exit;
+  if FDiffNavIdx < 0 then
+  begin
+    if ADir >= 0 then
+      NextIx := 0
+    else
+      NextIx := Total - 1;
+  end
+  else
+  begin
+    NextIx := FDiffNavIdx + ADir;
+    if NextIx < 0 then
+      NextIx := Total - 1
+    else if NextIx >= Total then
+      NextIx := 0;
+  end;
+  Row := DiffRowOfChangeIndex(NextIx);
+  if Row >= 0 then
+    JumpDiffRow(Row);
+end;
+
+procedure TfrmCompareMerge.DiffNavClick(Sender: TObject);
+begin
+  if not (Sender is TButton) then Exit;
+  if TButton(Sender).Tag < 0 then
+    NavigateDiff(-1)
+  else
+    NavigateDiff(1);
+end;
+
+procedure TfrmCompareMerge.UpdateDiffNavCaptions;
+begin
+  if Assigned(FbtnDiffPrev) then
+  begin
+    FbtnDiffPrev.Caption := TrText('Diff.PrevChange');
+    FbtnDiffPrev.Hint := TrText('Diff.PrevChangeHint');
+  end;
+  if Assigned(FbtnDiffNext) then
+  begin
+    FbtnDiffNext.Caption := TrText('Diff.NextChange');
+    FbtnDiffNext.Hint := TrText('Diff.NextChangeHint');
+  end;
+  if Assigned(FpbDiffMap) then
+    FpbDiffMap.Hint := TrText('Diff.LocationPaneHint');
+  UpdateDiffNavState;
+end;
+
+procedure TfrmCompareMerge.UpdateDiffNavState;
+var
+  Total: Integer;
+begin
+  Total := DiffChangeCount;
+  if Assigned(FbtnDiffPrev) then
+    FbtnDiffPrev.Enabled := Total > 0;
+  if Assigned(FbtnDiffNext) then
+    FbtnDiffNext.Enabled := Total > 0;
+  if Assigned(FlblDiffNav) then
+  begin
+    if Total <= 0 then
+      FlblDiffNav.Caption := TrText('Diff.NavNone')
+    else if FDiffNavIdx < 0 then
+      FlblDiffNav.Caption := Format(TrText('Diff.NavCount'), [0, Total])
+    else
+      FlblDiffNav.Caption := Format(TrText('Diff.NavCount'), [FDiffNavIdx + 1, Total]);
+  end;
+  if Assigned(FpbDiffMap) then
+    FpbDiffMap.Invalidate;
+end;
+
+procedure TfrmCompareMerge.EnsureDiffNavControls;
+begin
+  if not Assigned(TabSheetDiff) then Exit;
+  if not Assigned(FbtnDiffPrev) then
+  begin
+    FbtnDiffPrev := TButton.Create(Self);
+    FbtnDiffPrev.Parent := TabSheetDiff;
+    FbtnDiffPrev.Tag := -1;
+    FbtnDiffPrev.OnClick := DiffNavClick;
+    FbtnDiffPrev.ShowHint := True;
+    FbtnDiffPrev.ParentFont := False;
+    if Screen.Fonts.IndexOf(FONT_SEGOE_UI) >= 0 then
+      FbtnDiffPrev.Font.Name := FONT_SEGOE_UI
+    else
+      FbtnDiffPrev.Font.Name := FONT_TAHOMA;
+    FbtnDiffPrev.Font.Size := 8;
+  end;
+  if not Assigned(FbtnDiffNext) then
+  begin
+    FbtnDiffNext := TButton.Create(Self);
+    FbtnDiffNext.Parent := TabSheetDiff;
+    FbtnDiffNext.Tag := 1;
+    FbtnDiffNext.OnClick := DiffNavClick;
+    FbtnDiffNext.ShowHint := True;
+    FbtnDiffNext.ParentFont := False;
+    FbtnDiffNext.Font.Assign(FbtnDiffPrev.Font);
+  end;
+  if not Assigned(FlblDiffNav) then
+  begin
+    FlblDiffNav := TLabel.Create(Self);
+    FlblDiffNav.Parent := TabSheetDiff;
+    FlblDiffNav.AutoSize := False;
+    FlblDiffNav.Font.Color := clGrayText;
+  end;
+  if not Assigned(FpbDiffMap) then
+  begin
+    FpbDiffMap := TPaintBox.Create(Self);
+    FpbDiffMap.Parent := TabSheetDiff;
+    FpbDiffMap.Width := 14;
+    FpbDiffMap.OnPaint := pbDiffMapPaint;
+    FpbDiffMap.OnMouseDown := pbDiffMapMouseDown;
+    FpbDiffMap.ShowHint := True;
+  end;
+  UpdateDiffNavCaptions;
+end;
+
+procedure TfrmCompareMerge.pbDiffMapPaint(Sender: TObject);
+{ Location pane leve: so' a faixa ja' calculada em FDiffRows (nunca o ficheiro GB). }
+var
+  C: TCanvas;
+  R: TRect;
+  i, n, y0, y1, h: Integer;
+  Kind: TFFDiffKind;
+  CurRow: Integer;
+begin
+  if not Assigned(FpbDiffMap) then Exit;
+  C := FpbDiffMap.Canvas;
+  R := FpbDiffMap.ClientRect;
+  C.Brush.Color := clBtnFace;
+  C.FillRect(R);
+  C.Pen.Color := clBtnShadow;
+  C.Rectangle(R);
+  if not Assigned(FDiffRows) or (FDiffRows.Count = 0) then Exit;
+  n := FDiffRows.Count;
+  h := Max(1, R.Height - 2);
+  CurRow := DiffRowOfChangeIndex(FDiffNavIdx);
+  for i := 0 to n - 1 do
+  begin
+    Kind := PFFDiffRow(FDiffRows[i])^.Kind;
+    if Kind = ffdkEqual then Continue;
+    y0 := R.Top + 1 + (i * h) div n;
+    y1 := R.Top + 1 + ((i + 1) * h) div n;
+    if y1 <= y0 then y1 := y0 + 1;
+    C.Brush.Color := BrushForKind(Kind);
+    C.FillRect(Rect(R.Left + 2, y0, R.Right - 2, y1));
+  end;
+  if CurRow >= 0 then
+  begin
+    y0 := R.Top + 1 + (CurRow * h) div n;
+    C.Pen.Color := clBlack;
+    C.MoveTo(R.Left + 1, y0);
+    C.LineTo(R.Right - 1, y0);
+  end;
+end;
+
+procedure TfrmCompareMerge.pbDiffMapMouseDown(Sender: TObject; Button: TMouseButton;
+  Shift: TShiftState; X, Y: Integer);
+var
+  n, Row, i, Best, BestDist, Mid: Integer;
+  h: Integer;
+begin
+  if Button <> mbLeft then Exit;
+  if not Assigned(FDiffRows) or (FDiffRows.Count = 0) then Exit;
+  n := FDiffRows.Count;
+  h := Max(1, FpbDiffMap.ClientHeight - 2);
+  Row := EnsureRange(((Y - 1) * n) div h, 0, n - 1);
+  if PFFDiffRow(FDiffRows[Row])^.Kind = ffdkEqual then
+  begin
+    Best := -1;
+    BestDist := MaxInt;
+    for i := 0 to n - 1 do
+      if PFFDiffRow(FDiffRows[i])^.Kind <> ffdkEqual then
+      begin
+        Mid := Abs(i - Row);
+        if Mid < BestDist then
+        begin
+          BestDist := Mid;
+          Best := i;
+        end;
+      end;
+    Row := Best;
+  end;
+  if Row >= 0 then
+    JumpDiffRow(Row);
+end;
+
 procedure TfrmCompareMerge.LayoutDiffHeaderControls;
 var
   RightEdge, CapW, RowTop, BtnH, Gap, LvTop: Integer;
@@ -9470,6 +10155,7 @@ begin
 
   BtnH := 25;
   Gap := 8;
+  EnsureDiffNavControls;
   if Assigned(btnCopyLeft) then
   begin
     btnCopyLeft.Top := RowTop;
@@ -9490,6 +10176,24 @@ begin
     btnApplyRightToLeft.Top := RowTop;
     btnApplyRightToLeft.Height := BtnH;
   end;
+  if Assigned(FbtnDiffPrev) then
+  begin
+    if Assigned(btnApplyRightToLeft) then
+      FbtnDiffPrev.Left := Max(8, btnApplyRightToLeft.Left + btnApplyRightToLeft.Width + 12)
+    else
+      FbtnDiffPrev.Left := 8;
+    FbtnDiffPrev.Top := RowTop;
+    FbtnDiffPrev.Height := BtnH;
+    FbtnDiffPrev.Width := Max(90, Canvas.TextWidth(FbtnDiffPrev.Caption) + 24);
+  end;
+  if Assigned(FbtnDiffNext) and Assigned(FbtnDiffPrev) then
+  begin
+    FbtnDiffNext.SetBounds(FbtnDiffPrev.Left + FbtnDiffPrev.Width + 6, RowTop,
+      Max(90, Canvas.TextWidth(FbtnDiffNext.Caption) + 24), BtnH);
+  end;
+  if Assigned(FlblDiffNav) and Assigned(FbtnDiffNext) then
+    FlblDiffNav.SetBounds(FbtnDiffNext.Left + FbtnDiffNext.Width + 10, RowTop + 4,
+      Max(80, RightEdge - (FbtnDiffNext.Left + FbtnDiffNext.Width + 14)), BtnH - 4);
 
   LvTop := RowTop + BtnH + Gap;
   if Assigned(lvLeft) then
@@ -9500,18 +10204,27 @@ end;
 
 procedure TfrmCompareMerge.LayoutDiffListViews;
 var
-  W, H, Lw, tw: Integer;
+  W, H, Lw, tw, MapW, LeftX: Integer;
   BL: IInterface;
 begin
   if not Assigned(TabSheetDiff) then Exit;
   BL := BidiLayoutScope([TabSheetDiff]);
   LayoutDiffHeaderControls;
-  W := TabSheetDiff.ClientWidth - 16;
+  EnsureDiffNavControls;
+  MapW := 0;
+  if Assigned(FpbDiffMap) then
+    MapW := 14;
+  LeftX := 8 + MapW;
+  if MapW > 0 then
+    Inc(LeftX, 4);
+  W := TabSheetDiff.ClientWidth - LeftX - 8;
   H := TabSheetDiff.ClientHeight - lvLeft.Top - 8;
   if H < 80 then H := 80;
+  if Assigned(FpbDiffMap) then
+    FpbDiffMap.SetBounds(8, lvLeft.Top, MapW, H);
   Lw := (W div 2) - 6;
-  lvLeft.SetBounds(8, lvLeft.Top, Lw, H);
-  lvRight.SetBounds(8 + Lw + 8, lvRight.Top, W - Lw - 8, H);
+  lvLeft.SetBounds(LeftX, lvLeft.Top, Lw, H);
+  lvRight.SetBounds(LeftX + Lw + 8, lvRight.Top, W - Lw - 8, H);
   if lvLeft.Columns.Count >= 2 then
   begin
     lvLeft.Columns[0].Width := 56;
@@ -9536,6 +10249,12 @@ end;
 procedure TfrmCompareMerge.FormCreate(Sender: TObject);
 begin
   FDiffRows := TList.Create;
+  FDiffNavIdx := -1;
+  FbtnDiffPrev := nil;
+  FbtnDiffNext := nil;
+  FlblDiffNav := nil;
+  FpbDiffMap := nil;
+  FbtnJrnRestore := nil;
   FJournalLineNums := TList.Create;
   FJournalTags := TList.Create;
   FJournalExcerpts := TStringList.Create;
@@ -9758,7 +10477,9 @@ var
 begin
   { Plain wheel scrolls. Ctrl+wheel zooms this tab only (MainUnit via AppMessage). }
   Result := False;
-  if FClosing or (WheelDelta = 0) or (not Visible) then Exit;
+  { IsWindowVisible: embedded host on inactive tab must not claim Read File wheel. }
+  if FClosing or (WheelDelta = 0) or (not HandleAllocated) or
+     (not IsWindowVisible(Handle)) then Exit;
   if (GetKeyState(VK_CONTROL) and $8000) <> 0 then Exit;
   if not Assigned(PageControl1) then Exit;
 
@@ -9822,6 +10543,22 @@ begin
     Exit;
   end;
   if FClosing or FClosePosted then Exit;
+  { F7/F8: diferenca anterior/seguinte (estilo WinMerge), na aba Diff. }
+  if (Shift = []) and Assigned(PageControl1) and (PageControl1.ActivePage = TabSheetDiff) then
+  begin
+    if Key = VK_F7 then
+    begin
+      Key := 0;
+      NavigateDiff(-1);
+      Exit;
+    end;
+    if Key = VK_F8 then
+    begin
+      Key := 0;
+      NavigateDiff(1);
+      Exit;
+    end;
+  end;
   { ESC: WM_CLOSE na fila seguinte evita fecho sincrono dentro do KeyDown (skin/AlphaControls). }
   if (Key = VK_ESCAPE) and (Shift = []) then
   begin
@@ -9943,12 +10680,13 @@ begin
   BuildLegendLabels;
   chkDiffByLines.Caption := TrText('Diff by lines (range)');
   UpdateFastLargeFilesCaption;
+  UpdateDiffNavCaptions;
   lblNote.Caption := TrText('Use Apply buttons to save merged lines to disk (batched). Green (equal) rows are ignored.');
   lblHistPreview.Caption := TrText('History file preview (colors from journal; line numbers are as at edit time).');
   lblJournalHint.WordWrap := True;
   lblJournalHint.Caption :=
     Format(TrText('Hist.JournalHintFiltered: %d'), [cHistJournalMaxLines]) + #13#10 +
-    TrText('Logged: INS/EDT/DEL, BINS/BAUT/BDEL (batch insert/autofill/delete), UNDO/REDO. Read panel: Ctrl+V / Shift+Insert paste X lines; drag Line # column to autofill blank rows; Ctrl+Shift+N insert multiple; Ctrl+Z / Ctrl+Y undo/redo the whole block.');
+    TrText('Hist.JournalLoggedOps');
   lblJournalHint.Height := 34;
   EnsureHistShowAllCheckBox;
   if Assigned(FchkHistShowAll) then
@@ -10775,6 +11513,7 @@ var
       SetLength(Ops, Max(256, Length(Ops) * 2));
     Ops[nOps].Kind := AKind;
     Ops[nOps].TgtLine := ATgt;
+    Ops[nOps].TgtEnd := ATgt;
     Ops[nOps].SrcLine := ASrc;
     Ops[nOps].Seq := ASeq;
     Inc(nOps);

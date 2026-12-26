@@ -4,14 +4,17 @@ unit uAgentTools;
   Local tools for the ask-files agent: expand folders, list, read a line
   window, search, count. Content is never loaded whole.
 
-  Line N is located through the working line index (temp.txt / temp_ckpt.txt)
-  when the file is the one open in the main form; otherwise by one binary pass.
+  Line N is located by uLineLocator. The working index is used only when it
+  describes this file (path, size and date). A log that only grew may still
+  use the indexed prefix, after that prefix is checked. Otherwise the file is
+  read from the start. The position is never guessed.
 }
 
 interface
 
 uses
-  Classes, uAgentPrefs;
+  Classes, uAgentPrefs,
+  uPosBMH;
 
 type
   TAgentRootKind = (arkFile, arkFolder);
@@ -65,25 +68,33 @@ function AlignWideLine(const ARaw: AnsiString; const AEnc: string): AnsiString;
 implementation
 
 uses
-  Windows, SysUtils, Masks, Types, Character, Generics.Collections, UnConsts, uFastFilePaths, uTextEncoding, uEolPolicy;
+  Windows, SysUtils, Math, Masks, Types, Character, Generics.Collections, UnConsts, uFastFilePaths, uTextEncoding, uEolPolicy,
+  uLineLocator, uBlockLineScan;
 
 const
-  SCAN_BUF = 4 * 1024 * 1024;
   READ_BUF = 1024 * 1024;
   SHOW_CHARS = 400;
   { Tool output is clipped near 14000 chars; this many line numbers still fit. }
   MAX_LINE_NUMBERS = 1500;
+  { The most samples a tool may ask for. }
+  KEPT_SAMPLES = 50;
 
 type
   TAgentCancelProbe = class
   public
     Flag: PInteger;
     procedure Tick(APercent: Integer; var ACancel: Boolean);
+    function Poll(const ADone, ATotal: Int64): Boolean;
   end;
 
 procedure TAgentCancelProbe.Tick(APercent: Integer; var ACancel: Boolean);
 begin
   ACancel := Assigned(Flag) and (Flag^ <> 0);
+end;
+
+function TAgentCancelProbe.Poll(const ADone, ATotal: Int64): Boolean;
+begin
+  Result := Assigned(Flag) and (Flag^ <> 0);
 end;
 
 function NormPath(const APath: string): string;
@@ -128,7 +139,7 @@ begin
   Result := False;
   while Rest <> '' do
   begin
-    P := Pos(';', Rest);
+    P := PosBMH(';', Rest);
     if P = 0 then
     begin
       One := Trim(Rest);
@@ -191,128 +202,52 @@ end;
 
 { --- line offsets ------------------------------------------------------------ }
 
-function ReadIndexRecord(const AIndexPath: string; ARecord: Int64; out AOfs1: Int64): Boolean;
-var
-  F: TFileStream;
-  Buf: array[0..17] of AnsiChar;
-  S: AnsiString;
-begin
-  Result := False;
-  AOfs1 := 0;
-  if ARecord < 0 then Exit;
-  try
-    F := TFileStream.Create(AIndexPath, fmOpenRead or fmShareDenyNone);
-    try
-      if (ARecord + 1) * INDEX_RECORD_SIZE > F.Size then Exit;
-      F.Position := ARecord * INDEX_RECORD_SIZE;
-      if F.Read(Buf, SizeOf(Buf)) <> SizeOf(Buf) then Exit;
-      SetString(S, PAnsiChar(@Buf[0]), SizeOf(Buf));
-      AOfs1 := Abs(StrToInt64Def(Trim(string(S)), -1));
-      Result := AOfs1 >= 1;
-    finally
-      F.Free;
-    end;
-  except
-    Result := False;
-  end;
-end;
-
-{ From AFromOfs (start of a line), skip ASkip terminators. }
-function SkipLinesFrom(F: TFileStream; AFromOfs, ASkip: Int64; ATerm: Byte;
-  ACancel: PInteger; out AOfs: Int64): Boolean;
-var
-  Buf: TBytes;
-  N, I: Integer;
-  Pos0: Int64;
-begin
-  AOfs := AFromOfs;
-  if ASkip <= 0 then
-    Exit(True);
-  Result := False;
-  SetLength(Buf, SCAN_BUF);
-  F.Position := AFromOfs;
-  Pos0 := AFromOfs;
-  while True do
-  begin
-    if Cancelled(ACancel) then Exit;
-    N := F.Read(Buf[0], SCAN_BUF);
-    if N <= 0 then
-    begin
-      AOfs := F.Size;
-      Exit;
-    end;
-    for I := 0 to N - 1 do
-      if Buf[I] = ATerm then
-      begin
-        Dec(ASkip);
-        if ASkip = 0 then
-        begin
-          AOfs := Pos0 + I + 1;
-          Exit(AOfs < F.Size);
-        end;
-      end;
-    Inc(Pos0, N);
-  end;
-end;
-
-function ByteBefore(F: TFileStream; AOfs: Int64; out AByte: Byte): Boolean;
-begin
-  Result := False;
-  if AOfs <= 0 then Exit;
-  F.Position := AOfs - 1;
-  Result := F.Read(AByte, 1) = 1;
-end;
-
 function AgentLineOffset(const APath: string; ALine: Int64; const AIndexPath: string;
   ACancelFlag: PInteger; out AOfs: Int64): Boolean;
 var
-  F: TFileStream;
-  Term, B: Byte;
-  Ofs1, Base: Int64;
-  Skip: Int64;
-  Dense: Boolean;
+  Loc: TLineLocator;
+  Probe: TAgentCancelProbe;
+  IndexedSize, Start: Int64;
+  Grown: Boolean;
 begin
   Result := False;
   AOfs := 0;
   if (ALine < 1) or (not FileExists(APath)) then Exit;
-  Term := LineTermByteForFile(APath);
-  F := TFileStream.Create(APath, fmOpenRead or fmShareDenyNone);
+  Probe := TAgentCancelProbe.Create;
+  Loc := nil;
   try
-    if ALine = 1 then
-      Exit(F.Size > 0);
-    Base := 0;
-    Skip := ALine - 1;
-    if (AIndexPath <> '') and FileExists(AIndexPath) then
-    begin
-      Dense := SameText(ExtractFileName(AIndexPath), TEMPFILE);
-      if Dense then
-      begin
-        if ReadIndexRecord(AIndexPath, ALine - 1, Ofs1) then
-        begin
-          Base := Ofs1 - 1;
-          Skip := 0;
-        end;
-      end
-      else if ReadIndexRecord(AIndexPath, (ALine - 1) div CKPT_INTERVAL, Ofs1) then
-      begin
-        Base := Ofs1 - 1;
-        Skip := (ALine - 1) mod CKPT_INTERVAL;
-      end;
-      { The index belongs to the open file. Reject it if it does not land on a line start. }
-      if (Base > 0) and ((Base > F.Size) or (not ByteBefore(F, Base, B)) or (B <> Term)) then
-      begin
-        Base := 0;
-        Skip := ALine - 1;
-      end;
+    Probe.Flag := ACancelFlag;
+    Grown := False;
+    IndexedSize := -1;
+    { AIndexPath names the working index of the open file. The locator still keeps
+      that index only when the meta describes this file. }
+    if AIndexPath <> '' then
+      Grown := GrownLineIndexUsable(APath, IndexedSize);
+    try
+      if Grown then
+        Loc := TLineLocator.Create(APath, IndexedSize)
+      else
+        Loc := TLineLocator.Create(APath);
+    except
+      Exit;
     end;
-    if Skip = 0 then
+    Loc.OnPoll := Probe.Poll;
+    if Grown then
+      Result := Loc.LocateCurrent(ALine, Start)
+    else
+      Result := Loc.Locate(ALine, Start);
+    if Loc.Cancelled or (not Result) or (Start < 0) or (Start >= Loc.FileSize) then
     begin
-      AOfs := Base;
-      Exit(Base < F.Size);
+      if not Loc.Cancelled then
+        AOfs := Loc.FileSize;
+      Result := False;
+      Exit;
     end;
-    Result := SkipLinesFrom(F, Base, Skip, Term, ACancelFlag, AOfs);
+    AOfs := Start;
+    Result := True;
   finally
-    F.Free;
+    Loc.Free;
+    Probe.Free;
   end;
 end;
 
@@ -660,8 +595,8 @@ begin
     try
       SL.Text := AgentToolReadLines(APath, -1, Integer(LastNo - AStart + 2), ACancelFlag);
       for I := SL.Count - 1 downto 0 do
-        if (StrToInt64Def(Copy(SL[I], 1, Pos('|', SL[I]) - 1), -1) < AStart) or
-           (StrToInt64Def(Copy(SL[I], 1, Pos('|', SL[I]) - 1), -1) >= AStart + ACount) then
+        if (StrToInt64Def(Copy(SL[I], 1, PosBMH('|', SL[I]) - 1), -1) < AStart) or
+           (StrToInt64Def(Copy(SL[I], 1, PosBMH('|', SL[I]) - 1), -1) >= AStart + ACount) then
           if SL[I] <> 'eof=yes' then
             SL.Delete(I);
       if (SL.Count > 0) and (SL[0] <> 'eof=yes') then
@@ -721,13 +656,13 @@ begin
     N := AnsiLowerCase(ANeedle);
   end;
   if N = '' then Exit;
-  P := Pos(N, T);
+  P := PosBMH(N, T);
   while P > 0 do
   begin
     E := P + Length(N);
     if ((P = 1) or not IsWordChar(T[P - 1])) and ((E > Length(T)) or not IsWordChar(T[E])) then
       Exit(True);
-    P := Pos(N, T, P + 1);
+    P := PosBMHFrom(N, T, P + 1);
   end;
 end;
 
@@ -740,145 +675,146 @@ begin
 end;
 
 type
-  TCaseCountState = record
-    Needle: string;
-    Enc: string;
-    Cancel: PInteger;
-    Hits: Int64;
-    Lines: Int64;
-    CaseSens: Boolean;
-    WholeWord: Boolean;
-    LineNos: TStringBuilder;
+  { The count of the agent on the parallel block reader. The first matching lines are kept
+    in the same pass, so a rare text does not cost a second read of the file. }
+  TAgentNeedleScanner = class(TNeedleScanner)
+  private
+    FNeedle: string;
+    FCaseSens: Boolean;
+    FWholeWord: Boolean;
+  protected
+    function LineMatches(const ALine: AnsiString; AIdx: Integer): Boolean; override;
+    function SampleText(const ALine: AnsiString; out AText: string): Boolean; override;
+  public
+    constructor Create(const APath, ANeedle: string; ACaseSensitive, AWholeWord: Boolean);
+    function TotalsKey: string; override;
+    { "line|text" with the real 1-based line number. }
+    function SamplesText(AMax: Integer): string;
+    function LineNosText: string;
   end;
-  PCaseCountState = ^TCaseCountState;
 
-procedure CaseCountVisit(ALine: PAnsiChar; ALen: Integer; ALineNo: Int64;
-  var AStop: Boolean; AUser: Pointer);
+constructor TAgentNeedleScanner.Create(const APath, ANeedle: string;
+  ACaseSensitive, AWholeWord: Boolean);
+begin
+  inherited Create(DetectTextFileEncoding(APath));
+  FNeedle := ANeedle;
+  FCaseSens := ACaseSensitive;
+  FWholeWord := AWholeWord;
+  if ACaseSensitive or AWholeWord then
+    AddTested(ANeedle, ACaseSensitive)
+  else
+    AddContains([ANeedle]);
+end;
+
+function WithoutCR(const ALine: AnsiString): AnsiString;
+begin
+  Result := ALine;
+  if (Result <> '') and (Result[Length(Result)] = #13) then
+    SetLength(Result, Length(Result) - 1);
+end;
+
+function TAgentNeedleScanner.TotalsKey: string;
+begin
+  if FCaseSens or FWholeWord then
+    Result := Format('text1|%s|case=%d word=%d|%s', [FEnc, Ord(FCaseSens), Ord(FWholeWord), FNeedle])
+  else
+    Result := inherited TotalsKey;
+end;
+
+function TAgentNeedleScanner.LineMatches(const ALine: AnsiString; AIdx: Integer): Boolean;
+begin
+  if FCaseSens or FWholeWord then
+    Result := LineHits(AlignWideLine(WithoutCR(ALine), FEnc), FNeedle, FEnc, FCaseSens, FWholeWord)
+  else
+    Result := inherited LineMatches(ALine, AIdx);
+end;
+
+function TAgentNeedleScanner.SampleText(const ALine: AnsiString; out AText: string): Boolean;
 var
-  St: PCaseCountState;
   Raw: AnsiString;
 begin
-  St := PCaseCountState(AUser);
-  if Cancelled(St.Cancel) then
-  begin
-    AStop := True;
-    Exit;
-  end;
-  if ALineNo > St.Lines then
-    St.Lines := ALineNo;
-  if (ALine = nil) or (ALen <= 0) then Exit;
-  SetString(Raw, ALine, ALen);
-  if LineHits(AlignWideLine(Raw, St.Enc), St.Needle, St.Enc, St.CaseSens, St.WholeWord) then
-  begin
-    Inc(St.Hits);
-    if (St.LineNos <> nil) and (St.Hits <= MAX_LINE_NUMBERS) then
-    begin
-      if St.LineNos.Length > 0 then
-        St.LineNos.Append(',');
-      St.LineNos.Append(ALineNo);
-    end;
+  Raw := AlignWideLine(WithoutCR(ALine), FEnc);
+  Result := LineHits(Raw, FNeedle, FEnc, FCaseSens, FWholeWord);
+  if not Result then Exit;
+  AText := FileBytesToUnicodeText(Raw, FEnc);
+  while (AText <> '') and CharInSet(AText[Length(AText)], [#10, #13]) do
+    SetLength(AText, Length(AText) - 1);
+  if Length(AText) > SHOW_CHARS then
+    AText := Copy(AText, 1, SHOW_CHARS) + ' ...[line cut]';
+end;
+
+function TAgentNeedleScanner.SamplesText(AMax: Integer): string;
+var
+  SL: TStringList;
+  I: Integer;
+begin
+  SL := TStringList.Create;
+  try
+    for I := 0 to Min(AMax, SampleCount) - 1 do
+      SL.Add(IntToStr(Sample(I).LineNo) + '|' + Sample(I).Text);
+    Result := SL.Text;
+  finally
+    SL.Free;
   end;
 end;
 
-{ ALineNos (optional) receives the matching line numbers, comma separated (whole-word / case-sensitive pass only). }
+function TAgentNeedleScanner.LineNosText: string;
+var
+  SB: TStringBuilder;
+  I: Integer;
+begin
+  SB := TStringBuilder.Create;
+  try
+    for I := 0 to LineNoCount - 1 do
+    begin
+      if I > 0 then
+        SB.Append(',');
+      SB.Append(LineNo(I));
+    end;
+    Result := SB.ToString;
+  finally
+    SB.Free;
+  end;
+end;
+
+{ AMaxSamples: matching lines returned in ASamples. ANeedNos: the first matching line numbers in ALineNos. }
 function CountInFile(const APath, ANeedle: string; ACancelFlag: PInteger;
-  out AHits, ALines: Int64; ACaseSensitive: Boolean = False; AWholeWord: Boolean = False;
-  ALineNos: TStringBuilder = nil): Boolean;
+  out AHits, ALines: Int64; ACaseSensitive, AWholeWord: Boolean;
+  AMaxSamples: Integer; ANeedNos: Boolean; out ASamples, ALineNos: string): Boolean;
 var
   Probe: TAgentCancelProbe;
-  Counts: TInt64DynArray;
-  St: TCaseCountState;
+  Scan: TAgentNeedleScanner;
 begin
-  AHits := 0;
-  ALines := 0;
-  if ACaseSensitive or AWholeWord then
-  begin
-    St.Needle := ANeedle;
-    St.Enc := DetectTextFileEncoding(APath);
-    St.Cancel := ACancelFlag;
-    St.Hits := 0;
-    St.Lines := 0;
-    St.CaseSens := ACaseSensitive;
-    St.WholeWord := AWholeWord;
-    St.LineNos := ALineNos;
-    Result := FastFileForEachRawLine(APath, CaseCountVisit, @St) and not Cancelled(ACancelFlag);
-    AHits := St.Hits;
-    ALines := St.Lines;
-    Exit;
-  end;
+  Scan := nil;
   Probe := TAgentCancelProbe.Create;
   try
     Probe.Flag := ACancelFlag;
-    Result := FastFileCountLineContains(APath, [ANeedle], Counts, ALines, Probe.Tick);
-    if Length(Counts) > 0 then
-      AHits := Counts[0];
+    Scan := TAgentNeedleScanner.Create(APath, ANeedle, ACaseSensitive, AWholeWord);
+    { The totals kept for the next query serve any number of samples and both tools. }
+    if AMaxSamples > 0 then
+      Scan.MaxSamples := Max(AMaxSamples, KEPT_SAMPLES);
+    if ANeedNos or AWholeWord then
+      Scan.MaxLineNos := MAX_LINE_NUMBERS;
+    Result := FastFileRunBlockScan(APath, Scan, Probe.Tick) and not Cancelled(ACancelFlag);
+    AHits := Scan.HitCount(0);
+    ALines := Scan.Lines;
+    ASamples := Scan.SamplesText(AMaxSamples);
+    ALineNos := '';
+    if ANeedNos then
+      ALineNos := Scan.LineNosText;
   finally
+    Scan.Free;
     Probe.Free;
   end;
-  if Cancelled(ACancelFlag) then
-    Result := False;
 end;
 
-type
-  TSampleState = record
-    Needle: string;
-    Enc: string;
-    MaxN: Integer;
-    Cancel: PInteger;
-    Out: TStringList;
-    CaseSens: Boolean;
-    WholeWord: Boolean;
-  end;
-  PSampleState = ^TSampleState;
-
-procedure SampleVisit(ALine: PAnsiChar; ALen: Integer; ALineNo: Int64;
-  var AStop: Boolean; AUser: Pointer);
-var
-  St: PSampleState;
-  Raw: AnsiString;
-  Txt: string;
-begin
-  St := PSampleState(AUser);
-  if (St.Out.Count >= St.MaxN) or Cancelled(St.Cancel) then
-  begin
-    AStop := True;
-    Exit;
-  end;
-  if (ALine = nil) or (ALen <= 0) then Exit;
-  SetString(Raw, ALine, ALen);
-  Raw := AlignWideLine(Raw, St.Enc);
-  if not LineHits(Raw, St.Needle, St.Enc, St.CaseSens, St.WholeWord) then Exit;
-  Txt := FileBytesToUnicodeText(Raw, St.Enc);
-  while (Txt <> '') and CharInSet(Txt[Length(Txt)], [#10, #13]) do
-    SetLength(Txt, Length(Txt) - 1);
-  if Length(Txt) > SHOW_CHARS then
-    Txt := Copy(Txt, 1, SHOW_CHARS) + ' ...[line cut]';
-  St.Out.Add(IntToStr(ALineNo) + '|' + Txt);
-  if St.Out.Count >= St.MaxN then
-    AStop := True;
-end;
-
-{ First AMax matching lines, as line|text with the real 1-based line number. }
-function CollectSamples(const APath, ANeedle: string; AMax: Integer; ACancelFlag: PInteger;
-  ACaseSensitive: Boolean = False; AWholeWord: Boolean = False): string;
-var
-  St: TSampleState;
+function LongLineToolWarn: string;
 begin
   Result := '';
-  if AMax < 1 then Exit;
-  St.Needle := ANeedle;
-  St.CaseSens := ACaseSensitive;
-  St.WholeWord := AWholeWord;
-  St.Enc := DetectTextFileEncoding(APath);
-  St.MaxN := AMax;
-  St.Cancel := ACancelFlag;
-  St.Out := TStringList.Create;
-  try
-    FastFileForEachRawLine(APath, SampleVisit, @St);
-    Result := St.Out.Text;
-  finally
-    St.Out.Free;
-  end;
+  if FastFileScanLineWasCut then
+    Result := 'warning=line ' + IntToStr(FastFileScanCutLineNo) +
+      ' longer than ' + IntToStr(FASTFILE_MAX_RAW_LINE_BYTES) +
+      ' bytes was cut; the rest of that line was not read';
 end;
 
 function MatchModeText(ACaseSensitive, AWholeWord: Boolean): string;
@@ -897,9 +833,8 @@ function AgentToolSearch(const APath, ANeedle: string; ALimit: Integer;
   ACancelFlag: PInteger; ACaseSensitive: Boolean; AWholeWord: Boolean): string;
 var
   Hits, Lines: Int64;
-  Samples: string;
+  Samples, CutWarn, Nos: string;
   Ok: Boolean;
-  Nos: TStringBuilder;
 begin
   if Trim(ANeedle) = '' then
     Exit('error=empty needle');
@@ -909,30 +844,26 @@ begin
     ALimit := 1;
   if ALimit > 50 then
     ALimit := 50;
-  Nos := nil;
-  if AWholeWord then
-    Nos := TStringBuilder.Create;
-  try
-    Ok := CountInFile(APath, ANeedle, ACancelFlag, Hits, Lines, ACaseSensitive, AWholeWord, Nos);
+  Ok := CountInFile(APath, ANeedle, ACancelFlag, Hits, Lines, ACaseSensitive, AWholeWord,
+    ALimit, AWholeWord, Samples, Nos);
+  CutWarn := LongLineToolWarn;
+  if not Ok then
     Samples := '';
-    if Ok and (Hits > 0) then
-      Samples := CollectSamples(APath, ANeedle, ALimit, ACancelFlag, ACaseSensitive, AWholeWord);
-    Result := MatchModeText(ACaseSensitive, AWholeWord) + #13#10 + 'hits=' + IntToStr(Hits) + #13#10 +
-      'total_lines=' + IntToStr(Lines) + #13#10 +
-      'truncated=' + YesNo(Hits > ALimit) + #13#10 +
-      'path=' + APath;
-    if (Nos <> nil) and (Hits > 0) then
-    begin
-      Result := Result + #13#10 + 'line_numbers=' + Nos.ToString;
-      if Hits > MAX_LINE_NUMBERS then
-        Result := Result + #13#10 + 'note=only the first ' + IntToStr(MAX_LINE_NUMBERS) +
-          ' line numbers are listed; export_lines cannot take them all';
-    end;
-  finally
-    Nos.Free;
+  Result := MatchModeText(ACaseSensitive, AWholeWord) + #13#10 + 'hits=' + IntToStr(Hits) + #13#10 +
+    'total_lines=' + IntToStr(Lines) + #13#10 +
+    'truncated=' + YesNo(Hits > ALimit) + #13#10 +
+    'path=' + APath;
+  if AWholeWord and (Hits > 0) then
+  begin
+    Result := Result + #13#10 + 'line_numbers=' + Nos;
+    if Hits > MAX_LINE_NUMBERS then
+      Result := Result + #13#10 + 'note=only the first ' + IntToStr(MAX_LINE_NUMBERS) +
+        ' line numbers are listed; export_lines cannot take them all';
   end;
   if not Ok then
     Result := Result + #13#10 + 'stopped=yes';
+  if CutWarn <> '' then
+    Result := Result + #13#10 + CutWarn;
   if Samples <> '' then
     Result := Result + #13#10 + 'samples (line|text):' + #13#10 + Samples;
 end;
@@ -941,10 +872,12 @@ function AgentCountMatchingLines(const APath, ANeedle: string; ACancelFlag: PInt
   ACaseSensitive: Boolean; out AHits: Int64): Boolean;
 var
   Lines: Int64;
+  Samples, Nos: string;
 begin
   AHits := 0;
   Result := FileExists(APath) and (Trim(ANeedle) <> '') and
-    CountInFile(APath, ANeedle, ACancelFlag, AHits, Lines, ACaseSensitive, False);
+    CountInFile(APath, ANeedle, ACancelFlag, AHits, Lines, ACaseSensitive, False,
+      0, False, Samples, Nos);
 end;
 
 function AgentToolCount(AFiles: TStrings; const ANeedle: string; ASample: Integer;
@@ -954,7 +887,8 @@ var
   I: Integer;
   Hits, Lines, Total, AllLines: Int64;
   Stopped: Boolean;
-  Samples, SamplePath: string;
+  Samples, FileSamples, Nos, SamplePath, CutWarn: string;
+  WantSamples: Integer;
 begin
   if AFiles = nil then
     Exit('error=no files');
@@ -971,6 +905,7 @@ begin
     Stopped := False;
     Samples := '';
     SamplePath := '';
+    CutWarn := '';
     SL.Add('needle=' + ANeedle);
     SL.Add('files=' + IntToStr(AFiles.Count));
     for I := 0 to AFiles.Count - 1 do
@@ -985,15 +920,23 @@ begin
         SL.Add('file missing path=' + AFiles[I]);
         Continue;
       end;
-      if not CountInFile(AFiles[I], ANeedle, ACancelFlag, Hits, Lines, ACaseSensitive, AWholeWord) then
+      CutWarn := '';
+      WantSamples := 0;
+      if Samples = '' then
+        WantSamples := ASample;
+      if not CountInFile(AFiles[I], ANeedle, ACancelFlag, Hits, Lines, ACaseSensitive, AWholeWord,
+        WantSamples, False, FileSamples, Nos) then
         Stopped := True;
+      CutWarn := LongLineToolWarn;
       Total := Total + Hits;
       AllLines := AllLines + Lines;
       SL.Add('file matching_lines=' + IntToStr(Hits) + ' total_lines=' + IntToStr(Lines) +
         ' path=' + AFiles[I]);
+      if CutWarn <> '' then
+        SL.Add(CutWarn + ' path=' + AFiles[I]);
       if (Samples = '') and (Hits > 0) and (not Stopped) then
       begin
-        Samples := CollectSamples(AFiles[I], ANeedle, ASample, ACancelFlag, ACaseSensitive, AWholeWord);
+        Samples := FileSamples;
         SamplePath := AFiles[I];
       end;
       if Stopped then

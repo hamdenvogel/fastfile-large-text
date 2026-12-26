@@ -1,4 +1,4 @@
-unit MainUnit;
+﻿unit MainUnit;
 {$I sDefs.inc}
 {$I DELPHIAREA.INC}
 //{$DEFINE TESTTIME}
@@ -10,6 +10,7 @@ uses
   uFastLineSearch,
   uLogSeverity,
   uLogJsonPreview, uProgressiveLineIndex, uProgressiveTextEdit, uZeroScanExactCount,
+  uAgentPrefs,
   Windows, Messages, SysUtils, Classes, Graphics, Controls, Forms, Dialogs, ExtCtrls, ExtDlgs, ComCtrls, StdCtrls,
   FileCtrl, ImgList, Buttons, Menus, Mask, ActnList, StdActns, ToolWin, CheckLst, StopWatch, CommCtrl, Math, ClipBrd, ShellAPI, // XPMan,
   WinInet,
@@ -192,6 +193,10 @@ type
     procedure HighlightDroppedSource;
     procedure HostedGuidePaint(Sender: TObject);
     procedure HalfSplitHostResize(Sender: TObject);
+    procedure DigitsOnlyKeyPress(Sender: TObject; var Key: Char);
+    procedure DigitsOnlyChange(Sender: TObject);
+    { Clamp Dest/Source/Copy/Insert children after the ScrollBox has a real width. }
+    procedure SyncMergeInnerWidths;
   public
     Kind: TMergeFilesDialogKind;
     { Common }
@@ -204,11 +209,16 @@ type
     LblFromLine: TLabel;
     LblToLine: TLabel;
     LblLine: TLabel;
+    LblGuide: TLabel;
+    LblJoinParts: TLabel;
+    LblLineRangeHint: TLabel;
     EdtSource: TsFilenameEdit;
     ChkSelfMerge: TsCheckBox;
     ChkLineRange: TsCheckBox;
     EdtFromLine: TEdit;
     EdtToLine: TEdit;
+    PnlLineRange: TPanel;
+    GrpCopy: TsGroupBox;
     RgMode: TRadioGroup;
     SpnLine: TsSpinEdit;
     { Split equal parts }
@@ -246,6 +256,8 @@ type
       AWrapGap) and re-flows on resize so wrapped texts are never clipped. }
     procedure FreezeStackLayout(ASB: TScrollBox; AWrapGap: Integer);
     procedure ReflowStack;
+    { Plain mouse wheel over this hosted tool tab scrolls FStackSB. }
+    function TryScrollWheelAt(const ScreenPt: TPoint; WheelDelta: Integer): Boolean;
     destructor Destroy; override;
   protected
     procedure Resize; override;
@@ -454,7 +466,6 @@ type
     btnEmptyInputFile: TsSpeedButton;
     btnRecentMRU: TsSpeedButton;
     btnRefreshView: TsSpeedButton;
-    btnReloadFromDisk: TsSpeedButton;
     btnReadFileF5: TsSpeedButton;
     ActionWrite: TAction;
     sListBox1: TsListBox;
@@ -884,7 +895,6 @@ type
     procedure Button3Click(Sender: TObject);
     procedure sButton3Click(Sender: TObject);
     procedure btnEmptyInputFileClick(Sender: TObject);
-    procedure btnReloadFromDiskClick(Sender: TObject);
     procedure btnRefreshViewClick(Sender: TObject);
     procedure btnRecentMRUClick(Sender: TObject);
     procedure ActionWriteExecute(Sender: TObject);
@@ -1025,6 +1035,8 @@ type
     FProgressiveIndex: TProgressiveLineIndex;
     FProgressiveTimer: TTimer;
     FProgressiveCountFinished: Boolean;
+    { True: map builds under Instant Open / Zero Scan UI (no ListView takeover). }
+    FProgressiveBackgroundOnly: Boolean;
     FProgressiveWriteActive: Boolean;
     FProgressivePostEditReload: Boolean;
     FProgressiveLastBytes: Int64;
@@ -1278,7 +1290,12 @@ type
     FPendingMergeFilesBackup: String;
     FPendingMergeFilesDest: String;
     FPendingMergeFilesSource: String;
-    FPendingMergeFilesDetail: String;
+    FPendingMergeFilesPos: String; { beg|end|after }
+    FPendingMergeFilesAtLine: Int64;
+    FPendingMergeFilesFrom: Int64;
+    FPendingMergeFilesTo: Int64;
+    FPendingMergeFilesCopied: Int64;
+    FPendingMergeFilesSelf: Boolean;
     FPopupLVReadOnlyItem: TMenuItem;
     FMenuSegmentedHeavyOpsItem: TMenuItem;
     FMenuSegmentHeavyOpsAuto: TMenuItem;
@@ -1311,6 +1328,14 @@ type
     FTabOrderCustom: Boolean;
     FTabDragTimer: TTimer;
     FTabDragOldCursor: TCursor;
+    { Close (X): swallowed in PgMainWindowProc before AlphaControls can
+      TrySetNewPage (that select+layout path was the freeze). Actual close
+      runs on a 1ms timer after mouse capture is released. }
+    FTabCloseDownIndex: Integer;
+    FPendingCloseTabIndex: Integer;
+    FClosingMainTab: Boolean;
+    FOldPgMainWndProc: TWndMethod;
+    FTabCloseTimer: TTimer;
     { Menu de contexto das abas (estilo Notepad++) e pilha de abas fechadas na sessao. }
     FTabCtxMenu: TPopupMenu;
     FTabCtxPage: TTabSheet;
@@ -1423,6 +1448,7 @@ type
     FTailActive: Boolean;
     FTailLastFileSize: Int64;
     FTailLastLineCount: Int64;
+    FTailEndsAtBreak: Boolean;      { a ultima linha contada esta vazia (arquivo termina em quebra) }
     FTailHighlightFromLine: Int64;  { primeira linha da ultima leva de novas linhas }
     FTailPaused: Boolean;           { Tail ativo mas auto-scroll pausado }
     FTailPendingLines: Int64;       { linhas acumuladas enquanto pausado }
@@ -1549,6 +1575,10 @@ type
     FAssistantPendingExportFiltered: Boolean;
     FAssistantPendingExportToFile: Boolean;
     FAssistantPendingFilterCaseSensitive: Boolean;
+    { The filter waiting for the index came from the assistant: same mode and case rules as
+      when it runs at once, whatever the filter bar policy is. }
+    FAssistantDeferredFilter: Boolean;
+    FAssistantDeferredCaseSensitive: Boolean;
     { True while an assistant-started filter should soft-cap hits. }
     FAssistantFilterSoftCap: Boolean;
     { Stream filter paging: more hits available beyond current page. }
@@ -2127,6 +2157,14 @@ type
     function VisibleMainTabCount: Integer;
     procedure HideMainTabPage(APage: TTabSheet);
     procedure CloseMainTabPage(APage: TTabSheet);
+    { PageIndex whose tab-header X contains AClientPt, or -1. }
+    function FindTabCloseBtnAt(const AClientPt: TPoint): Integer;
+    procedure RequestCloseMainTabByIndex(APageIndex: Integer);
+    procedure PgMainWindowProc(var Message: TMessage);
+    procedure TabCloseTimerTick(Sender: TObject);
+    { After TabVisible:=False AC often keeps painting the closed tab's caption
+      on the remaining sheet — re-apply titles and bust the strip cache. }
+    procedure FixMainTabCaptionsAfterClose;
     procedure CloseMainTabsWhere(AKeep: TTabSheet; AMode: Integer);
     procedure ReopenClosedTab(const ATabName: string = '');
     procedure ShowMainTabContextMenu(APage: TTabSheet; const AScreenPt: TPoint;
@@ -2154,7 +2192,7 @@ type
     procedure miTabCtxCloseAllClick(Sender: TObject);
     procedure miTabCtxReopenClick(Sender: TObject);
     procedure miTabCtxReopenItemClick(Sender: TObject);
-    procedure CloseReadFileTabAndAssistant;
+    procedure CloseReadFileTabAndAssistant(AAlreadyConfirmed: Boolean = False);
     procedure CloseActiveTabSheet;
     procedure BeginMergeLinesTab;
     procedure CloseMergeLinesTab;
@@ -2189,6 +2227,7 @@ type
     procedure MergeFilesAskAIClick(Sender: TObject);
     procedure MergeFilesSelfMergeToggleClick(Sender: TObject);
     procedure MergeFilesLineRangeToggleClick(Sender: TObject);
+    procedure MergeFilesModeClick(Sender: TObject);
     procedure SplitByPatternTabConfirm(Sender: TObject);
     procedure SplitByPatternTabPreviewClick(Sender: TObject);
     procedure SplitPatternComboModeChange(Sender: TObject);
@@ -2810,6 +2849,9 @@ type
     procedure CommitZeroScanExactLineCount(const APhysicalLines: Int64);
     function ZeroScanExactCountActive: Boolean;
     function ZeroScanExactCountProgressPct: Integer;
+    function ZeroScanIndexingInProgress: Boolean;
+    procedure CancelZeroScanBackgroundWork;
+    function ConfirmCloseReadFileIfIndexing: Boolean;
     function UsesProportionalZeroScanScroll: Boolean;
     function ListViewScrollExtent: Int64;
     function EffectiveFindCaseSensitive(const S: string): Boolean;
@@ -2972,7 +3014,6 @@ type
     function TailMacroShouldProcessNewLines: Boolean;
     procedure TryRunTailMacroOnSessionNewLines;
     function GetTailMacroSessionNewLineRange(out AFrom1, ATo1: Int64): Boolean;
-    function TailMacroIndexFilePath: string;
     function FastFileCkptFilePath: string;
     function CurrentFileHasLineIndex(out ADenseIndexPath, ACkptPath: string;
       out AUseSparseIndex: Boolean): Boolean;
@@ -3007,8 +3048,6 @@ type
     function PrepareTailMacroSilentOutPath: string;
     procedure RunTailMacroOnNewLines(AFirstLine1, ALastLine1: Int64;
       ARequireTailActive: Boolean);
-    function TailMacroReadLineText(const AIndexPath, ASourcePath, AEnc: string;
-      ALineNumber1Based: Int64): string;
     function ExecuteTailMacroLinePipeSync(const AScriptB64: string; ASendScript: Boolean;
       AFromLine1, AToLine1: Int64): Boolean;
     function WaitTailMacroEngineDone(ATimeoutMs: Cardinal): Boolean;
@@ -3038,6 +3077,8 @@ type
     procedure WMLvToolsLayout(var Msg: TMessage); message WM_USER + 444;
     procedure WMPopulateRecentFilesDeferred(var Msg: TMessage); message WM_USER + 445;
     procedure WMReleaseListOffset(var Msg: TMessage); message WM_USER + 446;
+    procedure WMCloseMainTab(var Msg: TMessage); message WM_USER + 447;
+    procedure WMAfterTabCloseUi(var Msg: TMessage); message WM_USER + 448;
     procedure LvOverflowBtnClick(Sender: TObject);
     procedure LvOverflowItemClick(Sender: TObject);
     procedure ListViewLineTranslateClick(Sender: TObject);
@@ -3227,6 +3268,8 @@ type
     procedure miAgentHubClick(Sender: TObject);
     procedure EnsureAgentHubTab;
     function EnsureAgentHubWorkspace: TObject;
+    function AgentHubCbContinueInAgent(const APrompt: string; ARoots: TStrings;
+      const APrefs: TAgentPrefs; const ARunId, AFindingId: string; out AWhy: string): Boolean;
     procedure miSourceLabClick(Sender: TObject);
     procedure EnsureSourceLabTab;
     function EnsureSourceLabWorkspace: TObject;
@@ -3282,7 +3325,7 @@ type
     procedure miSplitEqualPartsClick(Sender: TObject);
     procedure miSplitByPatternClick(Sender: TObject);
     function ShowSplitByPatternDialog(out ASourceFile: String; out APattern: String; out AIsRegex: Boolean; out AHeader, AFooter: String; out AUseEqualParts: Boolean; out AEqualPartsCount: Integer; out ARegexOp: TRegexOp; out AReplacement: String): Boolean;
-    function TryGetLineStartOffset(const ALine1Based: Int64;
+    function TryGetLineStartOffset(const AFileName: string; const ALine1Based: Int64;
       out AOffset0Based: Int64): Boolean;
     function TryGetSelectedStartLine(out ALine1Based: Int64): Boolean;
     function ShowInsertMultipleLinesDialog(out AStartLine: Int64; out ACount: Integer;
@@ -3323,7 +3366,11 @@ type
   public
     { Instant Open (Always Instant / Force Zero Scan) and post-edit reload. }
     procedure StartProgressiveLineIndex;
-    procedure FinishProgressiveEdit(const AFileName: string; const ALine: Int64);
+    { After Instant Open + ExactCount: build offset map without resetting ListView. }
+    procedure StartBackgroundProgressiveLineMap;
+    function ProgressiveIndexReadyForUi: Boolean;
+    procedure FinishProgressiveEdit(const AFileName: string; const ALine: Int64;
+      AOp: TOperationType = otEdit);
     function CurrentViewEncoding: string;
     procedure ShowSplitExportResultDialog(const AMessage: string);
     procedure RestoreViewAfterSplitExport;
@@ -3461,6 +3508,7 @@ type
       AThreads: Integer = 0): string;
     procedure RetranslateOperationTimerLog;
     procedure AppendOperationTimerLog(const ALine: string);
+    procedure ScrollTimerLogToLatest;
     procedure CopyTimerLogTextToClipboard;
     procedure mmTimerContextPopup(Sender: TObject; MousePos: TPoint;
       var Handled: Boolean);
@@ -3485,10 +3533,14 @@ type
     procedure ApplyLineEditorMerge(const ATargetLine: Int64;
       const AJoinedText: string; ADeleteLines: TList);
     procedure ApplyMainFileListWheel(const WheelDelta: Integer);
+    function WheelBelongsToMainForm(const ScreenPt: TPoint): Boolean;
+    function TimerLogWantsMouseWheel(const MousePos: TPoint): Boolean;
+    function TryScrollTimerLogWheel(const WheelDelta: Integer): Boolean;
     procedure exportFile;
     function EnsureExportWithinLimit(const ALineCount: Int64;
       const ASaveToFile: Boolean): Boolean;
     procedure ExportFilteredResults;
+    function TailLastTextLine: Int64;
     function TailSessionNewLineCount: Int64;
     function SuggestTailExportPath: string;
     procedure ExportTailSessionLines;
@@ -3511,7 +3563,9 @@ type
     procedure CommitPendingUndoRedoIfNeeded(const ASuccess: Boolean);
     procedure PrepareMergeDeltaUndo(const DeltaLines: TStringList);
     procedure CommitPendingMergeDeltaUndoIfNeeded(const ASuccess: Boolean);
-    procedure PrepareMergeFilesUndo(const ADest, ASource, ADetail: string);
+    procedure PrepareMergeFilesUndo(const ADest, ASource, APos: string;
+      const AAtLine, AFromLine, AToLine, ACopiedCount: Int64;
+      const ASelfMerge: Boolean);
     procedure CommitPendingMergeFilesUndoIfNeeded(const ASuccess: Boolean;
       const ADest, ASource, ABackupPath: string);
     procedure ApplyStoredMergeDelta(const ADeltaText: string);
@@ -3582,6 +3636,9 @@ type
     procedure miExtractFrequentStringsClick(Sender: TObject);
     procedure miDeleteDuplicateLinesClick(Sender: TObject);
     procedure NotifyHistoryTouched(const ADataPath: string);
+    { Restore from session-history journal (Compare/merge): line edit with undo + SmoothLoading. }
+    function ApplyHistoryRestoreEdit(const AOp: TOperationType; const ALine: Int64;
+      const AOldContent, ANewContent: string): Boolean;
     procedure CompareMergeFileHook(const APath: string; AStage: Integer);
     procedure RefreshSplitTabRegexExamples;
     procedure SplitPatternSourceEdited(Sender: TObject);
@@ -3641,13 +3698,13 @@ uses
   acAnimation, UnUtils, StrUtils, UnDM, UnSplash, UnFormAboutFF, uTextEncoding, uI18n,
   ComObj, ActiveX, uCompareMergeUI, uFileSessionHistory, uFastFileAIScreenHelp,
   uFastFileAIClient, uFastFileAIPythonMacroHelp, uScriptRunPreview, uSourceValidators, uVBScriptRegex,
-  uTailMacro, uMMF,
+  uTailMacro, uMMF, uLineLocator,
   uZeroScanBlockIndex, uDiskSpaceCheck, uEmEditorFeatures, uExportDoneDlg,
   uFastFileAssistant, uFastFileAssistantCatalog, uAssistantPostAction, uAssistantPipelineStore,
   uFastFileExternalExe, UnBufferedTextWriter,
   uMruFind, UnitPopupMruList, uFastFileScale, uInt64Scale, uAgentWorkspace, uAgentHubWorkspace,
   uSourceLabWorkspace,
-  uAgentLoop, uAgentBridge, uAgentActions, uAgentPrefs, uSearchCommands,
+  uAgentLoop, uAgentBridge, uAgentActions, uSearchCommands,
   uSearchCommandDialog, uDelimOrder;
 
 {$R *.DFM}
@@ -3890,15 +3947,15 @@ var
 begin
   Key := Trim(Msg);
   Body := TrText(Key);
-  if (Pos('Error', Key) = 1) or (Pos('Could not', Key) = 1) or
-     (Pos('Erro', Key) = 1) then
+  if (PosBMH('Error', Key) = 1) or (PosBMH('Could not', Key) = 1) or
+     (PosBMH('Erro', Key) = 1) then
   begin
     Kind := fnkWarning;
     Title := TrText('Error');
   end
-  else if (Pos('saved', LowerCase(Key)) > 0) or (Pos('copied', LowerCase(Key)) > 0) or
-          (Pos('success', LowerCase(Key)) > 0) or (Pos('finished', LowerCase(Key)) > 0) or
-          (Pos('salvo', LowerCase(Key)) > 0) then
+  else if (PosBMH('saved', LowerCase(Key)) > 0) or (PosBMH('copied', LowerCase(Key)) > 0) or
+          (PosBMH('success', LowerCase(Key)) > 0) or (PosBMH('finished', LowerCase(Key)) > 0) or
+          (PosBMH('salvo', LowerCase(Key)) > 0) then
   begin
     Kind := fnkSuccess;
     Title := TrText('Information');
@@ -4133,23 +4190,6 @@ var
     end;
   end;
 begin
-  if Assigned(btnReloadFromDisk) then
-  begin
-    btnReloadFromDisk.Flat := True;
-    btnReloadFromDisk.ShowCaption := False;
-    btnReloadFromDisk.ShowHint := True;
-    btnReloadFromDisk.ParentShowHint := False;
-    try
-      btnReloadFromDisk.SkinData.SkinSection := 'TOOLBUTTON';
-    except
-    end;
-    if Assigned(FMenuBitmapImages) and (FMenuBitmapImages.Count > 0) then
-    begin
-      btnReloadFromDisk.Images := FMenuBitmapImages;
-      btnReloadFromDisk.ImageIndex :=
-        MenuIconIndex('refresh.bmp', MenuIconIndex('redo.bmp', 24));
-    end;
-  end;
   if Assigned(btnRecentMRU) then
   begin
     btnRecentMRU.Flat := True;
@@ -4348,7 +4388,7 @@ var
   end;
 
 begin
-  { Explicit LTR: edtFileName | Read F5 | Refresh | MRU | Reload | Clear UI. }
+  { Explicit LTR: edtFileName | Read F5 | Refresh+Reload | MRU | Clear UI. }
   if not Assigned(pnlTop1) then Exit;
   if FFileNameBarLayingOut then Exit;
   FFileNameBarLayingOut := True;
@@ -4361,7 +4401,6 @@ begin
   pnlTop1.DisableAlign;
   try
     DockRight(btnEmptyInputFile);
-    DockRight(btnReloadFromDisk);
     DockRight(btnRecentMRU);
     DockRight(btnRefreshView);
     DockRight(btnReadFileF5);
@@ -4622,12 +4661,6 @@ end;
 
 procedure TfrmMain.LocalizeFileNameBarButtons;
 begin
-  if Assigned(btnReloadFromDisk) then
-  begin
-    btnReloadFromDisk.ShowHint := True;
-    btnReloadFromDisk.ParentShowHint := False;
-    btnReloadFromDisk.Hint := TrText('FileBar.ReloadFromDiskHint');
-  end;
   if Assigned(btnRecentMRU) then
   begin
     btnRecentMRU.ShowHint := True;
@@ -7104,7 +7137,7 @@ type
     procedure SyncFinish;
     procedure SyncReadOneLine;
     function FilteredIdxToReal(FilteredIdx: Int64): Int64;
-    function ReadLineByIndexMMF(const LineIdx0: Int64; MMF: TMMFReader; IdxStream: TFileStream): AnsiString;
+    function PollLocator(const ADone, ATotal: Int64): Boolean;
     procedure ExecuteStreamExport;
     procedure ExecuteOwnerLineExport;
   protected
@@ -7179,22 +7212,15 @@ type
     FCkptFileName: string;
     FUseSparseIndex: Boolean;
     FDisplayEncoding: string;
-    FSourceStream: TFileStream;
-    FSourceTermByte: Byte;
-    FIndexStream: TFileStream;
-    FCkptStream: TFileStream;
+    FLocator: TLineLocator;
     FErrorText: string;
     FDoneSent: Boolean;
     FUseRunFileMode: Boolean;
     FRunFileWritesOutFile: Boolean;
     { Preview: original text of each line sent (same order as FLineNumbers). }
     FCaptureTexts: TStringList;
-    function TryReadIndexOffsetByLineNumber(const ALineNumber1Based: Int64;
-      out AOffset: Int64): Boolean;
-    function TryReadSparseLineStartOffset(const ALineNumber1Based: Int64;
-      out AOffset: Int64): Boolean;
-    function ReadLineContentByOffsets(const AStartOffset, AEndOffset: Int64): string;
     function ReadLineContentByNumber(const ALineNumber1Based: Int64): string;
+    function PollLocator(const ADone, ATotal: Int64): Boolean;
     procedure SyncPrepareRunFileOutput;
     procedure SyncStart;
     procedure SyncFinish;
@@ -7694,153 +7720,20 @@ begin
   FCaptureTexts.Free;
 end;
 
-function TScriptEngineRunThread.TryReadIndexOffsetByLineNumber(
-  const ALineNumber1Based: Int64; out AOffset: Int64): Boolean;
-var
-  OffsetBuf: array[0..17] of AnsiChar;
-  OffsetText: AnsiString;
-  ReadCount: Integer;
-  IdxPos: Int64;
+function TScriptEngineRunThread.PollLocator(const ADone, ATotal: Int64): Boolean;
 begin
-  Result := False;
-  AOffset := 0;
-  if ALineNumber1Based < 1 then Exit;
-  if not Assigned(FIndexStream) then Exit;
-  try
-    IdxPos := (ALineNumber1Based - 1) * INDEX_RECORD_SIZE;
-    FIndexStream.Seek(IdxPos, Word(soFromBeginning));
-    ReadCount := FIndexStream.Read(OffsetBuf, SizeOf(OffsetBuf));
-    if ReadCount < SizeOf(OffsetBuf) then Exit;
-
-    SetString(OffsetText, PAnsiChar(@OffsetBuf[0]), SizeOf(OffsetBuf));
-    AOffset := StrToInt64Def(Trim(string(OffsetText)), -1);
-    if AOffset = -1 then Exit;
-    AOffset := Abs(AOffset);
-    Result := True;
-  except
-    Result := False;
-    AOffset := 0;
-  end;
-end;
-
-function TScriptEngineRunThread.ReadLineContentByOffsets(
-  const AStartOffset, AEndOffset: Int64): string;
-var
-  FullLineLen: Int64;
-  LineLength: Integer;
-  Buffer: AnsiString;
-  BytesRead2: Integer;
-begin
-  Result := '';
-  if (AStartOffset <= 0) or (AEndOffset <= 0) then Exit;
-  if (AEndOffset <= AStartOffset) then Exit;
-  if not Assigned(FSourceStream) then Exit;
-
-  try
-    FullLineLen := AEndOffset - AStartOffset;
-    if FullLineLen <= 0 then Exit;
-
-    if FullLineLen > MAX_LINE_LEN_DISPLAY then
-      LineLength := MAX_LINE_LEN_DISPLAY
-    else
-      LineLength := FullLineLen;
-
-    FileStreamSeek64(FSourceStream, AStartOffset - 1, Word(soFromBeginning));
-    SetLength(Buffer, LineLength);
-    BytesRead2 := FSourceStream.Read(Pointer(Buffer)^, LineLength);
-    while (BytesRead2 > 0) and (Buffer[BytesRead2] in [#10, #13]) do
-      Dec(BytesRead2);
-    SetLength(Buffer, BytesRead2);
-    Result := DisplayTextFromFileBytes(Buffer, FDisplayEncoding);
-  except
-    Result := '';
-  end;
-end;
-
-function TScriptEngineRunThread.TryReadSparseLineStartOffset(
-  const ALineNumber1Based: Int64; out AOffset: Int64): Boolean;
-var
-  CkptIdx: Int64;
-  SkipCount: Integer;
-  ScanBuf: array[0..65535] of Byte;
-  ScanRead, ScanI: Integer;
-  ScanRemaining: Integer;
-  ScanPos: Int64;
-  OffsetBuf: array[0..17] of AnsiChar;
-  OffsetText: AnsiString;
-  BytesRead: Integer;
-begin
-  Result := False;
-  AOffset := 0;
-  if (ALineNumber1Based < 1) or (not Assigned(FSourceStream)) or
-     (not Assigned(FCkptStream)) then Exit;
-  try
-    CkptIdx := (ALineNumber1Based - 1) div CKPT_INTERVAL;
-    SkipCount := Integer((ALineNumber1Based - 1) mod CKPT_INTERVAL);
-    FileStreamSeek64(FCkptStream, CkptIdx * INDEX_RECORD_SIZE, Word(soFromBeginning));
-    BytesRead := FCkptStream.Read(OffsetBuf, 18);
-    if BytesRead < 18 then Exit;
-    SetString(OffsetText, PAnsiChar(@OffsetBuf[0]), 18);
-    AOffset := StrToInt64Def(Trim(string(OffsetText)), -1);
-    if AOffset <= 0 then Exit;
-    AOffset := Abs(AOffset);
-    if SkipCount > 0 then
-    begin
-      ScanRemaining := SkipCount;
-      ScanPos := AOffset - 1;
-      FileStreamSeek64(FSourceStream, ScanPos, Word(soFromBeginning));
-      while ScanRemaining > 0 do
-      begin
-        ScanRead := FSourceStream.Read(ScanBuf, SizeOf(ScanBuf));
-        if ScanRead = 0 then Exit;
-        for ScanI := 0 to ScanRead - 1 do
-        begin
-          Inc(ScanPos);
-          if ScanBuf[ScanI] = FSourceTermByte then
-          begin
-            Dec(ScanRemaining);
-            if ScanRemaining = 0 then
-            begin
-              AOffset := ScanPos + 1;
-              Break;
-            end;
-          end;
-        end;
-        if ScanRemaining > 0 then
-          FileStreamSeek64(FSourceStream, ScanPos + 1, Word(soFromBeginning));
-      end;
-    end;
-    Result := True;
-  except
-    Result := False;
-    AOffset := 0;
-  end;
+  Result := Terminated or TfrmSmoothLoading.CancelRequested;
 end;
 
 function TScriptEngineRunThread.ReadLineContentByNumber(
   const ALineNumber1Based: Int64): string;
 var
-  StartOffset, EndOffset: Int64;
+  Raw: AnsiString;
+  HadCR: Boolean;
 begin
   Result := '';
-  if ALineNumber1Based < 1 then Exit;
-  if not Assigned(FSourceStream) then Exit;
-
-  if FUseSparseIndex then
-  begin
-    if not TryReadSparseLineStartOffset(ALineNumber1Based, StartOffset) then Exit;
-    if not TryReadSparseLineStartOffset(ALineNumber1Based + 1, EndOffset) then
-      EndOffset := FSourceStream.Size + 1;
-  end
-  else
-  begin
-    if not Assigned(FIndexStream) then Exit;
-    if not TryReadIndexOffsetByLineNumber(ALineNumber1Based, StartOffset) then Exit;
-    if not TryReadIndexOffsetByLineNumber(ALineNumber1Based + 1, EndOffset) then
-      EndOffset := FSourceStream.Size + 1;
-  end;
-
-  Result := ReadLineContentByOffsets(StartOffset, Abs(EndOffset));
+  if FLocator.ReadLine(ALineNumber1Based, MAX_LINE_LEN_DISPLAY, Raw, HadCR) then
+    Result := DisplayTextFromFileBytes(Raw, FDisplayEncoding);
 end;
 
 procedure TScriptEngineRunThread.SyncStart;
@@ -8094,12 +7987,8 @@ begin
 
     if FUseSelected then
     begin
-      FSourceTermByte := LineTermByteForFile(FSourceFileName);
-      FSourceStream := TFileStream.Create(FSourceFileName, fmOpenRead or fmShareDenyNone);
-      if FUseSparseIndex then
-        FCkptStream := TFileStream.Create(FCkptFileName, fmOpenRead or fmShareDenyNone)
-      else
-        FIndexStream := TFileStream.Create(FIndexFileName, fmOpenRead or fmShareDenyNone);
+      FLocator := TLineLocator.Create(FSourceFileName);
+      FLocator.OnPoll := PollLocator;
       BatchStream := TMemoryStream.Create;
       BatchLineCount := 0;
 
@@ -8119,6 +8008,11 @@ begin
           Continue;
         end;
         LineText := ReadLineContentByNumber(LineNum);
+        if FLocator.Cancelled then
+        begin
+          FErrorText := TrText('Script cancelled by user.');
+          Exit;
+        end;
         if Assigned(FCaptureTexts) then
           FCaptureTexts.Add(LineText);
         if not QueueLineForPipe('LINE:' + IntToStr(LineNum) + ':' + LineText) then
@@ -8188,9 +8082,7 @@ begin
   finally
     if Assigned(BatchStream) then
       FreeAndNil(BatchStream);
-    if Assigned(FIndexStream) then FreeAndNil(FIndexStream);
-    if Assigned(FCkptStream) then FreeAndNil(FCkptStream);
-    if Assigned(FSourceStream) then FreeAndNil(FSourceStream);
+    FreeAndNil(FLocator);
     Synchronize(SyncFinish);
   end;
 end;
@@ -10151,7 +10043,7 @@ var
   end;
 
 begin
-  PrefixPos := Pos(BRIDGE_PREFIX, ALine);
+  PrefixPos := PosBMH(BRIDGE_PREFIX, ALine);
   if PrefixPos <= 0 then
     PrefixPos := PosBMH(BRIDGE_PREFIX, ALine);
   if PrefixPos > 0 then
@@ -10160,7 +10052,7 @@ begin
       AppendConsumerRAGTranscriptEx('PY', Trim(Copy(ALine, 1, PrefixPos - 1)));
 
     Rest := Copy(ALine, PrefixPos + Length(BRIDGE_PREFIX), MaxInt);
-    SepPos := Pos('|', Rest);
+    SepPos := PosBMH('|', Rest);
     if SepPos > 0 then
     begin
       Kind := UpperCase(Copy(Rest, 1, SepPos - 1));
@@ -10218,9 +10110,9 @@ begin
   InferredOptions := ExtractConsumerRAGOptionsFromPrompt(ALine);
   if InferredOptions <> '' then
   begin
-    if Pos(BRIDGE_PREFIX + 'PROMPT|', ALine) = 1 then
+    if PosBMH(BRIDGE_PREFIX + 'PROMPT|', ALine) = 1 then
       ApplyPromptUI(Copy(ALine, Length(BRIDGE_PREFIX + 'PROMPT|') + 1, MaxInt), True)
-    else if Pos(BRIDGE_PREFIX + 'OPTIONS|', ALine) = 1 then
+    else if PosBMH(BRIDGE_PREFIX + 'OPTIONS|', ALine) = 1 then
     begin
       RebuildConsumerRAGOptionButtons(Copy(ALine, Length(BRIDGE_PREFIX + 'OPTIONS|') + 1, MaxInt));
       EnableConsumerRAGInput;
@@ -11364,7 +11256,7 @@ begin
 
   if PosBMH('HEADER CONFIGURATION', UpperCase(L)) > 0 then
   begin
-    if (Pos('?', L) = 0) and (PosBMH('PLEASE', UpperCase(L)) = 0) then
+    if (PosBMH('?', L) = 0) and (PosBMH('PLEASE', UpperCase(L)) = 0) then
       Exit(True);
   end;
 
@@ -11376,7 +11268,7 @@ begin
     if PosBMH('FILE LOADED', UpperCase(Inner)) > 0 then
       Exit(True);
     if (PosBMH('HEADER CONFIGURATION', UpperCase(Inner)) > 0) and
-       (Pos('?', Inner) = 0) and (PosBMH('PLEASE', UpperCase(Inner)) = 0) then
+       (PosBMH('?', Inner) = 0) and (PosBMH('PLEASE', UpperCase(Inner)) = 0) then
       Exit(True);
     if (PosBMH('File:', Inner) = 1) or (PosBMH('Path:', Inner) = 1) then
       Exit(True);
@@ -11700,7 +11592,7 @@ begin
         Copy(LocalizedLine, VersionPos + Length(' - Version '), MaxInt);
   end;
 
-  PrefixPos := Pos(BRIDGE_PREFIX, LocalizedLine);
+  PrefixPos := PosBMH(BRIDGE_PREFIX, LocalizedLine);
   if PrefixPos <= 0 then
     PrefixPos := PosBMH(BRIDGE_PREFIX, LocalizedLine);
   if PrefixPos > 0 then
@@ -11709,7 +11601,7 @@ begin
       AppendConsumerAITranscriptEx('PY', Trim(Copy(LocalizedLine, 1, PrefixPos - 1)));
 
     Rest := Copy(LocalizedLine, PrefixPos + Length(BRIDGE_PREFIX), MaxInt);
-    SepPos := Pos('|', Rest);
+    SepPos := PosBMH('|', Rest);
     if SepPos > 0 then
     begin
       Kind := UpperCase(Copy(Rest, 1, SepPos - 1));
@@ -11796,9 +11688,9 @@ begin
   if InferredOptions <> '' then
   begin
   { Fallback when FFBRIDGE prefix was not parsed: strip PROMPT payload if present. }
-    if Pos(BRIDGE_PREFIX + 'PROMPT|', LocalizedLine) = 1 then
+    if PosBMH(BRIDGE_PREFIX + 'PROMPT|', LocalizedLine) = 1 then
       ApplyPromptUI(Copy(LocalizedLine, Length(BRIDGE_PREFIX + 'PROMPT|') + 1, MaxInt), True)
-    else if Pos(BRIDGE_PREFIX + 'OPTIONS|', LocalizedLine) = 1 then
+    else if PosBMH(BRIDGE_PREFIX + 'OPTIONS|', LocalizedLine) = 1 then
     begin
       RebuildConsumerAIOptionButtons(Copy(LocalizedLine, Length(BRIDGE_PREFIX + 'OPTIONS|') + 1, MaxInt));
       EnableConsumerAIInput;
@@ -11811,8 +11703,8 @@ begin
     TryFlushPendingConsumerAIQuestion;
   end;
 
-  if (Pos('PYI-', UpperCase(LocalizedLine)) > 0) and
-     (Pos('PYINSTALLER', UpperCase(LocalizedLine)) > 0) then
+  if (PosBMH('PYI-', UpperCase(LocalizedLine)) > 0) and
+     (PosBMH('PYINSTALLER', UpperCase(LocalizedLine)) > 0) then
   begin
     AppendConsumerAITranscriptEx('ERROR',
       TrText('AI Chat Python plugin (ConsumerAI.exe) failed to start (corrupt PyInstaller build). Delete ConsumerAI.exe beside FastFile, rebuild with data-lake-duckdb-main\build_exe_lancedb.bat, upload to FTP, or place a valid dist\ConsumerAI.exe in Build.'));
@@ -13565,27 +13457,27 @@ begin
   for I := Low(Markers) to High(Markers) do
   begin
     MarkerU := UpperCase(Markers[I]);
-    P := Pos(MarkerU, U);
+    P := PosBMH(MarkerU, U);
     if P <= 0 then Continue;
     Rest := Trim(Copy(S, P + Length(Markers[I]), MaxInt));
     if Rest = '' then Continue;
     if (Length(Rest) >= 2) and ((Rest[1] = '"') or (Rest[1] = '''')) then
     begin
-      Cut := Pos(Rest[1], Copy(Rest, 2, MaxInt));
+      Cut := PosBMH(Rest[1], Copy(Rest, 2, MaxInt));
       if Cut > 0 then
         Rest := Copy(Rest, 2, Cut - 1)
       else
         Delete(Rest, 1, 1);
     end;
-    Cut := Pos(#13, Rest);
+    Cut := PosBMH(#13, Rest);
     if Cut > 0 then
       Rest := Copy(Rest, 1, Cut - 1);
-    Cut := Pos(#10, Rest);
+    Cut := PosBMH(#10, Rest);
     if Cut > 0 then
       Rest := Copy(Rest, 1, Cut - 1);
     Rest := Trim(Rest);
     if (Length(Rest) >= 4) and
-       ((Pos(':\', Rest) > 0) or (Copy(Rest, 1, 2) = '\\')) and
+       ((PosBMH(':\', Rest) > 0) or (Copy(Rest, 1, 2) = '\\')) and
        FileExists(Rest) then
     begin
       Result := Rest;
@@ -13739,7 +13631,7 @@ begin
         else
           AReport := TrText('Assistant.Validate.Failed');
       end;
-      Result := (ExitCode = 0) and (Pos('ERROR:', AReport) = 0);
+      Result := (ExitCode = 0) and (PosBMH('ERROR:', AReport) = 0);
     finally
       CloseHandle(ProcessInfo.hThread);
       CloseHandle(ProcessInfo.hProcess);
@@ -14098,12 +13990,6 @@ begin
   Result := FTailActive and FTailMacroEnabled and (not TailMacroScriptIsStubOnly);
 end;
 
-function TfrmMain.TailMacroIndexFilePath: string;
-begin
-  { Ficheiros >2 GB nao criam temp.txt; usar temp_ckpt.txt quando for o indice activo. }
-  Result := ResolveWorkingLineIndexPath;
-end;
-
 function TfrmMain.FastFileCkptFilePath: string;
 var
   PParam, PExe: string;
@@ -14127,7 +14013,8 @@ var
 begin
   Result := False;
   AUseSparseIndex := False;
-  ADenseIndexPath := TailMacroIndexFilePath;
+  { So o temp.txt e denso; ResolveWorkingLineIndexPath pode devolver o esparso. }
+  ADenseIndexPath := FastFileExeDirPath(TEMPFILE);
   ACkptPath := FastFileCkptFilePath;
   SrcPath := CurrentEffectiveFilePath;
   SrcSize := 0;
@@ -14174,9 +14061,7 @@ function TfrmMain.GetTailMacroSessionNewLineRange(out AFrom1, ATo1: Int64): Bool
 begin
   Result := False;
   AFrom1 := 0;
-  ATo1 := FTailLastLineCount;
-  if ATo1 <= 0 then
-    ATo1 := totalLines;
+  ATo1 := TailLastTextLine;
   if ATo1 <= 0 then Exit;
   if FTailSessionFirstLine < 0 then Exit;
   if ATo1 <= FTailSessionFirstLine then Exit;
@@ -15144,7 +15029,7 @@ var
   B1, B2, B3: Byte;
   IndexPath, Enc, SilentOut: string;
   LineCount, ChunkTo1, FileTotal: Int64;
-  SendScript, UseRunFile: Boolean;
+  SendScript, UseRunFile, Sparse: Boolean;
 begin
   if FApplicationClosing then Exit;
   EnsureTailMacroPanel;
@@ -15219,16 +15104,16 @@ begin
     2: B64Script[Length(B64Script)] := '=';
   end;
 
-  IndexPath := TailMacroIndexFilePath;
-  Enc := EffectiveDisplayEncoding;
-  SendScript := (B64Script <> FTailMacroLastScriptB64);
-  if SendScript then
-    FTailMacroLastScriptB64 := B64Script;
-  if (IndexPath = '') or (not FileExists(IndexPath)) then
+  if not ValidLineIndexFor(CurrentEffectiveFilePath, FTailLastFileSize, AFirstLine1,
+     IndexPath, Sparse) then
   begin
     TailMacroLog(TrText('Tail macro: line index not found - read the file (F5) first.'));
     Exit;
   end;
+  Enc := EffectiveDisplayEncoding;
+  SendScript := (B64Script <> FTailMacroLastScriptB64);
+  if SendScript then
+    FTailMacroLastScriptB64 := B64Script;
   TailMacroLog(Format(TrText('Tail macro: running on lines %d-%d...'),
     [AFirstLine1, ChunkTo1]));
   if not EnsureTailMacroScriptEngine then
@@ -15238,7 +15123,7 @@ begin
   end;
   if UseRunFile then
     TTailMacroOnNewLinesThread.Create(Self, B64Script, SendScript, True,
-      AFirstLine1, ChunkTo1, FileTotal, CurrentEffectiveFilePath, IndexPath, Enc,
+      AFirstLine1, ChunkTo1, FileTotal, CurrentEffectiveFilePath, FTailLastFileSize, Enc,
       SilentOut)
   else
   begin
@@ -15246,66 +15131,6 @@ begin
       UpdateTailMacroStatus(TrText('Tail macro: run failed (see output).'));
     ProcessTailMacroPendingQueue;
   end;
-end;
-
-function TailMacroTryReadIndexOffset(AIndex: TFileStream; ALine1: Int64;
-  out AOff: Int64): Boolean;
-var
-  Buf: array[0..17] of AnsiChar;
-  S: AnsiString;
-  N: Integer;
-begin
-  Result := False;
-  AOff := 0;
-  if not Assigned(AIndex) then Exit;
-  try
-    AIndex.Seek((ALine1 - 1) * 20, soFromBeginning);
-    N := AIndex.Read(Buf, SizeOf(Buf));
-    if N < SizeOf(Buf) then Exit;
-    SetString(S, PAnsiChar(@Buf[0]), SizeOf(Buf));
-    AOff := StrToInt64Def(Trim(string(S)), -1);
-    if AOff = -1 then Exit;
-    AOff := Abs(AOff);
-    Result := True;
-  except
-    Result := False;
-  end;
-end;
-
-function TfrmMain.TailMacroReadLineText(const AIndexPath, ASourcePath, AEnc: string;
-  ALineNumber1Based: Int64): string;
-var
-  Src, Idx: TFileStream;
-  StartOff, EndOff, FullLen: Int64;
-  LineLen, NRead: Integer;
-  Buf: AnsiString;
-begin
-  Result := '';
-  if (ALineNumber1Based < 1) or (ASourcePath = '') or (AIndexPath = '') then Exit;
-  Src := nil;
-  Idx := nil;
-  try
-    Src := TFileStream.Create(ASourcePath, fmOpenRead or fmShareDenyNone);
-    Idx := TFileStream.Create(AIndexPath, fmOpenRead or fmShareDenyNone);
-    if not TailMacroTryReadIndexOffset(Idx, ALineNumber1Based, StartOff) then Exit;
-    if not TailMacroTryReadIndexOffset(Idx, ALineNumber1Based + 1, EndOff) then
-      EndOff := Src.Size + 1;
-    EndOff := Abs(EndOff);
-    if EndOff <= StartOff then Exit;
-    FullLen := EndOff - StartOff;
-    if FullLen <= 0 then Exit;
-    if FullLen > TAIL_MAX_LINE then LineLen := TAIL_MAX_LINE else LineLen := FullLen;
-    Src.Seek(StartOff - 1, soFromBeginning);
-    SetLength(Buf, LineLen);
-    NRead := Src.Read(Pointer(Buf)^, LineLen);
-    while (NRead > 0) and (Buf[NRead] in [#10, #13]) do Dec(NRead);
-    SetLength(Buf, NRead);
-    Result := DisplayTextFromFileBytes(Buf, AEnc);
-  except
-    Result := '';
-  end;
-  if Assigned(Idx) then Idx.Free;
-  if Assigned(Src) then Src.Free;
 end;
 
 function TfrmMain.WaitTailMacroEngineDone(ATimeoutMs: Cardinal): Boolean;
@@ -15329,20 +15154,17 @@ end;
 function TfrmMain.ExecuteTailMacroLinePipeSync(const AScriptB64: string;
   ASendScript: Boolean; AFromLine1, AToLine1: Int64): Boolean;
 var
-  IndexPath, Enc, SrcPath, LineText: string;
-  LineNum, Total: Int64;
+  Enc, SrcPath: string;
+  LineNum: Int64;
+  Raw: AnsiString;
+  HadCR: Boolean;
+  Loc: TLineLocator;
   Batch: TMemoryStream;
   BatchCount: Integer;
 begin
   Result := False;
   if AToLine1 < AFromLine1 then Exit;
   SrcPath := CurrentEffectiveFilePath;
-  IndexPath := TailMacroIndexFilePath;
-  if not FileExists(IndexPath) then
-  begin
-    TailMacroLog(TrText('Tail macro: line index not found - read the file (F5) first.'));
-    Exit;
-  end;
   Enc := EffectiveDisplayEncoding;
   BeginTailMacroBatch(nil);
   FTailMacroAwaitingDone := True;
@@ -15368,9 +15190,11 @@ begin
       end;
     end;
     Batch := TMemoryStream.Create;
+    Loc := nil;
     try
+      Loc := TLineLocator.Create(SrcPath, FTailLastFileSize);
+      Loc.IndexOnly := True;
       BatchCount := 0;
-      Total := AToLine1 - AFromLine1 + 1;
       LineNum := AFromLine1;
       while LineNum <= AToLine1 do
       begin
@@ -15379,9 +15203,13 @@ begin
           EndTailMacroBatch(TrText('Tail macro cancelled.'));
           Exit;
         end;
-        LineText := TailMacroReadLineText(IndexPath, SrcPath, Enc, LineNum);
-        if not ScriptEngineQueueStdInLine('LINE:' + IntToStr(LineNum) + ':' + LineText,
-          Batch, BatchCount) then
+        if not Loc.ReadLine(LineNum, TAIL_MAX_LINE, Raw, HadCR) then
+        begin
+          EndTailMacroBatch(TrText('Tail macro: line index not found - read the file (F5) first.'));
+          Exit;
+        end;
+        if not ScriptEngineQueueStdInLine('LINE:' + IntToStr(LineNum) + ':' +
+          DisplayTextFromFileBytes(Raw, Enc), Batch, BatchCount) then
         begin
           EndTailMacroBatch(TrText('Broken pipe while sending lines.'));
           Exit;
@@ -15394,6 +15222,7 @@ begin
         Exit;
       end;
     finally
+      Loc.Free;
       Batch.Free;
     end;
     if not ScriptEngineWriteLine('DONE') then
@@ -16337,6 +16166,13 @@ begin
     IsCtrl := (GetKeyState(VK_CONTROL) and $8000) <> 0;
     IsAlt := (GetKeyState(VK_MENU) and $8000) <> 0;
 
+    { ShowModal (Preferences, etc.) disables this window, but Application.OnMessage
+      still runs. The ListView test below is only geometric, so a dialog covering
+      the list would otherwise scroll the file. Leave the wheel to the window
+      under the cursor. }
+    if not WheelBelongsToMainForm(ScreenPt) then
+      Exit;
+
     { Ctrl+wheel: zoom only the active screen —
       Read → ListView font %; other tabs → ScaleBy on that tab/hosted form.
       Never change global Custom PPI here (that AVs AlphaControls mid-resize). }
@@ -16382,6 +16218,69 @@ begin
     begin
       Handled := True;
       Exit;
+    end;
+
+    { Hosted tool tabs (Merge files / Equal parts / Pattern / Fraction): scroll
+      the inner TScrollBox with the mouse wheel. Only when that tab is active —
+      inactive hosts share the PageControl screen rect with Read File ListView. }
+    if Assigned(pgMain) and Assigned(pgMain.ActivePage) then
+    begin
+      if (pgMain.ActivePage = tabMergeFiles) and Assigned(FMergeFilesHosted) and
+         (FMergeFilesHosted is TMergeFilesDialogForm) and
+         TMergeFilesDialogForm(FMergeFilesHosted).TryScrollWheelAt(ScreenPt, WheelDelta) then
+      begin
+        Handled := True;
+        Exit;
+      end;
+      if (pgMain.ActivePage = tabSplitEqualPartsTab) and Assigned(FSplitEqualPartsHosted) and
+         (FSplitEqualPartsHosted is TMergeFilesDialogForm) and
+         TMergeFilesDialogForm(FSplitEqualPartsHosted).TryScrollWheelAt(ScreenPt, WheelDelta) then
+      begin
+        Handled := True;
+        Exit;
+      end;
+      if (pgMain.ActivePage = tabSplitByPatternTab) and Assigned(FSplitByPatternHosted) and
+         (FSplitByPatternHosted is TMergeFilesDialogForm) and
+         TMergeFilesDialogForm(FSplitByPatternHosted).TryScrollWheelAt(ScreenPt, WheelDelta) then
+      begin
+        Handled := True;
+        Exit;
+      end;
+      if (pgMain.ActivePage = tabSplitFractionTab) and Assigned(FSplitFractionHosted) and
+         (FSplitFractionHosted is TMergeFilesDialogForm) and
+         TMergeFilesDialogForm(FSplitFractionHosted).TryScrollWheelAt(ScreenPt, WheelDelta) then
+      begin
+        Handled := True;
+        Exit;
+      end;
+    end;
+
+    { Read File ListView / Select: AppMessage runs before the control WndProc;
+      drive ScrollBarVertical here so wheel works even if a hosted form leaked
+      Handled or focus is on another child. }
+    if Assigned(pgMain) and Assigned(pgMain.ActivePage) and
+       (pgMain.ActivePage = tabReadFile) and (WheelDelta <> 0) then
+    begin
+      if isChecked and Assigned(FCheckListBox) and FCheckListBox.HandleAllocated and
+         FCheckListBox.Visible then
+      begin
+        if PtInRect(FCheckListBox.ClientRect, FCheckListBox.ScreenToClient(ScreenPt)) then
+        begin
+          ApplyMainFileListWheel(WheelDelta);
+          Handled := True;
+          Exit;
+        end;
+      end
+      else if Assigned(ListView1) and ListView1.HandleAllocated and ListView1.Visible and
+              (ListView1.Items.Count > 0) then
+      begin
+        if PtInRect(ListView1.ClientRect, ListView1.ScreenToClient(ScreenPt)) then
+        begin
+          ApplyMainFileListWheel(WheelDelta);
+          Handled := True;
+          Exit;
+        end;
+      end;
     end;
     Exit;
   end;
@@ -16864,11 +16763,11 @@ begin
       Result := S
     else if (ScriptLine = '') and StartsText('File "<', S) then
     begin
-      P := Pos(', line ', S);
+      P := PosBMH(', line ', S);
       if P > 0 then
       begin
         ScriptLine := Copy(S, P + 7, MaxInt);
-        P := Pos(',', ScriptLine);
+        P := PosBMH(',', ScriptLine);
         if P > 0 then
           ScriptLine := Copy(ScriptLine, 1, P - 1);
       end;
@@ -16961,7 +16860,7 @@ function TfrmMain.HandleScriptPreviewProtocolLine(const ALine: string): Boolean;
     P: Integer;
   begin
     Rest := Copy(ALine, APrefixLen + 1, MaxInt);
-    P := Pos(':', Rest);
+    P := PosBMH(':', Rest);
     if P > 0 then
     begin
       ANum := StrToInt64Def(Copy(Rest, 1, P - 1), -1);
@@ -18214,6 +18113,7 @@ begin
     end;
   end;
   SetCurrentLanguage(AppLanguageFromCode(LangCode));
+  ApplyLocaleFromUserPrefs;
   LoadLanguageMru;
   RememberLanguageMru(AppLanguageCode(GetCurrentLanguage));
 end;
@@ -18286,7 +18186,7 @@ begin
   Rest := S;
   while Rest <> '' do
   begin
-    P := Pos(';', Rest);
+    P := PosBMH(';', Rest);
     if P = 0 then
     begin
       One := Trim(Rest);
@@ -18368,7 +18268,7 @@ begin
   if N > 0 then
   begin
     SetString(S, Cls, N);
-    if (Pos('SmoothLoading', S) > 0) or (Pos('TfrmMain', S) > 0) then
+    if (PosBMH('SmoothLoading', S) > 0) or (PosBMH('TfrmMain', S) > 0) then
       Exit;
   end;
   if not GetWindowRect(Wnd, R) then Exit;
@@ -18445,7 +18345,7 @@ begin
   begin
     F := Screen.CustomForms[I];
     if (F = nil) or (F = Self) then Continue;
-    if Pos('SmoothLoading', F.ClassName) > 0 then Continue;
+    if PosBMH('SmoothLoading', F.ClassName) > 0 then Continue;
     if not IsLanguagePopup(F) then Continue;
     if F.Visible or (F.HandleAllocated and IsWindowVisible(F.Handle)) then
       HideCustomForm(F);
@@ -19231,6 +19131,8 @@ begin
     OverlayStep(3, 10, 'Language.Loading.Preparing');
     SetCurrentLanguage(NewLang);
     Mark('SetCurrentLanguage (load table)');
+    ApplyLocaleFromUserPrefs;
+    Mark('ApplyLocaleFromUserPrefs');
     sStoreUtils.WriteIniStr(APPLICATION_NAME, 'Language', AppLanguageCode(GetCurrentLanguage), IniName);
     LangName := LanguageOptionCaption(NewLang);
     OverlayTitle := Format(TrText('Language.Loading.Title'), [LangName]);
@@ -19285,6 +19187,7 @@ begin
     begin
       TfrmSmoothLoading.SetCancelVisible(False);
       SetCurrentLanguage(OldLang);
+      ApplyLocaleFromUserPrefs;
       sStoreUtils.WriteIniStr(APPLICATION_NAME, 'Language', AppLanguageCode(OldLang), IniName);
       TfrmSmoothLoading.SetWaitTexts(Format(TrText('Language.Loading.Title'),
         [LanguageOptionCaption(OldLang)]), '');
@@ -19631,6 +19534,16 @@ begin
     pgMain.OnMouseMove := pgMainTabMouseMove;
     pgMain.OnMouseUp := pgMainTabMouseUp;
     pgMain.OnContextPopup := pgMainContextPopup;
+    FTabCloseDownIndex := -1;
+    FPendingCloseTabIndex := -1;
+    FClosingMainTab := False;
+    { Swallow X clicks before AlphaControls WndProc — otherwise a missed
+      BtnRect hit becomes TrySetNewPage (selects the tab / freezes on Read). }
+    if not Assigned(FOldPgMainWndProc) then
+    begin
+      FOldPgMainWndProc := pgMain.WindowProc;
+      pgMain.WindowProc := PgMainWindowProc;
+    end;
     LoadMainTabOrderFromIni;
     EnsureTabMenuButton;
   end;
@@ -20213,7 +20126,7 @@ procedure TfrmMain.SetupToolbarKeyboardHints;
     Base := TrText(ABaseCaption);
     ABtn.ShowHint := True;
     { Main ribbon toggles: title + shortcut inside a compact square (width set in FitMainRibbons). }
-    if ((Pos('btnMain', ABtn.Name) = 1) or SameText(ABtn.Name, 'btnShowTabReadFile')) and
+    if ((PosBMH('btnMain', ABtn.Name) = 1) or SameText(ABtn.Name, 'btnShowTabReadFile')) and
        (not SameText(ABtn.Name, 'btnMainToolsGallery')) then
     begin
       if AShortcut <> '' then
@@ -20231,7 +20144,7 @@ procedure TfrmMain.SetupToolbarKeyboardHints;
       ABtn.Caption := Base + #13#10 + AShortcut;
       ABtn.Hint := Tail;
       { Other alLeft buttons: grow so long translations are not cut with "...". }
-      if (Pos('btnMain', ABtn.Name) = 1) and (ABtn.Align in [alLeft, alRight]) then
+      if (PosBMH('btnMain', ABtn.Name) = 1) and (ABtn.Align in [alLeft, alRight]) then
       begin
         GlyphW := 0;
         if (ABtn.Layout <> blGlyphTop) and Assigned(ABtn.Images) then
@@ -20336,7 +20249,7 @@ begin
       S := Btn.Caption;
       while S <> '' do
       begin
-        P := Pos(#10, S);
+        P := PosBMH(#10, S);
         if P = 0 then
         begin
           Part := S;
@@ -20415,7 +20328,7 @@ function TfrmMain.IsMainRibbonSquareTile(ABtn: TsSpeedButton): Boolean;
 begin
   Result := Assigned(ABtn) and (ABtn.Parent = PanelToolButtons) and ABtn.Visible and
     (ABtn.ButtonStyle <> tbsDivider) and (ABtn.ButtonStyle <> tbsSeparator) and
-    ((Pos('btnMain', ABtn.Name) = 1) or (ABtn = btnShowTabReadFile) or
+    ((PosBMH('btnMain', ABtn.Name) = 1) or (ABtn = btnShowTabReadFile) or
      (ABtn = btnClose) or (ABtn = btnSplash));
 end;
 
@@ -20479,7 +20392,7 @@ begin
       Rest := Cap;
       while Rest <> '' do
       begin
-        P := Pos(#10, Rest);
+        P := PosBMH(#10, Rest);
         if P = 0 then
         begin
           Line := Rest;
@@ -21496,7 +21409,7 @@ begin
           IsValid := False;
           Break;
         end;
-        DashPos := Pos('-', Token);
+        DashPos := PosBMH('-', Token);
         if DashPos = 0 then
         begin
           if not ParseLineNumber(Token, FromLine) then
@@ -21508,7 +21421,7 @@ begin
         begin
           LeftText := Copy(Token, 1, DashPos - 1);
           RightText := Copy(Token, DashPos + 1, MaxInt);
-          if (Pos('-', RightText) > 0) or
+          if (PosBMH('-', RightText) > 0) or
              (not ParseLineNumber(LeftText, FromLine)) or
              (not ParseLineNumber(RightText, ToLine)) then
             IsValid := False;
@@ -21685,6 +21598,50 @@ begin
   ReflowStack;
 end;
 
+procedure TMergeFilesDialogForm.SyncMergeInnerWidths;
+var
+  Pad, InnerW: Integer;
+  Host: TWinControl;
+
+  procedure FitChild(ACtrl: TControl; ALeft, AWidth: Integer);
+  begin
+    if not Assigned(ACtrl) then Exit;
+    ACtrl.SetBounds(ALeft, ACtrl.Top, AWidth, ACtrl.Height);
+    { akRight only after a real parent width — locks FitCaptions from growing past. }
+    ACtrl.Anchors := [akLeft, akTop, akRight];
+  end;
+begin
+  if Kind <> mdkMergeFiles then Exit;
+  Pad := FfPx(12);
+
+  if Assigned(EdtDest) and Assigned(EdtDest.Parent) and (EdtDest.Parent.ClientWidth > 0) then
+  begin
+    Host := EdtDest.Parent;
+    if Host is TsGroupBox then
+      InnerW := Max(FfPx(200), Host.ClientWidth - EdtDest.Left - Pad)
+    else
+      InnerW := Max(FfPx(200), Host.ClientWidth);
+    FitChild(EdtDest, EdtDest.Left, InnerW);
+    FitChild(EdtSource, EdtDest.Left, InnerW);
+    FitChild(LblJoinParts, EdtDest.Left, InnerW);
+    FitChild(ChkSelfMerge, EdtDest.Left, InnerW);
+  end;
+
+  if Assigned(GrpCopy) and (GrpCopy.ClientWidth > 0) then
+  begin
+    InnerW := Max(FfPx(200), GrpCopy.ClientWidth - 2 * Pad);
+    FitChild(ChkLineRange, Pad, InnerW);
+    FitChild(LblLineRangeHint, Pad, InnerW);
+    FitChild(PnlLineRange, Pad, InnerW);
+  end;
+
+  if Assigned(RgMode) and Assigned(RgMode.Parent) and (RgMode.Parent.ClientWidth > 0) then
+  begin
+    InnerW := Max(FfPx(200), RgMode.Parent.ClientWidth - RgMode.Left - Pad);
+    FitChild(RgMode, RgMode.Left, InnerW);
+  end;
+end;
+
 procedure TMergeFilesDialogForm.ReflowStack;
 var
   i, Y, W: Integer;
@@ -21699,13 +21656,22 @@ begin
     begin
       C := TControl(FStackCtrls[i]);
       C.Top := Y;
-      if IsStackWrapLabel(C) then
+      { Own width here — do not trust akRight margins captured while the tab
+        was still hidden (ClientWidth=0 → negative right margin → overflow). }
+      if FStackSB.ClientWidth > 0 then
       begin
         W := FStackSB.ClientWidth - 2 * C.Left;
-        FitStackWrapLabel(TLabel(C), W);
+        if W > 0 then
+        begin
+          if IsStackWrapLabel(C) then
+            FitStackWrapLabel(TLabel(C), W)
+          else
+            C.Width := W;
+        end;
       end;
       Y := C.Top + C.Height + C.Tag;
     end;
+    SyncMergeInnerWidths;
   finally
     FStackReflowing := False;
   end;
@@ -21828,6 +21794,97 @@ procedure TMergeFilesDialogForm.Resize;
 begin
   inherited Resize;
   ReflowStack;
+end;
+
+procedure TMergeFilesDialogForm.DigitsOnlyKeyPress(Sender: TObject; var Key: Char);
+begin
+  { Allow digits, Backspace, and control keys (Ctrl+C/V/X/A). }
+  if (Key >= ' ') and not CharInSet(Key, ['0'..'9']) then
+    Key := #0;
+end;
+
+procedure TMergeFilesDialogForm.DigitsOnlyChange(Sender: TObject);
+var
+  E: TEdit;
+  S, Clean: string;
+  i, Caret: Integer;
+begin
+  if not (Sender is TEdit) then Exit;
+  E := TEdit(Sender);
+  S := E.Text;
+  Clean := '';
+  for i := 1 to Length(S) do
+    if CharInSet(S[i], ['0'..'9']) then
+      Clean := Clean + S[i];
+  if Clean = S then Exit;
+  Caret := E.SelStart;
+  E.OnChange := nil;
+  try
+    E.Text := Clean;
+    if Caret > Length(Clean) then
+      Caret := Length(Clean);
+    E.SelStart := Caret;
+  finally
+    E.OnChange := DigitsOnlyChange;
+  end;
+end;
+
+function TMergeFilesDialogForm.TryScrollWheelAt(const ScreenPt: TPoint;
+  WheelDelta: Integer): Boolean;
+var
+  C: TWinControl;
+  Steps, Lines, I, StepPx: Integer;
+  SB: TScrollBox;
+begin
+  Result := False;
+  { IsWindowVisible: aba inactiva mantem Visible=True mas HWND oculto — sem isto
+    ScreenToClient no ScrollBox (mesmo rect do PageControl) rouba a roda da ListView. }
+  if (WheelDelta = 0) or not HandleAllocated or not IsWindowVisible(Handle) then Exit;
+  if (GetKeyState(VK_CONTROL) and $8000) <> 0 then Exit;
+
+  SB := FStackSB;
+  if not Assigned(SB) or not SB.HandleAllocated or not IsWindowVisible(SB.Handle) then Exit;
+
+  C := FindVCLWindow(ScreenPt);
+  if (C = nil) or not ContainsControl(C) then Exit;
+
+  { Prefer an inner control that already has its own vertical scrollbar. }
+  while Assigned(C) and (C <> Self) do
+  begin
+    if (C <> SB) and C.HandleAllocated and
+       ((GetWindowLong(C.Handle, GWL_STYLE) and WS_VSCROLL) <> 0) then
+    begin
+      Steps := Abs(WheelDelta) div WHEEL_DELTA;
+      if Steps < 1 then Steps := 1;
+      if C is TCustomMemo then
+      begin
+        if WheelDelta > 0 then
+          SendMessage(C.Handle, EM_LINESCROLL, 0, -Steps * 3)
+        else
+          SendMessage(C.Handle, EM_LINESCROLL, 0, Steps * 3);
+      end
+      else
+      begin
+        for I := 1 to Steps * 3 do
+          if WheelDelta > 0 then
+            C.Perform(WM_VSCROLL, SB_LINEUP, 0)
+          else
+            C.Perform(WM_VSCROLL, SB_LINEDOWN, 0);
+      end;
+      Result := True;
+      Exit;
+    end;
+    C := C.Parent;
+  end;
+
+  if SB.VertScrollBar.Range <= SB.ClientHeight then Exit;
+  Lines := Mouse.WheelScrollLines;
+  if (Lines < 1) or (DWORD(Lines) = WHEEL_PAGESCROLL) then
+    Lines := 3;
+  StepPx := WheelDelta * Lines * FfPx(24) div WHEEL_DELTA;
+  if StepPx = 0 then Exit;
+  SB.VertScrollBar.Position := SB.VertScrollBar.Position - StepPx;
+  Result := True;
 end;
 
 procedure TMergeFilesDialogForm.HostedGuidePaint(Sender: TObject);
@@ -22991,38 +23048,18 @@ begin
   ShowTab(tabSplitFractionTab);
 end;
 
-function TfrmMain.TryGetLineStartOffset(const ALine1Based: Int64;
+{ Posicao da linha para gravar nela: so com indice valido deste arquivo. }
+function TfrmMain.TryGetLineStartOffset(const AFileName: string; const ALine1Based: Int64;
   out AOffset0Based: Int64): Boolean;
 var
-  IndexFileName: String;
-  IdxStream: TFileStream;
-  OffsetStr: AnsiString;
-  RawOffset: Int64;
+  Loc: TLineLocator;
 begin
-  Result := False;
-  AOffset0Based := -1;
-
-  if ALine1Based < 1 then Exit;
-
-  IndexFileName := ResolveWorkingLineIndexPath;
-  if IndexFileName = '' then Exit;
-
-  IdxStream := TFileStream.Create(IndexFileName, fmOpenRead or fmShareDenyNone);
+  Loc := TLineLocator.Create(AFileName);
   try
-    if (ALine1Based - 1) * INDEX_REC_SIZE >= IdxStream.Size then Exit;
-
-    SetLength(OffsetStr, 18);
-    FillChar(Pointer(OffsetStr)^, 18, 0);
-    IdxStream.Seek((ALine1Based - 1) * INDEX_REC_SIZE, Word(soFromBeginning));
-    IdxStream.Read(Pointer(OffsetStr)^, 18);
-
-    RawOffset := StrToInt64Def(Trim(string(OffsetStr)), -1);
-    if RawOffset <= 0 then Exit;
-
-    AOffset0Based := Abs(RawOffset) - 1;
-    Result := AOffset0Based >= 0;
+    Loc.IndexOnly := True;
+    Result := Loc.Locate(ALine1Based, AOffset0Based);
   finally
-    IdxStream.Free;
+    Loc.Free;
   end;
 end;
 
@@ -23479,10 +23516,28 @@ begin
   begin
     Frm := TfrmAgentHubWorkspace.ExecuteEmbedded(Self, FAgentHubTab);
     Frm.OnGetOpenFile := AgentCbGetOpenFile;
+    Frm.OnContinueInAgent := AgentHubCbContinueInAgent;
     FAgentHubHosted := Frm;
     SyncHostedTabFormsVisibility;
   end;
   Result := FAgentHubHosted;
+end;
+
+{ ShowTab, not miAskFilesClick: that one closes the agent tab when it is already open. }
+function TfrmMain.AgentHubCbContinueInAgent(const APrompt: string; ARoots: TStrings;
+  const APrefs: TAgentPrefs; const ARunId, AFindingId: string; out AWhy: string): Boolean;
+var
+  W: TObject;
+begin
+  Result := False;
+  AWhy := '';
+  W := EnsureAgentWorkspace;
+  if not (W is TfrmAgentWorkspace) then Exit;
+  Result := TfrmAgentWorkspace(W).PrepareFromDiagnosis(APrompt, ARoots, APrefs,
+    ARunId, AFindingId, AWhy);
+  if not Result then Exit;
+  ShowTab(FAgentTab);
+  TfrmAgentWorkspace(W).FocusPrompt;
 end;
 
 procedure TfrmMain.miAgentHubClick(Sender: TObject);
@@ -23608,6 +23663,8 @@ end;
 procedure TfrmMain.CompareMergeFileHook(const APath: string; AStage: Integer);
 var
   Cur: string;
+  Sz, Lines: Int64;
+  Wt: TFileTime;
 begin
   Cur := Trim(CurrentEffectiveFilePath);
   if (Cur = '') or (Trim(APath) = '') then Exit;
@@ -23620,7 +23677,15 @@ begin
     cFFMergeHookRepaint:
       ApplyMetadataOnlyPostEdit(0);
   else
-    RequestPostEditRefresh;
+  begin
+    { A gravacao pode ja ter deixado o indice pronto (uFastLineEdit): so' reabrir, sem reindexar. }
+    GetFileSizeAndWriteTime(Cur, Sz, Wt);
+    if LineIndexCacheFilesReady(Sz) and
+       ReadLineIndexMetaFile(LineIndexCachePath, ExpandFileName(Cur), Sz, Wt, Lines) then
+      ApplyPostBatchInsertRefresh(Cur, Lines, False, False)
+    else
+      RequestPostEditRefresh;
+  end;
   end;
 end;
 
@@ -23634,6 +23699,12 @@ begin
   MergeFrm.NotifyExternalHistoryTouch(ADataPath);
 end;
 
+function TfrmMain.ApplyHistoryRestoreEdit(const AOp: TOperationType; const ALine: Int64;
+  const AOldContent, ANewContent: string): Boolean;
+begin
+  Result := ApplyEditWithUndo(AOp, ALine, AOldContent, ANewContent, False);
+end;
+
 procedure TfrmMain.OpenMergeFilesTab(const AHintPath: string; AMergeMode: Integer;
   AAfterLine: Integer);
 var
@@ -23645,9 +23716,21 @@ begin
   EnsureReadTabVisible;
 
   HintPath := Trim(AHintPath);
-  Cur := Trim(edtFileName.Text);
-  if (Cur = SELECTTEXT) or (not FileExists(Cur)) then
-    Cur := '';
+  Cur := '';
+  if Assigned(edtFileName) and (not FileNameEditIsBlank) then
+  begin
+    Cur := StripSessionReadOnlyCaptionSuffix(Trim(edtFileName.Text));
+    if (Cur = '') or SameText(Cur, SELECTTEXT) or (not FileExists(Cur)) then
+      Cur := ''
+    else
+    try
+      { Same gate as EnsureMergeFilesTab: must be openable for read. }
+      with TFileStream.Create(Cur, fmOpenRead or fmShareDenyNone) do
+        Free;
+    except
+      Cur := '';
+    end;
+  end;
 
   DestFileName := '';
   SrcPrefill := '';
@@ -23678,25 +23761,12 @@ begin
   end
   else if Cur <> '' then
   begin
-    if TryParseEqualSplitPartPath(Cur, Dir, Stem, Ext, PartNum) then
-    begin
-      SrcPrefill := Cur;
-      DestFileName := SuggestJoinPartsDestPath(Dir, Stem, Ext);
-    end
-    else
-    begin
-      Dir := IncludeTrailingPathDelimiter(ExtractFilePath(Cur));
-      Stem := ChangeFileExt(ExtractFileName(Cur), '');
-      Ext := ExtractFileExt(Cur);
-      Part1 := Dir + Stem + Format('.part%.3d', [1]) + Ext;
-      if FileExists(Part1) then
-      begin
-        SrcPrefill := Part1;
-        DestFileName := SuggestJoinPartsDestPath(Dir, Stem, Ext);
-      end
-      else
-        DestFileName := Cur;
-    end;
+    { Toolbar / normal open: Dest = Read File path exactly. Do NOT rewrite to
+      *_merged / .part001 just because split leftovers exist beside the file —
+      that made Merge show a different filename than edtFileName. Join-parts
+      suggestions stay on the AHintPath branch (explicit part / hint). }
+    DestFileName := Cur;
+    SrcPrefill := '';
   end;
 
   { Build the hosted form while the tab is still off-screen, then show the tab.
@@ -23705,6 +23775,8 @@ begin
   ShowTab(tabMergeFiles);
   if not Assigned(FMergeFilesHosted) then Exit;
   Frm := TMergeFilesDialogForm(FMergeFilesHosted);
+  { Tab is visible now — clamp widths that were measured while ClientWidth was 0. }
+  Frm.ReflowStack;
   Frm.Hint := DestFileName;
   if Assigned(Frm.EdtDest) then
     Frm.EdtDest.Text := DestFileName;
@@ -23725,6 +23797,8 @@ begin
       Frm.SpnLine.MaxValue := AAfterLine;
     Frm.SpnLine.Value := AAfterLine;
   end;
+  MergeFilesModeClick(Frm.RgMode);
+  Frm.ReflowStack;
 end;
 
 procedure TfrmMain.miMergeFilesClick(Sender: TObject);
@@ -23821,9 +23895,10 @@ end;
 
 procedure TfrmMain.miDeleteLinesClick(Sender: TObject);
 begin
+  { Do not gate on btnEditFile.Enabled: during Instant Open / indexing the
+    button is disabled and the menu would silently no-op. }
   EnsureReadTabVisible;
-  if Assigned(btnEditFile) and btnEditFile.Enabled then
-    editFile(otDelete);
+  editFile(otDelete);
 end;
 
 procedure TfrmMain.miExportClick(Sender: TObject);
@@ -25357,8 +25432,8 @@ begin
       Continue;
     end;
     Cap := StringReplace(B.Caption, #13#10, ' ', [rfReplaceAll]);
-    if (Pos('busca', AnsiLowerCase(Cap)) > 0) or (Pos('search', AnsiLowerCase(Cap)) > 0)
-      or (Pos('suche', AnsiLowerCase(Cap)) > 0) then
+    if (PosBMH('busca', AnsiLowerCase(Cap)) > 0) or (PosBMH('search', AnsiLowerCase(Cap)) > 0)
+      or (PosBMH('suche', AnsiLowerCase(Cap)) > 0) then
     begin
       B.Free;
       Continue;
@@ -27038,8 +27113,8 @@ begin
   Core := Trim(S);
   Result := InferFilterMatchModeEnum(Core);
   if Result <> fmmRegex then Exit;
-  if (Pos('(', Core) = 0) and (Pos('|', Core) = 0) and (Pos('[', Core) = 0) and
-     (Pos('?', Core) = 0) and (Pos('\', Core) = 0) then
+  if (PosBMH('(', Core) = 0) and (PosBMH('|', Core) = 0) and (PosBMH('[', Core) = 0) and
+     (PosBMH('?', Core) = 0) and (PosBMH('\', Core) = 0) then
     Result := fmmContains
   else
   begin
@@ -27082,8 +27157,11 @@ begin
   if not HasLineSearchIndex then
   begin
     FDeferredFilterAfterIndex := True;
+    FAssistantDeferredFilter := True;
+    FAssistantDeferredCaseSensitive := ACaseSensitive;
     if TryStartAutoIndexForSearch(False) then Exit;
     FDeferredFilterAfterIndex := False;
+    FAssistantDeferredFilter := False;
     FAssistantPendingExportFiltered := False;
     FAssistantPendingExportToFile := False;
   end;
@@ -27112,8 +27190,8 @@ end;
 
 function TfrmMain.CanStreamExportFilteredLines: Boolean;
 begin
-  { O leitor MMF de exportacao usa um offset por linha; o checkpoint e esparso. }
-  Result := Assigned(FIndexFileStream) and (not UsesProportionalZeroScanScroll);
+  { TLineLocator le pelos dois indices; sem nenhum, as linhas da tela sao estimadas. }
+  Result := HasLineSearchIndex;
 end;
 
 function TfrmMain.SuggestAssistantFilteredExportPath(const APattern: string): string;
@@ -27251,11 +27329,11 @@ var
   function LineMatchesNeedle(const ALine: string): Boolean;
   begin
     if ACaseSensitive then
-      Result := Pos(Needle, ALine) > 0
+      Result := PosBMH(Needle, ALine) > 0
     else
     begin
       LLine := LowerCase(ALine);
-      Result := Pos(LNeedle, LLine) > 0;
+      Result := PosBMH(LNeedle, LLine) > 0;
     end;
   end;
 
@@ -27465,7 +27543,7 @@ procedure TfrmMain.AssistantCbAnonymizeLines(const ALineParams: string; ALineNo:
     ATo := 0;
     S := Trim(ASpec);
     if S = '' then Exit;
-    HasDash := (Pos('-', S) > 0) or (Pos('..', S) > 0);
+    HasDash := (PosBMH('-', S) > 0) or (PosBMH('..', S) > 0);
     First := 0;
     Last := 0;
     MinV := 0;
@@ -29116,13 +29194,24 @@ procedure TfrmMain.pgMainTabMouseDown(Sender: TObject; Button: TMouseButton;
   Shift: TShiftState; X, Y: Integer);
 var
   i: Integer;
+  Pt: TPoint;
 begin
   EndTabDrag;
+  FTabCloseDownIndex := -1;
   if Button <> mbLeft then Exit;
-  i := pgMain.GetTabUnderMouse(Point(X, Y));
+  Pt := Point(X, Y);
+  { Prefer our close-zone hit (right edge of tab) — AlphaControls BtnRect often
+    misses at custom PPI, so the click becomes a select instead of a close. }
+  i := FindTabCloseBtnAt(Pt);
+  if i >= 0 then
+  begin
+    FTabCloseDownIndex := i;
+    Exit;
+  end;
+  i := pgMain.GetTabUnderMouse(Pt);
   if (i < 0) or (i >= pgMain.PageCount) then Exit;
   FTabDragPage := pgMain.Pages[i];
-  FTabDragStart := Point(X, Y);
+  FTabDragStart := Pt;
 end;
 
 procedure TfrmMain.pgMainTabMouseMove(Sender: TObject; Shift: TShiftState; X, Y: Integer);
@@ -29181,14 +29270,26 @@ procedure TfrmMain.pgMainTabMouseUp(Sender: TObject; Button: TMouseButton;
   Shift: TShiftState; X, Y: Integer);
 var
   Page: TTabSheet;
+  CloseIdx: Integer;
+  Pt: TPoint;
 begin
+  Pt := Point(X, Y);
+  CloseIdx := FTabCloseDownIndex;
+  FTabCloseDownIndex := -1;
   EndTabDrag;
-  if not MainTabStripHit(Point(X, Y), Page) then Exit;
+  if (Button = mbLeft) and (CloseIdx >= 0) then
+  begin
+    { Complete close only if release is still on that tab's X zone. }
+    if FindTabCloseBtnAt(Pt) = CloseIdx then
+      RequestCloseMainTabByIndex(CloseIdx);
+    Exit;
+  end;
+  if not MainTabStripHit(Pt, Page) then Exit;
   { Clique do meio fecha a aba (como Notepad++ / navegadores). }
   if (Button = mbMiddle) and Assigned(Page) then
-    CloseMainTabPage(Page)
+    RequestCloseMainTabByIndex(Page.PageIndex)
   else if Button = mbRight then
-    ShowMainTabContextMenu(Page, pgMain.ClientToScreen(Point(X, Y)));
+    ShowMainTabContextMenu(Page, pgMain.ClientToScreen(Pt));
 end;
 
 { Faixa das abas (nao o conteudo): pelo retangulo real da aba (skin), nao DisplayRect. }
@@ -30279,6 +30380,11 @@ function TfrmMain.TryToggleCloseMainTab(ATab: TsTabSheet): Boolean;
 begin
   Result := False;
   if not Assigned(ATab) or not Assigned(pgMain) then Exit;
+  { Lazy restore of a session tab (pgMainPageChange -> RestoreOneOpenTab): the
+    header is already visible (TabVisible=True) but the page is not built yet.
+    The open handlers (Compare/merge, AI agent, Hub...) must build it, not
+    treat the call as "toggle" and close the tab the user just clicked. }
+  if FBuildingPendingTab or FRestoringOpenTabs then Exit;
   { Toolbar checked = tab open AND pgMain showing. If pgMain is hidden (idle
     logo), TabVisible may still be True — do not treat that as "open" or the
     click would no-op inside CloseMainTabPage and leave the button stuck ON. }
@@ -30540,7 +30646,7 @@ begin
   Rest := S;
   while Rest <> '' do
   begin
-    P := Pos(';', Rest);
+    P := PosBMH(';', Rest);
     if P = 0 then
     begin
       One := Trim(Rest);
@@ -30860,7 +30966,7 @@ begin
     Rest := Ids;
     while Rest <> '' do
     begin
-      P := Pos(';', Rest);
+      P := PosBMH(';', Rest);
       if P = 0 then
       begin
         One := Trim(Rest);
@@ -30916,7 +31022,7 @@ begin
   Seed := Ids;
   while Seed <> '' do
   begin
-    P := Pos(';', Seed);
+    P := PosBMH(';', Seed);
     if P = 0 then
     begin
       One := Trim(Seed);
@@ -31361,6 +31467,14 @@ var
   I: Integer;
   GoingToHosted: Boolean;
 begin
+  { Closing a tab must not re-Hold Read or run heavy Read layout (ListView /
+    skin) — that is what felt like a freeze when the X mis-hit selected Read. }
+  if FClosingMainTab then
+  begin
+    RelayoutMainPages(False);
+    SyncHostedTabFormsVisibility;
+    Exit;
+  end;
   { Focus returning to Agente/Diagnóstico changes the page. Put Ler Arquivo
     back; assigning ActivePage alone fails while that control still has focus. }
   if FKeepReadTabAfterLoad and Assigned(pgMain) and Assigned(tabReadFile) and
@@ -31431,8 +31545,13 @@ begin
   end;
 end;
 
-procedure TfrmMain.CloseReadFileTabAndAssistant;
+procedure TfrmMain.CloseReadFileTabAndAssistant(AAlreadyConfirmed: Boolean);
 begin
+  { AAlreadyConfirmed=True when the caller already ran ConfirmCloseReadFileIfIndexing
+    (CloseMainTabPage / ESC) so we do not show the dialog twice. }
+  if not AAlreadyConfirmed then
+    if not ConfirmCloseReadFileIfIndexing then Exit;
+  ReleaseKeepReadTab;
   ClearFileLineHoverHint;
   HideTabs;
   if FastFileAssistantPanelVisible then
@@ -31446,6 +31565,8 @@ begin
   if not Assigned(pgMain) then Exit;
   if not pgMain.Visible then Exit;
   if (pgMain.PageCount <= 0) or (pgMain.ActivePageIndex < 0) then Exit;
+  if pgMain.ActivePage = tabReadFile then
+    if not ConfirmCloseReadFileIfIndexing then Exit;
   PushClosedTab(pgMain.ActivePage.Name);
   HideTabs(showOtherTabs);
 end;
@@ -31501,55 +31622,116 @@ procedure TfrmMain.CloseMainTabPage(APage: TTabSheet);
 var
   i: Integer;
   Next: TTabSheet;
+  SavedChange: TNotifyEvent;
+  ClosingRead: Boolean;
+  OnlyOne: Boolean;
 begin
+  if FClosingMainTab then Exit;
   if not Assigned(APage) or not Assigned(pgMain) or not pgMain.Visible or
      not APage.TabVisible then Exit;
-  ClearFileLineHoverHint;
-  if VisibleMainTabCount <= 1 then
+
+  ClosingRead := APage = tabReadFile;
+  if ClosingRead then
   begin
-    { Ultima aba: mesmo caminho do botao X. }
-    PushClosedTab(APage.Name);
-    if APage = tabReadFile then
-      CloseReadFileTabAndAssistant
-    else
-    begin
-      pgMain.ActivePage := TsTabSheet(APage);
-      HideTabs(True);
-    end;
-    Exit;
+    if not ConfirmCloseReadFileIfIndexing then Exit;
+    { Instant Open / Zero Scan sets FKeepReadTabAfterLoad; without releasing
+      it, PageChange → HoldReadTab forces Read back and the X appears to no-op. }
+    ReleaseKeepReadTab;
   end;
-  if APage = pgMain.ActivePage then
+
+  ClearFileLineHoverHint;
+  OnlyOne := VisibleMainTabCount <= 1;
+
+  { Resolve neighbor BEFORE hiding (TabVisible still accurate). }
+  Next := nil;
+  if not OnlyOne then
   begin
-    { Ativar a vizinha (direita, senao esquerda) antes de esconder. }
-    Next := nil;
     for i := APage.PageIndex + 1 to pgMain.PageCount - 1 do
-      if pgMain.Pages[i].TabVisible then
+      if pgMain.Pages[i].TabVisible and (pgMain.Pages[i] <> APage) then
       begin
         Next := pgMain.Pages[i];
         Break;
       end;
     if not Assigned(Next) then
       for i := APage.PageIndex - 1 downto 0 do
-        if pgMain.Pages[i].TabVisible then
+        if pgMain.Pages[i].TabVisible and (pgMain.Pages[i] <> APage) then
         begin
           Next := pgMain.Pages[i];
           Break;
         end;
-    if Assigned(Next) then
-      pgMain.ActivePage := TsTabSheet(Next);
   end;
-  HideMainTabPage(APage);
-  UpdateIdleLogoVisibility;
-  pgMainPageChange(pgMain);
-  SyncMainToolbarTabChecks;
+
+  FClosingMainTab := True;
+  SavedChange := pgMain.OnChange;
+  pgMain.OnChange := nil;
+  try
+    if OnlyOne then
+    begin
+      PushClosedTab(APage.Name);
+      if ClosingRead then
+        CloseReadFileTabAndAssistant(True)
+      else
+      begin
+        pgMain.ActivePage := TsTabSheet(APage);
+        HideTabs(True);
+      end;
+      Exit;
+    end;
+
+    PushClosedTab(APage.Name);
+    if ClosingRead and FastFileAssistantPanelVisible then
+      HideFastFileAssistantPanel;
+
+    { Hide FIRST. Activating the neighbour while this tab was still visible
+      painted the previous page + full skin pass ("selects previous, freezes,
+      then finally closes"). }
+    if pgMain.HandleAllocated then
+      SendMessage(pgMain.Handle, WM_SETREDRAW, 0, 0);
+    try
+      APage.TabVisible := False;
+      if Assigned(Next) and
+         ((pgMain.ActivePage = nil) or (not pgMain.ActivePage.TabVisible) or
+          (pgMain.ActivePage = APage)) then
+        pgMain.ActivePage := TsTabSheet(Next);
+    finally
+      if pgMain.HandleAllocated then
+      begin
+        SendMessage(pgMain.Handle, WM_SETREDRAW, 1, 0);
+        RedrawWindow(pgMain.Handle, nil, 0,
+          RDW_INVALIDATE or RDW_ERASE or RDW_FRAME or RDW_ALLCHILDREN);
+      end;
+    end;
+  finally
+    pgMain.OnChange := SavedChange;
+    FClosingMainTab := False;
+  end;
+
+  { Fix caption immediately — deferred UI alone left the closed tab's title
+    painted on the remaining sheet (e.g. Read File showing "Recent Files"). }
+  FixMainTabCaptionsAfterClose;
+
+  { Chrome / layout after the click path has returned — keeps UI responsive. }
+  if HandleAllocated then
+    PostMessage(Handle, WM_USER + 448, 0, 0);
 end;
 
 procedure TfrmMain.CloseMainTabsWhere(AKeep: TTabSheet; AMode: Integer);
 var
   i: Integer;
   P: TTabSheet;
+  ClosingReadFile: Boolean;
 begin
   if not Assigned(pgMain) or not pgMain.Visible then Exit;
+  ClosingReadFile := Assigned(tabReadFile) and tabReadFile.TabVisible and
+    ((AMode = TAB_CLOSE_ALL) or
+     ((AKeep <> tabReadFile) and
+      ((AMode = TAB_CLOSE_OTHERS) or
+       ((AMode = TAB_CLOSE_LEFT) and Assigned(AKeep) and
+        (tabReadFile.PageIndex < AKeep.PageIndex)) or
+       ((AMode = TAB_CLOSE_RIGHT) and Assigned(AKeep) and
+        (tabReadFile.PageIndex > AKeep.PageIndex)))));
+  if ClosingReadFile then
+    if not ConfirmCloseReadFileIfIndexing then Exit;
   ClearFileLineHoverHint;
   if AMode = TAB_CLOSE_ALL then
   begin
@@ -32317,11 +32499,34 @@ end;
 procedure TfrmMain.EnsureMergeFilesTab;
 var
   Frm: TMergeFilesDialogForm;
-  PnlBottom, PnlBtn: TPanel;
-  SB: TScrollBox;
-  LblDest, LblSource, LblInfo: TLabel;
+  PnlBottom, PnlBtn, PnlGuide, PnlTopLine, HostFiles: TPanel;
+  PbGuide: TPaintBox;
+  LblDest, LblSource: TLabel;
   EdtDest: TsFilenameEdit;
-  Gap, YBtn, XBtn, WAsk, WOk, WCancel: Integer;
+  SB: TScrollBox;
+  GrpFiles, GrpInsert: TsGroupBox;
+  Gap, YBtn, XBtn, WAsk, WOk, WCancel, M, Inner, Y, W, YIn, EditH, CW: Integer;
+  SeedPath: string;
+
+  function SeedPathFromReadFileEdit: string;
+  var
+    P: string;
+    Fs: TFileStream;
+  begin
+    { Prefill Dest/Source only from Read File when the path is present, not a
+      placeholder, exists on disk, and can be opened for read. }
+    Result := '';
+    if not Assigned(edtFileName) or FileNameEditIsBlank then Exit;
+    P := StripSessionReadOnlyCaptionSuffix(Trim(edtFileName.Text));
+    if (P = '') or SameText(P, SELECTTEXT) or (not FileExists(P)) then Exit;
+    try
+      Fs := TFileStream.Create(P, fmOpenRead or fmShareDenyNone);
+      Fs.Free;
+    except
+      Exit;
+    end;
+    Result := P;
+  end;
 
   procedure ClearMergeTabChildren;
   begin
@@ -32330,26 +32535,46 @@ var
       tabMergeFiles.Controls[0].Free;
   end;
 
+  procedure StyleLbl(L: TLabel; Bold: Boolean = False);
+  begin
+    L.Transparent := True;
+    L.ParentFont := False;
+    L.Font.Name := FONT_SEGOE_UI;
+    L.Font.Size := 9;
+    if Bold then
+      L.Font.Style := [fsBold]
+    else
+      L.Font.Style := [];
+  end;
+
+  procedure StyleGrp(G: TsGroupBox);
+  begin
+    G.ParentFont := False;
+    G.Font.Name := FONT_SEGOE_UI;
+    G.Font.Size := 9;
+    G.Font.Style := [fsBold];
+  end;
+
   procedure LayoutMergeFooterButtons;
   begin
-    { Right-to-left placement with measured captions so Ask AI / Confirm / Cancel
-      never sit on top of each other (FfFitCaptions must not grow this row). }
+    { Right-to-left placement with measured captions so Talk to AI / Confirm /
+      Cancel never sit on top of each other. }
     Gap := FfPx(10);
-    YBtn := Max(FfPx(8), (PnlBtn.ClientHeight - FfPx(26)) div 2);
-    WAsk := Max(FfPx(110),
+    YBtn := Max(FfPx(10), (PnlBtn.ClientHeight - FfPx(28)) div 2);
+    WAsk := Max(FfPx(120),
       FFMeasureTextWidth(Frm.BtnAskAI.Font, Frm.BtnAskAI.Caption) + FfPx(36));
-    WOk := Max(FfPx(76),
+    WOk := Max(FfPx(84),
       FFMeasureTextWidth(Frm.BtnOk.Font, Frm.BtnOk.Caption) + FfPx(36));
-    WCancel := Max(FfPx(76),
+    WCancel := Max(FfPx(84),
       FFMeasureTextWidth(Frm.BtnCancel.Font, Frm.BtnCancel.Caption) + FfPx(36));
     PnlBtn.Width := FfPx(8) + WAsk + Gap + WOk + Gap + WCancel + FfPx(8);
     XBtn := PnlBtn.ClientWidth - FfPx(8);
     Dec(XBtn, WCancel);
-    Frm.BtnCancel.SetBounds(XBtn, YBtn, WCancel, FfPx(26));
+    Frm.BtnCancel.SetBounds(XBtn, YBtn, WCancel, FfPx(28));
     Dec(XBtn, Gap + WOk);
-    Frm.BtnOk.SetBounds(XBtn, YBtn, WOk, FfPx(26));
+    Frm.BtnOk.SetBounds(XBtn, YBtn, WOk, FfPx(28));
     Dec(XBtn, Gap + WAsk);
-    Frm.BtnAskAI.SetBounds(XBtn, YBtn, WAsk, FfPx(26));
+    Frm.BtnAskAI.SetBounds(XBtn, YBtn, WAsk, FfPx(28));
   end;
 begin
   ReleaseEmbeddedHostedForm(FMergeFilesHosted);
@@ -32365,26 +32590,44 @@ begin
   PrepareEmbeddedHostedForm(Frm, tabMergeFiles);
   Frm.KeyPreview := True;
   Frm.OnKeyDown := HostedEmbeddedTabKeyDown;
+  Frm.Font.Name := FONT_SEGOE_UI;
+  Frm.Font.Size := 9;
+
+  M := FfPx(16);
+  Inner := FfPx(12);
 
   PnlBottom := TPanel.Create(Frm);
   PnlBottom.Parent := Frm;
   PnlBottom.Align := alBottom;
-  PnlBottom.Height := FfPx(52);
+  PnlBottom.Height := FfPx(56);
   PnlBottom.BevelOuter := bvNone;
   PnlBottom.Caption := '';
+  PnlBottom.ParentBackground := False;
+  PnlBottom.Color := $00F7F5F2;
   PnlBottom.HelpKeyword := 'ff-nofit';
+
+  PnlTopLine := TPanel.Create(PnlBottom);
+  PnlTopLine.Parent := PnlBottom;
+  PnlTopLine.Align := alTop;
+  PnlTopLine.Height := 1;
+  PnlTopLine.BevelOuter := bvNone;
+  PnlTopLine.Caption := '';
+  PnlTopLine.ParentBackground := False;
+  PnlTopLine.Color := $00D8D0C8;
 
   PnlBtn := TPanel.Create(PnlBottom);
   PnlBtn.Parent := PnlBottom;
   PnlBtn.Align := alRight;
-  PnlBtn.Width := FfPx(304);
+  PnlBtn.Width := FfPx(340);
   PnlBtn.BevelOuter := bvNone;
   PnlBtn.Caption := '';
+  PnlBtn.ParentBackground := False;
+  PnlBtn.Color := PnlBottom.Color;
   PnlBtn.HelpKeyword := 'ff-nofit';
 
   Frm.BtnAskAI := TButton.Create(PnlBtn);
   Frm.BtnAskAI.Parent := PnlBtn;
-  Frm.BtnAskAI.Caption := TrText('Assistant.Offer.AskAI');
+  Frm.BtnAskAI.Caption := TrText('MergeFiles.TalkToAI');
   Frm.BtnAskAI.OnClick := MergeFilesAskAIClick;
   Frm.BtnAskAI.HelpKeyword := 'ff-nofit';
 
@@ -32404,156 +32647,268 @@ begin
 
   LayoutMergeFooterButtons;
 
+  PnlGuide := TPanel.Create(Frm);
+  PnlGuide.Parent := Frm;
+  PnlGuide.Align := alTop;
+  PnlGuide.Height := FfPx(48);
+  PnlGuide.BevelOuter := bvNone;
+  PnlGuide.Caption := '';
+  PnlGuide.ParentBackground := False;
+
+  PbGuide := TPaintBox.Create(PnlGuide);
+  PbGuide.Parent := PnlGuide;
+  PbGuide.Align := alClient;
+  PbGuide.OnPaint := Frm.HostedGuidePaint;
+
+  Frm.LblGuide := TLabel.Create(PnlGuide);
+  Frm.LblGuide.Parent := PnlGuide;
+  Frm.LblGuide.AlignWithMargins := True;
+  Frm.LblGuide.Margins.SetBounds(M, FfPx(8), M, FfPx(6));
+  Frm.LblGuide.Align := alClient;
+  Frm.LblGuide.WordWrap := True;
+  StyleLbl(Frm.LblGuide, True);
+  Frm.LblGuide.Caption := TrText('MergeFiles.Guide');
+
   SB := TScrollBox.Create(Frm);
   SB.Parent := Frm;
   SB.Align := alClient;
   SB.BorderStyle := Forms.bsNone;
   SB.BevelOuter := bvNone;
+  SB.HorzScrollBar.Visible := False;
+  SB.VertScrollBar.Tracking := True;
 
-  LblDest := TLabel.Create(SB);
-  LblDest.Parent := SB;
-  LblDest.Left := 16;
-  LblDest.Top := 16;
+  Y := M;
+  W := Max(FfPx(320), SB.ClientWidth - 2 * M);
+
+  GrpFiles := TsGroupBox.Create(SB);
+  GrpFiles.Parent := SB;
+  GrpFiles.SetBounds(M, Y, W, FfPx(250));
+  { Width owned by ReflowStack (akRight while tab hidden corrupts margins). }
+  GrpFiles.Anchors := [akLeft, akTop];
+  GrpFiles.Caption := '  ' + TrText('MergeFiles.Sec.Files') + '  ';
+  StyleGrp(GrpFiles);
+
+  { Inner host clears TsGroupBox caption/skin chrome so FilenameEdits are not
+    clipped on the left/top/right (AlphaControls draws chrome inside ClientRect). }
+  HostFiles := TPanel.Create(GrpFiles);
+  HostFiles.Parent := GrpFiles;
+  HostFiles.BevelOuter := bvNone;
+  HostFiles.Caption := '';
+  HostFiles.ParentBackground := True;
+  HostFiles.AlignWithMargins := True;
+  HostFiles.Margins.SetBounds(Inner, FfPx(18), Inner, FfPx(10));
+  HostFiles.Align := alClient;
+
+  EditH := FfPx(24);
+  { Prefer group outer width while ClientWidth may still be 0 (akRight-safe). }
+  CW := Max(FfPx(200), W - 2 * Inner - FfPx(8));
+  YIn := 0;
+
+  LblDest := TLabel.Create(HostFiles);
+  LblDest.Parent := HostFiles;
+  LblDest.SetBounds(0, YIn, CW, FfPx(16));
   LblDest.Caption := TrText('Destination file:');
+  StyleLbl(LblDest);
+  Inc(YIn, Max(LblDest.Height, FfPx(16)) + FfPx(4));
 
-  EdtDest := TsFilenameEdit.Create(SB);
-  EdtDest.Parent := SB;
-  EdtDest.Left := 16;
-  EdtDest.Top := 36;
-  EdtDest.Width := Max(240, SB.ClientWidth - 32);
-  EdtDest.Anchors := [akLeft, akTop, akRight];
+  SeedPath := SeedPathFromReadFileEdit;
+
+  EdtDest := TsFilenameEdit.Create(HostFiles);
+  EdtDest.Parent := HostFiles;
+  EdtDest.SetBounds(0, YIn, CW, EditH);
+  EdtDest.BoundLabel.Active := False;
   EdtDest.DialogKind := dkOpen;
   EdtDest.Filter := TrText('All files (*.*)|*.*');
-  EdtDest.Text := Trim(edtFileName.Text);
-  if (EdtDest.Text = SELECTTEXT) or (not FileExists(EdtDest.Text)) then
+  if SeedPath <> '' then
+    EdtDest.Text := SeedPath
+  else
     EdtDest.Clear;
   Frm.Hint := EdtDest.Text;
   Frm.EdtDest := EdtDest;
+  Inc(YIn, EditH + FfPx(12));
 
-  LblSource := TLabel.Create(SB);
-  LblSource.Parent := SB;
-  LblSource.Left := 16;
-  LblSource.Top := 72;
+  LblSource := TLabel.Create(HostFiles);
+  LblSource.Parent := HostFiles;
+  LblSource.SetBounds(0, YIn, CW, FfPx(16));
   LblSource.Caption := TrText('Source file (type path or use picker):');
+  StyleLbl(LblSource);
+  Inc(YIn, Max(LblSource.Height, FfPx(16)) + FfPx(4));
 
-  Frm.EdtSource := TsFilenameEdit.Create(SB);
-  Frm.EdtSource.Parent := SB;
-  Frm.EdtSource.Left := 16;
-  Frm.EdtSource.Top := 92;
-  Frm.EdtSource.Width := Max(240, SB.ClientWidth - 32);
-  Frm.EdtSource.Anchors := [akLeft, akTop, akRight];
+  Frm.EdtSource := TsFilenameEdit.Create(HostFiles);
+  Frm.EdtSource.Parent := HostFiles;
+  Frm.EdtSource.SetBounds(0, YIn, CW, EditH);
+  Frm.EdtSource.BoundLabel.Active := False;
   Frm.EdtSource.DialogKind := dkOpen;
   Frm.EdtSource.Filter := TrText('All files (*.*)|*.*');
-  Frm.EdtSource.Text := EdtDest.Text;
+  if SeedPath <> '' then
+    Frm.EdtSource.Text := SeedPath
+  else
+    Frm.EdtSource.Clear;
   Frm.SetSourceEdit(Frm.EdtSource);
   Frm.EnableFileDrop(True);
+  Inc(YIn, EditH + FfPx(8));
 
-  Frm.ChkSelfMerge := TsCheckBox.Create(SB);
-  Frm.ChkSelfMerge.Parent := SB;
-  Frm.ChkSelfMerge.Left := 16;
-  Frm.ChkSelfMerge.Top := 160;
-  Frm.ChkSelfMerge.Width := Max(200, SB.ClientWidth - 32);
-  Frm.ChkSelfMerge.Anchors := [akLeft, akTop, akRight];
+  Frm.LblJoinParts := TLabel.Create(HostFiles);
+  Frm.LblJoinParts.Parent := HostFiles;
+  Frm.LblJoinParts.SetBounds(0, YIn, CW, FfPx(36));
+  Frm.LblJoinParts.WordWrap := True;
+  Frm.LblJoinParts.AutoSize := False;
+  StyleLbl(Frm.LblJoinParts);
+  Frm.LblJoinParts.Font.Color := $00666666;
+  Frm.LblJoinParts.Caption := TrText('MergeFiles.Hint.JoinParts');
+  Inc(YIn, Frm.LblJoinParts.Height + FfPx(8));
+
+  Frm.ChkSelfMerge := TsCheckBox.Create(HostFiles);
+  Frm.ChkSelfMerge.Parent := HostFiles;
+  Frm.ChkSelfMerge.SetBounds(0, YIn, CW, FfPx(22));
   Frm.ChkSelfMerge.Caption := TrText('Merge the file into itself');
   Frm.ChkSelfMerge.Checked := True;
+  Inc(YIn, Max(Frm.ChkSelfMerge.Height, FfPx(22)) + FfPx(4));
 
-  LblInfo := TLabel.Create(SB);
-  LblInfo.Parent := SB;
-  LblInfo.Left := 16;
-  LblInfo.Top := 118;
-  LblInfo.Width := Max(240, SB.ClientWidth - 32);
-  LblInfo.Anchors := [akLeft, akTop, akRight];
-  LblInfo.WordWrap := True;
-  LblInfo.AutoSize := False;
-  LblInfo.Height := 36;
-  LblInfo.Caption := TrText('MergeFiles.Hint.JoinParts');
+  GrpFiles.Height := HostFiles.Margins.Top + YIn + HostFiles.Margins.Bottom + FfPx(8);
+  Inc(Y, GrpFiles.Height + FfPx(12));
 
-  Frm.ChkLineRange := TsCheckBox.Create(SB);
-  Frm.ChkLineRange.Parent := SB;
-  Frm.ChkLineRange.Left := 16;
-  Frm.ChkLineRange.Top := 184;
-  Frm.ChkLineRange.Width := Max(200, SB.ClientWidth - 32);
-  Frm.ChkLineRange.Anchors := [akLeft, akTop, akRight];
+  Frm.GrpCopy := TsGroupBox.Create(SB);
+  Frm.GrpCopy.Parent := SB;
+  Frm.GrpCopy.SetBounds(M, Y, W, FfPx(120));
+  Frm.GrpCopy.Anchors := [akLeft, akTop];
+  Frm.GrpCopy.Caption := '  ' + TrText('MergeFiles.Sec.Copy') + '  ';
+  StyleGrp(Frm.GrpCopy);
+
+  Frm.ChkLineRange := TsCheckBox.Create(Frm.GrpCopy);
+  Frm.ChkLineRange.Parent := Frm.GrpCopy;
+  Frm.ChkLineRange.Left := Inner;
+  Frm.ChkLineRange.Top := FfPx(24);
+  Frm.ChkLineRange.Width := Max(FfPx(200), W - 2 * Inner);
+  Frm.ChkLineRange.Anchors := [akLeft, akTop];
   Frm.ChkLineRange.Caption := TrText('Copy only a specific range of lines from source');
   Frm.ChkLineRange.Checked := False;
 
-  Frm.LblFromLine := TLabel.Create(SB);
-  Frm.LblFromLine.Parent := SB;
-  Frm.LblFromLine.Left := 32;
-  Frm.LblFromLine.Top := 208;
+  Frm.LblLineRangeHint := TLabel.Create(Frm.GrpCopy);
+  Frm.LblLineRangeHint.Parent := Frm.GrpCopy;
+  Frm.LblLineRangeHint.Left := Inner;
+  Frm.LblLineRangeHint.Top := Frm.ChkLineRange.Top + Frm.ChkLineRange.Height + FfPx(6);
+  Frm.LblLineRangeHint.Width := Max(FfPx(200), W - 2 * Inner);
+  Frm.LblLineRangeHint.Anchors := [akLeft, akTop];
+  Frm.LblLineRangeHint.WordWrap := True;
+  Frm.LblLineRangeHint.AutoSize := False;
+  Frm.LblLineRangeHint.Height := FfPx(32);
+  StyleLbl(Frm.LblLineRangeHint);
+  Frm.LblLineRangeHint.Font.Color := $00666666;
+  Frm.LblLineRangeHint.Caption := TrText('MergeFiles.Hint.LineRange');
+
+  Frm.PnlLineRange := TPanel.Create(Frm.GrpCopy);
+  Frm.PnlLineRange.Parent := Frm.GrpCopy;
+  Frm.PnlLineRange.Left := Inner;
+  Frm.PnlLineRange.Top := Frm.LblLineRangeHint.Top + Frm.LblLineRangeHint.Height + FfPx(4);
+  Frm.PnlLineRange.Width := Max(FfPx(200), W - 2 * Inner);
+  Frm.PnlLineRange.Height := FfPx(48);
+  Frm.PnlLineRange.Anchors := [akLeft, akTop];
+  Frm.PnlLineRange.BevelOuter := bvNone;
+  Frm.PnlLineRange.Caption := '';
+  Frm.PnlLineRange.ParentBackground := True;
+  Frm.PnlLineRange.Visible := False;
+
+  Frm.LblFromLine := TLabel.Create(Frm.PnlLineRange);
+  Frm.LblFromLine.Parent := Frm.PnlLineRange;
+  Frm.LblFromLine.Left := 0;
+  Frm.LblFromLine.Top := 0;
   Frm.LblFromLine.Caption := TrText('From line:');
-  Frm.LblFromLine.Visible := False;
+  StyleLbl(Frm.LblFromLine);
 
-  Frm.EdtFromLine := TEdit.Create(SB);
-  Frm.EdtFromLine.Parent := SB;
-  Frm.EdtFromLine.Left := 32;
-  Frm.EdtFromLine.Top := 224;
-  Frm.EdtFromLine.Width := 100;
+  Frm.EdtFromLine := TEdit.Create(Frm.PnlLineRange);
+  Frm.EdtFromLine.Parent := Frm.PnlLineRange;
+  Frm.EdtFromLine.Left := 0;
+  Frm.EdtFromLine.Top := FfPx(18);
+  Frm.EdtFromLine.Width := FfPx(100);
   Frm.EdtFromLine.Text := '1';
-  Frm.EdtFromLine.Visible := False;
+  Frm.EdtFromLine.NumbersOnly := True;
+  Frm.EdtFromLine.OnKeyPress := Frm.DigitsOnlyKeyPress;
+  Frm.EdtFromLine.OnChange := Frm.DigitsOnlyChange;
 
-  Frm.LblToLine := TLabel.Create(SB);
-  Frm.LblToLine.Parent := SB;
-  Frm.LblToLine.Left := 160;
-  Frm.LblToLine.Top := 208;
+  Frm.LblToLine := TLabel.Create(Frm.PnlLineRange);
+  Frm.LblToLine.Parent := Frm.PnlLineRange;
+  Frm.LblToLine.Left := FfPx(128);
+  Frm.LblToLine.Top := 0;
   Frm.LblToLine.Caption := TrText('To line:');
-  Frm.LblToLine.Visible := False;
+  StyleLbl(Frm.LblToLine);
 
-  Frm.EdtToLine := TEdit.Create(SB);
-  Frm.EdtToLine.Parent := SB;
-  Frm.EdtToLine.Left := 160;
-  Frm.EdtToLine.Top := 224;
-  Frm.EdtToLine.Width := 100;
+  Frm.EdtToLine := TEdit.Create(Frm.PnlLineRange);
+  Frm.EdtToLine.Parent := Frm.PnlLineRange;
+  Frm.EdtToLine.Left := FfPx(128);
+  Frm.EdtToLine.Top := FfPx(18);
+  Frm.EdtToLine.Width := FfPx(100);
   Frm.EdtToLine.Text := '1';
-  Frm.EdtToLine.Visible := False;
+  Frm.EdtToLine.NumbersOnly := True;
+  Frm.EdtToLine.OnKeyPress := Frm.DigitsOnlyKeyPress;
+  Frm.EdtToLine.OnChange := Frm.DigitsOnlyChange;
 
-  Frm.RgMode := TRadioGroup.Create(SB);
-  Frm.RgMode.Parent := SB;
-  Frm.RgMode.Left := 16;
-  Frm.RgMode.Top := 264;
-  Frm.RgMode.Width := Max(200, SB.ClientWidth - 32);
-  Frm.RgMode.Anchors := [akLeft, akTop, akRight];
-  Frm.RgMode.Height := 120;
+  Frm.ChkLineRange.Tag := Frm.LblLineRangeHint.Top + Frm.LblLineRangeHint.Height + FfPx(16);
+  Frm.GrpCopy.Height := Frm.ChkLineRange.Tag;
+  Inc(Y, Frm.GrpCopy.Height + FfPx(12));
+
+  GrpInsert := TsGroupBox.Create(SB);
+  GrpInsert.Parent := SB;
+  GrpInsert.SetBounds(M, Y, W, FfPx(188));
+  GrpInsert.Anchors := [akLeft, akTop];
+  GrpInsert.Caption := '  ' + TrText('MergeFiles.Sec.Insert') + '  ';
+  StyleGrp(GrpInsert);
+
+  Frm.RgMode := TRadioGroup.Create(GrpInsert);
+  Frm.RgMode.Parent := GrpInsert;
+  Frm.RgMode.Left := Inner;
+  Frm.RgMode.Top := FfPx(22);
+  Frm.RgMode.Width := Max(FfPx(200), W - 2 * Inner);
+  Frm.RgMode.Anchors := [akLeft, akTop];
+  Frm.RgMode.Height := FfPx(96);
   Frm.RgMode.Caption := TrText('Merge mode');
   Frm.RgMode.Items.Add(TrText('Insert source at beginning (first line).'));
   Frm.RgMode.Items.Add(TrText('Insert source after destination line.'));
   Frm.RgMode.Items.Add(TrText('Insert source at end of destination file.'));
   Frm.RgMode.ItemIndex := 0;
+  Frm.RgMode.OnClick := MergeFilesModeClick;
 
-  Frm.LblLine := TLabel.Create(SB);
-  Frm.LblLine.Parent := SB;
-  Frm.LblLine.Left := 32;
-  Frm.LblLine.Top := 390;
+  Frm.LblLine := TLabel.Create(GrpInsert);
+  Frm.LblLine.Parent := GrpInsert;
+  Frm.LblLine.Left := Inner;
+  Frm.LblLine.Top := Frm.RgMode.Top + Frm.RgMode.Height + FfPx(8);
   Frm.LblLine.Caption := TrText('Line number (valid range: 1..totalLines-1):');
+  StyleLbl(Frm.LblLine);
 
-  Frm.SpnLine := TsSpinEdit.Create(SB);
-  Frm.SpnLine.Parent := SB;
-  Frm.SpnLine.Left := 32;
-  Frm.SpnLine.Top := 406;
-  Frm.SpnLine.Width := 120;
+  Frm.SpnLine := TsSpinEdit.Create(GrpInsert);
+  Frm.SpnLine.Parent := GrpInsert;
+  Frm.SpnLine.Left := Inner;
+  Frm.SpnLine.Top := Frm.LblLine.Top + FfPx(18);
+  Frm.SpnLine.Width := FfPx(120);
   Frm.SpnLine.MinValue := 1;
   Frm.SpnLine.MaxValue := Max(1, totalLines - 1);
   Frm.SpnLine.Value := 1;
+  GrpInsert.Height := Frm.SpnLine.Top + Frm.SpnLine.Height + FfPx(16);
+  Inc(Y, GrpInsert.Height + FfPx(12));
 
-  LblInfo := TLabel.Create(SB);
-  LblInfo.Parent := SB;
-  LblInfo.Left := 16;
-  LblInfo.Top := 444;
-  LblInfo.Width := Max(200, SB.ClientWidth - 32);
-  LblInfo.Anchors := [akLeft, akTop, akRight];
-  LblInfo.WordWrap := True;
-  LblInfo.AutoSize := False;
-  LblInfo.Height := 36;
-  LblInfo.Caption := TrText('Tip: press ESC to cancel.') + ' ' +
+  Frm.LblHint2 := TLabel.Create(SB);
+  Frm.LblHint2.Parent := SB;
+  Frm.LblHint2.Left := M;
+  Frm.LblHint2.Top := Y;
+  Frm.LblHint2.Width := W;
+  Frm.LblHint2.Anchors := [akLeft, akTop];
+  Frm.LblHint2.WordWrap := True;
+  StyleLbl(Frm.LblHint2);
+  Frm.LblHint2.Font.Color := $00666666;
+  Frm.LblHint2.Caption := TrText('Tip: press ESC to cancel.') + ' ' +
     TrText('You can drag and drop the source file into this window.');
 
   Frm.ChkLineRange.OnClick := MergeFilesLineRangeToggleClick;
   Frm.ChkSelfMerge.OnClick := MergeFilesSelfMergeToggleClick;
   Frm.EdtDest.OnChange := MergeFilesSelfMergeToggleClick;
   MergeFilesSelfMergeToggleClick(Frm.ChkSelfMerge);
+  MergeFilesLineRangeToggleClick(Frm.ChkLineRange);
+  MergeFilesModeClick(Frm.RgMode);
 
+  Frm.FreezeStackLayout(SB, FfPx(12));
   Frm.Visible := True;
   Frm.BringToFront;
+  Frm.ReflowStack;
   LayoutMergeFooterButtons;
 end;
 
@@ -32564,7 +32919,6 @@ var
   MergeMode: TMergeFilesMode;
   InsertAfterLine: Int64;
   FromLine, ToLine: Int64;
-  SourceLineCount: Int64;
   Dir, Stem, Ext: string;
   PartNum: Integer;
   SelfMerge: Boolean;
@@ -32620,8 +32974,20 @@ begin
     Exit;
   end;
 
+  case Frm.RgMode.ItemIndex of
+    1: MergeMode := mfmAfterLine;
+    2: MergeMode := mfmEnd;
+  else
+    MergeMode := mfmBeginning;
+  end;
+  InsertAfterLine := Frm.SpnLine.Value;
+  FromLine := 0;
+  ToLine := 0;
+
   if Frm.ChkLineRange.Checked then
   begin
+    { Fast validation only — do NOT CountLinesInFile here (huge files freeze the UI).
+      The merge worker validates line offsets asynchronously under SmoothLoading. }
     if Trim(Frm.EdtFromLine.Text) = '' then begin ShowAppMessage(TrText('Error: "From line" cannot be empty.')); Exit; end;
     if Trim(Frm.EdtToLine.Text) = '' then begin ShowAppMessage(TrText('Error: "To line" cannot be empty.')); Exit; end;
     if not TryStrToInt64(Trim(Frm.EdtFromLine.Text), FromLine) then begin ShowAppMessage(TrText('Error: "From line" must be a valid number.')); Exit; end;
@@ -32639,35 +33005,6 @@ begin
       ShowAppMessage(Format(TrText('Error: Source file not found: %s'), [SourceFileName]));
       Exit;
     end;
-    SourceLineCount := CountLinesInFile(SourceFileName);
-    if SourceLineCount < 0 then
-    begin
-      ShowAppMessage(TrText('Error: Could not read source file to validate line count.'));
-      Exit;
-    end;
-    if FromLine > SourceLineCount then
-    begin
-      ShowAppMessage(Format(TrText('Error: "From line" (%d) exceeds total lines in source file (%d).'),
-        [FromLine, SourceLineCount]));
-      Exit;
-    end;
-    if ToLine > SourceLineCount then
-    begin
-      ShowAppMessage(Format(TrText('Error: "To line" (%d) exceeds total lines in source file (%d).'),
-        [ToLine, SourceLineCount]));
-      Exit;
-    end;
-    MergeMode := mfmLineRange;
-  end
-  else
-  begin
-    case Frm.RgMode.ItemIndex of
-      1: MergeMode := mfmAfterLine;
-      2: MergeMode := mfmEnd;
-    else
-      MergeMode := mfmBeginning;
-    end;
-    InsertAfterLine := Frm.SpnLine.Value;
   end;
 
   if DoMergeFilesFromDialog(DestFileName, SourceFileName, MergeMode, InsertAfterLine, FromLine, ToLine) then
@@ -32738,18 +33075,44 @@ procedure TfrmMain.MergeFilesLineRangeToggleClick(Sender: TObject);
 var
   Frm: TMergeFilesDialogForm;
   Checked: Boolean;
+  CompactH, ExpandedH: Integer;
 begin
   if not Assigned(FMergeFilesHosted) then Exit;
   Frm := TMergeFilesDialogForm(FMergeFilesHosted);
   if not Assigned(Frm.ChkLineRange) then Exit;
   Checked := Frm.ChkLineRange.Checked;
-  if Assigned(Frm.LblFromLine) then Frm.LblFromLine.Visible := Checked;
-  if Assigned(Frm.EdtFromLine) then Frm.EdtFromLine.Visible := Checked;
-  if Assigned(Frm.LblToLine) then Frm.LblToLine.Visible := Checked;
-  if Assigned(Frm.EdtToLine) then Frm.EdtToLine.Visible := Checked;
-  if Assigned(Frm.RgMode) then Frm.RgMode.Enabled := not Checked;
-  if Assigned(Frm.SpnLine) then Frm.SpnLine.Enabled := not Checked;
-  if Assigned(Frm.LblLine) then Frm.LblLine.Enabled := not Checked;
+  if Assigned(Frm.PnlLineRange) then
+    Frm.PnlLineRange.Visible := Checked;
+  if Assigned(Frm.GrpCopy) then
+  begin
+    CompactH := Frm.ChkLineRange.Tag;
+    if CompactH <= 0 then
+      CompactH := FfPx(88);
+    if Assigned(Frm.PnlLineRange) then
+      ExpandedH := Frm.PnlLineRange.Top + Frm.PnlLineRange.Height + FfPx(16)
+    else
+      ExpandedH := CompactH + FfPx(52);
+    if Checked then
+      Frm.GrpCopy.Height := ExpandedH
+    else
+      Frm.GrpCopy.Height := CompactH;
+  end;
+  Frm.ReflowStack;
+end;
+
+procedure TfrmMain.MergeFilesModeClick(Sender: TObject);
+var
+  Frm: TMergeFilesDialogForm;
+  AfterLine: Boolean;
+begin
+  if not Assigned(FMergeFilesHosted) then Exit;
+  Frm := TMergeFilesDialogForm(FMergeFilesHosted);
+  if not Assigned(Frm.RgMode) then Exit;
+  AfterLine := Frm.RgMode.ItemIndex = 1;
+  if Assigned(Frm.LblLine) then
+    Frm.LblLine.Enabled := AfterLine;
+  if Assigned(Frm.SpnLine) then
+    Frm.SpnLine.Enabled := AfterLine;
 end;
 
 function TfrmMain.TryParseEqualSplitPartPath(const APath: string;
@@ -32852,6 +33215,38 @@ var
   InsertOffset: Int64;
   Fs: TFileStream;
   DstSize, SrcSize, SrcRangeSize: Int64;
+  PosCode: string;
+  AtLine, Copied, DestLinesBefore: Int64;
+  SelfMerge: Boolean;
+  OpenPath: string;
+
+  function DestMatchesOpenFile: Boolean;
+  begin
+    Result := (OpenPath <> '') and
+      SameFileName(ExpandFileName(DestFileName), ExpandFileName(OpenPath));
+  end;
+
+  function ResolveDestLinesBefore: Int64;
+  var
+    Known: Int64;
+  begin
+    { Must run before CloseFileStreams (zeros FZeroScanPhysicalLineCount). }
+    Result := 0;
+    if DestMatchesOpenFile then
+    begin
+      if totalLines > 0 then
+        Result := totalLines
+      else if FZeroScanPhysicalLineCount > 0 then
+        Result := FZeroScanPhysicalLineCount;
+    end;
+    if Result <= 0 then
+    begin
+      Known := FastFileKnownLineCount(DestFileName);
+      if Known > 0 then
+        Result := Known;
+    end;
+  end;
+
 begin
   Result := False;
   if not FileExists(DestFileName) then
@@ -32895,51 +33290,78 @@ begin
   end;
 
   case MergeMode of
-    mfmBeginning:
-      InsertOffset := 0;
     mfmEnd:
       InsertOffset := UnUtils.GetFileSize(DestFileName);
-    mfmLineRange:
-      InsertOffset := 0;
+    mfmAfterLine:
+      begin
+        if totalLines < 2 then
+        begin
+          ShowAppMessage(TrText('Destination file must have at least 2 lines for insertion by line.'));
+          Exit;
+        end;
+        if (InsertAfterLine < 1) or (InsertAfterLine > (totalLines - 1)) then
+        begin
+          ShowAppMessage(Format(TrText('Invalid line. Use a value from %d to %d.'),
+            [1, totalLines - 1]));
+          Exit;
+        end;
+        if not TryGetLineStartOffset(DestFileName, InsertAfterLine + 1, InsertOffset) then
+        begin
+          ShowAppMessage(TrText('Could not resolve insertion position. Read destination file again and retry.'));
+          Exit;
+        end;
+      end;
   else
-    begin
-      if totalLines < 2 then
-      begin
-        ShowAppMessage(TrText('Destination file must have at least 2 lines for insertion by line.'));
-        Exit;
-      end;
-      if (InsertAfterLine < 1) or (InsertAfterLine > (totalLines - 1)) then
-      begin
-        ShowAppMessage(Format(TrText('Invalid line. Use a value from %d to %d.'),
-          [1, totalLines - 1]));
-        Exit;
-      end;
-      if not TryGetLineStartOffset(InsertAfterLine + 1, InsertOffset) then
-      begin
-        ShowAppMessage(TrText('Could not resolve insertion position. Read destination file again and retry.'));
-        Exit;
-      end;
-    end;
+    { mfmBeginning, and legacy mfmLineRange (range now combines with any position). }
+    InsertOffset := 0;
   end;
 
   DstSize := GetFileSize(DestFileName);
   SrcSize := GetFileSize(SourceFileName);
-  if (FromLine > 0) and (ToLine > 0) and (FromLine <= ToLine) then
-    SrcRangeSize := SrcSize
-  else
-    SrcRangeSize := SrcSize;
+  SrcRangeSize := SrcSize;
 
   if not ConfirmDiskSpaceForMergeFiles(DestFileName, SourceFileName, DstSize, SrcRangeSize,
     InsertOffset, FromLine, ToLine) then
     Exit;
 
+  OpenPath := Trim(CurrentEffectiveFilePath);
+  if SameText(OpenPath, SELECTTEXT) then
+    OpenPath := '';
+  DestLinesBefore := ResolveDestLinesBefore;
+
   CloseFileStreams;
 
-  PrepareMergeFilesUndo(DestFileName, SourceFileName,
-    Format('offset=%d from=%d to=%d', [InsertOffset, FromLine, ToLine]));
+  case MergeMode of
+    mfmEnd: PosCode := 'end';
+    mfmAfterLine: PosCode := 'after';
+  else
+    PosCode := 'beg';
+  end;
+  SelfMerge := SameFileName(ExpandFileName(DestFileName), ExpandFileName(SourceFileName));
+  { atLine = insertion marker for history (never the million-line span).
+    end → last dest line BEFORE append so Compare/merge can list the event. }
+  if MergeMode = mfmAfterLine then
+    AtLine := InsertAfterLine
+  else if MergeMode = mfmEnd then
+  begin
+    if DestLinesBefore > 0 then
+      AtLine := DestLinesBefore
+    else
+      { Visible marker for Compare/merge when line count was unknown. }
+      AtLine := 1;
+  end
+  else
+    AtLine := 0;
+  Copied := 0;
+  if (FromLine > 0) and (ToLine >= FromLine) then
+    Copied := ToLine - FromLine + 1
+  else if SelfMerge and (DestLinesBefore > 0) then
+    Copied := DestLinesBefore;
+  PrepareMergeFilesUndo(DestFileName, SourceFileName, PosCode,
+    AtLine, FromLine, ToLine, Copied, SelfMerge);
 
-  if MergeMode = mfmLineRange then
-    TMergeFilesThread.Create(DestFileName, SourceFileName, 0, True, True, FromLine, ToLine)
+  if (FromLine > 0) and (ToLine > 0) and (FromLine <= ToLine) then
+    TMergeFilesThread.Create(DestFileName, SourceFileName, InsertOffset, True, True, FromLine, ToLine)
   else
     TMergeFilesThread.Create(DestFileName, SourceFileName, InsertOffset);
   Result := True;
@@ -32955,6 +33377,7 @@ var
   GrpSource, GrpInject: TsGroupBox;
   HostInject, PnlHead, PnlFoot: TPanel;
   M, Y, Inner, W, MemoH, NoteH: Integer;
+  Gap, YBtn, XBtn, WOk, WCancel: Integer;
 
   procedure StyleLbl(L: TLabel; Bold: Boolean = False);
   begin
@@ -33021,26 +33444,37 @@ begin
   PnlBtn.Caption := '';
   PnlBtn.ParentBackground := False;
   PnlBtn.Color := PnlBottom.Color;
+  PnlBtn.HelpKeyword := 'ff-nofit';
 
   Frm.BtnOk := TButton.Create(PnlBtn);
   Frm.BtnOk.Parent := PnlBtn;
-  Frm.BtnOk.Left := FfPx(8);
-  Frm.BtnOk.Top := FfPx(14);
-  Frm.BtnOk.Width := FfPx(84);
-  Frm.BtnOk.Height := FfPx(28);
   Frm.BtnOk.Caption := TrText('Confirm');
   Frm.BtnOk.Default := True;
   Frm.BtnOk.OnClick := SplitEqualPartsTabConfirm;
+  Frm.BtnOk.HelpKeyword := 'ff-nofit';
 
   Frm.BtnCancel := TButton.Create(PnlBtn);
   Frm.BtnCancel.Parent := PnlBtn;
-  Frm.BtnCancel.Left := Frm.BtnOk.Left + Frm.BtnOk.Width + FfPx(10);
-  Frm.BtnCancel.Top := FfPx(14);
-  Frm.BtnCancel.Width := FfPx(84);
-  Frm.BtnCancel.Height := FfPx(28);
   Frm.BtnCancel.Caption := TrText('Cancel');
   Frm.BtnCancel.Cancel := True;
   Frm.BtnCancel.OnClick := HostedTabCancel;
+  Frm.BtnCancel.HelpKeyword := 'ff-nofit';
+
+  { Measured footer so long translations never clip Confirm/Cancel. }
+  begin
+    Gap := FfPx(10);
+    YBtn := Max(FfPx(10), (PnlBtn.ClientHeight - FfPx(28)) div 2);
+    WOk := Max(FfPx(84),
+      FFMeasureTextWidth(Frm.BtnOk.Font, Frm.BtnOk.Caption) + FfPx(36));
+    WCancel := Max(FfPx(84),
+      FFMeasureTextWidth(Frm.BtnCancel.Font, Frm.BtnCancel.Caption) + FfPx(36));
+    PnlBtn.Width := FfPx(8) + WOk + Gap + WCancel + FfPx(8);
+    XBtn := PnlBtn.ClientWidth - FfPx(8);
+    Dec(XBtn, WCancel);
+    Frm.BtnCancel.SetBounds(XBtn, YBtn, WCancel, FfPx(28));
+    Dec(XBtn, Gap + WOk);
+    Frm.BtnOk.SetBounds(XBtn, YBtn, WOk, FfPx(28));
+  end;
 
   PnlGuide := TPanel.Create(Frm);
   PnlGuide.Parent := Frm;
@@ -33356,9 +33790,9 @@ end;
 procedure TfrmMain.EnsureSplitFractionTab;
 var
   Frm: TMergeFilesDialogForm;
-  PnlBottom, PnlBtn: TPanel;
+  PnlBottom, PnlBtn, PnlTopLine: TPanel;
   SB: TScrollBox;
-  Y: Integer;
+  Y, Mm, Gap, LblH, RowH, SpinW, YBtn, XBtn, WOk, WCancel: Integer;
   LblSource, LblTotal, LblFrom, LblTo, LblHeader, LblFooter, LblHint: TLabel;
 begin
   ReleaseEmbeddedHostedForm(FSplitFractionHosted);
@@ -33373,57 +33807,94 @@ begin
   PrepareEmbeddedHostedForm(Frm, tabSplitFractionTab);
   Frm.KeyPreview := True;
   Frm.OnKeyDown := HostedEmbeddedTabKeyDown;
+  Frm.Font.Name := FONT_SEGOE_UI;
+  Frm.Font.Size := 9;
+
+  Mm := FfPx(12);
+  Gap := FfPx(FF_SPLIT_FRACTION_GAP);
+  LblH := FfPx(18);
+  RowH := FfPx(28);
+  SpinW := FfPx(120);
 
   PnlBottom := TPanel.Create(Frm);
   PnlBottom.Parent := Frm;
   PnlBottom.Align := alBottom;
-  PnlBottom.Height := 52;
+  PnlBottom.Height := FfPx(56);
   PnlBottom.BevelOuter := bvNone;
   PnlBottom.Caption := '';
+  PnlBottom.ParentBackground := False;
+  PnlBottom.Color := $00F7F5F2;
+  PnlBottom.HelpKeyword := 'ff-nofit';
+
+  PnlTopLine := TPanel.Create(PnlBottom);
+  PnlTopLine.Parent := PnlBottom;
+  PnlTopLine.Align := alTop;
+  PnlTopLine.Height := 1;
+  PnlTopLine.BevelOuter := bvNone;
+  PnlTopLine.Caption := '';
+  PnlTopLine.ParentBackground := False;
+  PnlTopLine.Color := $00D8D0C8;
 
   PnlBtn := TPanel.Create(PnlBottom);
   PnlBtn.Parent := PnlBottom;
   PnlBtn.Align := alRight;
-  PnlBtn.Width := 188;
+  PnlBtn.Width := FfPx(200);
   PnlBtn.BevelOuter := bvNone;
   PnlBtn.Caption := '';
+  PnlBtn.ParentBackground := False;
+  PnlBtn.Color := PnlBottom.Color;
+  PnlBtn.HelpKeyword := 'ff-nofit';
 
   Frm.BtnOk := TButton.Create(PnlBtn);
   Frm.BtnOk.Parent := PnlBtn;
-  Frm.BtnOk.Left := 8;
-  Frm.BtnOk.Top := 11;
-  Frm.BtnOk.Width := 76;
   Frm.BtnOk.Caption := TrText('Confirm');
+  Frm.BtnOk.Default := True;
   Frm.BtnOk.OnClick := SplitFractionTabConfirm;
+  Frm.BtnOk.HelpKeyword := 'ff-nofit';
 
   Frm.BtnCancel := TButton.Create(PnlBtn);
   Frm.BtnCancel.Parent := PnlBtn;
-  Frm.BtnCancel.Left := Frm.BtnOk.Left + Frm.BtnOk.Width + 10;
-  Frm.BtnCancel.Top := 11;
-  Frm.BtnCancel.Width := 76;
   Frm.BtnCancel.Caption := TrText('Cancel');
+  Frm.BtnCancel.Cancel := True;
   Frm.BtnCancel.OnClick := HostedTabCancel;
+  Frm.BtnCancel.HelpKeyword := 'ff-nofit';
+
+  begin
+    YBtn := Max(FfPx(10), (PnlBtn.ClientHeight - FfPx(28)) div 2);
+    WOk := Max(FfPx(84),
+      FFMeasureTextWidth(Frm.BtnOk.Font, Frm.BtnOk.Caption) + FfPx(36));
+    WCancel := Max(FfPx(84),
+      FFMeasureTextWidth(Frm.BtnCancel.Font, Frm.BtnCancel.Caption) + FfPx(36));
+    PnlBtn.Width := FfPx(8) + WOk + FfPx(10) + WCancel + FfPx(8);
+    XBtn := PnlBtn.ClientWidth - FfPx(8);
+    Dec(XBtn, WCancel);
+    Frm.BtnCancel.SetBounds(XBtn, YBtn, WCancel, FfPx(28));
+    Dec(XBtn, FfPx(10) + WOk);
+    Frm.BtnOk.SetBounds(XBtn, YBtn, WOk, FfPx(28));
+  end;
 
   SB := TScrollBox.Create(Frm);
   SB.Parent := Frm;
   SB.Align := alClient;
   SB.BorderStyle := Forms.bsNone;
   SB.BevelOuter := bvNone;
+  SB.HorzScrollBar.Visible := False;
+  SB.VertScrollBar.Tracking := True;
 
-  Y := M;
+  Y := Mm;
 
   LblSource := TLabel.Create(SB);
   LblSource.Parent := SB;
-  LblSource.Left := M;
+  LblSource.Left := Mm;
   LblSource.Top := Y;
   LblSource.Caption := TrText('Source file:');
-  Inc(Y, 18);
+  Inc(Y, LblH);
 
   Frm.EdtSource := TsFilenameEdit.Create(SB);
   Frm.EdtSource.Parent := SB;
-  Frm.EdtSource.Left := M;
+  Frm.EdtSource.Left := Mm;
   Frm.EdtSource.Top := Y;
-  Frm.EdtSource.Width := Max(240, SB.ClientWidth - 2 * M);
+  Frm.EdtSource.Width := Max(FfPx(240), SB.ClientWidth - 2 * Mm);
   Frm.EdtSource.Anchors := [akLeft, akTop, akRight];
   Frm.EdtSource.DialogKind := dkOpen;
   Frm.EdtSource.Filter := TrText('All files (*.*)|*.*');
@@ -33431,129 +33902,129 @@ begin
   Frm.EnableFileDrop(True);
   if Trim(edtFileName.Text) <> '' then
     Frm.EdtSource.Text := Trim(edtFileName.Text);
-  Inc(Y, 28 + FF_SPLIT_FRACTION_GAP);
+  Inc(Y, RowH + Gap);
 
   LblTotal := TLabel.Create(SB);
   LblTotal.Parent := SB;
-  LblTotal.Left := M;
+  LblTotal.Left := Mm;
   LblTotal.Top := Y;
   LblTotal.Caption := Format(TrText('Split.FractionTotalRange'), [SPLIT_PARTS_MIN, PrefSplitPartsMax]) +
     ' (' + Format(TrText('Limit.DefaultValue'), [DEF_SPLIT_PARTS_MAX]) + ')';
-  Inc(Y, 18);
+  Inc(Y, LblH);
 
   Frm.SpnFracTotal := TsSpinEdit.Create(SB);
   Frm.SpnFracTotal.Parent := SB;
-  Frm.SpnFracTotal.Left := M;
+  Frm.SpnFracTotal.Left := Mm;
   Frm.SpnFracTotal.Top := Y;
-  Frm.SpnFracTotal.Width := 120;
+  Frm.SpnFracTotal.Width := SpinW;
   Frm.SpnFracTotal.MinValue := SPLIT_PARTS_MIN;
   Frm.SpnFracTotal.MaxValue := PrefSplitPartsMax;
   Frm.SpnFracTotal.Value := 8;
   Frm.SpnFracTotal.OnChange := SplitFractionSpinChange;
-  Inc(Y, 28 + FF_SPLIT_FRACTION_GAP);
+  Inc(Y, RowH + Gap);
 
   LblFrom := TLabel.Create(SB);
   LblFrom.Parent := SB;
-  LblFrom.Left := M;
+  LblFrom.Left := Mm;
   LblFrom.Top := Y;
   LblFrom.Caption := TrText('SplitFileFraction.FromPartLabel');
-  Inc(Y, 18);
+  Inc(Y, LblH);
 
   Frm.SpnFracFrom := TsSpinEdit.Create(SB);
   Frm.SpnFracFrom.Parent := SB;
-  Frm.SpnFracFrom.Left := M;
+  Frm.SpnFracFrom.Left := Mm;
   Frm.SpnFracFrom.Top := Y;
-  Frm.SpnFracFrom.Width := 120;
+  Frm.SpnFracFrom.Width := SpinW;
   Frm.SpnFracFrom.MinValue := 1;
   Frm.SpnFracFrom.MaxValue := Frm.SpnFracTotal.Value;
   Frm.SpnFracFrom.Value := 1;
   Frm.SpnFracFrom.OnChange := SplitFractionSpinChange;
-  Inc(Y, 28 + FF_SPLIT_FRACTION_GAP);
+  Inc(Y, RowH + Gap);
 
   LblTo := TLabel.Create(SB);
   LblTo.Parent := SB;
-  LblTo.Left := M;
+  LblTo.Left := Mm;
   LblTo.Top := Y;
   LblTo.Caption := TrText('SplitFileFraction.ToPartLabel');
-  Inc(Y, 18);
+  Inc(Y, LblH);
 
   Frm.SpnFracTo := TsSpinEdit.Create(SB);
   Frm.SpnFracTo.Parent := SB;
-  Frm.SpnFracTo.Left := M;
+  Frm.SpnFracTo.Left := Mm;
   Frm.SpnFracTo.Top := Y;
-  Frm.SpnFracTo.Width := 120;
+  Frm.SpnFracTo.Width := SpinW;
   Frm.SpnFracTo.MinValue := 1;
   Frm.SpnFracTo.MaxValue := Frm.SpnFracTotal.Value;
   Frm.SpnFracTo.Value := 1;
   Frm.SpnFracTo.OnChange := SplitFractionSpinChange;
-  Inc(Y, 28 + FF_SPLIT_FRACTION_GAP);
+  Inc(Y, RowH + Gap);
 
   Frm.LblFracPreview := TLabel.Create(SB);
   Frm.LblFracPreview.Parent := SB;
-  Frm.LblFracPreview.Left := M;
+  Frm.LblFracPreview.Left := Mm;
   Frm.LblFracPreview.Top := Y;
-  Frm.LblFracPreview.Width := Max(200, SB.ClientWidth - 2 * M);
+  Frm.LblFracPreview.Width := Max(FfPx(200), SB.ClientWidth - 2 * Mm);
   Frm.LblFracPreview.Anchors := [akLeft, akTop, akRight];
   Frm.LblFracPreview.WordWrap := True;
   Frm.LblFracPreview.Font.Style := [fsBold];
-  Inc(Y, 36 + FF_SPLIT_FRACTION_GAP);
+  Inc(Y, FfPx(36) + Gap);
 
   LblHeader := TLabel.Create(SB);
   LblHeader.Parent := SB;
-  LblHeader.Left := M;
+  LblHeader.Left := Mm;
   LblHeader.Top := Y;
   LblHeader.Caption := TrText('Header (optional):');
-  Inc(Y, 18);
+  Inc(Y, LblH);
 
   Frm.MemoHeader := TsMemo.Create(SB);
   Frm.MemoHeader.Parent := SB;
-  Frm.MemoHeader.Left := M;
+  Frm.MemoHeader.Left := Mm;
   Frm.MemoHeader.Top := Y;
-  Frm.MemoHeader.Height := 64;
-  Frm.MemoHeader.Width := Max(200, SB.ClientWidth - 2 * M);
+  Frm.MemoHeader.Height := FfPx(64);
+  Frm.MemoHeader.Width := Max(FfPx(200), SB.ClientWidth - 2 * Mm);
   Frm.MemoHeader.Anchors := [akLeft, akTop, akRight];
   Frm.MemoHeader.ScrollBars := ssVertical;
-  Inc(Y, Frm.MemoHeader.Height + FF_SPLIT_FRACTION_GAP);
+  Inc(Y, Frm.MemoHeader.Height + Gap);
 
   LblFooter := TLabel.Create(SB);
   LblFooter.Parent := SB;
-  LblFooter.Left := M;
+  LblFooter.Left := Mm;
   LblFooter.Top := Y;
   LblFooter.Caption := TrText('Footer (optional):');
-  Inc(Y, 18);
+  Inc(Y, LblH);
 
   Frm.MemoFooter := TsMemo.Create(SB);
   Frm.MemoFooter.Parent := SB;
-  Frm.MemoFooter.Left := M;
+  Frm.MemoFooter.Left := Mm;
   Frm.MemoFooter.Top := Y;
-  Frm.MemoFooter.Height := 64;
-  Frm.MemoFooter.Width := Max(200, SB.ClientWidth - 2 * M);
+  Frm.MemoFooter.Height := FfPx(64);
+  Frm.MemoFooter.Width := Max(FfPx(200), SB.ClientWidth - 2 * Mm);
   Frm.MemoFooter.Anchors := [akLeft, akTop, akRight];
   Frm.MemoFooter.ScrollBars := ssVertical;
-  Inc(Y, Frm.MemoFooter.Height + FF_SPLIT_FRACTION_GAP);
+  Inc(Y, Frm.MemoFooter.Height + Gap);
 
   LblHint := TLabel.Create(SB);
   LblHint.Parent := SB;
-  LblHint.Left := M;
+  LblHint.Left := Mm;
   LblHint.Top := Y;
-  LblHint.Width := Max(200, SB.ClientWidth - 2 * M);
+  LblHint.Width := Max(FfPx(200), SB.ClientWidth - 2 * Mm);
   LblHint.Anchors := [akLeft, akTop, akRight];
   LblHint.WordWrap := True;
   LblHint.Caption := TrText('SplitFileFraction.Hint');
-  Inc(Y, 48 + FF_SPLIT_FRACTION_GAP);
+  Inc(Y, FfPx(48) + Gap);
 
   Frm.LblHint2 := TLabel.Create(SB);
   Frm.LblHint2.Parent := SB;
-  Frm.LblHint2.Left := M;
+  Frm.LblHint2.Left := Mm;
   Frm.LblHint2.Top := Y;
-  Frm.LblHint2.Width := Max(200, SB.ClientWidth - 2 * M);
+  Frm.LblHint2.Width := Max(FfPx(200), SB.ClientWidth - 2 * Mm);
   Frm.LblHint2.Anchors := [akLeft, akTop, akRight];
   Frm.LblHint2.WordWrap := True;
   Frm.LblHint2.Caption := TrText('Tip: press ESC to cancel.') + ' ' +
     TrText('You can drag and drop the source file into this window.');
 
   UpdateSplitFractionPreview;
-  Frm.FreezeStackLayout(SB, FF_SPLIT_FRACTION_GAP);
+  Frm.FreezeStackLayout(SB, Gap);
   Frm.Visible := True;
   Frm.ReflowStack;
 end;
@@ -33775,9 +34246,10 @@ begin
     Frm.RgMode.ItemIndex := IMode;
     Frm.SpnLine.Value := I1;
     Frm.ChkLineRange.Checked := BRange;
-    MergeFilesLineRangeToggleClick(nil);
+    MergeFilesLineRangeToggleClick(Frm.ChkLineRange);
     Frm.ChkSelfMerge.Checked := BSelfMerge;
     MergeFilesSelfMergeToggleClick(Frm.ChkSelfMerge);
+    MergeFilesModeClick(Frm.RgMode);
   end;
 
   if Assigned(FSplitEqualPartsHosted) then
@@ -33845,7 +34317,8 @@ var
   Frm: TMergeFilesDialogForm;
   PnlBottom, PnlBtn: TPanel;
   SB: TScrollBox;
-  Y: Integer;
+  Y, Mm, Gap, LblH, RowH, SpinW: Integer;
+  GapBtn, YBtn, XBtn, WPreview, WOk, WCancel: Integer;
   LblSource, LblMode, LblEx: TLabel;
 begin
   if Assigned(FSplitByPatternHosted) then
@@ -33874,91 +34347,116 @@ begin
   Frm.KeyPreview := True;
   Frm.OnKeyDown := HostedEmbeddedTabKeyDown;
   Frm.OnResize := SplitPatternHostedFormResize;
+  Frm.Font.Name := FONT_SEGOE_UI;
+  Frm.Font.Size := 9;
+
+  Mm := FfPx(12);
+  Gap := FfPx(FF_SPLIT_BY_PATTERN_GAP);
+  LblH := FfPx(18);
+  RowH := FfPx(28);
+  SpinW := FfPx(120);
 
   PnlBottom := TPanel.Create(Frm);
   PnlBottom.Parent := Frm;
   PnlBottom.Align := alBottom;
-  PnlBottom.Height := 80;
+  PnlBottom.Height := FfPx(80);
   PnlBottom.BevelOuter := bvNone;
   PnlBottom.Caption := '';
+  PnlBottom.HelpKeyword := 'ff-nofit';
 
   PnlBtn := TPanel.Create(PnlBottom);
   PnlBtn.Parent := PnlBottom;
   PnlBtn.Align := alRight;
-  PnlBtn.Width := 272;
+  PnlBtn.Width := FfPx(272);
   PnlBtn.BevelOuter := bvNone;
   PnlBtn.Caption := '';
+  PnlBtn.HelpKeyword := 'ff-nofit';
 
   Frm.BtnPreview := TButton.Create(PnlBtn);
   Frm.BtnPreview.Parent := PnlBtn;
-  Frm.BtnPreview.Left := 8;
-  Frm.BtnPreview.Top := 11;
-  Frm.BtnPreview.Width := 76;
   Frm.BtnPreview.Caption := TrText('Preview');
   Frm.BtnPreview.OnClick := SplitByPatternTabPreviewClick;
+  Frm.BtnPreview.HelpKeyword := 'ff-nofit';
 
   Frm.BtnOk := TButton.Create(PnlBtn);
   Frm.BtnOk.Parent := PnlBtn;
-  Frm.BtnOk.Left := Frm.BtnPreview.Left + Frm.BtnPreview.Width + 10;
-  Frm.BtnOk.Top := 11;
-  Frm.BtnOk.Width := 76;
   Frm.BtnOk.Caption := TrText('Confirm');
   Frm.BtnOk.OnClick := SplitByPatternTabConfirm;
+  Frm.BtnOk.HelpKeyword := 'ff-nofit';
 
   Frm.BtnCancel := TButton.Create(PnlBtn);
   Frm.BtnCancel.Parent := PnlBtn;
-  Frm.BtnCancel.Left := Frm.BtnOk.Left + Frm.BtnOk.Width + 10;
-  Frm.BtnCancel.Top := 11;
-  Frm.BtnCancel.Width := 76;
   Frm.BtnCancel.Caption := TrText('Cancel');
   Frm.BtnCancel.OnClick := HostedTabCancel;
+  Frm.BtnCancel.HelpKeyword := 'ff-nofit';
+
+  GapBtn := FfPx(10);
+  YBtn := FfPx(11);
+  WPreview := Max(FfPx(76),
+    FFMeasureTextWidth(Frm.BtnPreview.Font, Frm.BtnPreview.Caption) + FfPx(28));
+  WOk := Max(FfPx(76),
+    FFMeasureTextWidth(Frm.BtnOk.Font, Frm.BtnOk.Caption) + FfPx(28));
+  WCancel := Max(FfPx(76),
+    FFMeasureTextWidth(Frm.BtnCancel.Font, Frm.BtnCancel.Caption) + FfPx(28));
+  PnlBtn.Width := FfPx(8) + WPreview + GapBtn + WOk + GapBtn + WCancel + FfPx(8);
+  XBtn := PnlBtn.ClientWidth - FfPx(8);
+  Dec(XBtn, WCancel);
+  Frm.BtnCancel.SetBounds(XBtn, YBtn, WCancel, FfPx(26));
+  Dec(XBtn, GapBtn + WOk);
+  Frm.BtnOk.SetBounds(XBtn, YBtn, WOk, FfPx(26));
+  Dec(XBtn, GapBtn + WPreview);
+  Frm.BtnPreview.SetBounds(XBtn, YBtn, WPreview, FfPx(26));
 
   { AI actions live on the fixed bottom bar (not inside TScrollBox) so they always paint and stay visible. }
   Frm.BtnRegexSuggestAI := TButton.Create(PnlBottom);
   Frm.BtnRegexSuggestAI.Parent := PnlBottom;
-  Frm.BtnRegexSuggestAI.Top := 44;
-  Frm.BtnRegexSuggestAI.Height := 25;
-  Frm.BtnRegexSuggestAI.Width := 200;
-  Frm.BtnRegexSuggestAI.Left := 8;
+  Frm.BtnRegexSuggestAI.Top := FfPx(44);
+  Frm.BtnRegexSuggestAI.Height := FfPx(25);
+  Frm.BtnRegexSuggestAI.Width := FfPx(200);
+  Frm.BtnRegexSuggestAI.Left := FfPx(8);
   Frm.BtnRegexSuggestAI.Caption := TrText('Suggest examples with AI');
   Frm.BtnRegexSuggestAI.Hint := TrText('Suggest examples with AI');
   Frm.BtnRegexSuggestAI.ShowHint := True;
   Frm.BtnRegexSuggestAI.OnClick := SplitPatternSuggestAIClick;
   Frm.BtnRegexSuggestAI.Visible := False;
+  Frm.BtnRegexSuggestAI.HelpKeyword := 'ff-nofit';
 
   Frm.BtnRegexAI := TButton.Create(PnlBottom);
   Frm.BtnRegexAI.Parent := PnlBottom;
-  Frm.BtnRegexAI.Top := 44;
-  Frm.BtnRegexAI.Height := 25;
-  Frm.BtnRegexAI.Width := 158;
-  Frm.BtnRegexAI.Left := Frm.BtnRegexSuggestAI.Left + Frm.BtnRegexSuggestAI.Width + 8;
+  Frm.BtnRegexAI.Top := FfPx(44);
+  Frm.BtnRegexAI.Height := FfPx(25);
+  Frm.BtnRegexAI.Width := FfPx(158);
+  Frm.BtnRegexAI.Left := Frm.BtnRegexSuggestAI.Left + Frm.BtnRegexSuggestAI.Width + FfPx(8);
   Frm.BtnRegexAI.Caption := TrText('&Talk with AI');
   Frm.BtnRegexAI.Hint := Frm.BtnRegexAI.Caption;
   Frm.BtnRegexAI.ShowHint := True;
   Frm.BtnRegexAI.OnClick := SplitRegexAIClick;
   Frm.BtnRegexAI.Visible := False;
+  Frm.BtnRegexAI.HelpKeyword := 'ff-nofit';
 
   SB := TScrollBox.Create(Frm);
   SB.Parent := Frm;
   SB.Align := alClient;
   SB.BorderStyle := Forms.bsNone;
   SB.BevelOuter := bvNone;
+  SB.HorzScrollBar.Visible := False;
+  SB.VertScrollBar.Tracking := True;
   FSplitPatternScrollBox := SB;
 
-  Y := M;
+  Y := Mm;
 
   LblSource := TLabel.Create(SB);
   LblSource.Parent := SB;
-  LblSource.Left := M;
+  LblSource.Left := Mm;
   LblSource.Top := Y;
   LblSource.Caption := TrText('Source file:');
-  Inc(Y, 18);
+  Inc(Y, LblH);
 
   Frm.EdtSource := TsFilenameEdit.Create(SB);
   Frm.EdtSource.Parent := SB;
-  Frm.EdtSource.Left := M;
+  Frm.EdtSource.Left := Mm;
   Frm.EdtSource.Top := Y;
-  Frm.EdtSource.Width := Max(240, SB.ClientWidth - 2 * M);
+  Frm.EdtSource.Width := Max(FfPx(240), SB.ClientWidth - 2 * Mm);
   Frm.EdtSource.Anchors := [akLeft, akTop, akRight];
   Frm.EdtSource.DialogKind := dkOpen;
   Frm.EdtSource.Filter := TrText('All files (*.*)|*.*');
@@ -33968,65 +34466,65 @@ begin
   Frm.EnableFileDrop(True);
   if Trim(edtFileName.Text) <> '' then
     Frm.EdtSource.Text := Trim(edtFileName.Text);
-  Inc(Y, 28 + FF_SPLIT_BY_PATTERN_GAP);
+  Inc(Y, RowH + Gap);
 
   { Embedded tab: Preview/Confirm use Frm.cmbMode (0 = equal parts, 1 = pattern/regex). }
   LblMode := TLabel.Create(SB);
   LblMode.Parent := SB;
-  LblMode.Left := M;
+  LblMode.Left := Mm;
   LblMode.Top := Y;
   LblMode.Caption := TrText('Split / process mode:');
   LblMode.Anchors := [akLeft, akTop];
-  Inc(Y, 18);
+  Inc(Y, LblH);
 
   Frm.cmbMode := TComboBox.Create(SB);
   Frm.cmbMode.Parent := SB;
-  Frm.cmbMode.Left := M;
+  Frm.cmbMode.Left := Mm;
   Frm.cmbMode.Top := Y;
-  Frm.cmbMode.Width := Max(240, SB.ClientWidth - 2 * M);
+  Frm.cmbMode.Width := Max(FfPx(240), SB.ClientWidth - 2 * Mm);
   Frm.cmbMode.Anchors := [akLeft, akTop, akRight];
   Frm.cmbMode.Style := csDropDownList;
   Frm.cmbMode.Items.Add(TrText('Split: equal parts (N parts, preserving complete lines)'));
   Frm.cmbMode.Items.Add(TrText('Split: start a new file when a line matches (pattern/regex)'));
   Frm.cmbMode.ItemIndex := 1;
   Frm.cmbMode.OnChange := SplitPatternComboModeChange;
-  Inc(Y, 24 + FF_SPLIT_BY_PATTERN_GAP);
+  Inc(Y, FfPx(24) + Gap);
 
   Frm.LblEqualParts := TLabel.Create(SB);
   Frm.LblEqualParts.Parent := SB;
-  Frm.LblEqualParts.Left := M;
+  Frm.LblEqualParts.Left := Mm;
   Frm.LblEqualParts.Top := Y;
   Frm.LblEqualParts.Caption := Format(TrText('Split.PartsRange'), [SPLIT_PARTS_MIN, PrefSplitPartsMax]) +
     ' (' + Format(TrText('Limit.DefaultValue'), [DEF_SPLIT_PARTS_MAX]) + ')';
-  Inc(Y, 18);
+  Inc(Y, LblH);
 
   Frm.SpnEqualParts := TsSpinEdit.Create(SB);
   Frm.SpnEqualParts.Parent := SB;
-  Frm.SpnEqualParts.Left := M;
+  Frm.SpnEqualParts.Left := Mm;
   Frm.SpnEqualParts.Top := Y;
-  Frm.SpnEqualParts.Width := 120;
+  Frm.SpnEqualParts.Width := SpinW;
   Frm.SpnEqualParts.MinValue := 2;
   Frm.SpnEqualParts.MaxValue := PrefSplitPartsMax;
   Frm.SpnEqualParts.Value := 10;
-  Inc(Y, 28 + FF_SPLIT_BY_PATTERN_GAP);
+  Inc(Y, RowH + Gap);
 
   Frm.LblRegexGuide := TLabel.Create(SB);
   Frm.LblRegexGuide.Parent := SB;
-  Frm.LblRegexGuide.Left := M;
+  Frm.LblRegexGuide.Left := Mm;
   Frm.LblRegexGuide.Top := Y;
   Frm.LblRegexGuide.Caption := TrText('Regex examples (first 1000 lines - copy/paste into Pattern):');
   Frm.LblRegexGuide.Visible := False;
-  Inc(Y, 18);
-  Inc(Y, 4);
+  Inc(Y, LblH);
+  Inc(Y, FfPx(4));
 
   Frm.FSplitPatternMemoAnchorY := Y;
 
   Frm.LblRegexAiBanner := TLabel.Create(SB);
   Frm.LblRegexAiBanner.Parent := SB;
-  Frm.LblRegexAiBanner.Left := M;
-  Frm.LblRegexAiBanner.Top := Frm.FSplitPatternMemoAnchorY + 2;
-  Frm.LblRegexAiBanner.Width := Max(120, SB.ClientWidth - 2 * M - 100);
-  Frm.LblRegexAiBanner.Height := 32;
+  Frm.LblRegexAiBanner.Left := Mm;
+  Frm.LblRegexAiBanner.Top := Frm.FSplitPatternMemoAnchorY + FfPx(2);
+  Frm.LblRegexAiBanner.Width := Max(FfPx(120), SB.ClientWidth - 2 * Mm - FfPx(100));
+  Frm.LblRegexAiBanner.Height := FfPx(32);
   Frm.LblRegexAiBanner.Anchors := [akLeft, akTop];
   Frm.LblRegexAiBanner.WordWrap := True;
   Frm.LblRegexAiBanner.Caption := '';
@@ -34038,25 +34536,25 @@ begin
 
   Frm.BtnRegexAiBannerDismiss := TsSpeedButton.Create(SB);
   Frm.BtnRegexAiBannerDismiss.Parent := SB;
-  Frm.BtnRegexAiBannerDismiss.Width := 92;
-  Frm.BtnRegexAiBannerDismiss.Height := 26;
+  Frm.BtnRegexAiBannerDismiss.Width := FfPx(92);
+  Frm.BtnRegexAiBannerDismiss.Height := FfPx(26);
   Frm.BtnRegexAiBannerDismiss.Caption := TrText('SPLIT_PATTERN_AI_BANNER_DISMISS');
   Frm.BtnRegexAiBannerDismiss.Hint := Frm.BtnRegexAiBannerDismiss.Caption;
   Frm.BtnRegexAiBannerDismiss.ShowHint := True;
   Frm.BtnRegexAiBannerDismiss.Flat := True;
   Frm.BtnRegexAiBannerDismiss.Visible := False;
   Frm.BtnRegexAiBannerDismiss.Anchors := [akTop, akRight];
-  Frm.BtnRegexAiBannerDismiss.Top := Frm.FSplitPatternMemoAnchorY + 4;
-  Frm.BtnRegexAiBannerDismiss.Left := SB.ClientWidth - M - Frm.BtnRegexAiBannerDismiss.Width;
+  Frm.BtnRegexAiBannerDismiss.Top := Frm.FSplitPatternMemoAnchorY + FfPx(4);
+  Frm.BtnRegexAiBannerDismiss.Left := SB.ClientWidth - Mm - Frm.BtnRegexAiBannerDismiss.Width;
   Frm.BtnRegexAiBannerDismiss.OnClick := SplitPatternAiBannerDismissClick;
   Frm.BtnRegexAiBannerDismiss.SkinData.SkinSection := 'TOOLBUTTON';
 
   Frm.MemoRegexGuide := TsMemo.Create(SB);
   Frm.MemoRegexGuide.Parent := SB;
-  Frm.MemoRegexGuide.Left := M;
+  Frm.MemoRegexGuide.Left := Mm;
   Frm.MemoRegexGuide.Top := Frm.FSplitPatternMemoAnchorY;
-  Frm.MemoRegexGuide.Width := Max(240, SB.ClientWidth - 2 * M);
-  Frm.MemoRegexGuide.Height := 136;
+  Frm.MemoRegexGuide.Width := Max(FfPx(240), SB.ClientWidth - 2 * Mm);
+  Frm.MemoRegexGuide.Height := FfPx(136);
   Frm.MemoRegexGuide.Anchors := [akLeft, akTop, akRight];
   Frm.MemoRegexGuide.ScrollBars := ssBoth;
   Frm.MemoRegexGuide.ReadOnly := True;
@@ -34064,32 +34562,32 @@ begin
   Frm.MemoRegexGuide.Visible := False;
   FSplitPatternMemoRegexGuideOldWnd := Frm.MemoRegexGuide.WindowProc;
   Frm.MemoRegexGuide.WindowProc := SplitPatternMemoRegexGuideWndProc;
-  Inc(Y, Frm.MemoRegexGuide.Height + FF_SPLIT_BY_PATTERN_GAP);
+  Inc(Y, Frm.MemoRegexGuide.Height + Gap);
 
   Frm.LblPattern := TLabel.Create(SB);
   Frm.LblPattern.Parent := SB;
-  Frm.LblPattern.Left := M;
+  Frm.LblPattern.Left := Mm;
   Frm.LblPattern.Top := Y;
   Frm.LblPattern.Caption := TrText('Pattern/Regex:');
-  Inc(Y, 18);
+  Inc(Y, LblH);
 
   Frm.EdtPattern := TEdit.Create(SB);
   Frm.EdtPattern.Parent := SB;
-  Frm.EdtPattern.Left := M;
+  Frm.EdtPattern.Left := Mm;
   Frm.EdtPattern.Top := Y;
-  Frm.EdtPattern.Width := Max(240, SB.ClientWidth - 2 * M);
+  Frm.EdtPattern.Width := Max(FfPx(240), SB.ClientWidth - 2 * Mm);
   Frm.EdtPattern.Anchors := [akLeft, akTop, akRight];
   Frm.EdtPattern.Hint := TrText('Regex.ExamplesHint');
   Frm.EdtPattern.ShowHint := True;
-  Inc(Y, 26);
+  Inc(Y, FfPx(26));
 
   LblEx := TLabel.Create(SB);
   Frm.LblRegexExamples := LblEx;
   LblEx.Parent := SB;
-  LblEx.Left := M;
+  LblEx.Left := Mm;
   LblEx.Top := Y;
-  LblEx.Width := Max(240, SB.ClientWidth - 2 * M);
-  LblEx.Height := 32;
+  LblEx.Width := Max(FfPx(240), SB.ClientWidth - 2 * Mm);
+  LblEx.Height := FfPx(32);
   LblEx.WordWrap := True;
   LblEx.AutoSize := False;
   LblEx.Anchors := [akLeft, akTop, akRight];
@@ -34097,54 +34595,54 @@ begin
   LblEx.Hint := TrText('Regex.ExamplesHint');
   LblEx.ShowHint := True;
   LblEx.Font.Color := clGrayText;
-  Inc(Y, 32 + FF_SPLIT_BY_PATTERN_GAP);         
+  Inc(Y, FfPx(32) + Gap);
 
   Frm.LblHeader2 := TLabel.Create(SB);
   Frm.LblHeader2.Parent := SB;
-  Frm.LblHeader2.Left := M;
+  Frm.LblHeader2.Left := Mm;
   Frm.LblHeader2.Top := Y;
   Frm.LblHeader2.Caption := TrText('Header (optional):');
-  Inc(Y, 18);
+  Inc(Y, LblH);
 
   Frm.MemoHeader2 := TsMemo.Create(SB);
   Frm.MemoHeader2.Parent := SB;
-  Frm.MemoHeader2.Left := M;
+  Frm.MemoHeader2.Left := Mm;
   Frm.MemoHeader2.Top := Y;
-  Frm.MemoHeader2.Height := 44;
-  Frm.MemoHeader2.Width := Max(200, SB.ClientWidth - 2 * M);
+  Frm.MemoHeader2.Height := FfPx(44);
+  Frm.MemoHeader2.Width := Max(FfPx(200), SB.ClientWidth - 2 * Mm);
   Frm.MemoHeader2.Anchors := [akLeft, akTop, akRight];
   Frm.MemoHeader2.ScrollBars := ssVertical;
-  Inc(Y, Frm.MemoHeader2.Height + FF_SPLIT_BY_PATTERN_GAP);
+  Inc(Y, Frm.MemoHeader2.Height + Gap);
 
   Frm.LblFooter2 := TLabel.Create(SB);
   Frm.LblFooter2.Parent := SB;
-  Frm.LblFooter2.Left := M;
+  Frm.LblFooter2.Left := Mm;
   Frm.LblFooter2.Top := Y;
   Frm.LblFooter2.Caption := TrText('Footer (optional):');
-  Inc(Y, 18);
+  Inc(Y, LblH);
 
   Frm.MemoFooter2 := TsMemo.Create(SB);
   Frm.MemoFooter2.Parent := SB;
-  Frm.MemoFooter2.Left := M;
+  Frm.MemoFooter2.Left := Mm;
   Frm.MemoFooter2.Top := Y;
-  Frm.MemoFooter2.Height := 44;
-  Frm.MemoFooter2.Width := Max(200, SB.ClientWidth - 2 * M);
+  Frm.MemoFooter2.Height := FfPx(44);
+  Frm.MemoFooter2.Width := Max(FfPx(200), SB.ClientWidth - 2 * Mm);
   Frm.MemoFooter2.Anchors := [akLeft, akTop, akRight];
   Frm.MemoFooter2.ScrollBars := ssVertical;
-  Inc(Y, Frm.MemoFooter2.Height + FF_SPLIT_BY_PATTERN_GAP);
+  Inc(Y, Frm.MemoFooter2.Height + Gap);
 
   Frm.LblHint2 := TLabel.Create(SB);
   Frm.LblHint2.Parent := SB;
-  Frm.LblHint2.Left := M;
+  Frm.LblHint2.Left := Mm;
   Frm.LblHint2.Top := Y;
-  Frm.LblHint2.Width := Max(200, SB.ClientWidth - 2 * M);
+  Frm.LblHint2.Width := Max(FfPx(200), SB.ClientWidth - 2 * Mm);
   Frm.LblHint2.Anchors := [akLeft, akTop, akRight];
   Frm.LblHint2.WordWrap := True;
   Frm.LblHint2.AutoSize := False;
-  Frm.LblHint2.Height := 36;
+  Frm.LblHint2.Height := FfPx(36);
   Frm.LblHint2.Caption := TrText('Tip: press ESC to cancel.');
 
-  FSplitPatternMemoGuideDefH := Max(40, Frm.MemoRegexGuide.Height);
+  FSplitPatternMemoGuideDefH := Max(FfPx(40), Frm.MemoRegexGuide.Height);
   FSplitPatternMemoHdrDefH := Frm.MemoHeader2.Height;
   FSplitPatternMemoFtrDefH := Frm.MemoFooter2.Height;
 
@@ -34162,29 +34660,33 @@ var
   Frm: TMergeFilesDialogForm;
   SB: TScrollBox;
   Avail, WorkH, HGuide, HHdr, HFtr, Y, AvailBar, WSuggest, WTalk: Integer;
+  Mm, Gap, LblH, RightReserve: Integer;
   PBottom: TWinControl;
   BL: IInterface;
 begin
   if not Assigned(FSplitPatternScrollBox) or not Assigned(FSplitByPatternHosted) then Exit;
   if FSplitPatternMemoGuideDefH <= 0 then
-    FSplitPatternMemoGuideDefH := 136;
+    FSplitPatternMemoGuideDefH := FfPx(136);
   SB := FSplitPatternScrollBox;
   Frm := TMergeFilesDialogForm(FSplitByPatternHosted);
+  Mm := FfPx(12);
+  Gap := FfPx(10);
+  LblH := FfPx(18);
   { Left/Width values below are left-to-right: lay out the un-mirrored picture. }
   BL := BidiLayoutScope([SB, BidiParentOf(Frm.BtnRegexSuggestAI)]);
   Avail := SB.ClientHeight;
   WorkH := GetSystemMetrics(SM_CYFULLSCREEN);
-  if WorkH < 480 then
+  if WorkH < FfPx(480) then
     WorkH := Screen.Height;
-  if Avail < 32 then
+  if Avail < FfPx(32) then
     Avail := MulDiv(WorkH, 38, 100);
-  if Avail < 160 then
-    Avail := 160;
+  if Avail < FfPx(160) then
+    Avail := FfPx(160);
   if Avail > MulDiv(WorkH, 55, 100) then
     Avail := MulDiv(WorkH, 55, 100);
 
-  HGuide := Min(FSplitPatternMemoGuideDefH, Max(40, MulDiv(Avail, 32, 100)));
-  HHdr := Min(FSplitPatternMemoHdrDefH, Max(28, MulDiv(Avail, 9, 100)));
+  HGuide := Min(FSplitPatternMemoGuideDefH, Max(FfPx(40), MulDiv(Avail, 32, 100)));
+  HHdr := Min(FSplitPatternMemoHdrDefH, Max(FfPx(28), MulDiv(Avail, 9, 100)));
   HFtr := Min(FSplitPatternMemoFtrDefH, HHdr);
 
   { AI buttons sit on the bottom panel (parent <> scroll box); keep them inside the left strip. }
@@ -34193,66 +34695,75 @@ begin
      Assigned(Frm.BtnRegexAI) then
   begin
     PBottom := Frm.BtnRegexSuggestAI.Parent;
-    AvailBar := PBottom.ClientWidth - 272 - 24 - 8;
-    WSuggest := FFMeasureTextWidth(Frm.BtnRegexSuggestAI.Font, Frm.BtnRegexSuggestAI.Caption) + 28;
-    WTalk := FFMeasureTextWidth(Frm.BtnRegexAI.Font, Frm.BtnRegexAI.Caption) + 28;
-    if (AvailBar > 112) and (WSuggest + WTalk > AvailBar) then
+    RightReserve := FfPx(272) + FfPx(24) + FfPx(8);
+    AvailBar := PBottom.ClientWidth - RightReserve;
+    WSuggest := FFMeasureTextWidth(Frm.BtnRegexSuggestAI.Font, Frm.BtnRegexSuggestAI.Caption) + FfPx(28);
+    WTalk := FFMeasureTextWidth(Frm.BtnRegexAI.Font, Frm.BtnRegexAI.Caption) + FfPx(28);
+    if (AvailBar > FfPx(112)) and (WSuggest + WTalk > AvailBar) then
     begin
       WSuggest := MulDiv(AvailBar, WSuggest, WSuggest + WTalk);
       WTalk := AvailBar - WSuggest;
     end;
-    Frm.BtnRegexSuggestAI.Width := Max(56, WSuggest);
-    Frm.BtnRegexAI.Width := Max(56, WTalk);
-    Frm.BtnRegexSuggestAI.Left := 8;
-    Frm.BtnRegexAI.Left := Frm.BtnRegexSuggestAI.Left + Frm.BtnRegexSuggestAI.Width + 8;
-    Frm.BtnRegexSuggestAI.Top := 44;
-    Frm.BtnRegexAI.Top := 44;
+    Frm.BtnRegexSuggestAI.Width := Max(FfPx(56), WSuggest);
+    Frm.BtnRegexAI.Width := Max(FfPx(56), WTalk);
+    Frm.BtnRegexSuggestAI.Left := FfPx(8);
+    Frm.BtnRegexAI.Left := Frm.BtnRegexSuggestAI.Left + Frm.BtnRegexSuggestAI.Width + FfPx(8);
+    Frm.BtnRegexSuggestAI.Top := FfPx(44);
+    Frm.BtnRegexAI.Top := FfPx(44);
   end;
 
   Y := Frm.FSplitPatternMemoAnchorY;
   if Assigned(Frm.LblRegexAiBanner) and Frm.LblRegexAiBanner.Visible then
-    Inc(Y, 38);
+    Inc(Y, FfPx(BANNER_ROW));
 
   if Assigned(Frm.MemoRegexGuide) then
   begin
     Frm.MemoRegexGuide.Top := Y;
     Frm.MemoRegexGuide.Height := HGuide;
-    Inc(Y, HGuide + 10);
+    Inc(Y, HGuide + Gap);
   end;
 
   if Assigned(Frm.LblPattern) then
   begin
     Frm.LblPattern.Top := Y;
-    Inc(Y, 18);
+    Inc(Y, LblH);
   end;
   if Assigned(Frm.EdtPattern) then
   begin
     Frm.EdtPattern.Top := Y;
-    Inc(Y, 26 + 10);
+    Inc(Y, FfPx(26) + Gap);
+  end;
+
+  { Keep examples label in the vertical flow so resized guide never covers it. }
+  if Assigned(Frm.LblRegexExamples) then
+  begin
+    Frm.LblRegexExamples.Top := Y;
+    if Frm.LblRegexExamples.Visible then
+      Inc(Y, Max(Frm.LblRegexExamples.Height, FfPx(32)) + Gap);
   end;
 
   if Assigned(Frm.LblHeader2) then
   begin
     Frm.LblHeader2.Top := Y;
-    Inc(Y, 18);
+    Inc(Y, LblH);
   end;
   if Assigned(Frm.MemoHeader2) then
   begin
     Frm.MemoHeader2.Top := Y;
     Frm.MemoHeader2.Height := HHdr;
-    Inc(Y, HHdr + 10);
+    Inc(Y, HHdr + Gap);
   end;
 
   if Assigned(Frm.LblFooter2) then
   begin
     Frm.LblFooter2.Top := Y;
-    Inc(Y, 18);
+    Inc(Y, LblH);
   end;
   if Assigned(Frm.MemoFooter2) then
   begin
     Frm.MemoFooter2.Top := Y;
     Frm.MemoFooter2.Height := HFtr;
-    Inc(Y, HFtr + 10);
+    Inc(Y, HFtr + Gap);
   end;
 
   if Assigned(Frm.LblHint2) then
@@ -34458,29 +34969,30 @@ end;
 
 procedure TfrmMain.LayoutSplitPatternAiBanner(SB: TScrollBox; Frm: TMergeFilesDialogForm);
 var
-  BW: Integer;
+  BW, Mm: Integer;
   ShowBn: Boolean;
   BL: IInterface;
 begin
   if (not Assigned(Frm)) or (not Assigned(SB)) or (not Assigned(Frm.MemoRegexGuide)) then Exit;
   if Frm.FSplitPatternMemoAnchorY < 0 then Exit;
   BL := BidiLayoutScope([SB]);
+  Mm := FfPx(12);
   ShowBn := Assigned(Frm.LblRegexAiBanner) and Frm.LblRegexAiBanner.Visible;
-  BW := 92;
+  BW := FfPx(92);
   if Assigned(Frm.BtnRegexAiBannerDismiss) then
   begin
     Frm.BtnRegexAiBannerDismiss.Width := BW;
-    Frm.BtnRegexAiBannerDismiss.Left := SB.ClientWidth - M - BW;
-    Frm.BtnRegexAiBannerDismiss.Top := Frm.FSplitPatternMemoAnchorY + 4;
+    Frm.BtnRegexAiBannerDismiss.Left := SB.ClientWidth - Mm - BW;
+    Frm.BtnRegexAiBannerDismiss.Top := Frm.FSplitPatternMemoAnchorY + FfPx(4);
   end;
   if Assigned(Frm.LblRegexAiBanner) and Assigned(Frm.BtnRegexAiBannerDismiss) then
   begin
-    Frm.LblRegexAiBanner.Left := M;
-    Frm.LblRegexAiBanner.Top := Frm.FSplitPatternMemoAnchorY + 2;
-    Frm.LblRegexAiBanner.Width := Max(80, Frm.BtnRegexAiBannerDismiss.Left - 8 - M);
+    Frm.LblRegexAiBanner.Left := Mm;
+    Frm.LblRegexAiBanner.Top := Frm.FSplitPatternMemoAnchorY + FfPx(2);
+    Frm.LblRegexAiBanner.Width := Max(FfPx(80), Frm.BtnRegexAiBannerDismiss.Left - FfPx(8) - Mm);
   end;
   if ShowBn then
-    Frm.MemoRegexGuide.Top := Frm.FSplitPatternMemoAnchorY + BANNER_ROW
+    Frm.MemoRegexGuide.Top := Frm.FSplitPatternMemoAnchorY + FfPx(BANNER_ROW)
   else
     Frm.MemoRegexGuide.Top := Frm.FSplitPatternMemoAnchorY;
 end;
@@ -36334,6 +36846,16 @@ begin
     FReadTabLayoutTimer.Enabled := False;
   if Assigned(FKeepReadTabTimer) then
     FKeepReadTabTimer.Enabled := False;
+  if Assigned(FTabCloseTimer) then
+  begin
+    FTabCloseTimer.Enabled := False;
+    FTabCloseTimer.OnTimer := nil;
+  end;
+  if Assigned(pgMain) and Assigned(FOldPgMainWndProc) then
+  begin
+    pgMain.WindowProc := FOldPgMainWndProc;
+    FOldPgMainWndProc := nil;
+  end;
   { Restore Application.OnMessage before any other cleanup }
   Application.OnMessage := FScriptMemoAppMsgSaved;
   Application.OnDeactivate := FOldAppDeactivate;
@@ -36552,10 +37074,9 @@ begin
 
       if ShouldOpenWithInstantZeroScan(fileSize) then
       begin
-        { Auto: cache de indice valido, senao Instant Open (estimativa + ExactCount).
-          Force Zero Scan / Always Instant: mesmo Instant Open — sem TReadFileThread
-          paralelo e sem indice progressivo na abertura (evita travar em 1%,
-          status fora de ordem e linhas sobrepostas na ListView). }
+        { Auto: cache de indice valido, senao Instant Open (ListView ja) +
+          ExactCount (~segundos). Mapa de offsets sobe em background apos o
+          ExactCount (StartBackgroundProgressiveLineMap) — sem regressao de tempo. }
         if (FOpenFilePolicy = fopAuto) and (not FForceZeroScan) and
            TryOpenWithValidLineIndexCache(fFileName, fileSize) then
           { Aberto com o cache de indice. }
@@ -36644,6 +37165,61 @@ begin
     UnUtils.TryDeleteFileWithRetry(CkptPath, 12, 80);
   if not FileExists(CkptPath) then
   begin
+    { Instant Open / Zero Scan: reopen in place — BeginPostEditReindex called
+      CloseFileStreams (Items.Count:=0) and left the ListView blank until a full
+      reindex finished. Keep the viewport alive like FinishProgressiveEdit. }
+    if UsesProportionalZeroScanScroll or FZeroScanMode or FForceZeroScan or
+       (ANewLineCount > 500000) then
+    begin
+      for Retry := 1 to 4 do
+      begin
+        OpenFileStreams(AFileName, False);
+        if Assigned(FSourceFileStream) then Break;
+        Application.ProcessMessages;
+        Sleep(40 * Retry);
+      end;
+      if not Assigned(FSourceFileStream) then
+      begin
+        BeginPostEditReindex;
+        Exit;
+      end;
+      FDetectedEncoding := DetectFileEncoding(AFileName);
+      FDetectedEol := DetectLineEndingFromFile(AFileName);
+      UpdateEolStatusPanel;
+      FZeroScanMode := True;
+      FZeroScanEstimatedLines := False;
+      FZeroScanPhysicalLineCount := ANewLineCount;
+      if ANewLineCount > 0 then
+        FZeroScanBytesPerItem := Sz div ANewLineCount
+      else
+        FZeroScanBytesPerItem := 1;
+      if FZeroScanBytesPerItem < 1 then FZeroScanBytesPerItem := 1;
+      totalLines := ANewLineCount;
+      if FCsvMode and FCsvHasHeader and FCsvHideHeaderRow and (not FFilterActive) then
+        ItemCount := Max(0, totalLines - 1)
+      else
+        ItemCount := totalLines;
+      totalCharacters := Sz;
+      ApplyZeroScanVirtualLineCount(totalLines, Sz);
+      EnsureZeroScanBytesPerItemInitialized;
+      InvalidateLineCache;
+      InvalidateOpenFileDiskSnapshot;
+      SyncListViewViewportAfterFileLoad;
+      RestoreCsvModeAfterPostEdit;
+      UpdateInfoPanels;
+      CaptureOpenFileDiskSnapshot;
+      FFileReloadInProgress := False;
+      SyncReadViewUiAfterFileLoad;
+      if Assigned(ListView1) and ListView1.HandleAllocated then
+      begin
+        ListView1.ClearSelection;
+        ListView1.Invalidate;
+        ListView1.Refresh;
+      end;
+      ApplyPostEditLineRestoreIfPending;
+      StartBackgroundProgressiveLineMap;
+      Exit;
+    end;
     BeginPostEditReindex;
     Exit;
   end;
@@ -38927,11 +39503,6 @@ begin
       APPLICATION_NAME, MB_ICONQUESTION or MB_YESNO) <> IDYES then
       Exit;
 
-    if UsesProportionalZeroScanScroll and (not HasLineSearchIndex) then
-    begin
-      if TryStartAutoIndexForMutation then Exit;
-    end;
-
     if ToDelete.IndexOf(totalLines) > -1 then
     begin
       ShowAppMessage(LASTLINE_NOT_SUPPORTED);
@@ -38950,6 +39521,19 @@ begin
       if UsesProportionalZeroScanScroll and (not HasLineSearchIndex) then
         for i := 0 to ToDelete.Count - 1 do
           ToDelete.Items[i] := PhysicalLine1BasedForListLine0(ToDelete.Items[i] - 1);
+
+      { Instant Open with completed progressive map: same fast path as Edit. }
+      if (ToDelete.Count = 1) and Assigned(FProgressiveIndex) and
+         FProgressiveCountFinished then
+      begin
+        if ApplyEditWithUndo(otDelete, ToDelete.Items[0], SavedLineTexts[0], '', False) then
+          Exit;
+      end;
+
+      if UsesProportionalZeroScanScroll and (not HasLineSearchIndex) then
+      begin
+        if TryStartAutoIndexForMutation then Exit;
+      end;
 
       UseSmoothProgress := EffectiveUseSegmentedHeavyOps(FileSizeBefore, totalLines,
         ToDelete.Count) or (ToDelete.Count >= 200) or
@@ -38998,7 +39582,8 @@ begin
             HeavyMutateStarted := False;
           end;
           SchedulePostEditLineRestore(otDelete, ToDelete.Items[0]);
-          ApplyPostBatchDeleteRefresh(FileName, totalLines - ToDelete.Count, True, True);
+          { Keep ckpt just written by the delete worker — discarding it blanked the LV. }
+          ApplyPostBatchDeleteRefresh(FileName, totalLines - ToDelete.Count, True, False);
           Exit;
         end;
         OpenFileStreams(FileName);
@@ -39033,7 +39618,7 @@ begin
         HeavyMutateStarted := False;
       end;
       SchedulePostEditLineRestore(otDelete, ToDelete.Items[0]);
-      ApplyPostBatchDeleteRefresh(FileName, NewLineCount, True, True);
+      ApplyPostBatchDeleteRefresh(FileName, NewLineCount, True, False);
     finally
       SavedLineTexts.Free;
     end;
@@ -39703,24 +40288,6 @@ begin
   //loadFileInChunks;
 end;
 
-procedure TfrmMain.btnReloadFromDiskClick(Sender: TObject);
-var
-  Path: string;
-begin
-  EnsureReadTabVisible;
-  Path := Trim(CurrentEffectiveFilePath);
-  if (Path = '') or (Path = SELECTTEXT) or (not FileExists(Path)) then
-  begin
-    FastFileMessageBox(PChar(TrText('Open.ForceIndexThisFile.NoFile')),
-      PChar(TrText('Information')), MB_OK or MB_ICONINFORMATION);
-    Exit;
-  end;
-  { Recarrega como na primeira abertura: apaga indice/cache em disco e forca reindex. }
-  CleanupFastFileLineIndexFiles;
-  FForceIndexThisOpen := True;
-  BeginRead;
-end;
-
 procedure TfrmMain.btnRefreshViewClick(Sender: TObject);
 var
   Path: string;
@@ -39733,11 +40300,10 @@ begin
       PChar(TrText('Information')), MB_OK or MB_ICONINFORMATION);
     Exit;
   end;
-  { Atualiza ListView / Select sem limpar Undo (mesmo caminho pos-edicao). }
-  if (not Assigned(FSourceFileStream)) and (totalLines <= 0) then
-    BeginRead
-  else
-    RefreshFile;
+  { Refresh ListView + reload from disk: clear index/cache, then reopen
+    with the current Open File policy (Auto / Always Index / Always Instant). }
+  CleanupFastFileLineIndexFiles;
+  BeginRead;
 end;
 
 procedure TfrmMain.btnRecentMRUClick(Sender: TObject);
@@ -40875,6 +41441,73 @@ begin
     end;
   end;
 
+  { Zero Scan (estimado ou ExactCount a correr): uma leitura proporcional da
+    pagina — Page Down nao compete linha-a-linha com o pipeline de contagem. }
+  if UsesProportionalZeroScanScroll and Assigned(FSourceFileStream) and
+     (FZeroScanBytesPerItem > 0) and (not FFilterActive) and (FCsvSortStream = nil) and
+     (FZeroScanEstimatedLines or ZeroScanExactCountActive) then
+  begin
+    BaseLine := FileLine0AtView(Offset);
+    if (BaseLine >= 0) and ResolveLineByteBounds(BaseLine, StartOff, EndOff) and
+       (StartOff > 0) then
+    begin
+      ToRead := Int64(FZeroScanBytesPerItem) * Count + 4096;
+      if ToRead < Int64(MAX_LINE_LEN_DISPLAY) then
+        ToRead := Int64(MAX_LINE_LEN_DISPLAY);
+      if ToRead > 8 * 1024 * 1024 then
+        ToRead := 8 * 1024 * 1024;
+      if StartOff - 1 + ToRead > SourceFileSize64 then
+        ToRead := SourceFileSize64 - (StartOff - 1);
+      if ToRead > 0 then
+      begin
+        SetLength(FileBuf, ToRead);
+        FileStreamSeek64(FSourceFileStream, StartOff - 1, Word(soFromBeginning));
+        N := FSourceFileStream.Read(Pointer(FileBuf)^, Integer(ToRead));
+        SetLength(FileBuf, N);
+        P0 := 1;
+        L := 0;
+        for P1 := 1 to N do
+          if (FileBuf[P1] = AnsiChar(FSourceLineTermByte)) and (L < Count) then
+          begin
+            SplitStarts[L] := P0;
+            SplitLens[L] := P1 - P0 + 1;
+            Inc(L);
+            P0 := P1 + 1;
+          end;
+        if (L < Count) and (P0 <= N) then
+        begin
+          SplitStarts[L] := P0;
+          SplitLens[L] := N - P0 + 1;
+          Inc(L);
+        end;
+        Enc := EffectiveDisplayEncoding;
+        if (Enc = '') or SameText(Enc, 'Unknown') then
+          Enc := FDetectedEncoding;
+        for I := 0 to Count - 1 do
+        begin
+          if I >= L then
+            FCacheLines[I] := ''
+          else
+          begin
+            PieceLen := SplitLens[I];
+            if PieceLen > MAX_LINE_LEN_DISPLAY then
+              PieceLen := MAX_LINE_LEN_DISPLAY;
+            SetString(Piece, PAnsiChar(@FileBuf[SplitStarts[I]]), PieceLen);
+            S := DisplayTextFromFileBytes(Piece, Enc);
+            if (S <> '') and (S[1] = #$FEFF) then
+              Delete(S, 1, 1);
+            PieceLen := Length(S);
+            while (PieceLen > 0) and (S[PieceLen] in [#10, #13]) do
+              Dec(PieceLen);
+            SetLength(S, PieceLen);
+            FCacheLines[I] := S;
+          end;
+        end;
+        Exit;
+      end;
+    end;
+  end;
+
   for I := 0 to Count - 1 do
   begin
     R := FileLine0AtView(Offset + Int64(I));
@@ -41012,10 +41645,237 @@ procedure TfrmMain.pgMainCloseBtnClick(Sender: TComponent;
   TabIndex: Integer; var CanClose: Boolean; var Action: TacCloseAction);
 begin
   ClearFileLineHoverHint;
-  { TabIndex e o PageIndex da aba clicada, que pode nao ser a ativa. }
-  if Assigned(pgMain) and (TabIndex >= 0) and (TabIndex < pgMain.PageCount) then
-    CloseMainTabPage(pgMain.Pages[TabIndex]);
-  Abort;
+  { Never close synchronously here — CloseMainTabPage does ActivePage /
+    layout / skin work that deadlocks or freezes inside AlphaControls WndProc.
+    CanClose=False: we own the hide; AC still cleans FBtnPressed. }
+  CanClose := False;
+  Action := acaHide;
+  RequestCloseMainTabByIndex(TabIndex);
+end;
+
+function TfrmMain.FindTabCloseBtnAt(const AClientPt: TPoint): Integer;
+
+  function TabRect(APage: TTabSheet; AActive: Boolean): TRect;
+  begin
+    Result := TsPageControlTabAccess(pgMain).SkinTabRect(APage.TabIndex, AActive);
+  end;
+
+  function CloseZoneHitRect(const R: TRect): Boolean;
+  var
+    Sz, Tw, Th, Pad: Integer;
+    B: TRect;
+  begin
+    Result := False;
+    Tw := R.Right - R.Left;
+    Th := R.Bottom - R.Top;
+    if (Tw < 8) or (Th < 8) then Exit;
+    { Fixed glyph-sized hit box at the trailing edge — never a fraction of the
+      caption width (long titles like "… session history" used to close when
+      clicking the words, not only the X). Slight pad for custom PPI. }
+    Pad := FfPx(3);
+    Sz := Max(FfPx(16), Min(FfPx(22), Th - FfPx(2)));
+    if Sz > Tw - FfPx(10) then
+      Sz := Max(FfPx(14), Tw - FfPx(10));
+    B.Left := R.Right - Sz - Pad;
+    B.Right := R.Right + Pad;
+    B.Top := R.Top + Max(0, (Th - Sz) div 2) - Pad;
+    B.Bottom := B.Top + Sz + (2 * Pad);
+    if B.Top < R.Top - Pad then
+      B.Top := R.Top - Pad;
+    if B.Bottom > R.Bottom + Pad then
+      B.Bottom := R.Bottom + Pad;
+    Result := PtInRect(B, AClientPt);
+  end;
+
+  function CloseZoneHit(APage: TTabSheet): Boolean;
+  begin
+    Result := False;
+    if not Assigned(APage) or not APage.TabVisible then Exit;
+    Result := CloseZoneHitRect(TabRect(APage, APage = pgMain.ActivePage)) or
+              CloseZoneHitRect(TabRect(APage, not (APage = pgMain.ActivePage)));
+  end;
+
+var
+  i: Integer;
+  P: TTabSheet;
+begin
+  Result := -1;
+  if not Assigned(pgMain) or not pgMain.Visible then Exit;
+  { Inactive first — active SkinTabRect can overlap a neighbour's X. }
+  for i := pgMain.PageCount - 1 downto 0 do
+  begin
+    P := pgMain.Pages[i];
+    if P = pgMain.ActivePage then Continue;
+    if CloseZoneHit(P) then
+    begin
+      Result := i;
+      Exit;
+    end;
+  end;
+  if Assigned(pgMain.ActivePage) and CloseZoneHit(pgMain.ActivePage) then
+    Result := pgMain.ActivePage.PageIndex;
+end;
+
+procedure TfrmMain.RequestCloseMainTabByIndex(APageIndex: Integer);
+begin
+  if not Assigned(pgMain) then Exit;
+  if (APageIndex < 0) or (APageIndex >= pgMain.PageCount) then Exit;
+  if not pgMain.Pages[APageIndex].TabVisible then Exit;
+  { Single deferred path only — timer+PostMessage used to run CloseMainTabPage
+    twice and made the "select neighbour / freeze / then close" race worse. }
+  FPendingCloseTabIndex := APageIndex;
+  if not Assigned(FTabCloseTimer) then
+  begin
+    FTabCloseTimer := TTimer.Create(Self);
+    FTabCloseTimer.Enabled := False;
+    FTabCloseTimer.Interval := 1;
+    FTabCloseTimer.OnTimer := TabCloseTimerTick;
+  end;
+  FTabCloseTimer.Enabled := False;
+  FTabCloseTimer.Enabled := True;
+end;
+
+procedure TfrmMain.TabCloseTimerTick(Sender: TObject);
+var
+  Idx: Integer;
+begin
+  if Assigned(FTabCloseTimer) then
+    FTabCloseTimer.Enabled := False;
+  Idx := FPendingCloseTabIndex;
+  FPendingCloseTabIndex := -1;
+  if not Assigned(pgMain) then Exit;
+  if (Idx < 0) or (Idx >= pgMain.PageCount) then Exit;
+  if not pgMain.Pages[Idx].TabVisible then Exit;
+  CloseMainTabPage(pgMain.Pages[Idx]);
+end;
+
+procedure TfrmMain.WMCloseMainTab(var Msg: TMessage);
+var
+  Idx: Integer;
+begin
+  Idx := Integer(Msg.WParam);
+  if FPendingCloseTabIndex = Idx then
+    FPendingCloseTabIndex := -1;
+  if Assigned(FTabCloseTimer) then
+    FTabCloseTimer.Enabled := False;
+  if not Assigned(pgMain) then Exit;
+  if (Idx < 0) or (Idx >= pgMain.PageCount) then Exit;
+  if not pgMain.Pages[Idx].TabVisible then Exit;
+  CloseMainTabPage(pgMain.Pages[Idx]);
+end;
+
+procedure TfrmMain.FixMainTabCaptionsAfterClose;
+var
+  Cap: string;
+  P: TTabSheet;
+  i: Integer;
+begin
+  if not Assigned(pgMain) then Exit;
+
+  { Re-assert known captions — skin cache may still show the closed tab's text. }
+  if Assigned(tabReadFile) and tabReadFile.TabVisible then
+    tabReadFile.Caption := TrText('Read File');
+  if Assigned(tabRecentFiles) and tabRecentFiles.TabVisible then
+    tabRecentFiles.Caption := TrText('Recent Files & Folders');
+  if Assigned(tabMergeFiles) and tabMergeFiles.TabVisible then
+    tabMergeFiles.Caption := TrText('Merge files');
+  if Assigned(tabSplitFile) and tabSplitFile.TabVisible then
+    tabSplitFile.Caption := TrText('Split File');
+  if Assigned(tabMergeLines) and tabMergeLines.TabVisible then
+    tabMergeLines.Caption := TrText('Merge lines');
+  if Assigned(tabMerge) and tabMerge.TabVisible then
+    tabMerge.Caption := TrText('Compare / merge + session history');
+  if Assigned(tabSplitEqualPartsTab) and tabSplitEqualPartsTab.TabVisible then
+    tabSplitEqualPartsTab.Caption := TrText('Split file into equal parts');
+  if Assigned(tabSplitByPatternTab) and tabSplitByPatternTab.TabVisible then
+    tabSplitByPatternTab.Caption := TrText('Split file by Pattern/Regex');
+  if Assigned(tabSplitFractionTab) and tabSplitFractionTab.TabVisible then
+    tabSplitFractionTab.Caption := TrText('Extract file parts from file');
+  if Assigned(tabFindFiles) and tabFindFiles.TabVisible then
+    tabFindFiles.Caption := TrText('Find Files');
+  if Assigned(FAgentTab) and FAgentTab.TabVisible then
+    FAgentTab.Caption := TrText('AI agent');
+  if Assigned(FAgentHubTab) and FAgentHubTab.TabVisible then
+    FAgentHubTab.Caption := TrText('Hub.TabCaption');
+  if Assigned(FSourceLabTab) and FSourceLabTab.TabVisible then
+    FSourceLabTab.Caption := TrText('SrcLab.TabCaption');
+
+  { Nudge every visible caption so AlphaControls rebuilds tab glyphs. }
+  for i := 0 to pgMain.PageCount - 1 do
+  begin
+    P := pgMain.Pages[i];
+    if not P.TabVisible then Continue;
+    Cap := P.Caption;
+    P.Caption := Cap + ' ';
+    P.Caption := Cap;
+  end;
+
+  try
+    pgMain.SkinData.BGChanged := True;
+    pgMain.SkinData.Invalidate;
+  except
+  end;
+  RefreshMainTabStripSkin;
+end;
+
+procedure TfrmMain.WMAfterTabCloseUi(var Msg: TMessage);
+begin
+  if FClosingMainTab or FApplicationClosing then Exit;
+  if not Assigned(pgMain) or not pgMain.Visible then
+  begin
+    UpdateIdleLogoVisibility;
+    SyncMainToolbarTabChecks;
+    Exit;
+  end;
+  FixMainTabCaptionsAfterClose;
+  UpdateIdleLogoVisibility;
+  pgMainPageChange(pgMain);
+  SyncMainToolbarTabChecks;
+  LayoutTabMenuButton;
+end;
+
+procedure TfrmMain.PgMainWindowProc(var Message: TMessage);
+var
+  P: TPoint;
+  Idx: Integer;
+begin
+  case Message.Msg of
+    WM_LBUTTONDOWN, WM_LBUTTONDBLCLK:
+      begin
+        P := Point(TWMMouse(Message).XPos, TWMMouse(Message).YPos);
+        Idx := FindTabCloseBtnAt(P);
+        if Idx >= 0 then
+        begin
+          FTabCloseDownIndex := Idx;
+          Message.Result := 0;
+          Exit; { do not call AlphaControls — prevents TrySetNewPage }
+        end;
+        FTabCloseDownIndex := -1;
+      end;
+    WM_LBUTTONUP:
+      begin
+        P := Point(TWMMouse(Message).XPos, TWMMouse(Message).YPos);
+        Idx := FTabCloseDownIndex;
+        FTabCloseDownIndex := -1;
+        if Idx >= 0 then
+        begin
+          if FindTabCloseBtnAt(P) = Idx then
+            RequestCloseMainTabByIndex(Idx);
+          Message.Result := 0;
+          Exit;
+        end;
+        { UP landed on X without our DOWN (rare) — still close, never select. }
+        Idx := FindTabCloseBtnAt(P);
+        if Idx >= 0 then
+        begin
+          RequestCloseMainTabByIndex(Idx);
+          Message.Result := 0;
+          Exit;
+        end;
+      end;
+  end;
+  if Assigned(FOldPgMainWndProc) then
+    FOldPgMainWndProc(Message);
 end;
 
 procedure TfrmMain.MenuItem2Click(Sender: TObject);
@@ -43925,9 +44785,8 @@ var
   ElapsedStr, TimerLine: string;
   Lines: Int64;
 begin
-  { Emit Automatic-style "Time to read..." when Instant Open (+ ExactCount) finishes.
-    Never finalize while ExactCount is still running — that emitted "0 ms" and
-    cleared the tick so the real completion never logged a time. }
+  { Keep Instant Open (Zero Scan) branding — do not rewrite as Automatic
+    "Time to read...". Never finalize while ExactCount is still running. }
   if FInstantOpenStartTick = 0 then Exit;
   if ZeroScanExactCountActive then Exit;
   ElapsedMs := GetTickCount - FInstantOpenStartTick;
@@ -43940,8 +44799,14 @@ begin
     Lines := totalLines;
   if Lines < 1 then
     Lines := 0;
-  RememberFileReadTimer(ElapsedStr, Lines, 0);
-  TimerLine := FileTimerCaption(1, ElapsedStr, Lines, 0);
+  FLastFileTimerKind := 2;
+  FLastReadElapsedStr := ElapsedStr;
+  FLastReadTimerLines := Lines;
+  FLastReadThreads := 0;
+  if FFreshFileRead then
+    AssistantOfferAfterActivity('read',
+      Format(TrText('Assistant.Offer.Summary.Read'), [Lines]));
+  TimerLine := FileTimerCaption(2, ElapsedStr, Lines, 0);
   AppendOperationTimerLog(TimerLine);
 end;
 
@@ -43957,7 +44822,11 @@ begin
         Result := Format(TrText('Time to read: %s millisecs. Total lines: %d.'),
           [AElapsed, ALines]);
     2:
-      Result := TrText('Instant Open (Zero Scan)');
+      if AElapsed <> '' then
+        Result := Format(TrText('Instant Open (Zero Scan) in %s. Total lines: %d.'),
+          [AElapsed, ALines])
+      else
+        Result := TrText('Instant Open (Zero Scan)');
     3:
       Result := TrText('Open.InstantRetry.Status');
   else
@@ -44004,6 +44873,31 @@ begin
   end;
 end;
 
+procedure TfrmMain.ScrollTimerLogToLatest;
+var
+  Count, Visible, TopIdx: Integer;
+begin
+  if not Assigned(mmTimer) then Exit;
+  if not mmTimer.HandleAllocated then
+    mmTimer.HandleNeeded;
+  Count := Integer(SendMessage(mmTimer.Handle, LB_GETCOUNT, 0, 0));
+  if Count <= 0 then Exit;
+  SendMessage(mmTimer.Handle, LB_SETCURSEL, Count - 1, 0);
+  try
+    mmTimer.ItemIndex := Count - 1;
+  except
+  end;
+  Visible := mmTimer.ClientHeight div Max(1, mmTimer.ItemHeight);
+  if Visible < 1 then
+    Visible := 1;
+  if Count > Visible then
+    TopIdx := Count - Visible
+  else
+    TopIdx := 0;
+  SendMessage(mmTimer.Handle, LB_SETTOPINDEX, TopIdx, 0);
+  RedrawWindow(mmTimer.Handle, nil, 0, RDW_INVALIDATE or RDW_UPDATENOW or RDW_ERASE);
+end;
+
 procedure TfrmMain.AppendOperationTimerLog(const ALine: string);
 var
   LogLine: string;
@@ -44024,20 +44918,25 @@ begin
     FTimerLogEntries[N].Threads := FLastReadThreads;
   end;
   ApplyOperationTimerMemoLook;
+  Idx := -1;
   if Assigned(mmTimer) then
   begin
     if not mmTimer.HandleAllocated then
       mmTimer.HandleNeeded;
-    Idx := SendMessage(mmTimer.Handle, LB_ADDSTRING, 0, LPARAM(PChar(LogLine)));
-    if Idx >= 0 then
-    begin
-      SendMessage(mmTimer.Handle, LB_SETCURSEL, Idx, 0);
-      SendMessage(mmTimer.Handle, LB_SETTOPINDEX, Idx, 0);
-    end;
-    RedrawWindow(mmTimer.Handle, nil, 0, RDW_INVALIDATE or RDW_UPDATENOW or RDW_ERASE);
+    Idx := Integer(SendMessage(mmTimer.Handle, LB_ADDSTRING, 0, LPARAM(PChar(LogLine))));
+    if Idx < 0 then
+      try
+        Idx := mmTimer.Items.Add(LogLine);
+      except
+        Idx := -1;
+      end;
   end;
   SetFileInfoCaption(LogLine);
   EnsureTopFileQuickActions;
+  { Scroll after layout: EnsureTopFileQuickActions realigns mmTimer and can undo
+    an earlier LB_SETTOPINDEX. }
+  if Idx >= 0 then
+    ScrollTimerLogToLatest;
 end;
 
 function TfrmMain.CurrentTimerLogText: string;
@@ -44270,7 +45169,7 @@ begin
     { BuildStatusModeText joins fields with two spaces. }
     while Full <> '' do
     begin
-      P := Pos('  ', Full);
+      P := PosBMH('  ', Full);
       if P = 0 then
       begin
         Parts.Add(Trim(Full));
@@ -44939,6 +45838,11 @@ begin
     FormResize(Self);
     SyncHostedTabFormsVisibility;
     ScheduleMainTabStripSkinRefresh;
+    { Rebuild only already-open hosted tool tabs so FfPx layout matches the new
+      PPI. Relocalize preserves field values; Pattern skips while AI is busy. }
+    if Assigned(FMergeFilesHosted) or Assigned(FSplitEqualPartsHosted) or
+       Assigned(FSplitFractionHosted) or Assigned(FSplitByPatternHosted) then
+      RelocalizeHostedToolTabs;
     if FUIScalePendingListZoom and Assigned(ListView1) then
     begin
       FUIScalePendingListZoom := False;
@@ -45694,14 +46598,18 @@ begin
   { Zero Scan estimado: conta as linhas exatas em 2.o plano (sem overlay);
     read-only ate terminar e indicador "ainda carregando" no painel de linhas. }
   StartZeroScanExactCountIfNeeded;
-  { Instant Open: always show the Instant label now. If ExactCount is running,
-    keep FInstantOpenStartTick until it finishes (Finalize there). Do NOT re-arm
-    the tick to GetTickCount here — that produced "Time to read: 0". }
+  { Instant Open: one timer-log line only (timed caption from Finalize). While
+    ExactCount runs, show the brand in Lines/Time without a second log entry —
+    previously Append(timer) + Finalize logged "Instant Open" twice. }
   if FLastFileTimerKind in [2, 3] then
   begin
-    AppendOperationTimerLog(timer);
+    SetFileInfoCaption(timer);
     if not ZeroScanExactCountActive then
+    begin
       FinalizeInstantOpenTimerIfPending(totalLines);
+      { ExactCount skipped (small file / already exact): start offset map now. }
+      StartBackgroundProgressiveLineMap;
+    end;
   end
   else
     AppendOperationTimerLog(timer);
@@ -45741,6 +46649,7 @@ begin
     CancelBgSearch;
   FreeAndNil(FProgressiveIndex);
   FProgressiveCountFinished := False;
+  FProgressiveBackgroundOnly := False;
   FDeferredFindAfterIndex := False;
   FDeferredFilterAfterIndex := False;
   if FAssistantPendingExportFiltered then
@@ -45774,6 +46683,60 @@ begin
     try ApplySessionReadOnlyUi; except end;
 end;
 
+function TfrmMain.ProgressiveIndexReadyForUi: Boolean;
+begin
+  { Background map under Instant Open: keep proportional ListView until complete. }
+  Result := Assigned(FProgressiveIndex) and
+    (FProgressiveCountFinished or (not FProgressiveBackgroundOnly));
+end;
+
+procedure TfrmMain.StartBackgroundProgressiveLineMap;
+var
+  IndexPath: string;
+begin
+  { Silent offset map after Instant Open + ExactCount. Does not reset totals,
+    scroll, or Zero Scan display — ListView stays fast; edits wait until done. }
+  if not Assigned(FSourceFileStream) then Exit;
+  if Assigned(FProgressiveIndex) then Exit;
+  if HasLineSearchIndex then Exit;
+  if not UsesProportionalZeroScanScroll then Exit;
+  if FTailActive or FFileReloadInProgress then Exit;
+  IndexPath := FastFileScratchTempPath('progressive');
+  try
+    FProgressiveIndex := TProgressiveLineIndex.Create(CurrentEffectiveFilePath,
+      IndexPath, EncodedLineScanKindOf(FDetectedEncoding));
+    if not FProgressiveIndex.MatchesSourceHandle(FSourceFileStream.Handle) then
+    begin
+      FreeAndNil(FProgressiveIndex);
+      Exit;
+    end;
+    FProgressiveBackgroundOnly := True;
+    FProgressiveCountFinished := False;
+    FProgressiveLastBytes := -1;
+    FProgressiveLastLines := -1;
+    FProgressiveIndexStartTick := 0; { Instant Open timer already finalized. }
+    FProgressiveLastScrollSyncTick := 0;
+    FProgressiveStatusLaidOut := True;
+    if not Assigned(FProgressiveTimer) then
+    begin
+      FProgressiveTimer := TTimer.Create(Self);
+      FProgressiveTimer.Enabled := False;
+      FProgressiveTimer.Interval := 200;
+      FProgressiveTimer.OnTimer := ProgressiveIndexTimer;
+    end;
+    FProgressiveTimer.Enabled := True;
+    RefreshZeroScanLoadingStatusBar;
+  except
+    on E: Exception do
+    begin
+      FreeAndNil(FProgressiveIndex);
+      FProgressiveBackgroundOnly := False;
+      LogFastFileException('StartBackgroundProgressiveLineMap',
+        E.ClassName + ': ' + E.Message);
+    end;
+  end;
+end;
+
 procedure TfrmMain.StartProgressiveLineIndex;
 var
   IndexPath: string;
@@ -45791,6 +46754,7 @@ begin
       raise EReadError.Create('The open file changed before progressive indexing started');
     if Assigned(FIndexFileStream) then FreeAndNil(FIndexFileStream);
     if Assigned(FCkptFileStream) then FreeAndNil(FCkptFileStream);
+    FProgressiveBackgroundOnly := False;
     FZeroScanMode := False;
     FZeroScanEstimatedLines := False;
     FProgressiveCountFinished := False;
@@ -45872,6 +46836,15 @@ begin
      (Snap.CompletedLines = FProgressiveLastLines) and
      ((Snap.Status <> pisComplete) or FProgressiveCountFinished) then Exit;
 
+  { Background map under Instant Open: only drive % status until complete. }
+  if FProgressiveBackgroundOnly and (Snap.Status <> pisComplete) then
+  begin
+    FProgressiveLastBytes := Snap.BytesRead;
+    FProgressiveLastLines := Snap.CompletedLines;
+    RefreshZeroScanLoadingStatusBar;
+    Exit;
+  end;
+
   { Bytes-only progress: update % + scroll extent without ListView/source I/O
     (that contention made Zero Scan ~3x slower than Automatic). }
   BytesOnly := (Snap.CompletedLines = FProgressiveLastLines) and
@@ -45922,6 +46895,42 @@ begin
   FProgressiveLastLines := Snap.CompletedLines;
   NewLines := Snap.CompletedLines;
   JustFinished := (Snap.Status = pisComplete) and (not FProgressiveCountFinished);
+  if FProgressiveBackgroundOnly then
+  begin
+    { Keep ExactCount totals; only flip to index-backed UI when map is done. }
+    FProgressiveCountFinished := Snap.Status = pisComplete;
+    if JustFinished then
+    begin
+      FProgressiveTimer.Enabled := False;
+      FProgressiveBackgroundOnly := False;
+      FZeroScanMode := False;
+      FZeroScanEstimatedLines := False;
+      if (NewLines > 0) and (totalLines <> NewLines) then
+        totalLines := NewLines;
+      if FCsvMode and FCsvHasHeader and FCsvHideHeaderRow and (not FFilterActive) then
+        ItemCount := Max(0, totalLines - 1)
+      else
+        ItemCount := totalLines;
+      InvalidateLineCache;
+      OldSuppress := FSuppressScrollBarChange;
+      FSuppressScrollBarChange := True;
+      try
+        SyncVerticalScrollBarRange;
+      finally
+        FSuppressScrollBarChange := OldSuppress;
+      end;
+      FLastStatusCount := -1;
+      UpdateInfoPanels;
+      ApplySessionReadOnlyUi;
+      if not FFileSessionReadOnly then
+        UpdateStatusBar(Tr('status.system_ready', 'System Ready'), iaRight);
+      if Assigned(ListView1) and ListView1.HandleAllocated then
+        InvalidateRect(ListView1.Handle, nil, False);
+    end
+    else
+      RefreshZeroScanLoadingStatusBar;
+    Exit;
+  end;
   totalLines := NewLines;
   FProgressiveCountFinished := Snap.Status = pisComplete;
   NewItemCount := totalLines;
@@ -46006,12 +47015,13 @@ begin
       if ElapsedMs > DWORD(MaxInt) then
         ElapsedMs := DWORD(MaxInt);
       ElapsedStr := FormatMillisecondsToDateTime(Integer(ElapsedMs));
-      { Avoid a second AssistantOffer: RememberInstantOpenTimer already ran. }
-      FLastFileTimerKind := 1;
+      { Keep Instant Open branding (Kind 2). AssistantOffer already ran at open. }
+      FLastFileTimerKind := 2;
       FLastReadElapsedStr := ElapsedStr;
       FLastReadTimerLines := NewLines;
       FLastReadThreads := 0;
-      TimerLine := FileTimerCaption(1, ElapsedStr, NewLines, 0);
+      FInstantOpenStartTick := 0;
+      TimerLine := FileTimerCaption(2, ElapsedStr, NewLines, 0);
       AppendOperationTimerLog(TimerLine);
       FProgressiveIndexStartTick := 0;
     end;
@@ -46026,7 +47036,8 @@ begin
   end;
 end;
 
-procedure TfrmMain.FinishProgressiveEdit(const AFileName: string; const ALine: Int64);
+procedure TfrmMain.FinishProgressiveEdit(const AFileName: string; const ALine: Int64;
+  AOp: TOperationType);
 begin
   try
     if not SameFileName(ExpandFileName(CurrentEffectiveFilePath),
@@ -46038,9 +47049,42 @@ begin
     ReopenFileStreamsOnly(AFileName, False);
     if not Assigned(FSourceFileStream) then
       raise EReadError.Create('Unable to reopen the edited file');
-    SchedulePostEditLineRestore(otEdit, ALine);
-    FProgressivePostEditReload := True;
-    StartProgressiveLineIndex;
+    SchedulePostEditLineRestore(AOp, ALine);
+    if AOp = otDelete then
+    begin
+      { Keep Instant Open viewport (no Items.Count:=0). Rebuild offset map
+        silently in background — same hybrid as after ExactCount. }
+      FProgressivePostEditReload := False;
+      FProgressiveWriteActive := False;
+      FFileReloadInProgress := False;
+      FreeAndNil(FProgressiveIndex);
+      FProgressiveCountFinished := False;
+      FProgressiveBackgroundOnly := False;
+      FZeroScanMode := True;
+      FZeroScanEstimatedLines := False;
+      FZeroScanPhysicalLineCount := Max(Int64(0), totalLines - 1);
+      totalLines := FZeroScanPhysicalLineCount;
+      ItemCount := totalLines;
+      totalCharacters := SourceFileSize64;
+      if totalLines > 0 then
+        FZeroScanBytesPerItem := Max(Int64(1), totalCharacters div totalLines)
+      else
+        FZeroScanBytesPerItem := 1;
+      ApplyZeroScanVirtualLineCount(totalLines, totalCharacters);
+      EnsureZeroScanBytesPerItemInitialized;
+      InvalidateLineCache;
+      SyncListViewViewportAfterFileLoad;
+      SyncReadViewUiAfterFileLoad;
+      UpdateInfoPanels;
+      CaptureOpenFileDiskSnapshot;
+      ApplyPostEditLineRestoreIfPending;
+      StartBackgroundProgressiveLineMap;
+    end
+    else
+    begin
+      FProgressivePostEditReload := True;
+      StartProgressiveLineIndex;
+    end;
   except
     on E: Exception do
     begin
@@ -46395,7 +47439,7 @@ begin
   AEndEx1 := 0;
   if not Assigned(FSourceFileStream) then Exit;
 
-  if Assigned(FProgressiveIndex) then
+  if ProgressiveIndexReadyForUi then
   begin
     if LineIndex < 0 then Exit;
     case FProgressiveIndex.GetLineState(LineIndex, StartOffset, EndOffset) of
@@ -46416,13 +47460,14 @@ begin
     if UsesProportionalZeroScanScroll then
     begin
       EnsureZeroScanBytesPerItemInitialized;
-      if (LineIndex >= 0) and (LineIndex < 65536) and
+      { Enquanto ExactCount estima o total, NUNCA varrer desde o BOF na pintura —
+        Page Down/Up partilhariam o disco com o pipeline paralelo e a UI congelava
+        (paginas deixavam de aparecer). So proporcao por bytes; exacto so apos
+        a contagem, e so nas primeiras ZERO_SCAN_START_EXACT_MAX_LINE linhas. }
+      if (not FZeroScanEstimatedLines) and (not ZeroScanExactCountActive) and
+         (LineIndex >= 0) and
+         (LineIndex < ZERO_SCAN_START_EXACT_MAX_LINE) and
          TryReadPhysicalLineBounds0(LineIndex, StartOffset, EndOffset) then
-      begin
-        Result := Done;
-        Exit;
-      end;
-      if TryResolveZeroScanExactLineBoundsFromStart(LineIndex, StartOffset, EndOffset) then
       begin
         Result := Done;
         Exit;
@@ -46831,10 +47876,28 @@ begin
   if LinePrefix = '' then
     LinePrefix := TrText('Line:');
 
-  if Assigned(FProgressiveIndex) then
+  if ProgressiveIndexReadyForUi then
   begin
-    Index := RawFileLineIndexFromListRow(Item.Index);
+    { Mesmo mapa JSON que edit/delete/status (FileLineIndexFromListRow): sem o
+      skip, a coluna «Line #» inflava (ex.: mostrava 20 com a linha real 12). }
+    Index := FileLineIndexFromListRow(Item.Index);
     if Index < 0 then Exit;
+    if JsonPreviewEligible then
+    begin
+      EnsureJsonRowMap;
+      if (Item.Index >= 0) and (Item.Index < Length(FJsonRowPart)) and
+         (FJsonRowPart[Item.Index] > 0) then
+      begin
+        { Continuação do bloco JSON: a pintura sobrepõe o texto; não inventar Line #. }
+        Item.Caption := '';
+        if Item.SubItems.Count = 0 then
+          Item.SubItems.Add('')
+        else
+          Item.SubItems[0] := '';
+        Item.ImageIndex := -1;
+        Exit;
+      end;
+    end;
     ProgressiveState := FProgressiveIndex.GetLineState(Index, Start0, End0);
     case ProgressiveState of
       plsPending:
@@ -46949,17 +48012,96 @@ begin
     Item.ImageIndex := -1;
 end;
 
+function TfrmMain.WheelBelongsToMainForm(const ScreenPt: TPoint): Boolean;
+var
+  Under: HWND;
+begin
+  Result := False;
+  if not HandleAllocated then
+    Exit;
+  { VCL ShowModal calls EnableWindow on the main HWND; TForm.Enabled stays True. }
+  if not IsWindowEnabled(Handle) then
+    Exit;
+  Under := WindowFromPoint(ScreenPt);
+  if Under = 0 then
+    Exit;
+  Result := GetAncestor(Under, GA_ROOT) = Handle;
+end;
+
+function TfrmMain.TimerLogWantsMouseWheel(const MousePos: TPoint): Boolean;
+var
+  P: TPoint;
+begin
+  Result := False;
+  if not Assigned(mmTimer) or not mmTimer.HandleAllocated or not mmTimer.Visible then
+    Exit;
+  { Foco no log (clique na lista) — FormMouseWheel / ListView hook nao devem
+    roubar a roda para a ListView. }
+  if (GetFocus = mmTimer.Handle) or (ActiveControl = mmTimer) then
+    Exit(True);
+  P := mmTimer.ScreenToClient(MousePos);
+  if PtInRect(mmTimer.ClientRect, P) then
+    Exit(True);
+end;
+
+function TfrmMain.TryScrollTimerLogWheel(const WheelDelta: Integer): Boolean;
+var
+  TopIdx, Count, Visible, NewTop, Steps, Delta: Integer;
+begin
+  Result := False;
+  if WheelDelta = 0 then Exit;
+  if not Assigned(mmTimer) or not mmTimer.HandleAllocated or not mmTimer.Visible then
+    Exit;
+  Count := Integer(SendMessage(mmTimer.Handle, LB_GETCOUNT, 0, 0));
+  if Count <= 0 then Exit;
+  TopIdx := Integer(SendMessage(mmTimer.Handle, LB_GETTOPINDEX, 0, 0));
+  Steps := Abs(WheelDelta) div WHEEL_DELTA;
+  if Steps < 1 then
+    Steps := 1;
+  Delta := Steps * 3;
+  if WheelDelta > 0 then
+    NewTop := TopIdx - Delta
+  else
+    NewTop := TopIdx + Delta;
+  if NewTop < 0 then
+    NewTop := 0;
+  Visible := mmTimer.ClientHeight div Max(1, mmTimer.ItemHeight);
+  if Visible < 1 then
+    Visible := 1;
+  if (Count > Visible) and (NewTop > Count - Visible) then
+    NewTop := Count - Visible
+  else if NewTop > Count - 1 then
+    NewTop := Count - 1;
+  if NewTop <> TopIdx then
+    SendMessage(mmTimer.Handle, LB_SETTOPINDEX, NewTop, 0);
+  { Consumir sempre: no topo/fundo o ListView nao deve mover. }
+  Result := True;
+end;
+
 procedure TfrmMain.ApplyMainFileListWheel(const WheelDelta: Integer);
 var
   i: Integer;
   ScrollCode: TScrollCode;
   SBCode: Word;
+  Cap: HWND;
 begin
+  if HandleAllocated and (not IsWindowEnabled(Handle)) then
+    Exit;
+  { Capture so bloqueia durante arrasto (ListView/CheckList). Capture global
+    (skin/hints) nao deve matar a roda — senao o scroll parece morto. }
+  Cap := GetCapture;
   if FIsDragging or FLineAutofillDragging
-    or (GetCapture <> 0)
     or (GetKeyState(VK_LBUTTON) < 0)
     or (GetKeyState(VK_MENU) < 0) then
     Exit;
+  if (Cap <> 0) then
+  begin
+    if Assigned(ListView1) and ListView1.HandleAllocated and (Cap = ListView1.Handle) then
+      Exit;
+    if Assigned(FCheckListBox) and FCheckListBox.HandleAllocated and
+       (Cap = FCheckListBox.Handle) then
+      Exit;
+  end;
   { Select (checkbox): scroll via Offset/barra mesmo com ListView oculta / Count=0. }
   if isChecked then
   begin
@@ -46994,6 +48136,15 @@ begin
       ScrollBarVerticalScroll(Self, ScrollCode, fScrollPos);
   finally
     Dec(FVerticalScrollBatchDepth);
+    if Assigned(ScrollBarVertical) and ScrollBarVertical.HandleAllocated then
+    begin
+      FSuppressScrollBarChange := True;
+      try
+        SafeSetScrollBarPosition(ScrollBarVertical, fScrollPos);
+      finally
+        FSuppressScrollBarChange := False;
+      end;
+    end;
     if isChecked and (FVerticalScrollBatchDepth = 0) then
       QueueCheckListScrollRefresh;
   end;
@@ -47003,6 +48154,12 @@ procedure TfrmMain.FormMouseWheel(Sender: TObject; Shift: TShiftState; WheelDelt
 var
   P: TPoint;
 begin
+  if not WheelBelongsToMainForm(MousePos) then
+  begin
+    Handled := False;
+    Exit;
+  end;
+
   { Side chats (RAG / SQL / Assistant / Script): scroll the panel under the mouse. }
   if PointInSideChatPanels(MousePos) then
   begin
@@ -47010,6 +48167,15 @@ begin
       Handled := True
     else
       Handled := False;
+    Exit;
+  end;
+
+  { Memo/log de tempos (mmTimer): com foco ou rato em cima, scrollar o log —
+    nao a ListView (Form.OnMouseWheel antes desviava tudo para o ficheiro). }
+  if (not ((ssCtrl in Shift) or (GetKeyState(VK_CONTROL) < 0))) and
+     TimerLogWantsMouseWheel(MousePos) and TryScrollTimerLogWheel(WheelDelta) then
+  begin
+    Handled := True;
     Exit;
   end;
 
@@ -48105,6 +49271,7 @@ var
   Keys: Word;
   CtrlDown: Boolean;
   pnm: PNMHdr;
+  ScreenPt: TPoint;
 begin
   { Do not let VCL/comctl fill native INFOTIP text (LABELTIP is cleared via styles). }
   if (Message.Msg = CN_NOTIFY) and (Message.LParam <> 0) then
@@ -48127,12 +49294,26 @@ begin
 
   if Message.Msg = WM_MOUSEWHEEL then
   begin
+    GetCursorPos(ScreenPt);
+    if not WheelBelongsToMainForm(ScreenPt) then
+    begin
+      Message.Result := 0;
+      Exit;
+    end;
     Keys := LoWord(Message.WParam);
     WheelDelta := SmallInt(HiWord(Message.WParam));
     CtrlDown := ((Keys and MK_CONTROL) <> 0) or (GetKeyState(VK_CONTROL) < 0);
     if CtrlDown and (WheelDelta <> 0) then
     begin
       ApplyListViewWheelZoom(WheelDelta);
+      Message.Result := 1;
+      Exit;
+    end;
+    { Foco no log de tempos: mesmo com o rato sobre a ListView, nao scrollar o ficheiro. }
+    if Assigned(mmTimer) and mmTimer.HandleAllocated and
+       ((GetFocus = mmTimer.Handle) or (ActiveControl = mmTimer)) and
+       TryScrollTimerLogWheel(WheelDelta) then
+    begin
       Message.Result := 1;
       Exit;
     end;
@@ -48343,7 +49524,7 @@ begin
     SelectListViewItem(HitRow);
     case HitBtn of
       1: editFile(otEdit, HitRow);
-      2: ActionDelete.Execute; { Mesmo comando do teclado DEL. }
+      2: editFile(otDelete, HitRow); { Same progressive path as Edit chip / menu. }
     end;
     Exit;
   end;
@@ -48485,7 +49666,18 @@ var
   i, ScrollCount, Direction: Integer;
   Paging: Boolean;
   idx: Integer;
+  ScreenPt: TPoint;
 begin
+  if Assigned(frmMain) then
+  begin
+    GetCursorPos(ScreenPt);
+    if not frmMain.WheelBelongsToMainForm(ScreenPt) then
+    begin
+      Result := False;
+      Exit;
+    end;
+  end;
+
   // Ctrl + roda no modo checklist deve aplicar o mesmo zoom da ListView.
   if GetKeyState(VK_CONTROL) < 0 then
   begin
@@ -50232,16 +51424,26 @@ begin
   ProgressiveEdit := Assigned(FProgressiveIndex);
   if ProgressiveEdit then
   begin
+    { Progressive Instant Open: edit + delete use the offset map. }
     if FFileSessionReadOnly or
-       (PosBMH(SessionReadOnlyCaptionSuffix, edtFileName.Text) > 0) or
-       (AInitialOp <> otEdit) then
+       (PosBMH(SessionReadOnlyCaptionSuffix, edtFileName.Text) > 0) then
     begin
       EnsureWritableSession;
       Exit;
     end;
-    if UndoRedoBusy or (not FProgressiveCountFinished) then
+    if not (AInitialOp in [otEdit, otDelete]) then
+    begin
+      if TryStartAutoIndexForMutation then Exit;
+    end;
+    if UndoRedoBusy then
     begin
       FastFileMessageBox(PChar(TrText('Another edit or undo is still in progress. Please wait.')),
+        APPLICATION_NAME, MB_OK or MB_ICONINFORMATION);
+      Exit;
+    end;
+    if not FProgressiveCountFinished then
+    begin
+      FastFileMessageBox(PChar(TrText('ZeroScan.EditWaitIndexing')),
         APPLICATION_NAME, MB_OK or MB_ICONINFORMATION);
       Exit;
     end;
@@ -50358,7 +51560,7 @@ begin
         FilterNeedle := UnicodeUpperCaseW(FilterNeedle);
         FilterHaystack := UnicodeUpperCaseW(FilterHaystack);
       end;
-      FilterMatchPos := Pos(FilterNeedle, FilterHaystack);
+      FilterMatchPos := PosBMH(FilterNeedle, FilterHaystack);
       if (FilterMatchPos > 0) and
          ((FFilterStreamMatchMode <> fmmPrefix) or (FilterMatchPos = 1)) then
       begin
@@ -50375,7 +51577,7 @@ begin
         FilterNeedle := UnicodeUpperCaseW(FilterNeedle);
         FilterHaystack := UnicodeUpperCaseW(FilterHaystack);
       end;
-      FilterMatchPos := Pos(FilterNeedle, FilterHaystack);
+      FilterMatchPos := PosBMH(FilterNeedle, FilterHaystack);
       if FilterMatchPos > 0 then
       begin
         FindSelStart := FilterMatchPos - 1;
@@ -50396,7 +51598,7 @@ begin
     begin
       if not TfrmLineEditor.Execute(Op, LineNum, CurrentContent, True,
         nil, nil, nil, False, FindSelStart, FindSelLen) then Exit;
-      if (Pos(#13, CurrentContent) > 0) or (Pos(#10, CurrentContent) > 0) then
+      if (PosBMH(#13, CurrentContent) > 0) or (PosBMH(#10, CurrentContent) > 0) then
       begin
         FastFileMessageBox(PChar(TrText('Editing multiple lines is not available yet.')),
           APPLICATION_NAME, MB_OK or MB_ICONINFORMATION);
@@ -50547,7 +51749,7 @@ begin
     FSuppressPostEditRefresh := False;
   end;
   SchedulePostEditLineRestore(otEdit, PhysTarget);
-  ApplyPostBatchDeleteRefresh(Path, NewLineCount, True, True);
+  ApplyPostBatchDeleteRefresh(Path, NewLineCount, True, False);
 end;
 
 procedure TfrmMain.btnEditFileClick(Sender: TObject);
@@ -50599,12 +51801,18 @@ begin
   end;
 end;
 
+{ Ultima linha com texto: depois da quebra final a contagem inclui uma linha vazia. }
+function TfrmMain.TailLastTextLine: Int64;
+begin
+  Result := totalLines - Ord(FTailEndsAtBreak);
+end;
+
 function TfrmMain.TailSessionNewLineCount: Int64;
 begin
   if FTailSessionFirstLine < 0 then
     Result := 0
-  else if totalLines > FTailSessionFirstLine then
-    Result := totalLines - FTailSessionFirstLine
+  else if TailLastTextLine > FTailSessionFirstLine then
+    Result := TailLastTextLine - FTailSessionFirstLine
   else
     Result := 0;
 end;
@@ -50648,7 +51856,7 @@ begin
     Exit;
   end;
   First1 := FTailSessionFirstLine + 1;
-  Last1 := totalLines;
+  Last1 := TailLastTextLine;
   OutPath := SuggestTailExportPath;
   ExportAll := True;
   From1 := First1;
@@ -50668,7 +51876,7 @@ begin
   if (OutDir <> '') and (not DirectoryExists(OutDir)) then
     ForceDirectories(OutDir);
   TTailExportThread.Create(From1, To1, totalLines, OutPath, CurrentEffectiveFilePath,
-    Self, FTailMacroEnabled and FTailMacroIncludeInExport);
+    Self, FTailMacroEnabled and FTailMacroIncludeInExport, True, True, FTailLastFileSize);
 end;
 
 function TfrmMain.EnsureExportWithinLimit(const ALineCount: Int64;
@@ -52352,8 +53560,8 @@ begin
   end;
   if Assigned(FProgressiveIndex) and (not FProgressiveCountFinished) then
   begin
-    FastFileMessageBox(PChar(TrText('ZeroScan.CountingReadOnly')),
-      PChar(TrText('Read-only')), MB_OK or MB_ICONINFORMATION);
+    FastFileMessageBox(PChar(TrText('ZeroScan.EditWaitIndexing')),
+      APPLICATION_NAME, MB_OK or MB_ICONINFORMATION);
     Exit;
   end;
   if ZeroScanExactCountActive and (not FFileSessionReadOnly) then
@@ -52433,6 +53641,7 @@ begin
   OldDefaultPPI := DefaultUIScalePPI;
   if not TfrmUserPrefs.Execute(ShowWorkflowWizardNow) then Exit;
   SaveUserPrefs(IniName);
+  ApplyLocaleFromUserPrefs;
   SyncLogViewMenuChecks;
   if Assigned(ListView1) then
     ListView1.Invalidate;
@@ -52449,6 +53658,10 @@ begin
   if Assigned(FOpenTabsMru) then
     while FOpenTabsMru.Count > PrefOpenTabsMruMax do
       FOpenTabsMru.Delete(FOpenTabsMru.Count - 1);
+  if Assigned(FAgentHosted) and (FAgentHosted is TfrmAgentWorkspace) then
+    TfrmAgentWorkspace(FAgentHosted).ReloadScanCaps;
+  if Assigned(FAgentHubHosted) and (FAgentHubHosted is TfrmAgentHubWorkspace) then
+    TfrmAgentHubWorkspace(FAgentHubHosted).ReloadScanCaps;
 end;
 
 procedure TfrmMain.SyncSegmentHeavyOpsPolicyMenu;
@@ -52717,7 +53930,7 @@ begin
         if Buf[I] = AnsiChar(FLineTermByte) then
         begin
           LineTxt := FileBytesToUnicodeText(Line, FEncoding);
-          P := Pos(NeedleU, UnicodeUpperCaseW(LineTxt));
+          P := PosBMH(NeedleU, UnicodeUpperCaseW(LineTxt));
           if P > 0 then
           begin
             PrefixBytes := UnicodeTextToFileBytes(Copy(LineTxt, 1, P - 1), FEncoding);
@@ -52749,7 +53962,7 @@ begin
     if (not ShouldStop) and (Line <> '') then
     begin
       LineTxt := FileBytesToUnicodeText(Line, FEncoding);
-      P := Pos(NeedleU, UnicodeUpperCaseW(LineTxt));
+      P := PosBMH(NeedleU, UnicodeUpperCaseW(LineTxt));
       if P > 0 then
       begin
         PrefixBytes := UnicodeTextToFileBytes(Copy(LineTxt, 1, P - 1), FEncoding);
@@ -53910,92 +55123,41 @@ begin
   end;
 end;
 
-function TExportFilteredLinesThread.ReadLineByIndexMMF(const LineIdx0: Int64;
-  MMF: TMMFReader; IdxStream: TFileStream): AnsiString;
-var
-  LineNum: Int64;
-  OffsetStr: AnsiString;
-  StartOffset, EndOffset, ReadPos, FSize: Int64;
-  LineLength: Integer;
-  Buffer: AnsiString;
-  P: PByte;
-  Contiguous: Cardinal;
+function TExportFilteredLinesThread.PollLocator(const ADone, ATotal: Int64): Boolean;
 begin
-  Result := '';
-  LineNum := LineIdx0 + 1;
-  if (LineNum < 1) or (LineNum > FFilterTotalLines) then Exit;
-  FSize := MMF.FileSize;
-  SetLength(OffsetStr, 18);
-  IdxStream.Seek(Int64(LineNum - 1) * INDEX_RECORD_SIZE, soFromBeginning);
-  IdxStream.Read(Pointer(OffsetStr)^, 18);
-  StartOffset := StrToInt64Def(Trim(string(OffsetStr)), -1);
-  if StartOffset = -1 then Exit;
-  StartOffset := Abs(StartOffset);
-  if (Int64(LineNum) * INDEX_RECORD_SIZE) < IdxStream.Size then
-  begin
-    IdxStream.Seek(Int64(LineNum) * INDEX_RECORD_SIZE, soFromBeginning);
-    IdxStream.Read(Pointer(OffsetStr)^, 18);
-    EndOffset := StrToInt64Def(Trim(string(OffsetStr)), FSize + 1);
-  end
-  else
-    EndOffset := FSize + 1;
-  EndOffset := Abs(EndOffset);
-  LineLength := EndOffset - StartOffset;
-  if LineLength <= 0 then Exit;
-  if LineLength > MAX_LINE_LEN then
-    LineLength := MAX_LINE_LEN;
-  ReadPos := StartOffset - 1;
-  SetLength(Buffer, LineLength);
-  P := MMF.PtrAt(ReadPos, LineLength, Contiguous);
-  if Assigned(P) and (Contiguous >= Cardinal(LineLength)) then
-    Move(P^, Pointer(Buffer)^, LineLength)
-  else
-    MMF.ReadBytes(ReadPos, Pointer(Buffer)^, LineLength);
-  while (Length(Buffer) > 0) and (Buffer[Length(Buffer)] in [#10, #13]) do
-    SetLength(Buffer, Length(Buffer) - 1);
-  Result := Buffer;
+  Result := Terminated or TfrmSmoothLoading.CancelRequested;
 end;
 
 procedure TExportFilteredLinesThread.ExecuteStreamExport;
 var
   Idx, RealIdx, Done: Int64;
-  MMF: TMMFReader;
-  IdxStream: TFileStream;
-  DestWriter: TBufferedTextWriter;
+  Loc: TLineLocator;
+  Writer: TLineTextWriter;
   LineAnsi: AnsiString;
-  IndexFileName: string;
+  HadCR: Boolean;
 begin
-  MMF := nil;
-  IdxStream := nil;
-  DestWriter := nil;
-  IndexFileName := ResolveWorkingLineIndexPath;
-  if IndexFileName = '' then
-  begin
-    ExecuteOwnerLineExport;
-    Exit;
-  end;
+  Writer := nil;
+  Loc := TLineLocator.Create(FSourceFile);
   try
-    MMF := TMMFReader.Create(FSourceFile);
-    IdxStream := TFileStream.Create(IndexFileName, fmOpenRead or fmShareDenyNone);
-    DestWriter := TBufferedTextWriter.Create(FOutputFile, 4 * 1024 * 1024);
-    DestWriter.LineBreak := OutputEolForFile(FSourceFile);
+    Loc.OnPoll := PollLocator;
+    Writer := TLineTextWriter.Create(FOutputFile, FSourceFile);
     Done := 0;
     Idx := 0;
     while Idx < FFilteredCount do
     begin
       if Terminated or TfrmSmoothLoading.CancelRequested then Break;
       RealIdx := FilteredIdxToReal(Idx);
-      if RealIdx >= 0 then
+      if (RealIdx < 0) or
+         (not Loc.ReadLine(RealIdx + 1, MAX_LINE_LEN, LineAnsi, HadCR)) then
       begin
-        LineAnsi := ReadLineByIndexMMF(RealIdx, MMF, IdxStream);
-        if LinePassesExportVerify(LineAnsi) then
-        begin
-          if LineAnsi <> '' then
-            DestWriter.WriteLine(LineAnsi)
-          else
-            DestWriter.WriteLine('');
-          Inc(FExportedCount);
-        end;
+        if Loc.Cancelled then Break;
+        { Pular a linha deixaria uma saida incompleta com cara de completa. }
+        raise EInOutError.Create(Format(TrText('SearchCmd.Read'), [FSourceFile]));
+      end;
+      if LinePassesExportVerify(LineAnsi) then
+      begin
+        Writer.WriteLine(LineAnsi, HadCR);
+        Inc(FExportedCount);
       end;
       Inc(Done);
       Inc(Idx);
@@ -54013,9 +55175,8 @@ begin
     if FFilteredCount > 0 then
       TfrmSmoothLoading.PostProgressFromWorker(100);
   finally
-    FreeAndNil(DestWriter);
-    FreeAndNil(IdxStream);
-    FreeAndNil(MMF);
+    Writer.Free;
+    Loc.Free;
   end;
 end;
 
@@ -54302,7 +55463,7 @@ var
 begin
   Result := -1;
 
-  if Assigned(FProgressiveIndex) then
+  if ProgressiveIndexReadyForUi then
   begin
     if FProgressiveIndex.TryGetLineBounds(LineIndex, Start0, End0) then
     begin
@@ -54419,7 +55580,7 @@ var
 begin
   Result := 1;
   if (Byte1Based < 1) or (not Assigned(FSourceFileStream)) then Exit;
-  if Assigned(FProgressiveIndex) then
+  if ProgressiveIndexReadyForUi then
   begin
     if not FProgressiveIndex.TryGetLineForByte(Byte1Based - 1, Line0) then
       raise EInvalidOpException.Create('The requested byte has not been indexed');
@@ -54536,7 +55697,7 @@ var
 begin
   Result := 1;
   if (Byte1Based < 1) or (not Assigned(FSourceFileStream)) then Exit;
-  if Assigned(FProgressiveIndex) then
+  if ProgressiveIndexReadyForUi then
   begin
     if not FProgressiveIndex.TryGetLineForByte(Byte1Based - 1, Line0) then
       raise EInvalidOpException.Create('The requested byte has not been indexed');
@@ -54582,7 +55743,7 @@ var
 begin
   Result := 1;
   if (ALine1Based < 1) or (not Assigned(FSourceFileStream)) then Exit;
-  if Assigned(FProgressiveIndex) then
+  if ProgressiveIndexReadyForUi then
   begin
     case FProgressiveIndex.GetLineState(ALine1Based - 1, Start0, End0) of
       plsComplete, plsPartial:
@@ -54842,6 +56003,18 @@ var
   Choice: Integer;
 begin
   { True = caller deve sair (indexacao iniciada ou cancelado). False = pode mutar (com linha fisica aproximada). }
+  if Assigned(FProgressiveIndex) then
+  begin
+    if not FProgressiveCountFinished then
+    begin
+      FastFileMessageBox(PChar(TrText('ZeroScan.EditWaitIndexing')),
+        APPLICATION_NAME, MB_OK or MB_ICONINFORMATION);
+      Result := True;
+      Exit;
+    end;
+    Result := False;
+    Exit;
+  end;
   if HasLineSearchIndex or (not UsesProportionalZeroScanScroll) then
   begin
     Result := False;
@@ -55548,6 +56721,55 @@ begin
   Result := Assigned(FZeroScanExactCount);
 end;
 
+function TfrmMain.ZeroScanIndexingInProgress: Boolean;
+begin
+  Result := ZeroScanExactCountActive or
+    (Assigned(FProgressiveIndex) and (not FProgressiveCountFinished));
+end;
+
+procedure TfrmMain.CancelZeroScanBackgroundWork;
+begin
+  { Stop ExactCount + progressive offset map; keep Instant Open streams so the
+    file stays viewable if the Read tab is reopened. Edits will offer to rebuild
+    the line map via TryStartAutoIndexForMutation. }
+  StopZeroScanExactCount;
+  if FInstantOpenStartTick <> 0 then
+    FinalizeInstantOpenTimerIfPending(totalLines);
+  if Assigned(FProgressiveTimer) then
+    FProgressiveTimer.Enabled := False;
+  if Assigned(FProgressiveIndex) and Assigned(FFindThread) then
+    CancelBgSearch;
+  FreeAndNil(FProgressiveIndex);
+  FProgressiveCountFinished := False;
+  FProgressiveBackgroundOnly := False;
+  FDeferredFindAfterIndex := False;
+  FDeferredFilterAfterIndex := False;
+  if AppUiUpdatesAllowed then
+  try
+    ApplySessionReadOnlyUi;
+  except
+  end;
+end;
+
+function TfrmMain.ConfirmCloseReadFileIfIndexing: Boolean;
+begin
+  Result := True;
+  if FProgressiveWriteActive then
+  begin
+    MessageBoxTrInfo(TrText('Another edit or undo is still in progress. Please wait.'),
+      APPLICATION_NAME);
+    Result := False;
+    Exit;
+  end;
+  if not ZeroScanIndexingInProgress then Exit;
+  Result := MessageBoxTrYesNo(
+    TrText('ZeroScan.CloseTabWhileIndexing'),
+    TrText('Confirm'),
+    False);
+  if Result then
+    CancelZeroScanBackgroundWork;
+end;
+
 function TfrmMain.ZeroScanExactCountProgressPct: Integer;
 var
   Snap: TZeroScanExactCountSnapshot;
@@ -55651,6 +56873,9 @@ begin
   ApplySessionReadOnlyUi;
   if not FFileSessionReadOnly then
     UpdateStatusBar(Tr('status.system_ready', 'System Ready'), iaRight);
+  { Instant Open stays fast (~ExactCount). Offset map builds silently next. }
+  if SamePath and (Snap.Status = zcsComplete) then
+    StartBackgroundProgressiveLineMap;
 end;
 
 procedure TfrmMain.CommitZeroScanExactLineCount(const APhysicalLines: Int64);
@@ -55725,7 +56950,7 @@ begin
     Result := False;
     Exit;
   end;
-  { Force Zero Scan / Always Instant → Instant Open + ExactCount (no 2nd indexer). }
+  { Force Zero Scan / Always Instant → Instant Open + progressive offset map. }
   if FForceZeroScan or (FOpenFilePolicy = fopAlwaysInstant) then
   begin
     Result := True;
@@ -55743,7 +56968,8 @@ end;
 
 function TfrmMain.UsesProgressiveInstantOpen: Boolean;
 begin
-  { Progressive dense index only when Zero Scan is explicitly on. }
+  { BeginRead Instant Open always starts TProgressiveLineIndex. This flag is
+    kept for Force Zero Scan / Always Instant UI and call-site checks. }
   Result := FForceZeroScan or (FOpenFilePolicy = fopAlwaysInstant);
 end;
 
@@ -55782,9 +57008,11 @@ end;
 
 procedure TfrmMain.StartInstantOpenWithProgressiveIndex(const AFileName: string;
   const AFileSize: Int64; const ATimerLabel: string);
+var
+  OpenLabel: string;
 begin
-  { Instant Open without SmoothLoading: open streams + ListView immediately,
-    then build a real progressive line index in the background. }
+  { Instant Open: streams + ListView immediately, then progressive dense offset
+    map in background (exact line bounds as lines complete). }
   StopZeroScanExactCount;
   FFileReloadInProgress := False;
   if TfrmSmoothLoading.HeavyFileMutateHoldActive then
@@ -55841,6 +57069,12 @@ begin
   SyncListViewViewportAfterFileLoad;
   SyncReadViewUiAfterFileLoad;
   ApplySessionReadOnlyUi;
+  UnUtils.ActionComponent([btnClear, btnSplitFiles, btnMergeMultipleLines,
+    btnCheckBoxes, btnExport, btnEditFile], acEnabled);
+  if Assigned(FBtnTopExport) then
+    FBtnTopExport.Enabled := True;
+  if Assigned(FBtnTopFileOptions) then
+    FBtnTopFileOptions.Enabled := True;
   if Assigned(trkFiles) then
     tableTempFiles(trkFiles.Position);
   UpdateInfoPanels;
@@ -55869,10 +57103,11 @@ begin
     if FFreshFileRead then
       ShowWorkflowNextSteps;
   end;
-  { Caption only for now; elapsed time is appended when progressive indexing
-    finishes (same log format as automatic mode). }
-  if Trim(ATimerLabel) <> '' then
-    SetFileInfoCaption(ATimerLabel);
+  { Brand in Lines/Time now; single timed log line when progressive map finishes. }
+  OpenLabel := Trim(ATimerLabel);
+  if OpenLabel = '' then
+    OpenLabel := TrText('Instant Open (Zero Scan)');
+  SetFileInfoCaption(OpenLabel);
 end;
 
 function TfrmMain.EffectiveFindCaseSensitive(const S: string): Boolean;
@@ -55925,17 +57160,17 @@ var
   L: Integer;
 begin
   L := Length(S);
-  if (L > 1) and (S[L] = '*') and (Pos('(', S) = 0) and (Pos('[', S) = 0) and (Pos('|', S) = 0) then
+  if (L > 1) and (S[L] = '*') and (PosBMH('(', S) = 0) and (PosBMH('[', S) = 0) and (PosBMH('|', S) = 0) then
   begin
     Result := fmmPrefix;
     Exit;
   end;
   if (L > 0) and (S[1] = '^') then begin Result := fmmRegex; Exit; end;
-  if Pos('(', S) > 0 then begin Result := fmmRegex; Exit; end;
-  if Pos('[', S) > 0 then begin Result := fmmRegex; Exit; end;
-  if Pos('|', S) > 0 then begin Result := fmmRegex; Exit; end;
-  if Pos('?', S) > 0 then begin Result := fmmRegex; Exit; end;
-  if Pos('\', S) > 0 then begin Result := fmmRegex; Exit; end;
+  if PosBMH('(', S) > 0 then begin Result := fmmRegex; Exit; end;
+  if PosBMH('[', S) > 0 then begin Result := fmmRegex; Exit; end;
+  if PosBMH('|', S) > 0 then begin Result := fmmRegex; Exit; end;
+  if PosBMH('?', S) > 0 then begin Result := fmmRegex; Exit; end;
+  if PosBMH('\', S) > 0 then begin Result := fmmRegex; Exit; end;
   Result := fmmContains;
 end;
 
@@ -56046,10 +57281,12 @@ procedure TfrmMain.RunDeferredFilterAfterIndexIfNeeded;
 var
   Needle: string;
   Mode: TFilterMatchMode;
-  CS: Boolean;
+  CS, FromAssistant: Boolean;
 begin
   if not FDeferredFilterAfterIndex then Exit;
   FDeferredFilterAfterIndex := False;
+  FromAssistant := FAssistantDeferredFilter;
+  FAssistantDeferredFilter := False;
   { An assistant "export matching lines" waits for this filter: keep its pending export. }
   if Trim(FFilterText) = '' then
   begin
@@ -56061,14 +57298,15 @@ begin
   Needle := FFilterText;
   if FAssistantPendingExportFiltered then
     AgentLog('line index ready: running the filter for the pending export');
-  if FAssistantPendingExportFiltered then
+  if FAssistantPendingExportFiltered or FromAssistant then
     Mode := AssistantEffectiveFilterMatchMode(Needle)
   else
     Mode := EffectiveFilterMatchMode(Needle);
   if (FFilterMatchPolicy = fmpAuto) and (Mode = fmmPrefix) and
      (Length(Needle) > 0) and (Needle[Length(Needle)] = '*') then
     SetLength(Needle, Length(Needle) - 1);
-  if FAssistantPendingExportFiltered and not FAssistantPendingFilterCaseSensitive then
+  if (FAssistantPendingExportFiltered and not FAssistantPendingFilterCaseSensitive) or
+     (FromAssistant and not FAssistantDeferredCaseSensitive) then
     CS := False
   else
     CS := EffectiveFilterCaseSensitive(Needle, Mode);
@@ -57412,10 +58650,10 @@ begin
   CurEnc := UpperCase(Trim(EffectiveDisplayEncoding));
   if CurEnc = '' then
     CurEnc := UpperCase(Trim(FDetectedEncoding));
-  IsU8Bom := (Pos('UTF-8', CurEnc) > 0) and EncodingWantsBom(CurEnc);
-  IsU8 := (Pos('UTF-8', CurEnc) > 0) and (not IsU8Bom);
+  IsU8Bom := (PosBMH('UTF-8', CurEnc) > 0) and EncodingWantsBom(CurEnc);
+  IsU8 := (PosBMH('UTF-8', CurEnc) > 0) and (not IsU8Bom);
   IsU16BE := IsUtf16BEEncoding(CurEnc);
-  IsU16LE := (not IsU16BE) and (IsUtf16LEEncoding(CurEnc) or (Pos('UTF-16', CurEnc) > 0));
+  IsU16LE := (not IsU16BE) and (IsUtf16LEEncoding(CurEnc) or (PosBMH('UTF-16', CurEnc) > 0));
   IsU32BE := IsUtf32BEEncoding(CurEnc);
   IsU32LE := (not IsU32BE) and IsUtf32LEEncoding(CurEnc);
   CurIsCp := TryGetCodePageFromEncoding(CurEnc, CurCP) and (not IsUnicodeFileEncoding(CurEnc)) and
@@ -57628,7 +58866,7 @@ begin
     Idx := 2
   else if IsUtf16BEEncoding(U) then
     Idx := 4
-  else if IsUtf16LEEncoding(U) or (Pos('UTF-16', U) > 0) then
+  else if IsUtf16LEEncoding(U) or (PosBMH('UTF-16', U) > 0) then
     Idx := 3
   else if IsUtf32BEEncoding(U) then
     Idx := 6
@@ -57882,7 +59120,7 @@ begin
     Bom := AnsiChar($EF) + AnsiChar($BB) + AnsiChar($BF)
   else if IsUtf16BEEncoding(U) then
     Bom := AnsiChar($FE) + AnsiChar($FF)
-  else if IsUtf16LEEncoding(U) or (Pos('UTF-16', U) > 0) then
+  else if IsUtf16LEEncoding(U) or (PosBMH('UTF-16', U) > 0) then
     Bom := AnsiChar($FF) + AnsiChar($FE)
   else if IsUtf32BEEncoding(U) then
     Bom := AnsiChar(#0) + AnsiChar(#0) + AnsiChar($FE) + AnsiChar($FF)
@@ -60905,12 +62143,19 @@ begin
   end;
 end;
 
-procedure TfrmMain.PrepareMergeFilesUndo(const ADest, ASource, ADetail: string);
+procedure TfrmMain.PrepareMergeFilesUndo(const ADest, ASource, APos: string;
+  const AAtLine, AFromLine, AToLine, ACopiedCount: Int64;
+  const ASelfMerge: Boolean);
 begin
   FPendingMergeFilesUndo := True;
   FPendingMergeFilesDest := ADest;
   FPendingMergeFilesSource := ASource;
-  FPendingMergeFilesDetail := ADetail;
+  FPendingMergeFilesPos := APos;
+  FPendingMergeFilesAtLine := AAtLine;
+  FPendingMergeFilesFrom := AFromLine;
+  FPendingMergeFilesTo := AToLine;
+  FPendingMergeFilesCopied := ACopiedCount;
+  FPendingMergeFilesSelf := ASelfMerge;
   FPendingMergeFilesBackup := '';
 end;
 
@@ -60919,6 +62164,7 @@ procedure TfrmMain.CommitPendingMergeFilesUndoIfNeeded(const ASuccess: Boolean;
 var
   P: PUndoRecord;
   I: Integer;
+  HistDest: string;
 begin
   if not FPendingMergeFilesUndo then Exit;
   if not ASuccess then
@@ -60929,7 +62175,14 @@ begin
     Exit;
   end;
   try
-    FFHistoryAppendMergeFiles(ADest, ASource, FPendingMergeFilesDetail);
+    HistDest := ADest;
+    if Trim(HistDest) = '' then
+      HistDest := FPendingMergeFilesDest;
+    FFHistoryAppendMergeFiles(HistDest, ASource,
+      FPendingMergeFilesPos, FPendingMergeFilesAtLine,
+      FPendingMergeFilesFrom, FPendingMergeFilesTo,
+      FPendingMergeFilesCopied, FPendingMergeFilesSelf);
+    NotifyHistoryTouched(HistDest);
     if (ABackupPath <> '') and FileExists(ABackupPath) then
     begin
       if not Assigned(FUndoStack) then FUndoStack := TList.Create;
@@ -60957,7 +62210,12 @@ begin
     FPendingMergeFilesBackup := '';
     FPendingMergeFilesDest := '';
     FPendingMergeFilesSource := '';
-    FPendingMergeFilesDetail := '';
+    FPendingMergeFilesPos := '';
+    FPendingMergeFilesAtLine := 0;
+    FPendingMergeFilesFrom := 0;
+    FPendingMergeFilesTo := 0;
+    FPendingMergeFilesCopied := 0;
+    FPendingMergeFilesSelf := False;
   end;
 end;
 
@@ -61120,6 +62378,7 @@ function TfrmMain.ApplyEditWithUndo(const AOp: TOperationType; const ALine: Int6
   const AOldContent, ANewContent: String; const AQuietFinish: Boolean = False): Boolean;
 var
   Edits: TProgressiveTextEdits;
+  DelLines: TArray<Int64>;
   Params: TProgressiveEditParams;
   Raw, RoundTrip: RawByteString;
   FileName, DisplayEncoding: string;
@@ -61139,9 +62398,19 @@ begin
   if not EnsureOpenFileNotStaleForMutate then Exit;
   if Assigned(FProgressiveIndex) then
   begin
+    if not FProgressiveCountFinished then
+    begin
+      FastFileMessageBox(PChar(TrText('ZeroScan.EditWaitIndexing')),
+        APPLICATION_NAME, MB_OK or MB_ICONINFORMATION);
+      Exit;
+    end;
     if FFileSessionReadOnly or
-       (PosBMH(SessionReadOnlyCaptionSuffix, edtFileName.Text) > 0) or
-       (AOp <> otEdit) or not FProgressiveCountFinished then
+       (PosBMH(SessionReadOnlyCaptionSuffix, edtFileName.Text) > 0) then
+    begin
+      EnsureWritableSession;
+      Exit;
+    end;
+    if not (AOp in [otEdit, otDelete]) then
     begin
       EnsureWritableSession;
       Exit;
@@ -61156,23 +62425,33 @@ begin
       raise EReadError.Create('The source file is not open');
     if not FProgressiveIndex.MatchesSourceHandle(FSourceFileStream.Handle) then
       raise EReadError.Create('The open source does not match the progressive index');
-    SetLength(Edits, 1);
-    Edits[0].Line0 := ALine - 1;
-    Edits[0].Text := ANewContent;
-    Params.Ranges := PrepareProgressiveTextEdits(FProgressiveIndex,
-      FDetectedEncoding, Edits, Params.Identity);
-    if Params.Ranges[0].End0 - Params.Ranges[0].Start0 > MAX_LINE_LEN_DISPLAY then
-      raise ERangeError.Create('The edited line is too long for this editor');
-    SetLength(Raw, Integer(Params.Ranges[0].End0 - Params.Ranges[0].Start0));
-    if Length(Raw) > 0 then
+    if AOp = otDelete then
     begin
-      FileStreamSeek64(FSourceFileStream, Params.Ranges[0].Start0, Word(soFromBeginning));
-      FSourceFileStream.ReadBuffer(Raw[1], Length(Raw));
+      SetLength(DelLines, 1);
+      DelLines[0] := ALine - 1;
+      Params.Ranges := PrepareProgressiveDeleteRanges(FProgressiveIndex,
+        FDetectedEncoding, DelLines, Params.Identity);
+    end
+    else
+    begin
+      SetLength(Edits, 1);
+      Edits[0].Line0 := ALine - 1;
+      Edits[0].Text := ANewContent;
+      Params.Ranges := PrepareProgressiveTextEdits(FProgressiveIndex,
+        FDetectedEncoding, Edits, Params.Identity);
+      if Params.Ranges[0].End0 - Params.Ranges[0].Start0 > MAX_LINE_LEN_DISPLAY then
+        raise ERangeError.Create('The edited line is too long for this editor');
+      SetLength(Raw, Integer(Params.Ranges[0].End0 - Params.Ranges[0].Start0));
+      if Length(Raw) > 0 then
+      begin
+        FileStreamSeek64(FSourceFileStream, Params.Ranges[0].Start0, Word(soFromBeginning));
+        FSourceFileStream.ReadBuffer(Raw[1], Length(Raw));
+      end;
+      RoundTrip := UnicodeTextToFileBytes(AOldContent, FDetectedEncoding);
+      if (FileBytesToUnicodeText(Raw, FDetectedEncoding) <> AOldContent) or
+         (RoundTrip <> Raw) then
+        raise EConvertError.Create('The displayed line does not match the original bytes');
     end;
-    RoundTrip := UnicodeTextToFileBytes(AOldContent, FDetectedEncoding);
-    if (FileBytesToUnicodeText(Raw, FDetectedEncoding) <> AOldContent) or
-       (RoundTrip <> Raw) then
-      raise EConvertError.Create('The displayed line does not match the original bytes');
     Params.OldContent := AOldContent;
     FileName := CurrentEffectiveFilePath;
     FPendingEditUndo := True;
@@ -61191,7 +62470,7 @@ begin
       on E: Exception do
       begin
         CommitPendingEditUndoIfNeeded(False);
-        FinishProgressiveEdit(FileName, ALine);
+        FinishProgressiveEdit(FileName, ALine, AOp);
         ReportFastFileException('ProgressiveEdit.Start', E, True);
       end;
     end;
@@ -61578,7 +62857,10 @@ begin
     FTailHighlightFromLine := 0;
     FTailPaused := False;
     FTailPendingLines := 0;
-    FTailSessionFirstLine := totalLines;
+    { Se o arquivo termina em quebra, a primeira linha nova ocupa a linha vazia do fim. }
+    FTailEndsAtBreak := (totalLines > 0) and
+      FileEndsWithLineBreak(CurrentEffectiveFilePath, FTailLastFileSize);
+    FTailSessionFirstLine := TailLastTextLine;
     { Macro Python e opcional: ao ligar Tail, comecar com checkbox desmarcado. }
     FTailMacroEnabled := False;
     if Assigned(FTailMacroEnabledCB) then
@@ -61629,49 +62911,11 @@ begin
     TailAppendNewLines;
 end;
 
-procedure WriteTailIndexOffsetRecord(AIndexStream: TFileStream; AOffset1Based: Int64);
-var
-  OffsetBuf: array[0..19] of AnsiChar;
-  J, Digit: Integer;
-  TempVal: Int64;
-begin
-  for J := 0 to 17 do OffsetBuf[J] := ' ';
-  TempVal := Abs(AOffset1Based);
-  J := 17;
-  repeat
-    Digit := TempVal mod 10;
-    OffsetBuf[J] := AnsiChar(Byte('0') + Digit);
-    TempVal := TempVal div 10;
-    Dec(J);
-  until (TempVal = 0) or (J < 0);
-  OffsetBuf[18] := #13;
-  OffsetBuf[19] := #10;
-  AIndexStream.Write(OffsetBuf, 20);
-end;
-
 procedure TfrmMain.TailAppendNewLines;
 var
   EffPath: string;
-  SourceFile: TFileStream;
-  IndexFile: TFileStream;
-  IndexPath: string;
-  OldSize, NewSize: Int64;
-  OldLineCount: Int64;
-  DeltaSize: Int64;
-  ChunkOff: Int64;
-  ChunkLeft: Int64;
-  ChunkThis: Integer;
-  Buffer: PAnsiChar;
-  BytesRead: Integer;
-  I: Integer;
+  Growth: TLineIndexGrowth;
   NewLines: Int64;
-  CurrentLineStart1: Int64;
-  FirstNewLine1, LastNewLine1: Int64;
-  CkptPath: string;
-  CkptFile: TFileStream;
-  LineNumInFile: Int64;
-  AbsPos: Int64;
-  TermCh: AnsiChar;
 begin
   if FApplicationClosing then Exit;
   if TfrmSmoothLoading.HeavyFileMutateHoldActive then Exit;
@@ -61679,154 +62923,26 @@ begin
   tmrTail.Enabled := False;
   try
     if (EffPath = '') or (not FileExists(EffPath)) then Exit;
-    TermCh := LineTermCharForFile(EffPath);
-    IndexPath := FastFileExeDirPath(TEMPFILE);
-    if not FileExists(IndexPath) then
-    begin
-      { Zero Scan / sparse: contar novas linhas no delta sem temp.txt (tail follow). }
-      SourceFile := nil;
-      CkptFile := nil;
-      try
-        SourceFile := TFileStream.Create(EffPath, fmOpenRead or fmShareDenyNone);
-        NewSize := SourceFile.Size;
-        OldSize := FTailLastFileSize;
-        if NewSize <= OldSize then Exit;
-        DeltaSize := NewSize - OldSize;
-        OldLineCount := FTailLastLineCount;
-        NewLines := 0;
-        LineNumInFile := OldLineCount;
-        CurrentLineStart1 := OldSize + 1;
-        CkptPath := FastFileExeDirPath(TEMP_CKPT_FILE);
-        if FileExists(CkptPath) then
-        begin
-          CkptFile := TFileStream.Create(CkptPath, fmOpenReadWrite or fmShareDenyNone);
-          CkptFile.Seek(0, soFromEnd);
-        end;
-        ChunkOff := 0;
-        GetMem(Buffer, 64 * 1024);
-        try
-          while ChunkOff < DeltaSize do
-          begin
-            ChunkLeft := DeltaSize - ChunkOff;
-            if ChunkLeft > 64 * 1024 then ChunkThis := 64 * 1024 else ChunkThis := Integer(ChunkLeft);
-            SourceFile.Seek(OldSize + ChunkOff, Word(soFromBeginning));
-            BytesRead := SourceFile.Read(Buffer^, ChunkThis);
-            if BytesRead <= 0 then Break;
-            for I := 0 to BytesRead - 1 do
-            begin
-              if Buffer[I] = TermCh then
-              begin
-                Inc(NewLines);
-                Inc(LineNumInFile);
-                if Assigned(CkptFile) and ((LineNumInFile mod CKPT_INTERVAL) = 0) then
-                  WriteTailIndexOffsetRecord(CkptFile, CurrentLineStart1);
-                AbsPos := OldSize + ChunkOff + I;
-                CurrentLineStart1 := AbsPos + 2;
-              end;
-            end;
-            Inc(ChunkOff, BytesRead);
-          end;
-        finally
-          FreeMem(Buffer);
-          Buffer := nil;
-        end;
-        if Assigned(CkptFile) then
-          FreeAndNil(CkptFile);
-        FTailLastFileSize := NewSize;
-        if NewLines > 0 then FTailHighlightFromLine := OldLineCount;
-        if FTailPaused then Inc(FTailPendingLines, NewLines);
-        FTailLastLineCount := OldLineCount + NewLines;
-        totalLines := FTailLastLineCount;
-        FZeroScanPhysicalLineCount := 0;
-        FZeroScanEndLineStartByte := 0;
-        FZeroScanEndScrollOffset := 0;
-        ItemCount := totalLines;
-        OpenFileStreams(EffPath);
-        InvalidateLineCache;
-        if Assigned(ListView1) then
-        begin
-          ListView1.Items.Count := FTailLastLineCount;
-          ListView1.Invalidate;
-          if (not FTailPaused) and (NewLines > 0) and (NewLines <= MAX_TAIL_GOTO_LINES) then
-            gotoLine(FTailLastLineCount - 1);
-        end;
-      finally
-        if Assigned(SourceFile) then FreeAndNil(SourceFile);
-      end;
-      Exit;
-    end;
-    CloseFileStreams;
-    SourceFile := nil;
-    IndexFile := nil;
-    Buffer := nil;
-    try
-      SourceFile := TFileStream.Create(EffPath, fmOpenRead or fmShareDenyNone);
-      NewSize := SourceFile.Size;
-      OldSize := FTailLastFileSize;
-      if NewSize <= OldSize then begin
-        FreeAndNil(SourceFile);
-        OpenFileStreams(EffPath);
-        Exit;
-      end;
-      DeltaSize := NewSize - OldSize;
-      OldLineCount := FTailLastLineCount;
-      IndexFile := TFileStream.Create(IndexPath, fmOpenReadWrite or fmShareDenyNone);
-      IndexFile.Seek(0, soFromEnd);
-      NewLines := 0;
-      CurrentLineStart1 := OldSize + 1;
-      ChunkOff := 0;
-      while ChunkOff < DeltaSize do
-      begin
-        ChunkLeft := DeltaSize - ChunkOff;
-        if ChunkLeft > MAX_TAIL_READ_CHUNK then
-          ChunkThis := MAX_TAIL_READ_CHUNK
-        else
-          ChunkThis := Integer(ChunkLeft);
-        GetMem(Buffer, ChunkThis);
-        try
-          SourceFile.Seek(OldSize + ChunkOff, Word(soFromBeginning));
-          BytesRead := SourceFile.Read(Buffer^, ChunkThis);
-          if BytesRead <= 0 then Break;
-          for I := 0 to BytesRead - 1 do
-          begin
-            if Buffer[I] = TermCh then
-            begin
-              WriteTailIndexOffsetRecord(IndexFile, CurrentLineStart1);
-              Inc(NewLines);
-              CurrentLineStart1 := OldSize + ChunkOff + I + 2;
-            end;
-          end;
-          Inc(ChunkOff, BytesRead);
-          if BytesRead < ChunkThis then Break;
-        finally
-          FreeMem(Buffer);
-          Buffer := nil;
-        end;
-      end;
-      { Ultima linha sem #10 no fim do ficheiro tambem conta e precisa de entrada no indice }
-      if (DeltaSize > 0) and (CurrentLineStart1 <= NewSize) then
-      begin
-        WriteTailIndexOffsetRecord(IndexFile, CurrentLineStart1);
-        Inc(NewLines);
-      end;
-      FTailLastFileSize := NewSize;
-      if NewLines > 0 then
-        FTailHighlightFromLine := OldLineCount;
-      if FTailPaused then
-        Inc(FTailPendingLines, NewLines);
-      FTailLastLineCount := OldLineCount + NewLines;
-      totalLines := FTailLastLineCount;
-      ItemCount := totalLines;
-      FZeroScanPhysicalLineCount := 0;
-      FZeroScanEndLineStartByte := 0;
-      FZeroScanEndScrollOffset := 0;
-    finally
-      if Assigned(IndexFile) then FreeAndNil(IndexFile);
-      if Assigned(SourceFile) then FreeAndNil(SourceFile);
-    end;
+    { Conta as linhas novas e continua temp.txt e temp_ckpt.txt, conforme o que existir. }
+    if not GrowLineIndex(EffPath, FTailLastFileSize, FTailLastLineCount, Growth) then Exit;
+    NewLines := Growth.LastNew - Growth.FirstNew + 1;
+    if NewLines < 0 then NewLines := 0;
+    FTailLastFileSize := Growth.NewSize;
+    FTailLastLineCount := Growth.LineCount;
+    FTailEndsAtBreak := Growth.LastNew < Growth.LineCount;
+    if NewLines > 0 then
+      FTailHighlightFromLine := Growth.FirstNew - 1;
+    if FTailPaused then
+      Inc(FTailPendingLines, NewLines);
+    totalLines := FTailLastLineCount;
+    ItemCount := totalLines;
+    FZeroScanPhysicalLineCount := 0;
+    FZeroScanEndLineStartByte := 0;
+    FZeroScanEndScrollOffset := 0;
     OpenFileStreams(EffPath);
     InvalidateLineCache;
-    if Assigned(ListView1) then begin
+    if Assigned(ListView1) then
+    begin
       ListView1.Items.Count := FTailLastLineCount;
       ListView1.Invalidate;
       { evita gotoLine caro quando chegam muitas linhas de uma vez }
@@ -61841,11 +62957,9 @@ begin
       UpdateStatusBar(TrText('Tail ON'), iaRight);
     if (NewLines > 0) and TailMacroShouldProcessNewLines then
     begin
-      FirstNewLine1 := OldLineCount + 1;
-      LastNewLine1 := FTailLastLineCount;
       EnsureTailMacroPanel;
       TailMacroLog(Format(TrText('Tail macro: %d new line(s) detected...'), [NewLines]));
-      RunTailMacroOnNewLines(FirstNewLine1, LastNewLine1, True);
+      RunTailMacroOnNewLines(Growth.FirstNew, Growth.LastNew, True);
       Application.ProcessMessages;
     end;
     UpdateTailMacroPanelState;
@@ -63548,7 +64662,7 @@ begin
       SavedTexts.Add(StripTrailingLineBreaks(GetLineContent(ALines.Items[I] - 1)));
     { Uma unica passada pelo arquivo (delta), com desfazer em bloco; UTF-16 fica no
       caminho linha a linha porque o delta grava terminador de 1 byte. }
-    if Pos('16', ResolveTextEncoding(Path, CurrentViewEncoding)) = 0 then
+    if PosBMH('16', ResolveTextEncoding(Path, CurrentViewEncoding)) = 0 then
     begin
       Fwd := TStringList.Create;
       Inv := TStringList.Create;
@@ -63575,7 +64689,7 @@ begin
         FPendingMergeDeltaForward := Fwd.Text;
         FPendingMergeDeltaInverse := Inv.Text;
         FPendingMergeDeltaLineCount := Fwd.Count;
-        FPendingMergeDeltaFirstLine := StrToInt64Def(Copy(Fwd[0], 1, Pos(':', Fwd[0]) - 1), 1);
+        FPendingMergeDeltaFirstLine := StrToInt64Def(Copy(Fwd[0], 1, PosBMH(':', Fwd[0]) - 1), 1);
         FPendingMergeDeltaUndo := True;
         CloseFileStreams;
         TMergeDeltaThread.Create(Path, DeltaFile);
@@ -64495,6 +65609,7 @@ begin
   if not HasLineSearchIndex then
   begin
     FDeferredFilterAfterIndex := True;
+    FAssistantDeferredFilter := False;
     if TryStartAutoIndexForSearch(False) then
     begin
       RefreshFilterBarState;
@@ -64600,7 +65715,7 @@ var
 
   function CleanLine(const S: string): string;
   begin
-    if Pos(#0, S) > 0 then
+    if PosBMH(#0, S) > 0 then
       Result := StringReplace(S, #0, '', [rfReplaceAll])
     else
       Result := S;
@@ -65885,9 +67000,9 @@ begin
   FFindOccSeedText := LineTxt;
   if (Length(FFindText) > 0) and (LineTxt <> '') then
   begin
-    MatchStart := Pos(FFindText, LineTxt);
+    MatchStart := PosBMH(FFindText, LineTxt);
     if (not FFindCaseSensitive) and (MatchStart <= 0) then
-      MatchStart := Pos(UpperCase(FFindText), UpperCase(LineTxt));
+      MatchStart := PosBMH(UpperCase(FFindText), UpperCase(LineTxt));
     if MatchStart > 0 then
     begin
       FLastFoundCol := AlignMatchColInLineText(LineTxt, FFindText, MatchStart, FFindCaseSensitive);
@@ -67062,7 +68177,7 @@ begin
   for SrcIdx := 0 to BookmarkCount - 1 do
   begin
     Preview := BookmarkPreview(SrcIdx);
-    if (Needle = '') or (Pos(Needle, AnsiLowerCase(Preview)) > 0) then
+    if (Needle = '') or (PosBMH(Needle, AnsiLowerCase(Preview)) > 0) then
     begin
       Matches[MatchN] := SrcIdx;
       Inc(MatchN);
@@ -69940,7 +71055,7 @@ begin
         end;
       Ord('D'), Ord('d'):
         begin
-          if Assigned(btnEditFile) and btnEditFile.Enabled then editFile(otDelete);
+          editFile(otDelete);
           Key := 0; Exit;
         end;
       Ord('O'), Ord('o'):
@@ -70434,11 +71549,21 @@ begin
     if pgMain.Visible and (pgMain.PageCount > 0)
       and Assigned(pgMain.ActivePage) and pgMain.ActivePage.TabVisible then
     begin
-      PushClosedTab(pgMain.ActivePage.Name);
       if pgMain.ActivePageIndex = TAB_READ_FILE_INDEX then
-        CloseReadFileTabAndAssistant
+      begin
+        if not ConfirmCloseReadFileIfIndexing then
+        begin
+          Key := 0;
+          Exit;
+        end;
+        PushClosedTab(pgMain.ActivePage.Name);
+        CloseReadFileTabAndAssistant(True);
+      end
       else
+      begin
+        PushClosedTab(pgMain.ActivePage.Name);
         HideTabs(showOtherTabs);
+      end;
       Key := 0;
     end
     else if not pgMain.Visible then
@@ -70752,7 +71877,7 @@ begin
   StopScriptEngineProcess;
   CleanupFastFileLineIndexFiles;
   RememberInstantOpenTimer(True);
-  { Index failure → Instant Open; ExactCount runs from finishFileNameRead. }
+  { Index failure → Instant Open; ExactCount then background offset map. }
   finishFileNameRead(TrText('Open.InstantRetry.Status'), 2000000000, FileSize1);
 end;
 

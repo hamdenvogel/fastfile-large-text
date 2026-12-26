@@ -19,11 +19,9 @@ type
     FUseRunFile: Boolean;
     FFromLine1, FToLine1, FFileTotalLines: Int64;
     FSourceFileName: string;
-    FIndexFileName: string;
+    FIndexedSize: Int64;
     FDisplayEncoding: string;
     FSilentOutFile: string;
-    FSourceStream: TFileStream;
-    FIndexStream: TFileStream;
     FErrorText: string;
     procedure SyncBegin;
     procedure SyncEnd;
@@ -36,14 +34,14 @@ type
   public
     constructor Create(AOwner: TObject; const AScriptB64: string; ASendScript: Boolean;
       AUseRunFile: Boolean; AFromLine1, AToLine1, AFileTotalLines: Int64;
-      const ASourceFileName, AIndexFileName, ADisplayEncoding,
-      ASilentOutFile: string);
+      const ASourceFileName: string; const AIndexedSize: Int64;
+      const ADisplayEncoding, ASilentOutFile: string);
   end;
 
 implementation
 
 uses
-  MainUnit, uI18n, uSmoothLoading, uTextEncoding;
+  MainUnit, uI18n, uSmoothLoading, uTextEncoding, uLineLocator;
 
 function TailMacroOwnerForm(AOwner: TObject): TfrmMain;
 begin
@@ -51,13 +49,12 @@ begin
 end;
 
 const
-  INDEX_RECORD_SIZE = 20;
   MAX_LINE_LEN_DISPLAY = 2 * 1024 * 1024;
 
 constructor TTailMacroOnNewLinesThread.Create(AOwner: TObject;
   const AScriptB64: string; ASendScript: Boolean; AUseRunFile: Boolean;
-  AFromLine1, AToLine1, AFileTotalLines: Int64; const ASourceFileName,
-  AIndexFileName, ADisplayEncoding, ASilentOutFile: string);
+  AFromLine1, AToLine1, AFileTotalLines: Int64; const ASourceFileName: string;
+  const AIndexedSize: Int64; const ADisplayEncoding, ASilentOutFile: string);
 begin
   inherited Create(False);
   FreeOnTerminate := True;
@@ -69,7 +66,7 @@ begin
   FToLine1 := AToLine1;
   FFileTotalLines := AFileTotalLines;
   FSourceFileName := ASourceFileName;
-  FIndexFileName := AIndexFileName;
+  FIndexedSize := AIndexedSize;
   FDisplayEncoding := ADisplayEncoding;
   FSilentOutFile := ASilentOutFile;
   FErrorText := '';
@@ -124,12 +121,19 @@ end;
 
 function TTailMacroOnNewLinesThread.ExecuteRunFilePath: Boolean;
 var
-  PayloadText: string;
+  PayloadText, IndexPath: string;
+  Sparse: Boolean;
 begin
   Result := False;
+  { Acima de 2 GB so' ha' o indice esparso: o motor tem de saber qual dos dois recebe. }
+  if not ValidLineIndexFor(FSourceFileName, FIndexedSize, FFromLine1, IndexPath, Sparse) then
+  begin
+    FErrorText := TrText('Tail macro: line index not found - read the file (F5) first.');
+    Exit;
+  end;
   PayloadText :=
     'SOURCE=' + FSourceFileName + #10 +
-    'INDEX=' + FIndexFileName + #10 +
+    LineIndexPayload(IndexPath, Sparse) + #10 +
     'ENC=' + FDisplayEncoding + #10 +
     'FROM_LINE=' + IntToStr(FFromLine1) + #10 +
     'TO_LINE=' + IntToStr(FToLine1) + #10 +
@@ -144,77 +148,19 @@ begin
 end;
 
 function TTailMacroOnNewLinesThread.ExecuteLinePipePath: Boolean;
-  function TryReadIndexOffset(const ALineNumber1Based: Int64; out AOffset: Int64): Boolean;
-  var
-    OffsetBuf: array[0..17] of AnsiChar;
-    OffsetText: AnsiString;
-    ReadCount: Integer;
-  begin
-    Result := False;
-    AOffset := 0;
-    if not Assigned(FIndexStream) then Exit;
-    try
-      FIndexStream.Seek((ALineNumber1Based - 1) * INDEX_RECORD_SIZE, soFromBeginning);
-      ReadCount := FIndexStream.Read(OffsetBuf, SizeOf(OffsetBuf));
-      if ReadCount < SizeOf(OffsetBuf) then Exit;
-      SetString(OffsetText, PAnsiChar(@OffsetBuf[0]), SizeOf(OffsetBuf));
-      AOffset := StrToInt64Def(Trim(string(OffsetText)), -1);
-      if AOffset = -1 then Exit;
-      AOffset := Abs(AOffset);
-      Result := True;
-    except
-      Result := False;
-    end;
-  end;
-
-  function ReadLineText(const ALineNumber1Based: Int64): string;
-  var
-    StartOffset, EndOffset: Int64;
-    FullLineLen: Int64;
-    LineLength: Integer;
-    Buffer: AnsiString;
-    BytesRead2: Integer;
-  begin
-    Result := '';
-    if not TryReadIndexOffset(ALineNumber1Based, StartOffset) then Exit;
-    if not TryReadIndexOffset(ALineNumber1Based + 1, EndOffset) then
-      EndOffset := FSourceStream.Size + 1;
-    EndOffset := Abs(EndOffset);
-    if (EndOffset <= StartOffset) then Exit;
-    FullLineLen := EndOffset - StartOffset;
-    if FullLineLen <= 0 then Exit;
-    if FullLineLen > MAX_LINE_LEN_DISPLAY then
-      LineLength := MAX_LINE_LEN_DISPLAY
-    else
-      LineLength := FullLineLen;
-    FSourceStream.Seek(StartOffset - 1, soFromBeginning);
-    SetLength(Buffer, LineLength);
-    BytesRead2 := FSourceStream.Read(Pointer(Buffer)^, LineLength);
-    while (BytesRead2 > 0) and (Buffer[BytesRead2] in [#10, #13]) do
-      Dec(BytesRead2);
-    SetLength(Buffer, BytesRead2);
-    Result := DisplayTextFromFileBytes(Buffer, FDisplayEncoding);
-  end;
-
 var
-  LineNum, Total, Done: Int64;
-  LineText: string;
+  LineNum, Total: Int64;
+  Raw: AnsiString;
+  HadCR: Boolean;
   BatchStream: TMemoryStream;
   BatchLineCount: Integer;
+  Loc: TLineLocator;
 begin
   Result := True;
-  FSourceStream := nil;
-  FIndexStream := nil;
   BatchStream := nil;
-  if (FIndexFileName = '') or (not FileExists(FIndexFileName)) then
-  begin
-    FErrorText := TrText('Tail macro: line index not found - read the file (F5) first.');
-    Result := False;
-    Exit;
-  end;
+  Loc := TLineLocator.Create(FSourceFileName, FIndexedSize);
   try
-    FSourceStream := TFileStream.Create(FSourceFileName, fmOpenRead or fmShareDenyNone);
-    FIndexStream := TFileStream.Create(FIndexFileName, fmOpenRead or fmShareDenyNone);
+    Loc.IndexOnly := True;
     BatchStream := TMemoryStream.Create;
     BatchLineCount := 0;
     Total := FToLine1 - FFromLine1 + 1;
@@ -223,7 +169,6 @@ begin
       TailMacroOwnerForm(FOwner).ScriptEngineWriteLine('DONE');
       Exit;
     end;
-    Done := 0;
     LineNum := FFromLine1;
     while (LineNum <= FToLine1) and (not Terminated) do
     begin
@@ -233,15 +178,20 @@ begin
         Result := False;
         Break;
       end;
-      LineText := ReadLineText(LineNum);
+      if not Loc.ReadLine(LineNum, MAX_LINE_LEN_DISPLAY, Raw, HadCR) then
+      begin
+        FErrorText := TrText('Tail macro: line index not found - read the file (F5) first.');
+        Result := False;
+        Break;
+      end;
       if not TailMacroOwnerForm(FOwner).ScriptEngineQueueStdInLine(
-        'LINE:' + IntToStr(LineNum) + ':' + LineText, BatchStream, BatchLineCount) then
+        'LINE:' + IntToStr(LineNum) + ':' +
+          DisplayTextFromFileBytes(Raw, FDisplayEncoding), BatchStream, BatchLineCount) then
       begin
         FErrorText := TrText('Broken pipe while sending lines.');
         Result := False;
         Break;
       end;
-      Inc(Done);
       Inc(LineNum);
     end;
     if Result then
@@ -259,8 +209,7 @@ begin
       end;
   finally
     if Assigned(BatchStream) then FreeAndNil(BatchStream);
-    if Assigned(FIndexStream) then FreeAndNil(FIndexStream);
-    if Assigned(FSourceStream) then FreeAndNil(FSourceStream);
+    Loc.Free;
   end;
 end;
 
@@ -293,7 +242,7 @@ begin
       end;
     if FUseRunFile then
     begin
-      if not ExecuteRunFilePath then
+      if (not ExecuteRunFilePath) and (FErrorText = '') then
         FErrorText := TrText('Could not start fast tail processing in script engine.');
     end
     else

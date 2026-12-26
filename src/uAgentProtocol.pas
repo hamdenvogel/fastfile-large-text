@@ -7,7 +7,8 @@
 interface
 
 uses
-  Classes;
+  Classes,
+  uPosBMH;
 
 type
   TAgentToolKind = (atkNone, atkList, atkRead, atkSearch, atkCount,
@@ -84,7 +85,7 @@ function IsolateJsonObject(const S: string): string;
 var
   A, B: Integer;
 begin
-  A := Pos('{', S);
+  A := PosBMH('{', S);
   B := LastDelimiter('}', S);
   if (A > 0) and (B >= A) then
     Result := Copy(S, A, B - A + 1)
@@ -223,7 +224,7 @@ begin
     V := ASrc.GetValue(ARG_KEYS[I]);
     if V is TJSONObject then
       MergeMissing(ADest, TJSONObject(V), [])
-    else if (V is TJSONString) and (Pos('{', TJSONString(V).Value) > 0) then
+    else if (V is TJSONString) and (PosBMH('{', TJSONString(V).Value) > 0) then
     begin
       Parsed := TJSONObject.ParseJSONValue(TJSONString(V).Value);
       try
@@ -246,7 +247,7 @@ var
 begin
   Result := '';
   ARest := '';
-  A := Pos('{', S);
+  A := PosBMH('{', S);
   if A = 0 then Exit;
   Depth := 0;
   InStr := False;
@@ -341,9 +342,9 @@ begin
       if S <> '' then
       begin
         // "toggle_bookmark;next_bookmark": several tools in one name. Run the first.
-        K := Pos(';', S);
+        K := PosBMH(';', S);
         if K = 0 then
-          K := Pos(',', S);
+          K := PosBMH(',', S);
         if K > 0 then
         begin
           More := True;
@@ -451,8 +452,8 @@ end;
 
 function LooksLikeAgentJson(const S: string): Boolean;
 begin
-  Result := (Pos('"tool"', S) > 0) or (Pos('"answer"', S) > 0) or (Pos('"tool_calls"', S) > 0) or
-    (Pos('"action"', S) > 0);
+  Result := (PosBMH('"tool"', S) > 0) or (PosBMH('"answer"', S) > 0) or (PosBMH('"tool_calls"', S) > 0) or
+    (PosBMH('"action"', S) > 0);
 end;
 
 { Value of "AName":"..." read by hand from JSON that does not parse (cut off, bad escapes). }
@@ -462,7 +463,7 @@ var
   SB: TStringBuilder;
 begin
   Result := '';
-  P := Pos('"' + AName + '"', S);
+  P := PosBMH('"' + AName + '"', S);
   if P = 0 then Exit;
   I := P + Length(AName) + 2;
   while (I <= Length(S)) and CharInSet(S[I], [' ', #9, #10, #13, ':']) do
@@ -564,7 +565,7 @@ begin
   begin
     Obj.Free;
     Obj := TJSONObject.ParseJSONValue(EscapeRawControls(FirstJsonObject(ARaw, Rest)));
-    if (Obj is TJSONObject) and (Pos('"tool"', Rest) > 0) then
+    if (Obj is TJSONObject) and (PosBMH('"tool"', Rest) > 0) then
       MoreAfter := True;
   end;
   if not (Obj is TJSONObject) then
@@ -773,7 +774,7 @@ begin
       if Result.Answer = '' then
         Result.Answer := JsonText(O, 'Resposta');
       { Gateway already unwraps one resposta. A second object is the real turn. }
-      if (Result.Answer <> '') and (Pos('{', Result.Answer) > 0) then
+      if (Result.Answer <> '') and (PosBMH('{', Result.Answer) > 0) then
       begin
         Result := ParseAgentTurn(Result.Answer);
         Exit;
@@ -819,7 +820,7 @@ var
   T: string;
 begin
   for T in ATokens do
-    if Pos(T, AFolded) > 0 then
+    if PosBMH(T, AFolded) > 0 then
       Exit(True);
   Result := False;
 end;
@@ -940,7 +941,7 @@ begin
       'files", "which format / encoding / separator", "do they have a header", "are they the same layout", ' +
       '"which one is the log / the export / the config".');
     SL.Add('{"tool":"sql","path":"<path>","sql":"SELECT cidade, COUNT(*) AS total FROM clientes GROUP BY cidade ORDER BY total DESC"}');
-    SL.Add('  SQL over one delimited file (CSV, TSV, ...; any size, one streaming pass). Translate the user request ' +
+    SL.Add('  SQL over one delimited file (CSV, TSV, web server access log; any size, with or without a header line). Translate the user request ' +
       'into SQL yourself, whatever its kind: counts, sums, averages, min/max, grouping, ordering, top N, distinct ' +
       'values, filters on columns, computed columns, and also changes to the data.');
     SL.Add('  SELECT [DISTINCT] ... [FROM file] [WHERE] [GROUP BY] [HAVING] [ORDER BY .. ASC|DESC] [LIMIT n [OFFSET m]] runs now.');
@@ -956,13 +957,27 @@ begin
       'A line number given by the user is WHERE line_no = N (or line_no BETWEEN a AND b).');
     SL.Add('  Columns: the header names; "Double Quotes" for names with spaces or accents; c1, c2, ... by position; ' +
       'line = whole line text; line_no = line number. Text values in single quotes.');
+    SL.Add('  A file without a header line is detected: its columns are c1, c2, ... by position and its first line is ' +
+      'data. If the result shows the first record as column names, send "header":false.');
+    SL.Add('  A web server access log (Common or Combined format) is detected too. Its columns: c_ip, c_ident, ' +
+      'cs_username, log_time (yyyy-mm-dd hh:nn:ss), cs_method, cs_uri_stem, cs_uri_query, cs_version, sc_status, ' +
+      'sc_bytes, cs_referer, cs_user_agent. Example: SELECT c_ip, COUNT(*), SUM(sc_bytes) AS total FROM access_log ' +
+      'GROUP BY c_ip ORDER BY total DESC. In such a log UPDATE may set only line.');
     SL.Add('  Text compare (=, <>, <, LIKE, IN) ignores case. Empty field = NULL (test with IS NULL). Numbers in text ' +
       'such as 1.234,56 or R$ 10,50 are read as numbers by SUM, AVG, MIN, MAX, NUM() and comparisons.');
     SL.Add('  Operators: AND OR NOT = <> < <= > >= + - * / % || LIKE IN BETWEEN IS NULL CASE WHEN. Functions: COUNT(*) ' +
       'COUNT(DISTINCT x) SUM AVG MIN MAX UPPER LOWER TRIM LENGTH SUBSTR LEFT RIGHT REPLACE INSTR SPLIT_PART CONCAT ' +
       'COALESCE NULLIF IIF ABS ROUND FLOOR CEIL NUM INT TEXT CAST DATE YEAR MONTH DAY CONTAINS WORD_MATCH STARTS_WITH ENDS_WITH.');
-    SL.Add('  Not supported: JOIN, UNION, subqueries, CREATE, DROP TABLE, column types, keys and indexes. ' +
-      'Optional "delimiter":";" and "header":false.');
+    SL.Add('  Simple join of two selected files by one key, SELECT only: SELECT c.nome, SUM(v.valor) AS total ' +
+      'FROM clientes c JOIN vendas v ON c.id = v.cliente_id GROUP BY c.nome ORDER BY total DESC. Use it to combine, ' +
+      'cross or look up data of two files, and LEFT JOIN ... WHERE v.cliente_id IS NULL for records of the first ' +
+      'file missing in the second.');
+    SL.Add('  Join rules: file names as in the selection, in double quotes when they have spaces, "-" or a full path; ' +
+      'give each file an alias and prefix the columns; ON takes one equality of plain columns, other conditions go ' +
+      'in WHERE. Keys ignore case and leading zeros of whole numbers. The result is a preview: it is not saved ' +
+      'to a file. rows_without_match= tells how many records of each file found no pair: mention it when it matters.');
+    SL.Add('  Not supported: RIGHT / FULL / CROSS JOIN, more than two files, UNION, subqueries, CREATE, DROP TABLE, ' +
+      'column types, keys and indexes. Optional "delimiter":";" and "header":false (in a join, for the FROM file).');
     SL.Add('  Every sql result lists the columns; if you do not know them, send SELECT * LIMIT 3 first. Rows of a SELECT ' +
       'without GROUP BY come with line_numbers=, usable as export_lines range.');
     SL.Add('  FastFile shows your SELECT and its full result table to the user under your answer: in answer give the ' +

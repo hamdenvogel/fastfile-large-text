@@ -7,7 +7,8 @@ unit uDiskSpaceCheck;
 interface
 
 uses
-  SysUtils, Classes;
+  SysUtils, Classes,
+  uPosBMH;
 
 const
   DISK_SPACE_SAFETY_MARGIN = 64 * 1024 * 1024;
@@ -226,12 +227,12 @@ begin
   if (Length(P) >= 2) and (P[1] = '\') and (P[2] = '\') then
   begin
     Rest := Copy(P, 3, MaxInt);
-    PPos := Pos('\', Rest);
+    PPos := PosBMH('\', Rest);
     if PPos > 0 then
       Result := '\\' + Copy(Rest, 1, PPos - 1) + '\' + Copy(Rest, PPos + 1, MaxInt)
     else
       Result := '\\' + Rest;
-    PPos := Pos('\', Copy(Result, 3, MaxInt));
+    PPos := PosBMH('\', Copy(Result, 3, MaxInt));
     if PPos > 0 then
       SetLength(Result, PPos + 1);
   end
@@ -261,18 +262,12 @@ function EstimateMergeFilesPeakBytes(const ADestExists: Boolean;
   const ADestSize, ASrcRangeSize, AInsertOffset: Int64;
   const AFromLine, AToLine: Int64): Int64;
 begin
+  { No full safety-backup copy anymore: append needs only the source growth;
+    rewrite needs a temp file about Dest+Src in size. }
   if MergeFilesCanUseAppendAtEnd(ADestSize, AInsertOffset, AFromLine, AToLine, 0, ASrcRangeSize) then
-  begin
-    Result := ASrcRangeSize;
-    if ADestExists then
-      Inc(Result, ADestSize);
-  end
+    Result := ASrcRangeSize
   else
-  begin
     Result := ADestSize + ASrcRangeSize;
-    if ADestExists then
-      Inc(Result, ADestSize);
-  end;
 end;
 
 function EstimateMergeFilesPeakBytes(const ADestExists: Boolean;
@@ -457,9 +452,9 @@ begin
   Result := (E is EInOutError) or (E is EStreamError) or (E is EOutOfMemory);
   if Result then Exit;
   L := LowerCase(E.Message);
-  Result := (Pos('disk', L) > 0) or (Pos('space', L) > 0) or
-    (Pos('stream', L) > 0) or (Pos('espa', L) > 0) or (Pos('disco', L) > 0) or
-    (Pos('memoria', L) > 0) or (Pos('memory', L) > 0);
+  Result := (PosBMH('disk', L) > 0) or (PosBMH('space', L) > 0) or
+    (PosBMH('stream', L) > 0) or (PosBMH('espa', L) > 0) or (PosBMH('disco', L) > 0) or
+    (PosBMH('memoria', L) > 0) or (PosBMH('memory', L) > 0);
 end;
 
 function DiskOperationFailureMessage(const E: Exception): string;

@@ -10,7 +10,8 @@ unit uAgentDescribe;
 interface
 
 uses
-  Classes;
+  Classes,
+  uPosBMH;
 
 { ASampleLines: lines analyzed per file for the statistics (split among the files when there are more than 3). }
 function AgentToolDescribe(AFiles: TStrings; ACancelFlag: PInteger; AMaxChars, ASampleLines: Integer): string;
@@ -230,7 +231,7 @@ begin
         AEof := True;
         Continue;
       end;
-      Bar := Pos('|', S);
+      Bar := PosBMH('|', S);
       if (Bar < 2) or (StrToInt64Def(Copy(S, 1, Bar - 1), -1) < 0) then
         Continue;
       if not AKeepNumbers then
@@ -814,7 +815,7 @@ begin
           for I := 0 to Tail.Count - 1 do
             if Length(Tail[I]) <= SAMPLE_LINE_MAX then
             begin
-              Sample.Add(Copy(Tail[I], Pos('|', Tail[I]) + 1, MaxInt));
+              Sample.Add(Copy(Tail[I], PosBMH('|', Tail[I]) + 1, MaxInt));
               Inc(TailN);
             end;
         SL.Add('sample_analyzed=' + IntToStr(Sample.Count) + ' lines (' + IntToStr(FromStart) +

@@ -1133,18 +1133,10 @@ begin
 end;
 
 function FormatNumber(l: Int64): string;
-var
- len, count: integer;
- s: string;
 begin
-  str(l, s);
-  len := length(s);
-  for count := ((len - 1) div 3) downto 1 do
-  begin
-    insert('.', s, len - (count * 3) + 1);
-    len := len + 1;
-  end;
-  FormatNumber := s;
+  { Uses process FormatSettings (driven by uAppLocale). Same grouping as
+    ListView FormatFloat('#,') so line counts stay consistent. }
+  Result := FormatFloat('#,##0', l);
 end;
 
 function FormatMoney(const Text: string; const Decimals: Word = 2; const useSign: Boolean = True): string;

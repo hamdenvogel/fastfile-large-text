@@ -419,6 +419,7 @@ type
     FPercent: Integer;
     FErrMsg: string;
     FExportCount: Int64;
+    FFromIndex: Boolean;
 
     procedure SyncShowLoading;
     procedure SyncHideLoading;
@@ -428,6 +429,7 @@ type
     procedure SyncFinish;
     procedure SyncError;
     function ParseLines(const Input: String): TList;
+    function PollLocator(const ADone, ATotal: Int64): Boolean;
   protected
     procedure Execute; override;
   public
@@ -448,18 +450,24 @@ type
     FLoadingMsg: string;
     FProgressToSet, FPercent: Integer;
     FExportedCount: Int64;
+    FIndexedSize: Int64;
+    FFromIndex: Boolean;
+    FErrMsg: string;
     FCancelled, FSuccess: Boolean;
     procedure SyncShowLoading;
     procedure SyncHideLoading;
     procedure SyncSetProgress;
+    procedure SyncMacroResults;
     procedure SyncFinish;
+    function PollLocator(const ADone, ATotal: Int64): Boolean;
   protected
     procedure Execute; override;
   public
     constructor Create(const AFromLine1, AToLine1, ATotalLines: Int64;
       const AOutputFileName, ASourceFileName: String;
       AOwner: TObject; AIncludeMacroResults: Boolean;
-      const AutoHide: Boolean = True; const ShowUI: Boolean = True);
+      const AutoHide: Boolean = True; const ShowUI: Boolean = True;
+      const AIndexedSize: Int64 = -1);
   end;
 
   TReplaceAllThread = class(TThread)
@@ -812,7 +820,7 @@ implementation
 {$R *.dfm}
 
 uses
-  MainUnit, ThreadFileLog, uI18n, UnUtils, uFileSessionHistory, uFastFilePaths,
+  MainUnit, ThreadFileLog, uI18n, UnUtils, uFileSessionHistory, uFastFilePaths, uLineLocator,
   uFastFileNotice, uFastFileMsgDlg, uExportDialog, uExportDoneDlg,
   UnConsts, uFileOpenPolicy, uDiskSpaceCheck,
   uTextEncoding, uLineIndexScan, uEolPolicy, uFileFormatConvert, ComObj, ActiveX,
@@ -1787,7 +1795,7 @@ var
 begin
   Result := 0;
   S := string(FContent);
-  if (Pos(#10, S) = 0) and (Pos(#13, S) = 0) then
+  if (PosBMH(#10, S) = 0) and (PosBMH(#13, S) = 0) then
   begin
     DestWriter.WriteLine(EncodeEditText(S));
     Result := 1;
@@ -1847,7 +1855,7 @@ begin
         AddLine(FInsertLines[I]);
       FWrittenLineCount := FInsertLines.Count;
     end
-    else if (Pos(#10, FContent) = 0) and (Pos(#13, FContent) = 0) then
+    else if (PosBMH(#10, FContent) = 0) and (PosBMH(#13, FContent) = 0) then
     begin
       AddLine(FContent);
       FWrittenLineCount := 1;
@@ -2149,7 +2157,7 @@ begin
       { Bookmark temporario: apos recarregar, voltar a linha editada / proxima do delete. }
       frmMain.SchedulePostEditLineRestore(FOperation, FTargetLine, LightSpan);
       if FHasProgressiveEdit then
-        frmMain.FinishProgressiveEdit(FFileName, FTargetLine)
+        frmMain.FinishProgressiveEdit(FFileName, FTargetLine, FOperation)
       else if FFastMode = femInPlace then
         { Mesmo tamanho e mesmos inicios de linha: indices continuam validos. }
         frmMain.ApplyMetadataOnlyPostEdit(0)
@@ -2211,7 +2219,7 @@ begin
     { ApplyEditWithUndo ja fechou streams; em falha e preciso reabrir o ficheiro. }
     if Assigned(frmMain) then
       if FHasProgressiveEdit then
-        frmMain.FinishProgressiveEdit(FFileName, FTargetLine)
+        frmMain.FinishProgressiveEdit(FFileName, FTargetLine, FOperation)
       else
         frmMain.RequestPostEditRefresh;
   end;
@@ -3242,106 +3250,33 @@ begin
   end;
 end;
 
+function TExportFileThread.PollLocator(const ADone, ATotal: Int64): Boolean;
+begin
+  { Sem indice, o tempo e' gasto procurando a linha: o progresso acompanha os bytes. }
+  if (not FFromIndex) and (ATotal > 0) then
+    TfrmSmoothLoading.PostProgressFromWorker(Min(99, Integer(ADone * 100 div ATotal)));
+  Result := Terminated or TfrmSmoothLoading.CancelRequested;
+end;
+
 procedure TExportFileThread.Execute;
 const
-  INDEX_REC_SIZE = 20;
   MAX_LINE_LEN = 2 * 1024 * 1024;
 var
   TargetLines: TList;
-  i: Integer;
-  LineNum, FromL, ToL, LineNo: Int64;
-  DestWriter: TBufferedTextWriter;
-  MMF: TMMFReader;
-  IdxStream: TFileStream;
-  IndexFileName: String;
-  OffsetStr: AnsiString;
-  StartOffset, EndOffset, ReadPos, FSize, StartOfLine, ScanPos: Int64;
-  LineLength: Integer;
+  i, Pct: Integer;
+  LineNum, Done: Int64;
+  Loc: TLineLocator;
+  Writer: TLineTextWriter;
   Buffer: AnsiString;
-  P: PByte;
-  Contiguous: Cardinal;
-  RangeContiguous: Boolean;
-  B, TermB: Byte;
-  Ok: Boolean;
   SrcEnc: string;
-  Wide, HadCR, WideCR: Boolean;
-  Brk: AnsiString;
-
-  procedure EmitBuffer;
-  begin
-    { UTF-16: lines split on the byte 0A must be re-aligned and get a 2-byte line break. }
-    if Wide then
-    begin
-      Buffer := Utf16LineBytes(Buffer, SrcEnc, HadCR);
-      if FSaveToFile then
-      begin
-        if Buffer <> '' then
-          DestWriter.WriteRaw(Pointer(Buffer), Length(Buffer));
-        { A last line without its own break follows the CR LF style of the lines before it. }
-        WideCR := WideCR or HadCR;
-        Brk := Utf16LineBreakBytes(SrcEnc, WideCR);
-        DestWriter.WriteRaw(Pointer(Brk), Length(Brk));
-      end
-      else
-        FResultList.Add(FileBytesToUnicodeText(Buffer, SrcEnc));
-      Exit;
-    end;
-    while (Length(Buffer) > 0) and (Buffer[Length(Buffer)] in [#10, #13]) do
-      SetLength(Buffer, Length(Buffer) - 1);
-    if FSaveToFile then
-      DestWriter.WriteLine(Buffer)
-    else
-      FResultList.Add(string(Buffer));
-  end;
-
-  procedure EmitOffsets(const AStart, AEnd: Int64);
-  begin
-    LineLength := AEnd - AStart;
-    { UTF-16 LE ending in 0A 00: the lone 00 after the last break is not a line. }
-    if Wide and (AEnd >= FSize + 1) and (LineLength <= 1) then Exit;
-    if LineLength <= 0 then
-    begin
-      Buffer := '';
-      EmitBuffer;
-      Exit;
-    end;
-    if LineLength > MAX_LINE_LEN then LineLength := MAX_LINE_LEN;
-    ReadPos := AStart - 1;
-    SetLength(Buffer, LineLength);
-    P := MMF.PtrAt(ReadPos, LineLength, Contiguous);
-    if Assigned(P) and (Contiguous >= Cardinal(LineLength)) then
-      Move(P^, Pointer(Buffer)^, LineLength)
-    else
-      MMF.ReadBytes(ReadPos, Pointer(Buffer)^, LineLength);
-    EmitBuffer;
-  end;
-
-  function LineWanted(const Ln: Int64): Boolean;
-  var
-    k: Integer;
-  begin
-    if RangeContiguous then
-    begin
-      Result := (Ln >= FromL) and (Ln <= ToL);
-      Exit;
-    end;
-    Result := False;
-    for k := 0 to TargetLines.Count - 1 do
-      if Int64(TargetLines[k]) = Ln then
-      begin
-        Result := True;
-        Exit;
-      end;
-  end;
-
+  Ok, Wide, HadCR, Dummy, Stopped: Boolean;
 begin
-  DestWriter := nil;
-  MMF := nil;
-  IdxStream := nil;
-  Ok := False;
+  Loc := nil;
+  Writer := nil;
   TargetLines := nil;
-  Wide := False;
-  WideCR := False;
+  Ok := False;
+  Stopped := False;
+  Done := 0;
   try
     try
       if (Trim(FSourceFileName) = '') or (not FileExists(FSourceFileName)) then
@@ -3367,113 +3302,55 @@ begin
         FErrMsg := TrText('Nothing to export');
         Exit;
       end;
-      FExportCount := TargetLines.Count;
 
-      FromL := Int64(TargetLines[0]);
-      ToL := FromL;
-      for i := 1 to TargetLines.Count - 1 do
-      begin
-        LineNum := Int64(TargetLines[i]);
-        if LineNum < FromL then FromL := LineNum;
-        if LineNum > ToL then ToL := LineNum;
-      end;
-      RangeContiguous := (ToL >= FromL) and
-        ((ToL - FromL + 1) = TargetLines.Count);
-
-      MMF := TMMFReader.Create(FSourceFileName);
-      FSize := MMF.FileSize;
-      TermB := LineTermByteForFile(FSourceFileName);
+      { Indice denso ou esparso, so' se descrever este arquivo; senao le desde o inicio. }
+      Loc := TLineLocator.Create(FSourceFileName);
+      Loc.OnPoll := PollLocator;
       SrcEnc := DetectTextFileEncoding(FSourceFileName);
-      Wide := IsUtf16LEEncoding(SrcEnc) or IsUtf16BEEncoding(SrcEnc);
+      Wide := EncodedLineScanKindOf(SrcEnc) <> elskByte;
       if FSaveToFile then
+        Writer := TLineTextWriter.Create(FOutputFileName, FSourceFileName);
+      FPercent := -1;
+      for i := 0 to TargetLines.Count - 1 do
       begin
-        DestWriter := TBufferedTextWriter.Create(FOutputFileName, 4 * 1024 * 1024);
-        DestWriter.LineBreak := OutputEolForFile(FSourceFileName);
-        if Wide then
+        Stopped := Loc.Cancelled or Terminated or TfrmSmoothLoading.CancelRequested;
+        if Stopped then Break;
+        LineNum := Int64(TargetLines[i]);
+        if LineNum < 1 then Continue;
+        if (FTotalLines > 0) and (LineNum > FTotalLines) then Continue;
+        FFromIndex := Loc.Indexed;
+        if not Loc.ReadLine(LineNum, MAX_LINE_LEN, Buffer, HadCR) then
         begin
-          if IsUtf16BEEncoding(SrcEnc) then
-            Brk := #$FE#$FF
-          else
-            Brk := #$FF#$FE;
-          DestWriter.WriteRaw(Pointer(Brk), 2);
+          Stopped := Loc.Cancelled;
+          if Stopped then Break;
+          Continue;
         end;
-      end;
-
-      IndexFileName := ResolveWorkingLineIndexPath;
-      if IndexFileName <> '' then
-      begin
-        IdxStream := TFileStream.Create(IndexFileName, fmOpenRead or fmShareDenyNone);
-        SetLength(OffsetStr, 18);
-        for i := 0 to TargetLines.Count - 1 do
-        begin
-          if Terminated then Break;
-          LineNum := Int64(TargetLines[i]);
-          if LineNum < 1 then Continue;
-          if (FTotalLines > 0) and (LineNum > FTotalLines) then Continue;
-
-          IdxStream.Seek(Int64(LineNum - 1) * INDEX_REC_SIZE, soFromBeginning);
-          IdxStream.Read(Pointer(OffsetStr)^, 18);
-          StartOffset := StrToInt64Def(Trim(string(OffsetStr)), -1);
-          if StartOffset = -1 then
-          begin
-            Buffer := '';
-            EmitBuffer;
-            Continue;
-          end;
-          StartOffset := Abs(StartOffset);
-          if (Int64(LineNum) * INDEX_REC_SIZE) < IdxStream.Size then
-          begin
-            IdxStream.Seek(Int64(LineNum) * INDEX_REC_SIZE, soFromBeginning);
-            IdxStream.Read(Pointer(OffsetStr)^, 18);
-            EndOffset := StrToInt64Def(Trim(string(OffsetStr)), FSize + 1);
-          end
-          else
-            EndOffset := FSize + 1;
-          EndOffset := Abs(EndOffset);
-          EmitOffsets(StartOffset, EndOffset);
-          if TargetLines.Count > 0 then
-            FPercent := Round(((i + 1) / TargetLines.Count) * 100)
-          else
-            FPercent := 100;
-          TfrmSmoothLoading.PostProgressFromWorker(FPercent);
-        end;
-      end
-      else
-      begin
-        { Sem temp.txt (ficheiros >2 GB usam so temp_ckpt; Zero Scan pode nao ter indice). }
-        LineNo := 1;
-        StartOfLine := 1;
-        ScanPos := 0;
-        while ScanPos < FSize do
-        begin
-          if Terminated then Break;
-          if LineNo > ToL then Break;
-          P := MMF.PtrAt(ScanPos, 1, Contiguous);
-          if Assigned(P) then
-            B := P^
-          else
-          begin
-            MMF.ReadBytes(ScanPos, B, 1);
-          end;
-          if B = TermB then
-          begin
-            if LineWanted(LineNo) then
-              EmitOffsets(StartOfLine, ScanPos + 1);
-            Inc(LineNo);
-            StartOfLine := ScanPos + 2;
-            if ToL > 0 then
-              FPercent := Round((LineNo / ToL) * 100);
-            if (LineNo and 255) = 0 then
-              TfrmSmoothLoading.PostProgressFromWorker(FPercent);
-          end;
-          Inc(ScanPos);
-        end;
-        if (not Terminated) and (LineNo <= ToL) and (StartOfLine <= FSize + 1) then
-          if LineWanted(LineNo) then
-            EmitOffsets(StartOfLine, FSize + 1);
-        FPercent := 100;
+        { UTF-16/32: a linha vazia depois da ultima quebra nao conta. }
+        if Wide and (Buffer = '') and (not Loc.LastHadBreak) then Continue;
+        if FSaveToFile then
+          Writer.WriteLine(Buffer, HadCR)
+        else if Wide then
+          FResultList.Add(FileBytesToUnicodeText(Utf16LineBytes(Buffer, SrcEnc, Dummy), SrcEnc))
+        else
+          FResultList.Add(string(Buffer));
+        Inc(Done);
+        if not Loc.Indexed then Continue;
+        Pct := Integer((Int64(i) + 1) * 100 div TargetLines.Count);
+        if Pct = FPercent then Continue;
+        FPercent := Pct;
         TfrmSmoothLoading.PostProgressFromWorker(FPercent);
       end;
+      FreeAndNil(Writer);
+      if Stopped then
+      begin
+        { Uma saida pela metade pareceria completa. }
+        if FSaveToFile then
+          UnUtils.TryDeleteFileWithRetry(FOutputFileName, 6, 40);
+        FErrMsg := TrText('Operation cancelled.');
+        Exit;
+      end;
+      FExportCount := Done;
+      TfrmSmoothLoading.PostProgressFromWorker(100);
 
       if not FSaveToFile then
         Synchronize(SyncClipboard);
@@ -3486,18 +3363,16 @@ begin
       end;
     end;
   finally
-    if Assigned(DestWriter) then FreeAndNil(DestWriter);
-    FreeAndNil(IdxStream);
-    FreeAndNil(MMF);
-    if Assigned(TargetLines) then
-      TargetLines.Free;
+    Writer.Free;
+    Loc.Free;
+    TargetLines.Free;
+    if Ok then
+      Synchronize(SyncFinish)
+    else if FErrMsg <> '' then
+      Synchronize(SyncError)
+    else if FShowLoadingUI and FAutoHide then
+      Synchronize(SyncHideLoading);
   end;
-  if Ok then
-    Synchronize(SyncFinish)
-  else if FErrMsg <> '' then
-    Synchronize(SyncError)
-  else if FShowLoadingUI and FAutoHide then
-    Synchronize(SyncHideLoading);
 end;
 
 { ============================================================================ }
@@ -3507,10 +3382,11 @@ end;
 constructor TTailExportThread.Create(const AFromLine1, AToLine1, ATotalLines: Int64;
   const AOutputFileName, ASourceFileName: String;
   AOwner: TObject; AIncludeMacroResults: Boolean;
-  const AutoHide, ShowUI: Boolean);
+  const AutoHide, ShowUI: Boolean; const AIndexedSize: Int64);
 begin
   inherited Create(False);
   FreeOnTerminate := True;
+  FIndexedSize := AIndexedSize;
   FOwner := AOwner;
   FIncludeMacroResults := AIncludeMacroResults;
   FFromLine1 := AFromLine1;
@@ -3548,10 +3424,18 @@ begin
     TfrmSmoothLoading.UpdateProgress(FProgressToSet);
 end;
 
+procedure TTailExportThread.SyncMacroResults;
+begin
+  TfrmMain(FOwner).AppendTailMacroResultsToExportFile(FOutputFileName);
+end;
+
 procedure TTailExportThread.SyncFinish;
 begin
   if FAutoHide and FShowLoadingUI then
     SyncHideLoading;
+  if FErrMsg <> '' then
+    FastFileMessageBox(PChar(FErrMsg), PChar(TrText('Export tail lines')), MB_OK or MB_ICONERROR)
+  else
   if FCancelled then
     FastFileMessageBox(PChar(TrText('Tail export cancelled.')),
       PChar(TrText('Export tail lines')), MB_OK or MB_ICONINFORMATION)
@@ -3565,242 +3449,83 @@ begin
       PChar(TrText('Export tail lines')), MB_OK or MB_ICONWARNING);
 end;
 
+function TTailExportThread.PollLocator(const ADone, ATotal: Int64): Boolean;
+begin
+  if (not FFromIndex) and (ATotal > 0) then
+    TfrmSmoothLoading.PostProgressFromWorker(Min(99, Integer(ADone * 100 div ATotal)));
+  Result := Terminated or TfrmSmoothLoading.CancelRequested;
+end;
+
 procedure TTailExportThread.Execute;
 const
-  INDEX_REC_SIZE = 20;
   MAX_LINE_LEN = 2 * 1024 * 1024;
   PROGRESS_EVERY = 256;
 var
   LineNum, TotalToExport, Done: Int64;
-  DestWriter: TBufferedTextWriter;
-  MMF: TMMFReader;
-  IdxStream: TFileStream;
-  IndexFileName: String;
-  OffsetStr: AnsiString;
-  StartOffset, EndOffset, ReadPos: Int64;
-  FSize: Int64;
-  LineLength: Integer;
+  Loc: TLineLocator;
+  Writer: TLineTextWriter;
   Buffer: AnsiString;
-  P: PByte;
-  Contiguous: Cardinal;
-  LineNo, StartOfLine, ScanPos: Int64;
-  B, TermB: Byte;
+  HadCR: Boolean;
 begin
-  DestWriter := nil;
-  MMF := nil;
-  IdxStream := nil;
-  if FToLine1 < FFromLine1 then
-  begin
-    Synchronize(SyncFinish);
-    Exit;
-  end;
   TotalToExport := FToLine1 - FFromLine1 + 1;
   { Limite de memoria/tamanho: ExportTailSessionLines ja valida; defesa em profundidade. }
-  if TotalToExport > ExportLineLimitForDestination(True) then
+  if (TotalToExport <= 0) or (TotalToExport > ExportLineLimitForDestination(True)) then
   begin
-    FSuccess := False;
-    FCancelled := False;
     Synchronize(SyncFinish);
     Exit;
   end;
-  IndexFileName := ResolveWorkingLineIndexPath;
+  Loc := nil;
+  Writer := nil;
+  Done := 0;
   try
     try
+      { O indice vale ate' o tamanho que o Tail ja' contou, mesmo que o log continue a crescer. }
+      Loc := TLineLocator.Create(FSourceFileName, FIndexedSize);
+      Loc.OnPoll := PollLocator;
+      Writer := TLineTextWriter.Create(FOutputFileName, FSourceFileName);
+      LineNum := Max(Int64(1), FFromLine1);
+      while (LineNum <= FToLine1) and (LineNum <= FTotalLines) and (not Terminated) do
       begin
-      MMF := TMMFReader.Create(FSourceFileName);
-      FSize := MMF.FileSize;
-      SetLength(OffsetStr, 18);
-      DestWriter := TBufferedTextWriter.Create(FOutputFileName, 4 * 1024 * 1024);
-      DestWriter.LineBreak := OutputEolForFile(FSourceFileName);
-      TermB := LineTermByteForFile(FSourceFileName);
-      Done := 0;
-
-      if IndexFileName <> '' then
-        IdxStream := TFileStream.Create(IndexFileName, fmOpenRead or fmShareDenyNone);
-
-      if Assigned(IdxStream) then
-      begin
-      LineNum := FFromLine1;
-      while (LineNum <= FToLine1) and (not Terminated) do
-      begin
-        if TfrmSmoothLoading.CancelRequested then
+        FFromIndex := Loc.Indexed;
+        FCancelled := TfrmSmoothLoading.CancelRequested;
+        if FCancelled then Break;
+        if not Loc.ReadLine(LineNum, MAX_LINE_LEN, Buffer, HadCR) then
         begin
-          FCancelled := True;
+          FCancelled := Loc.Cancelled;
           Break;
         end;
-        if (LineNum < 1) or (LineNum > FTotalLines) then
+        if not (Writer.Wide and (Buffer = '') and (not Loc.LastHadBreak)) then
         begin
-          Inc(LineNum);
-          Inc(Done);
-          Continue;
-        end;
-
-        IdxStream.Seek(Int64(LineNum - 1) * INDEX_REC_SIZE, soFromBeginning);
-        IdxStream.Read(Pointer(OffsetStr)^, 18);
-        StartOffset := StrToInt64Def(Trim(string(OffsetStr)), -1);
-        if StartOffset = -1 then
-        begin
-          DestWriter.WriteLine('');
-          Inc(FExportedCount);
-        end
-        else
-        begin
-          StartOffset := Abs(StartOffset);
-          if (Int64(LineNum) * INDEX_REC_SIZE) < IdxStream.Size then
-          begin
-            IdxStream.Seek(Int64(LineNum) * INDEX_REC_SIZE, soFromBeginning);
-            IdxStream.Read(Pointer(OffsetStr)^, 18);
-            EndOffset := StrToInt64Def(Trim(string(OffsetStr)), FSize + 1);
-          end
-          else
-            EndOffset := FSize + 1;
-          EndOffset := Abs(EndOffset);
-          LineLength := EndOffset - StartOffset;
-          if LineLength <= 0 then
-            DestWriter.WriteLine('')
-          else
-          begin
-            if LineLength > MAX_LINE_LEN then
-              LineLength := MAX_LINE_LEN;
-            ReadPos := StartOffset - 1;
-            SetLength(Buffer, LineLength);
-            P := MMF.PtrAt(ReadPos, LineLength, Contiguous);
-            if Assigned(P) and (Contiguous >= Cardinal(LineLength)) then
-              Move(P^, Pointer(Buffer)^, LineLength)
-            else
-              MMF.ReadBytes(ReadPos, Pointer(Buffer)^, LineLength);
-            while (Length(Buffer) > 0) and (Buffer[Length(Buffer)] in [#10, #13]) do
-              SetLength(Buffer, Length(Buffer) - 1);
-            DestWriter.WriteLine(Buffer);
-          end;
+          Writer.WriteLine(Buffer, HadCR);
           Inc(FExportedCount);
         end;
-
         Inc(Done);
-        if (Done mod PROGRESS_EVERY) = 0 then
+        if ((Done mod PROGRESS_EVERY) = 0) and Loc.Indexed then
         begin
-          if TotalToExport > 0 then
-            FPercent := Round((Done * 100) / TotalToExport)
-          else
-            FPercent := 100;
-          if FPercent > 100 then FPercent := 100;
+          FPercent := Min(100, Integer(Done * 100 div TotalToExport));
           TfrmSmoothLoading.PostProgressFromWorker(FPercent);
         end;
         Inc(LineNum);
       end;
-      end
-      else
-      begin
-        { Sem temp.txt (ficheiros >2 GB / Zero Scan): varrer o ficheiro ate ToLine. }
-        LineNo := 1;
-        StartOfLine := 1;
-        ScanPos := 0;
-        while ScanPos < FSize do
-        begin
-          if Terminated then Break;
-          if TfrmSmoothLoading.CancelRequested then
-          begin
-            FCancelled := True;
-            Break;
-          end;
-          if LineNo > FToLine1 then Break;
-          P := MMF.PtrAt(ScanPos, 1, Contiguous);
-          if Assigned(P) then
-            B := P^
-          else
-            MMF.ReadBytes(ScanPos, B, 1);
-          if B = TermB then
-          begin
-            if (LineNo >= FFromLine1) and (LineNo <= FToLine1) then
-            begin
-              StartOffset := StartOfLine;
-              EndOffset := ScanPos + 1;
-              LineLength := EndOffset - StartOffset;
-              if LineLength <= 0 then
-                DestWriter.WriteLine('')
-              else
-              begin
-                if LineLength > MAX_LINE_LEN then
-                  LineLength := MAX_LINE_LEN;
-                ReadPos := StartOffset - 1;
-                SetLength(Buffer, LineLength);
-                P := MMF.PtrAt(ReadPos, LineLength, Contiguous);
-                if Assigned(P) and (Contiguous >= Cardinal(LineLength)) then
-                  Move(P^, Pointer(Buffer)^, LineLength)
-                else
-                  MMF.ReadBytes(ReadPos, Pointer(Buffer)^, LineLength);
-                while (Length(Buffer) > 0) and (Buffer[Length(Buffer)] in [#10, #13]) do
-                  SetLength(Buffer, Length(Buffer) - 1);
-                DestWriter.WriteLine(Buffer);
-              end;
-              Inc(FExportedCount);
-            end;
-            Inc(LineNo);
-            StartOfLine := ScanPos + 2;
-            if (LineNo and 255) = 0 then
-            begin
-              if FToLine1 > 0 then
-                FPercent := Round((LineNo * 100) / FToLine1)
-              else
-                FPercent := 100;
-              TfrmSmoothLoading.PostProgressFromWorker(FPercent);
-            end;
-          end;
-          Inc(ScanPos);
-        end;
-        if (not Terminated) and (not FCancelled) and
-           (LineNo >= FFromLine1) and (LineNo <= FToLine1) and
-           (StartOfLine <= FSize + 1) then
-        begin
-          StartOffset := StartOfLine;
-          EndOffset := FSize + 1;
-          LineLength := EndOffset - StartOffset;
-          if LineLength <= 0 then
-            DestWriter.WriteLine('')
-          else
-          begin
-            if LineLength > MAX_LINE_LEN then
-              LineLength := MAX_LINE_LEN;
-            ReadPos := StartOffset - 1;
-            SetLength(Buffer, LineLength);
-            P := MMF.PtrAt(ReadPos, LineLength, Contiguous);
-            if Assigned(P) and (Contiguous >= Cardinal(LineLength)) then
-              Move(P^, Pointer(Buffer)^, LineLength)
-            else
-              MMF.ReadBytes(ReadPos, Pointer(Buffer)^, LineLength);
-            while (Length(Buffer) > 0) and (Buffer[Length(Buffer)] in [#10, #13]) do
-              SetLength(Buffer, Length(Buffer) - 1);
-            DestWriter.WriteLine(Buffer);
-          end;
-          Inc(FExportedCount);
-        end;
-      end;
-
-      if (not FCancelled) and (FExportedCount > 0) then
-        FSuccess := True;
+      { Fechar antes do aviso final: o usuario pode abrir o arquivo na hora. }
+      FreeAndNil(Writer);
+      FSuccess := (not FCancelled) and (not Terminated) and (FExportedCount > 0);
       if FSuccess and FIncludeMacroResults and Assigned(FOwner) then
-        TfrmMain(FOwner).AppendTailMacroResultsToExportFile(FOutputFileName);
-      if TotalToExport > 0 then
-        TfrmSmoothLoading.PostProgressFromWorker(100);
-      Synchronize(SyncFinish);
-      end;
+        Synchronize(SyncMacroResults);
+      TfrmSmoothLoading.PostProgressFromWorker(100);
     except
       on E: Exception do
       begin
         FSuccess := False;
+        FErrMsg := E.Message;
         LogAsync(FastFileRuntimeLogPath, '[TTailExportThread] ' + E.Message);
-        if FShowLoadingUI then
-          Synchronize(SyncHideLoading);
-        FastFileMessageBox(PChar(E.Message), PChar(TrText('Export tail lines')),
-          MB_OK or MB_ICONERROR);
       end;
     end;
   finally
-    if Assigned(DestWriter) then
-      FreeAndNil(DestWriter);
-    FreeAndNil(IdxStream);
-    FreeAndNil(MMF);
+    Writer.Free;
+    Loc.Free;
   end;
+  Synchronize(SyncFinish);
 end;
 
 
@@ -7148,12 +6873,12 @@ const
   BUF_SIZE = 4 * 1024 * 1024;
   LINE_COUNTER_BUF_SIZE = 64 * 1024;
 var
-  SrcStream, DstStream, OutStream, BackupSrc, BackupDst: TFileStream;
-  DstSize, SrcSize: Int64;
+  SrcStream, DstStream, OutStream: TFileStream;
+  DstSize, SrcSize, OrigDstSize: Int64;
   SrcStartOffset, SrcEndOffset, SrcRangeSize: Int64;
-  Processed, TotalToProcess, BackupBytes: Int64;
+  Processed, TotalToProcess: Int64;
   RenameErr: string;
-  NeedBackup, UseAppend: Boolean;
+  UseAppend: Boolean;
 
   function ForceDeleteFile(const FileName: string): Boolean;
   var
@@ -7276,34 +7001,18 @@ var
   end;
   end;
 
-  procedure RestoreDestinationFromBackup;
+  procedure TruncateDestinationTo(const ASize: Int64);
   var
-    RenameErr: string;
-    BkpSize, DummyProc, DummyTotal: Int64;
-    BkpIn, BkpOut: TFileStream;
+    Fs: TFileStream;
   begin
-  if (FBackupPath = '') or (not FileExists(FBackupPath)) then Exit;
-  if UnUtils.TryRenameTempOverTarget(FBackupPath, FDestinationFileName, RenameErr) then
-  begin
-    FBackupPath := '';
-    Exit;
-  end;
-  BkpSize := GetFileSize(FBackupPath);
-  ForceDeleteFile(FDestinationFileName);
-  BkpIn := TFileStream.Create(FBackupPath, fmOpenRead or fmShareDenyNone);
-  BkpOut := TFileStream.Create(FDestinationFileName, fmCreate);
-  try
-    DummyProc := 0;
-    DummyTotal := BkpSize;
-    if DummyTotal <= 0 then
-      DummyTotal := 1;
-    CopyRangeWithProgress(BkpIn, BkpOut, 0, BkpSize, DummyProc, DummyTotal);
-  finally
-    FreeAndNil(BkpOut);
-    FreeAndNil(BkpIn);
-  end;
-  ForceDeleteFile(FBackupPath);
-  FBackupPath := '';
+    if (ASize < 0) or (not FileExists(FDestinationFileName)) then Exit;
+    Fs := TFileStream.Create(FDestinationFileName, fmOpenReadWrite or fmShareDenyNone);
+    try
+      FileStreamSeek64(Fs, ASize, soFromBeginning);
+      Fs.Size := ASize;
+    finally
+      FreeAndNil(Fs);
+    end;
   end;
 
 begin
@@ -7315,21 +7024,17 @@ begin
   SrcStream := nil;
   DstStream := nil;
   OutStream := nil;
-  BackupSrc := nil;
-  BackupDst := nil;
   Processed := 0;
   FCurrentPercent := 0;
   FProgressPostMb := -1;
+  OrigDstSize := 0;
+  UseAppend := False;
   try
     try
       begin
-      UseAppend := False;
       DstSize := GetFileSize(FDestinationFileName);
       SrcSize := GetFileSize(FSourceFileName);
-      NeedBackup := FileExists(FDestinationFileName);
-      BackupBytes := 0;
-      if NeedBackup then
-        BackupBytes := DstSize;
+      OrigDstSize := DstSize;
 
       SrcStartOffset := 0;
       SrcRangeSize := SrcSize;
@@ -7340,11 +7045,13 @@ begin
           TfrmSmoothLoading.PostProgressWithDetailFromWorker(0,
             TrText('MergeFiles.Progress.ScanningLines'));
         SrcStartOffset := GetSourceLineOffset(SrcStream, FFromLine);
+        if SrcStartOffset < 0 then
+          raise Exception.Create(Format(TrText('MergeFiles.Error.FromLineMissing'),
+            [FFromLine]));
+        { ToLine+1 past EOF => end of file (last line may have no trailing LF). }
         SrcEndOffset := GetSourceLineOffset(SrcStream, FToLine + 1);
         if SrcEndOffset <= 0 then
           SrcEndOffset := SrcSize;
-        if SrcStartOffset < 0 then
-          raise Exception.Create('Could not find source start line.');
         SrcRangeSize := SrcEndOffset - SrcStartOffset;
         if SrcRangeSize < 0 then
           SrcRangeSize := 0;
@@ -7357,26 +7064,11 @@ begin
       UseAppend := MergeFilesCanUseAppendAtEnd(DstSize, FInsertOffset, FFromLine, FToLine,
         SrcStartOffset, SrcRangeSize);
       if UseAppend then
-        TotalToProcess := BackupBytes + SrcRangeSize
+        TotalToProcess := SrcRangeSize
       else
-        TotalToProcess := BackupBytes + DstSize + SrcRangeSize;
+        TotalToProcess := DstSize + SrcRangeSize;
       if TotalToProcess <= 0 then
         TotalToProcess := 1;
-
-      if NeedBackup then
-      begin
-        FBackupPath := NewFastFileTemp('mrgundo');
-        ForceDeleteFile(FBackupPath);
-        if FShowLoadingUI then
-          TfrmSmoothLoading.PostProgressWithDetailFromWorker(FCurrentPercent,
-            TrText('MergeFiles.Progress.Backup'));
-        BackupSrc := TFileStream.Create(FDestinationFileName, fmOpenRead or fmShareDenyNone);
-        BackupDst := TFileStream.Create(FBackupPath, fmCreate);
-        CopyRangeWithProgress(BackupSrc, BackupDst, 0, BackupBytes,
-          Processed, TotalToProcess);
-        FreeAndNil(BackupDst);
-        FreeAndNil(BackupSrc);
-      end;
 
       if UseAppend then
       begin
@@ -7401,10 +7093,7 @@ begin
 
         if TfrmSmoothLoading.CancelRequested then
         begin
-          RestoreDestinationFromBackup;
-          if FBackupPath <> '' then
-            ForceDeleteFile(FBackupPath);
-          FBackupPath := '';
+          TruncateDestinationTo(OrigDstSize);
           TfrmSmoothLoading.ResetCancel;
           SysUtils.Abort;
         end;
@@ -7439,8 +7128,6 @@ begin
         if TfrmSmoothLoading.CancelRequested then
         begin
           ForceDeleteFile(FTempFileName);
-          if FBackupPath <> '' then ForceDeleteFile(FBackupPath);
-          FBackupPath := '';
           TfrmSmoothLoading.ResetCancel;
           SysUtils.Abort;
         end;
@@ -7472,16 +7159,9 @@ begin
         if Assigned(OutStream) then FreeAndNil(OutStream);
         if Assigned(DstStream) then FreeAndNil(DstStream);
         if Assigned(SrcStream) then FreeAndNil(SrcStream);
-        if Assigned(BackupDst) then FreeAndNil(BackupDst);
-        if Assigned(BackupSrc) then FreeAndNil(BackupSrc);
         ForceDeleteFile(FTempFileName);
         if UseAppend then
-          RestoreDestinationFromBackup
-        else if (FBackupPath <> '') and FileExists(FBackupPath) then
-        begin
-          ForceDeleteFile(FBackupPath);
-          FBackupPath := '';
-        end;
+          TruncateDestinationTo(OrigDstSize);
         Synchronize(SyncError);
       end;
     end;
@@ -7489,8 +7169,6 @@ begin
     if Assigned(OutStream) then FreeAndNil(OutStream);
     if Assigned(DstStream) then FreeAndNil(DstStream);
     if Assigned(SrcStream) then FreeAndNil(SrcStream);
-    if Assigned(BackupDst) then FreeAndNil(BackupDst);
-    if Assigned(BackupSrc) then FreeAndNil(BackupSrc);
   end;
   Synchronize(FinishThread);
 end;

@@ -13,7 +13,8 @@
 interface
 
 uses
-  Windows, Messages, SysUtils, Classes, Math, Generics.Collections, Generics.Defaults;
+  Windows, Messages, SysUtils, Classes, Math, Generics.Collections, Generics.Defaults,
+  uPosBMH;
 
 const
   cHciDiskThreshold = 1000000;
@@ -258,14 +259,14 @@ begin
   Order := '';
   Fmt := LowerCase(FormatSettings.ShortDateFormat);
   for i := 1 to Length(Fmt) do
-    if CharInSet(Fmt[i], ['d', 'm', 'y']) and (Pos(Fmt[i], Order) = 0) then
+    if CharInSet(Fmt[i], ['d', 'm', 'y']) and (PosBMH(Fmt[i], Order) = 0) then
       Order := Order + Fmt[i];
   if Length(Order) <> 3 then
     Order := 'dmy';
   Tokens := Trim(S).Split([' '], TStringSplitOptions.ExcludeEmpty);
   for Tok in Tokens do
   begin
-    if Pos(':', Tok) > 0 then
+    if PosBMH(':', Tok) > 0 then
     begin
       Parts := Tok.Split([':']);
       Q.TimeDigits := '';
@@ -275,7 +276,7 @@ begin
         Q.TimeDigits := Q.TimeDigits + StringOfChar('0', 2 - Length(Parts[k])) + Parts[k];
       end;
     end
-    else if Pos('-', Tok) > 0 then
+    else if PosBMH('-', Tok) > 0 then
     begin
       Parts := Tok.Split(['-']);
       if Length(Parts) > 3 then Exit;
@@ -289,7 +290,7 @@ begin
         for k := 0 to High(Parts) do
           if not SetPart('dmy'[k + 1], Parts[k]) then Exit;
     end
-    else if (Pos('/', Tok) > 0) or (Pos('.', Tok) > 0) then
+    else if (PosBMH('/', Tok) > 0) or (PosBMH('.', Tok) > 0) then
     begin
       Parts := Tok.Split(['/', '.']);
       if Length(Parts) > 3 then Exit;
@@ -357,7 +358,7 @@ end;
 function HciParseLine(P: PAnsiChar; Len: Integer; out ALn0, ALn1: Integer;
   out ATag: Byte): Boolean;
 var
-  FStart, FLen: array[0..3] of Integer;
+  FStart, FLen: array[0..8] of Integer;
   nF, i, s, OpS, OpL: Integer;
 
   function IsOp(const AName: AnsiString): Boolean;
@@ -405,6 +406,29 @@ var
     Result := Integer(v);
   end;
 
+  function FieldIs(AIdx: Integer; const AName: AnsiString): Boolean;
+  var
+    j, e, k: Integer;
+    c: AnsiChar;
+  begin
+    Result := False;
+    if AIdx >= nF then Exit;
+    if Length(AName) <> FLen[AIdx] then Exit;
+    j := FStart[AIdx];
+    e := j + FLen[AIdx];
+    k := 1;
+    while j < e do
+    begin
+      c := P[j];
+      if (c >= 'a') and (c <= 'z') then
+        Dec(c, 32);
+      if c <> AName[k] then Exit;
+      Inc(j);
+      Inc(k);
+    end;
+    Result := True;
+  end;
+
 var
   cnt: Integer;
 begin
@@ -424,10 +448,10 @@ begin
     begin
       FLen[nF] := i - FStart[nF];
       Inc(nF);
-      if nF > 3 then Break;
+      if nF > 8 then Break;
       FStart[nF] := i + 1;
     end;
-  if nF <= 3 then
+  if nF <= 8 then
   begin
     FLen[nF] := Len - FStart[nF];
     Inc(nF);
@@ -442,12 +466,29 @@ begin
   end;
   while (OpL > 0) and (P[OpS + OpL - 1] = ' ') do Dec(OpL);
   if (OpL < 3) or (OpL > 6) then Exit;
-  if IsOp('EDT') or IsOp('INS') or IsOp('DEL') or IsOp('MRGF') or IsOp('ANOL') then
+  if IsOp('EDT') or IsOp('INS') or IsOp('DEL') or IsOp('ANOL') then
   begin
-    if IsOp('EDT') or IsOp('MRGF') or IsOp('ANOL') then ATag := 1
+    if IsOp('EDT') or IsOp('ANOL') then ATag := 1
     else if IsOp('INS') then ATag := 2
     else ATag := 3;
     ALn0 := FieldInt(2, 0);
+    ALn1 := ALn0;
+  end
+  else if IsOp('MRGF') then
+  begin
+    { Single marker line only — never expand nCopied into a huge span. }
+    ATag := 2;
+    if FieldIs(3, 'after') then
+      ALn0 := FieldInt(4, 0)
+    else if FieldIs(3, 'end') then
+      ALn0 := FieldInt(4, 0) { last dest line before append }
+    else if FieldIs(3, 'beg') then
+      ALn0 := 1
+    else
+      ALn0 := 0; { legacy "offset=..." or unknown pos }
+    { end|0 / unknown were dropped (ALn0>0 required). Keep a visible marker. }
+    if ALn0 <= 0 then
+      ALn0 := 1;
     ALn1 := ALn0;
   end
   else if IsOp('BINS') or IsOp('BAUT') or IsOp('BDEL') or IsOp('MDLT') then

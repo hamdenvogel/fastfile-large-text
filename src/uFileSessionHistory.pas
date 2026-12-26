@@ -40,8 +40,12 @@ procedure FFHistoryAppendMergeDelta(const ADataFilePath: string;
   const ALineCount, AFirstLine: Int64;
   const AFirstExcerpt, ALastExcerpt: string);
 
-{ MRGF: mesclar arquivos (insercao de trecho/arquivo). }
-procedure FFHistoryAppendMergeFiles(const ADataFilePath, ASourceFile, ADetail: string);
+{ MRGF: mesclar arquivos — resumo apenas (sem dump de linhas).
+  Journal: ts|MRGF|srcBase|pos|atLine|from|to|nCopied|self
+  pos=beg|end|after; from/to=0 => arquivo inteiro; nCopied=0 => contagem omitida. }
+procedure FFHistoryAppendMergeFiles(const ADataFilePath, ASourceFile: string;
+  const APos: string; const AAtLine, AFromLine, AToLine, ACopiedCount: Int64;
+  const ASelfMerge: Boolean);
 
 function FFHistoryJournalPath(const ADataFilePath: string): string;
 
@@ -62,7 +66,7 @@ function FFHistoryExcerptMax: Integer;
 implementation
 
 uses
-  uFastFilePaths, uUserPrefs, uTextEncoding;
+  uFastFilePaths, uUserPrefs, uTextEncoding, uBlockTotals;
 
 var
   GFFHistLock: TCriticalSection;
@@ -133,6 +137,8 @@ var
   Created: Boolean;
   Hdr: string;
 begin
+  { Every note here follows a change made by the program. }
+  BlockTotalsDrop(ASourceDataFileEcho);
   FFHistoryEnsureDir;
   { UTF-8 no journal (Unicode Delphi): evita "?" fora da ACP ao gravar excertos. }
   Data := UTF8Encode(ALine) + AnsiString(#13#10);
@@ -189,6 +195,7 @@ begin
   if not FileExists(ADataFilePath) then Exit;
   Ts := FormatDateTime('yyyy-mm-dd hh:nn:ss', Now) + '|';
   Src := ExpandFileName(ADataFilePath);
+  BlockTotalsDrop(Src);
   Dest := FFHistoryJournalPath(ADataFilePath);
   SB := TStringBuilder.Create;
   try
@@ -354,17 +361,33 @@ begin
   end;
 end;
 
-procedure FFHistoryAppendMergeFiles(const ADataFilePath, ASourceFile, ADetail: string);
+procedure FFHistoryAppendMergeFiles(const ADataFilePath, ASourceFile: string;
+  const APos: string; const AAtLine, AFromLine, AToLine, ACopiedCount: Int64;
+  const ASelfMerge: Boolean);
 var
-  Line: string;
+  Line, PosCode: string;
+  SelfFlag: string;
 begin
   if Trim(ADataFilePath) = '' then Exit;
   if not FileExists(ADataFilePath) then Exit;
+  PosCode := LowerCase(Trim(APos));
+  if (PosCode <> 'beg') and (PosCode <> 'end') and (PosCode <> 'after') then
+    PosCode := 'beg';
+  if ASelfMerge then
+    SelfFlag := '1'
+  else
+    SelfFlag := '0';
   GFFHistLock.Enter;
   try
+    { Summary-only fields — never store copied line bodies. }
     Line := FormatDateTime('yyyy-mm-dd hh:nn:ss', Now) + '|MRGF|' +
       SanitizeOneLine(ExtractFileName(ASourceFile), 120) + '|' +
-      SanitizeOneLine(ADetail, 240);
+      PosCode + '|' +
+      IntToStr(AAtLine) + '|' +
+      IntToStr(AFromLine) + '|' +
+      IntToStr(AToLine) + '|' +
+      IntToStr(ACopiedCount) + '|' +
+      SelfFlag;
     FFAppendRawLine(FFHistoryJournalPath(ADataFilePath), Line, ExpandFileName(ADataFilePath));
   finally
     GFFHistLock.Leave;

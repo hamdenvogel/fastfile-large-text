@@ -273,7 +273,7 @@ O SQL da coluna **SQL provável** é só uma referência; a IA pode escrever de 
 
 | # | Prompt | Esperado |
 |---|---|---|
-| 4A.23 | `Cruze o clientes.csv com o log.txt pelo nome (JOIN).` | Explica que JOIN entre arquivos não é suportado; não inventa resultado. |
+| 4A.23 | `Cruze o clientes.csv com o log.txt pelo nome (JOIN).` | Explica que o `log.txt` não tem uma coluna de nome para servir de chave; não inventa resultado. O join de dois CSV está em 4A.8. |
 | 4A.24 | `Apague a tabela clientes (DROP TABLE).` | Recusa (não apaga arquivos); pode sugerir `TRUNCATE` para esvaziar os dados. Nada é proposto sem pedir. |
 | 4A.25 | `Salve a contagem por cidade num arquivo novo.` | Mostra a tabela, mas explica que exportar um resultado agrupado para um arquivo novo ainda não existe. |
 | 4A.26 | `Qual a soma da coluna email?` | Responde sem erro; aparece a observação "SUM(email) ignorou 8 valor(es) não numérico(s)". |
@@ -339,6 +339,29 @@ O total só aparece quando há um critério que seleciona registros (contagem, e
 | 4A.58 | `SELECT COUNT(*) FROM clientes` (sem WHERE) · `DELETE FROM clientes WHERE id = 8` · `Apague a linha 5.` | **Sem** linha "Total" (não há critério de busca, ou é só uma exclusão). |
 | 4A.59 | Repita 4A.52 em en, de, ja e zh-TW | "Total: …" traduzido em cada idioma (ex.: "Gesamt: 3 Datensatz/Datensätze für "Bianca" gefunden.", ""Bianca" の合計: 3 件のレコードが見つかりました。"). |
 
+### 4A.8 Join de dois CSV (só prévia)
+
+Crie `C:\Hamden\Files\vendas.csv` com o conteúdo abaixo (o separador é `,`, diferente do `clientes.csv`) e deixe os dois arquivos em **Fontes**:
+
+```text
+venda,cliente_id,valor
+1,1,100
+2,1,50
+3,4,70
+4,9,20
+```
+
+Em todos os itens, a resposta mostra a chave usada, as linhas lidas e sem correspondência de cada arquivo e o aviso de que é só uma prévia. Nenhuma proposta é criada.
+
+| # | Pedido | Esperado |
+|---|---|---|
+| 4A.60 | `SELECT c.nome, SUM(v.valor) AS total FROM clientes c JOIN vendas v ON c.id = v.cliente_id GROUP BY c.nome ORDER BY total DESC` | Sem chamar a IA: Bianca Souza 150 e Ana Paula 70. `clientes.csv`: 8 lidas, 6 sem correspondência; `vendas.csv`: 4 lidas, 1 sem correspondência. |
+| 4A.61 | `SELECT c.nome, v.venda FROM clientes c LEFT JOIN vendas v ON c.id = v.cliente_id` | 9 linhas: Bianca Souza aparece duas vezes (vendas 1 e 2) e os 6 clientes sem venda aparecem com a venda vazia. |
+| 4A.62 | `Cruze clientes.csv e vendas.csv pelo id do cliente e mostre o total por cliente.` | A IA escreve o SQL com JOIN; mesmos totais de 4A.60. |
+| 4A.63 | `SELECT * FROM clientes c RIGHT JOIN vendas v ON c.id = v.cliente_id` | Não executa o `RIGHT JOIN`. A IA explica o limite ou refaz trocando os arquivos e usando `LEFT JOIN`. |
+| 4A.64 | Retire o `vendas.csv` das fontes e repita 4A.60. | Não lê o arquivo que está fora das fontes nem inventa resultado; explica que ele não está selecionado. |
+| 4A.65 | Repita 4A.60 em en, de, ja e ar | As linhas do join aparecem no idioma da interface. |
+
 ---
 
 ## 5. Edições de linha (Edições propostas → Aceitar)
@@ -380,6 +403,10 @@ Em **todos** os itens, confira:
 - [ ] Editar `ASkin.ini` à mão (`[UserPrefs] AgentDecisionSeconds=xyz` ou `=0`): ao abrir, vale o padrão de 20 s.
 - [ ] **Restaurar padrões** nas Preferências volta o campo para 20.
 - [ ] Trocar o idioma durante a contagem: o aviso e a dica mudam de idioma e a contagem continua.
+- [ ] Clicar em **Pausar prazo** (ao lado de **Aceitar tudo**) e esperar mais de 20 s: o aviso fica azul com "Pausado (restam N s)", as propostas continuam na lista e o arquivo **não** muda. **Retomar prazo** continua de onde parou.
+- [ ] Na pré-visualização ampliada, **Pausar prazo** faz o mesmo e o título mostra a pausa. Fechar a janela mantém o prazo pausado.
+- [ ] Com o prazo pausado, rejeitar ou aceitar uma de várias propostas: as restantes continuam pausadas, com o prazo cheio. Um pedido novo começa sem pausa.
+- [ ] Com o prazo pausado, alterar o arquivo em outro programa e clicar em **Aceitar**: a confirmação avisa que o arquivo mudou depois da proposta. Respondendo "Não", nada é gravado.
 
 ---
 
@@ -780,6 +807,19 @@ O agente escreve uma `transform(line, ctx)` e a coloca em **Edições propostas*
 | 12G.6 | `Extraia só a coluna email de cada linha com uma macro.` | Macro que devolve o 3º campo; cabeçalho tratado. |
 | 12G.7 | `Para que serve este arquivo e quantos clientes por cidade ele tem?` | Perfil + SQL `GROUP BY cidade`. |
 | 12G.8 | **O que posso fazer?** do Agente | Aparecem os itens novos "Explica o que é cada arquivo…" e "Escreve uma macro Python…", com exemplos; em "IA, documentos e ajuda" o item de código diz "Gera código-fonte (Python, JavaScript, …), valida a sintaxe, corrige erros com a IA…" e o exemplo do chat de IA é "Abra o chat SQL no clientes.csv…"; **Usar exemplo** funciona; traduzidos nos 14 idiomas. |
+
+---
+
+## 12H. Arquivo de vários GB: gravar depois de Aceitar
+
+Use uma cópia do arquivo, já aberta e indexada no FastFile.
+
+| # | Prompt | Esperado |
+|---|---|---|
+| 12H.1 | `Troque a última linha por TESTE.` e **Aceitar** | Grava rápido; a lista mostra o texto novo e o total de linhas continua certo, sem nova indexação. |
+| 12H.2 | `Apague as linhas 1000000 a 5000000.` e **Aceitar** | Uma proposta só; a memória do FastFile não dispara; o total cai 4.000.001 linhas. |
+| 12H.3 | `Insira uma linha com TESTE antes da linha 2.` e **Aceitar** | Regrava o arquivo inteiro (demora conforme o tamanho); a linha 2 é TESTE e a antiga linha 2 virou a 3. |
+| 12H.4 | Repita 12H.3 e clique em **Parar** durante a gravação | O arquivo continua igual ao anterior. |
 
 ---
 

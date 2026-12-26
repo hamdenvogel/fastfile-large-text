@@ -142,11 +142,14 @@ function PeekStartupLanguage: TAppLanguage; forward;
 procedure CreateTranslationTables; forward;
 procedure FillTranslationDataBody; forward;
 procedure AddActionLimitTranslations; forward;
+procedure AddAppLocalePrefsTranslations; forward;
 procedure AddSplitEqualPartsUiTranslations; forward;
 procedure AddListViewNavToolsTranslations; forward;
 procedure AddSearchDockTranslations; forward;
 procedure AddSessionTabsUiTranslations; forward;
 procedure AddZeroScanProgressiveUiTranslations; forward;
+procedure AddMergeFilesUiTranslations; forward;
+procedure AddHistRestoreDiffNavRtlExtra; forward;
 
 function PutNVAllowed(Table: TStringList): Boolean;
 var
@@ -173,7 +176,7 @@ const
 
 function EscKey(const S: string): string;
 begin
-  if Pos('=', S) > 0 then
+  if PosBMH('=', S) > 0 then
     Result := StringReplace(S, '=', cKeyEqEsc, [rfReplaceAll])
   else
     Result := S;
@@ -181,7 +184,7 @@ end;
 
 function UnescKey(const S: string): string;
 begin
-  if Pos(cKeyEqEsc, S) > 0 then
+  if PosBMH(cKeyEqEsc, S) > 0 then
     Result := StringReplace(S, cKeyEqEsc, '=', [rfReplaceAll])
   else
     Result := S;
@@ -33934,20 +33937,20 @@ begin
     '從磁碟重新載入（清除快取並重新開啟）');
   Set14(
     'FileBar.RefreshViewHint',
-    'Refresh list view (keep undo)',
-    'Atualizar a lista (mant'#233'm o desfazer)',
-    'Actualizar la lista (conserva deshacer)',
-    'Actualiser la liste (conserve l''annulation)',
-    'Liste aktualisieren (R'#252'ckg'#228'ngig behalten)',
-    'Aggiorna elenco (conserva Annulla)',
-    'Od'#347'wie'#380' list'#281' (zachowaj cofanie)',
-    'Atualizar a lista (mant'#233'm o desfazer)',
-    'Actualizeaz'#259' lista (p'#259'streaz'#259' Undo)',
-    'Lista friss'#237't'#233'se (Undo megtart'#225'sa)',
-    'Obnovit seznam (zachovat Undo)',
-    'リストを更新（元に戻すを保持）',
-    '刷新列表（保留撤销）',
-    '重新整理清單（保留復原）');
+    'Refresh list / reload from disk (clear cache and reopen)',
+    'Atualizar a lista / recarregar do disco (limpar cache e reabrir)',
+    'Actualizar la lista / recargar desde disco (borrar cach'#233' y reabrir)',
+    'Actualiser la liste / recharger depuis le disque (vider le cache et rouvrir)',
+    'Liste aktualisieren / vom Datentr'#228'ger neu laden (Cache l'#246'schen und erneut '#246'ffnen)',
+    'Aggiorna elenco / ricarica da disco (cancella cache e riapri)',
+    'Od'#347'wie'#380' list'#281' / wczytaj ponownie z dysku (wyczyść cache i otwórz ponownie)',
+    'Atualizar a lista / recarregar do disco (limpar cache e reabrir)',
+    'Actualizeaz'#259' lista / reîncarcă de pe disc (șterge cache-ul și redeschide)',
+    'Lista friss'#237't'#233'se / '#250'jrat'#246'lt'#233's lemezr'#337'l (cache t'#246'rl'#233'se '#233's '#250'jb'#243'li megnyit'#225's)',
+    'Obnovit seznam / znovu načíst z disku (vymazat cache a znovu otevřít)',
+    'リストを更新／ディスクからリロード（キャッシュをクリアして再オープン）',
+    '刷新列表／从磁盘重新加载（清除缓存并重新打开）',
+    '重新整理清單／從磁碟重新載入（清除快取並重新開啟）');
   Set14(
     'Refresh list view (keep undo)',
     'Refresh list view (keep undo)',
@@ -34323,6 +34326,22 @@ begin
     '即時オープン（ゼロスキャン）',
     '即时打开（零扫描）',
     '即時開啟（零掃描）');
+  Set14(
+    'Instant Open (Zero Scan) in %s. Total lines: %d.',
+    'Instant Open (Zero Scan) in %s. Total lines: %d.',
+    'Abertura instant'#226'nea (Zero Scan) em %s. Total de linhas: %d.',
+    'Apertura instant'#225'nea (Zero Scan) en %s. Total de l'#237'neas: %d.',
+    'Ouverture instantan'#233'e (Zero Scan) en %s. Total de lignes : %d.',
+    'Sofortiges '#214'ffnen (Zero Scan) in %s. Zeilen gesamt: %d.',
+    'Apertura istantanea (Zero Scan) in %s. Totale righe: %d.',
+    'Natychmiastowe otwarcie (Zero Scan) w %s. Liczba linii: %d.',
+    'Abertura instant'#226'nea (Zero Scan) em %s. Total de linhas: %d.',
+    'Deschidere instantanee (Zero Scan) in %s. Total linii: %d.',
+    'Azonnali megnyit'#225's (Zero Scan) %s alatt. Sorok sz'#225'ma: %d.',
+    'Okam'#382'it'#233' otev'#345'en'#237' (Zero Scan) za %s. Po'#269'et '#345#225'dk'#367': %d.',
+    '即時オープン（ゼロスキャン）%s。総行数: %d。',
+    '即时打开（零扫描）用时 %s。总行数：%d。',
+    '即時開啟（零掃描）用時 %s。總行數：%d。');
   Set14(
     'TitleBar.ShowHideIcon',
     'Show/hide app icon',
@@ -48496,6 +48515,244 @@ begin
     '%d 件のイベントを %s にエクスポートしました', '已将 %d 个事件导出到 %s', '已將 %d 個事件匯出到 %s');
 end;
 
+procedure AddCommonTranslationsHistRestoreDiffNav;
+
+  procedure Set14(const K: string;
+    const EN, PT, ES, FR, DE, IT, PL, PTPT, RO, HU, CZ, JA, ZHCN, ZHTW: string);
+  begin
+    PutNV(GTextEnglish, K, EN);
+    PutNV(GTextPortuguese, K, PT);
+    PutNV(GTextSpanish, K, ES);
+    PutNV(GTextFrench, K, FR);
+    PutNV(GTextGerman, K, DE);
+    PutNV(GTextItalian, K, IT);
+    PutNV(GTextPolish, K, PL);
+    PutNV(GTextPortuguesePT, K, PTPT);
+    PutNV(GTextRomanian, K, RO);
+    PutNV(GTextHungarian, K, HU);
+    PutNV(GTextCzech, K, CZ);
+    PutNV(GTextJapanese, K, JA);
+    PutNV(GTextChineseSimplified, K, ZHCN);
+    PutNV(GTextChineseTraditional, K, ZHTW);
+  end;
+
+begin
+  Set14('Hist.Tool.Restore',
+    'Restore', 'Restaurar', 'Restaurar', 'Restaurer', 'Wiederherstellen', 'Ripristina',
+    'Przywróć', 'Restaurar', 'Restabilește', 'Visszaállítás', 'Obnovit', '復元', '还原', '還原');
+  Set14('Hist.Tool.RestoreHint',
+    'Restore the previous line state from the selected journal event (does not load the whole file).',
+    'Restaura o estado anterior da linha a partir do evento selecionado no diário (não carrega o arquivo inteiro).',
+    'Restaura el estado anterior de la línea desde el evento seleccionado del diario (no carga el archivo completo).',
+    'Restaure l''état précédent de la ligne à partir de l''événement sélectionné du journal (ne charge pas tout le fichier).',
+    'Stellt den vorherigen Zeilenzustand aus dem ausgewählten Journalereignis wieder her (lädt nicht die ganze Datei).',
+    'Ripristina lo stato precedente della riga dall''evento selezionato del diario (non carica l''intero file).',
+    'Przywraca poprzedni stan wiersza z wybranego zdarzenia dziennika (nie ładuje całego pliku).',
+    'Restaura o estado anterior da linha a partir do evento selecionado no diário (não carrega o ficheiro inteiro).',
+    'Restabilește starea anterioară a liniei din evenimentul selectat din jurnal (nu încarcă tot fișierul).',
+    'Visszaállítja a sor korábbi állapotát a kiválasztott naplóeseményből (nem tölti be a teljes fájlt).',
+    'Obnoví předchozí stav řádku z vybrané události deníku (nenačítá celý soubor).',
+    '選択したジャーナルイベントから行の以前の状態を復元します（ファイル全体は読み込みません）。',
+    '从所选日记事件还原该行的先前状态（不会加载整个文件）。',
+    '從所選日誌事件還原該行的先前狀態（不會載入整個檔案）。');
+  Set14('Hist.Ctx.Restore',
+    'Restore previous state...', 'Restaurar estado anterior...', 'Restaurar estado anterior...',
+    'Restaurer l''état précédent...', 'Vorherigen Zustand wiederherstellen...',
+    'Ripristina stato precedente...', 'Przywróć poprzedni stan...', 'Restaurar estado anterior...',
+    'Restabilește starea anterioară...', 'Előző állapot visszaállítása...',
+    'Obnovit předchozí stav...', '以前の状態を復元...', '还原先前状态...', '還原先前狀態...');
+  Set14('HistDetail.Restore',
+    'Restore previous state', 'Restaurar estado anterior', 'Restaurar estado anterior',
+    'Restaurer l''état précédent', 'Vorherigen Zustand wiederherstellen',
+    'Ripristina stato precedente', 'Przywróć poprzedni stan', 'Restaurar estado anterior',
+    'Restabilește starea anterioară', 'Előző állapot visszaállítása',
+    'Obnovit předchozí stav', '以前の状態を復元', '还原先前状态', '還原先前狀態');
+  Set14('HistDetail.RestoreHint',
+    'Write the previous line content back to the open Read File tab (with undo).',
+    'Grava o conteúdo anterior da linha de volta na aba Ler arquivo aberta (com desfazer).',
+    'Escribe el contenido anterior de la línea de nuevo en la pestaña Leer archivo abierta (con deshacer).',
+    'Réécrit le contenu précédent de la ligne dans l''onglet Lire le fichier ouvert (avec annulation).',
+    'Schreibt den vorherigen Zeileninhalt zurück in die offene Registerkarte Datei lesen (mit Rückgängig).',
+    'Scrive di nuovo il contenuto precedente della riga nella scheda Leggi file aperta (con Annulla).',
+    'Zapisuje poprzednią treść wiersza z powrotem w otwartej karcie Odczytaj plik (z cofaniem).',
+    'Grava o conteúdo anterior da linha de volta no separador Ler ficheiro aberto (com anular).',
+    'Rescrie conținutul anterior al liniei în fila Citește fișier deschisă (cu Anulare).',
+    'Visszaírja a sor korábbi tartalmát a nyitott Fájl olvasása lapra (visszavonással).',
+    'Zapíše předchozí obsah řádku zpět do otevřené karty Číst soubor (s možností zpět).',
+    '開いているファイル読み取りタブに行の以前の内容を書き戻します（元に戻せます）。',
+    '将先前的行内容写回打开的“读取文件”选项卡（可撤销）。',
+    '將先前的行內容寫回開啟的「讀取檔案」索引標籤（可復原）。');
+  Set14('Hist.Restore.Confirm',
+    'Restore previous state for %s at line %d?',
+    'Restaurar o estado anterior de %s na linha %d?',
+    '¿Restaurar el estado anterior de %s en la línea %d?',
+    'Restaurer l''état précédent de %s à la ligne %d ?',
+    'Vorherigen Zustand von %s in Zeile %d wiederherstellen?',
+    'Ripristinare lo stato precedente di %s alla riga %d?',
+    'Przywrócić poprzedni stan %s w wierszu %d?',
+    'Restaurar o estado anterior de %s na linha %d?',
+    'Restabiliți starea anterioară pentru %s la linia %d?',
+    'Visszaállítja a(z) %s korábbi állapotát a(z) %d. sorban?',
+    'Obnovit předchozí stav %s na řádku %d?',
+    '%s の %d 行目の以前の状態を復元しますか?',
+    '要还原 %s 在第 %d 行的先前状态吗？',
+    '要還原 %s 在第 %d 行的先前狀態嗎？');
+  Set14('Hist.Restore.Truncated',
+    'This journal entry was truncated at %d characters. Increase "History line excerpt max" in Preferences before restoring, or restore from Undo if still available.',
+    'Esta entrada do diário foi cortada em %d caracteres. Aumente "Máx. de trecho da linha no histórico" nas Preferências antes de restaurar, ou use Desfazer se ainda estiver disponível.',
+    'Esta entrada del diario se truncó a %d caracteres. Aumente el máximo de extracto de línea del historial en Preferencias antes de restaurar, o use Deshacer si aún está disponible.',
+    'Cette entrée du journal a été tronquée à %d caractères. Augmentez la limite d''extrait dans les Préférences avant de restaurer, ou utilisez Annuler si encore disponible.',
+    'Dieser Journaleintrag wurde bei %d Zeichen gekürzt. Erhöhen Sie das Excerpt-Limit in den Einstellungen vor dem Wiederherstellen, oder nutzen Sie Rückgängig falls noch verfügbar.',
+    'Questa voce del diario è stata troncata a %d caratteri. Aumentare il limite di estratto nelle Preferenze prima di ripristinare, oppure usare Annulla se ancora disponibile.',
+    'Ten wpis dziennika został ucięty do %d znaków. Zwiększ limit fragmentu w Preferencjach przed przywróceniem albo użyj Cofnij, jeśli nadal dostępne.',
+    'Esta entrada do diário foi cortada em %d caracteres. Aumente o máximo de excerto nas Preferências antes de restaurar, ou use Anular se ainda estiver disponível.',
+    'Această înregistrare din jurnal a fost trunchiată la %d caractere. Măriți limita din Preferințe înainte de restabilire sau folosiți Anulare dacă este încă disponibilă.',
+    'Ez a naplóbejegyzés %d karakternél levágásra került. Növelje a beállításokban a kivonat korlátját a visszaállítás előtt, vagy használja a Visszavonást, ha még elérhető.',
+    'Tento záznam deníku byl zkrácen na %d znaků. Před obnovením zvyšte limit výňatku v Předvolbách, nebo použijte Zpět, pokud je ještě k dispozici.',
+    'このジャーナル項目は %d 文字で切り詰められています。復元する前に設定で抜粋の上限を上げるか、まだ可能な場合は元に戻しを使ってください。',
+    '此日记条目在 %d 个字符处被截断。还原前请先在“偏好设置”中提高历史行摘录上限，或在仍可用时使用撤销。',
+    '此日誌項目在 %d 個字元處被截斷。還原前請先在「喜好設定」中提高歷程行摘錄上限，或在仍可用時使用復原。');
+  Set14('Hist.Restore.NeedOpenFile',
+    'Open the same file in the Read File tab before restoring from session history.',
+    'Abra o mesmo arquivo na aba Ler arquivo antes de restaurar pelo histórico da sessão.',
+    'Abra el mismo archivo en la pestaña Leer archivo antes de restaurar desde el historial de sesión.',
+    'Ouvrez le même fichier dans l''onglet Lire le fichier avant de restaurer depuis l''historique de session.',
+    'Öffnen Sie dieselbe Datei in der Registerkarte Datei lesen, bevor Sie aus dem Sitzungsverlauf wiederherstellen.',
+    'Aprire lo stesso file nella scheda Leggi file prima di ripristinare dalla cronologia della sessione.',
+    'Otwórz ten sam plik w karcie Odczytaj plik przed przywróceniem z historii sesji.',
+    'Abra o mesmo ficheiro no separador Ler ficheiro antes de restaurar pelo histórico da sessão.',
+    'Deschideți același fișier în fila Citește fișier înainte de a restabili din istoricul sesiunii.',
+    'A visszaállítás előtt nyissa meg ugyanazt a fájlt a Fájl olvasása lapon.',
+    'Před obnovením ze historie relace otevřete stejný soubor na kartě Číst soubor.',
+    'セッション履歴から復元する前に、同じファイルをファイル読み取りタブで開いてください。',
+    '从会话历史还原之前，请先在“读取文件”选项卡中打开同一文件。',
+    '從工作階段歷程還原之前，請先在「讀取檔案」索引標籤中開啟同一檔案。');
+  Set14('Hist.Restore.Unsupported',
+    'This journal event cannot be restored (only EDT, DEL and INS with full line text are supported).',
+    'Este evento do diário não pode ser restaurado (só EDT, DEL e INS com texto completo da linha).',
+    'Este evento del diario no se puede restaurar (solo EDT, DEL e INS con el texto completo de la línea).',
+    'Cet événement du journal ne peut pas être restauré (seuls EDT, DEL et INS avec le texte complet de la ligne).',
+    'Dieses Journalereignis kann nicht wiederhergestellt werden (nur EDT, DEL und INS mit vollständigem Zeilentext).',
+    'Questo evento del diario non può essere ripristinato (solo EDT, DEL e INS con testo completo della riga).',
+    'Tego zdarzenia dziennika nie można przywrócić (tylko EDT, DEL i INS z pełnym tekstem wiersza).',
+    'Este evento do diário não pode ser restaurado (só EDT, DEL e INS com texto completo da linha).',
+    'Acest eveniment din jurnal nu poate fi restabilit (doar EDT, DEL și INS cu textul complet al liniei).',
+    'Ez a naplóesemény nem állítható vissza (csak teljes sortartalmú EDT, DEL és INS).',
+    'Tuto událost deníku nelze obnovit (pouze EDT, DEL a INS s úplným textem řádku).',
+    'このジャーナルイベントは復元できません（行全体のテキストがある EDT / DEL / INS のみ対応）。',
+    '无法还原此日记事件（仅支持带完整行文本的 EDT、DEL 和 INS）。',
+    '無法還原此日誌事件（僅支援含完整行文字的 EDT、DEL 和 INS）。');
+  Set14('Hist.Restore.LineMismatch',
+    'The current line text differs from the journal "after" text. Restore anyway?',
+    'O texto atual da linha difere do "depois" do diário. Restaurar mesmo assim?',
+    'El texto actual de la línea difiere del "después" del diario. ¿Restaurar de todos modos?',
+    'Le texte actuel de la ligne diffère du texte « après » du journal. Restaurer quand même ?',
+    'Der aktuelle Zeilentext weicht vom Journal-Text „nachher“ ab. Trotzdem wiederherstellen?',
+    'Il testo attuale della riga differisce dal testo «dopo» del diario. Ripristinare comunque?',
+    'Bieżący tekst wiersza różni się od tekstu „po” w dzienniku. Przywrócić mimo to?',
+    'O texto atual da linha difere do «depois» do diário. Restaurar mesmo assim?',
+    'Textul curent al liniei diferă de textul „după” din jurnal. Restabiliți oricum?',
+    'A sor jelenlegi szövege eltér a napló „utána” szövegétől. Mindenképpen visszaállítja?',
+    'Aktuální text řádku se liší od textu „po“ v deníku. Přesto obnovit?',
+    '現在の行テキストがジャーナルの「変更後」と異なります。それでも復元しますか?',
+    '当前行文本与日记中的“修改后”不同。仍要还原吗？',
+    '目前行文字與日誌中的「修改後」不同。仍要還原嗎？');
+  Set14('Hist.Restore.Failed',
+    'Could not restore the previous line state.',
+    'Não foi possível restaurar o estado anterior da linha.',
+    'No se pudo restaurar el estado anterior de la línea.',
+    'Impossible de restaurer l''état précédent de la ligne.',
+    'Der vorherige Zeilenzustand konnte nicht wiederhergestellt werden.',
+    'Impossibile ripristinare lo stato precedente della riga.',
+    'Nie można przywrócić poprzedniego stanu wiersza.',
+    'Não foi possível restaurar o estado anterior da linha.',
+    'Nu s-a putut restabili starea anterioară a liniei.',
+    'Nem sikerült visszaállítani a sor korábbi állapotát.',
+    'Nepodařilo se obnovit předchozí stav řádku.',
+    '行の以前の状態を復元できませんでした。',
+    '无法还原该行的先前状态。',
+    '無法還原該行的先前狀態。');
+  Set14('Hist.Restore.FailedDetail',
+    'Could not restore: %s',
+    'Não foi possível restaurar: %s',
+    'No se pudo restaurar: %s',
+    'Impossible de restaurer : %s',
+    'Wiederherstellen nicht möglich: %s',
+    'Impossibile ripristinare: %s',
+    'Nie można przywrócić: %s',
+    'Não foi possível restaurar: %s',
+    'Nu s-a putut restabili: %s',
+    'A visszaállítás nem sikerült: %s',
+    'Obnovení se nezdařilo: %s',
+    '復元できませんでした: %s',
+    '无法还原：%s',
+    '無法還原：%s');
+  Set14('Diff.PrevChange',
+    'Previous difference (F7)', 'Diferença anterior (F7)', 'Diferencia anterior (F7)',
+    'Différence précédente (F7)', 'Vorherige Differenz (F7)', 'Differenza precedente (F7)',
+    'Poprzednia różnica (F7)', 'Diferença anterior (F7)', 'Diferența anterioară (F7)',
+    'Előző különbség (F7)', 'Předchozí rozdíl (F7)', '前の差分 (F7)', '上一处差异 (F7)', '上一處差異 (F7)');
+  Set14('Diff.NextChange',
+    'Next difference (F8)', 'Próxima diferença (F8)', 'Siguiente diferencia (F8)',
+    'Différence suivante (F8)', 'Nächste Differenz (F8)', 'Differenza successiva (F8)',
+    'Następna różnica (F8)', 'Próxima diferença (F8)', 'Diferența următoare (F8)',
+    'Következő különbség (F8)', 'Další rozdíl (F8)', '次の差分 (F8)', '下一处差异 (F8)', '下一處差異 (F8)');
+  Set14('Diff.PrevChangeHint',
+    'Go to the previous difference in the current range (F7).',
+    'Ir para a diferença anterior na faixa atual (F7).',
+    'Ir a la diferencia anterior en el rango actual (F7).',
+    'Aller à la différence précédente dans la plage actuelle (F7).',
+    'Zur vorherigen Differenz im aktuellen Bereich wechseln (F7).',
+    'Vai alla differenza precedente nell''intervallo attuale (F7).',
+    'Przejdź do poprzedniej różnicy w bieżącym zakresie (F7).',
+    'Ir para a diferença anterior no intervalo atual (F7).',
+    'Mergeți la diferența anterioară din intervalul curent (F7).',
+    'Ugrás az aktuális tartomány előző különbségére (F7).',
+    'Přejít na předchozí rozdíl v aktuálním rozsahu (F7).',
+    '現在の範囲の前の差分へ移動します (F7)。',
+    '转到当前范围内的上一处差异 (F7)。',
+    '前往目前範圍內的上一處差異 (F7)。');
+  Set14('Diff.NextChangeHint',
+    'Go to the next difference in the current range (F8).',
+    'Ir para a próxima diferença na faixa atual (F8).',
+    'Ir a la siguiente diferencia en el rango actual (F8).',
+    'Aller à la différence suivante dans la plage actuelle (F8).',
+    'Zur nächsten Differenz im aktuellen Bereich wechseln (F8).',
+    'Vai alla differenza successiva nell''intervallo attuale (F8).',
+    'Przejdź do następnej różnicy w bieżącym zakresie (F8).',
+    'Ir para a próxima diferença no intervalo atual (F8).',
+    'Mergeți la diferența următoare din intervalul curent (F8).',
+    'Ugrás az aktuális tartomány következő különbségére (F8).',
+    'Přejít na další rozdíl v aktuálním rozsahu (F8).',
+    '現在の範囲の次の差分へ移動します (F8)。',
+    '转到当前范围内的下一处差异 (F8)。',
+    '前往目前範圍內的下一處差異 (F8)。');
+  Set14('Diff.NavCount',
+    'Difference %d of %d', 'Diferença %d de %d', 'Diferencia %d de %d', 'Différence %d sur %d',
+    'Differenz %d von %d', 'Differenza %d di %d', 'Różnica %d z %d', 'Diferença %d de %d',
+    'Diferența %d din %d', 'Különbség %d / %d', 'Rozdíl %d z %d', '差分 %d / %d',
+    '差异 %d / %d', '差異 %d / %d');
+  Set14('Diff.NavNone',
+    'No differences', 'Sem diferenças', 'Sin diferencias', 'Aucune différence', 'Keine Differenzen',
+    'Nessuna differenza', 'Brak różnic', 'Sem diferenças', 'Fără diferențe', 'Nincs különbség',
+    'Žádné rozdíly', '差分なし', '无差异', '無差異');
+  Set14('Diff.LocationPaneHint',
+    'Location map of differences in the current range (not the whole multi-GB file). Click to jump.',
+    'Mapa de diferenças na faixa atual (não o arquivo multi-GB inteiro). Clique para ir.',
+    'Mapa de diferencias del rango actual (no el archivo multi-GB completo). Clic para saltar.',
+    'Carte des différences de la plage actuelle (pas tout le fichier multi-Go). Cliquez pour y aller.',
+    'Lagekarte der Differenzen im aktuellen Bereich (nicht die ganze Multi-GB-Datei). Klicken zum Springen.',
+    'Mappa delle differenze nell''intervallo attuale (non l''intero file multi-GB). Clic per saltare.',
+    'Mapa różnic w bieżącym zakresie (nie całego pliku multi-GB). Kliknij, aby przejść.',
+    'Mapa de diferenças no intervalo atual (não o ficheiro multi-GB inteiro). Clique para ir.',
+    'Harta diferențelor din intervalul curent (nu tot fișierul multi-GB). Clic pentru salt.',
+    'A különbségek térképe az aktuális tartományban (nem a teljes multi-GB fájl). Kattintson az ugráshoz.',
+    'Mapa rozdílů v aktuálním rozsahu (ne celý multi-GB soubor). Kliknutím přejdete.',
+    '現在の範囲の差分マップです（マルチ GB ファイル全体ではありません）。クリックで移動します。',
+    '当前范围内差异的位置图（不是整个多 GB 文件）。单击可跳转。',
+    '目前範圍內差異的位置圖（不是整個多 GB 檔案）。按一下可跳轉。');
+end;
+
 { "What can I do?" list (uAICapabilitiesDlg). Items are "description|example". }
 procedure AddAICapabilitiesTranslations;
   procedure Set14(const K: string;
@@ -53592,33 +53849,46 @@ begin
       '寫一份此資料夾風險與發現的執行摘要。');
 
   Set14('AICaps.Item.HubToAgent',
-    'Diagnosis is read-only; for applying edits, anonymization or macros, continue in the AI agent tab.|' +
+    'Diagnosis is read-only; to apply edits, anonymization or macros, select a ' +
+      'finding and click Continue in AI agent.|' +
       'After this diagnosis, open the AI agent to anonymize the e-mails found.',
-    'O diagnóstico é somente leitura; para aplicar edições, anonimização ou macros, continue no Agente IA.|' +
+    'O diagnóstico é somente leitura; para aplicar edições, anonimização ou ' +
+      'macros, selecione um achado e clique em Continuar no Agente IA.|' +
       'Após este diagnóstico, abra o Agente IA para anonimizar os e-mails encontrados.',
-    'El diagnóstico es de solo lectura; para aplicar ediciones, anonimización o macros, siga en el Agente IA.|' +
+    'El diagnóstico es de solo lectura; para aplicar ediciones, anonimización o ' +
+      'macros, seleccione un hallazgo y haga clic en Continuar en el Agente IA.|' +
       'Tras este diagnóstico, abra el Agente IA para anonimizar los correos encontrados.',
-    'Le diagnostic est en lecture seule ; pour appliquer des modifications, anonymisation ou macros, passez à l''Agent IA.|' +
+    'Le diagnostic est en lecture seule ; pour appliquer des modifications, une ' +
+      'anonymisation ou des macros, sélectionnez un constat et cliquez sur ' +
+      'Continuer dans l''Agent IA.|' +
       'Après ce diagnostic, ouvrez l''Agent IA pour anonymiser les e-mails trouvés.',
-    'Die Diagnose ist schreibgeschützt; für Änderungen, Anonymisierung oder Makros weiter im KI-Agenten.|' +
+    'Die Diagnose ist schreibgeschützt; für Änderungen, Anonymisierung oder ' +
+      'Makros einen Befund auswählen und auf Im KI-Agenten fortfahren klicken.|' +
       'Nach dieser Diagnose den KI-Agenten öffnen, um gefundene E-Mails zu anonymisieren.',
-    'La diagnosi è in sola lettura; per applicare modifiche, anonimizzazione o macro, continua nell''Agente IA.|' +
+    'La diagnosi è in sola lettura; per applicare modifiche, anonimizzazione o ' +
+      'macro, seleziona un risultato e fai clic su Continua nell''Agente IA.|' +
       'Dopo questa diagnosi, apri l''Agente IA per anonimizzare le e-mail trovate.',
-    'Diagnoza jest tylko do odczytu; edycje, anonimizację lub makra kontynuuj w Agencie AI.|' +
+    'Diagnoza jest tylko do odczytu; aby zastosować edycje, anonimizację lub ' +
+      'makra, wybierz ustalenie i kliknij Kontynuuj w Agencie AI.|' +
       'Po tej diagnozie otwórz Agenta AI, aby zanonimizować znalezione e-maile.',
-    'O diagnóstico é só de leitura; para aplicar edições, anonimização ou macros, continue no Agente IA.|' +
+    'O diagnóstico é só de leitura; para aplicar edições, anonimização ou ' +
+      'macros, selecione um achado e clique em Continuar no Agente IA.|' +
       'Após este diagnóstico, abra o Agente IA para anonimizar os e-mails encontrados.',
-    'Diagnosticul este doar citire; pentru editări, anonimizare sau macrouri continuați în Agentul IA.|' +
+    'Diagnosticul este doar citire; pentru editări, anonimizare sau macrouri, ' +
+      'selectați o constatare și faceți clic pe Continuă în Agentul IA.|' +
       'După acest diagnostic, deschideți Agentul IA pentru a anonimiza e-mailurile găsite.',
-    'A diagnózis csak olvasható; szerkesztéshez, anonimizáláshoz vagy makróhoz az MI-ügynököt használja.|' +
+    'A diagnózis csak olvasható; szerkesztéshez, anonimizáláshoz vagy makróhoz ' +
+      'jelöljön ki egy megállapítást, és kattintson a Folytatás az MI-ügynökben ' +
+      'gombra.|' +
       'A diagnózis után nyissa meg az MI-ügynököt a talált e-mailek anonimizálásához.',
-    'Diagnostika je jen pro čtení; úpravy, anonymizaci nebo makra proveďte v AI agentovi.|' +
+    'Diagnostika je jen pro čtení; pro úpravy, anonymizaci nebo makra vyberte ' +
+      'zjištění a klikněte na Pokračovat v AI agentovi.|' +
       'Po této diagnostice otevřete AI agenta a anonymizujte nalezené e-maily.',
-    '診断は読み取り専用です。編集・匿名化・マクロは AI エージェントで続けてください。|' +
+    '診断は読み取り専用です。編集・匿名化・マクロを適用するには、所見を選んで「AIエージェントで続ける」をクリックしてください。|' +
       'この診断のあと、見つかったメールを匿名化するため AI エージェントを開いて。',
-    '诊断为只读；要应用修改、匿名化或宏，请到 AI 智能体选项卡继续。|' +
+    '诊断为只读；要应用修改、匿名化或宏，请选择一项发现，然后单击“在 AI 智能体中继续”。|' +
       '诊断完成后，打开 AI 智能体以匿名化找到的电子邮件。',
-    '診斷為唯讀；要套用修改、匿名化或巨集，請到 AI 智慧體索引標籤繼續。|' +
+    '診斷為唯讀；要套用修改、匿名化或巨集，請選擇一項發現，然後按一下「在 AI 智慧體中繼續」。|' +
       '診斷完成後，開啟 AI 智慧體以匿名化找到的電子郵件。');
 end;
 
@@ -57333,36 +57603,98 @@ procedure AddZeroScanProgressiveUiTranslations;
 begin
   { Status bar + lines panel while Instant Open / progressive index runs. }
   Put30Text('ZeroScan.StillLoading',
-    'Still loading: indexing lines... %d%%',
-    'Ainda carregando: indexando linhas... %d%%',
-    'Aún cargando: indexando líneas... %d%%',
-    'Chargement en cours : indexation des lignes... %d%%',
-    'Noch am Laden: Zeilen werden indexiert... %d%%',
-    'Ancora in caricamento: indicizzazione righe... %d%%',
-    'Wciąż wczytywanie: indeksowanie linii... %d%%',
-    'Ainda a carregar: a indexar linhas... %d%%',
-    'Încă se încarcă: indexare linii... %d%%',
-    'Még töltődik: sorok indexelése... %d%%',
-    'Stále se načítá: indexování řádků... %d%%',
-    '読み込み中：行をインデックスしています... %d%%',
-    '仍在加载：正在为行建立索引... %d%%',
-    '仍在載入：正在為行建立索引... %d%%',
-    'ما زال التحميل جارياً: جارٍ فهرسة الأسطر... %d%%',
-    'עדיין בטעינה: מאנדקס שורות... %d%%',
-    'अभी लोड हो रहा है: पंक्तियाँ अनुक्रमित की जा रही हैं... %d%%',
-    'Ещё загружается: индексация строк... %d%%',
-    '아직 로드 중: 줄 인덱싱 중... %d%%',
-    'Nog bezig met laden: regels indexeren... %d%%',
-    'Hâlâ yükleniyor: satırlar dizini oluşturuluyor... %d%%',
-    'Ще завантажується: індексація рядків... %d%%',
-    'ยังโหลดอยู่: กำลังจัดทำดัชนีบรรทัด... %d%%',
-    'Ακόμα φόρτωση: ευρετηρίαση γραμμών... %d%%',
-    'Laster fortsatt: indekserer linjer... %d%%',
-    'Laddar fortfarande: indexerar rader... %d%%',
-    'Indlæser stadig: indekserer linjer... %d%%',
-    'Enn að hlaða: vísar línur... %d%%',
-    'Ladataan edelleen: rivien indeksointi... %d%%',
-    'Vẫn đang tải: đang lập chỉ mục dòng... %d%%');
+    'Indexing lines... %d%%',
+    'Indexando linhas... %d%%',
+    'Indexando líneas... %d%%',
+    'Indexation des lignes... %d%%',
+    'Zeilen werden indexiert... %d%%',
+    'Indicizzazione righe... %d%%',
+    'Indeksowanie linii... %d%%',
+    'A indexar linhas... %d%%',
+    'Indexare linii... %d%%',
+    'Sorok indexelése... %d%%',
+    'Indexování řádků... %d%%',
+    '行をインデックスしています... %d%%',
+    '正在为行建立索引... %d%%',
+    '正在為行建立索引... %d%%',
+    'جارٍ فهرسة الأسطر... %d%%',
+    'מאנדקס שורות... %d%%',
+    'पंक्तियाँ अनुक्रमित की जा रही हैं... %d%%',
+    'Индексация строк... %d%%',
+    '줄 인덱싱 중... %d%%',
+    'Regels indexeren... %d%%',
+    'Satırlar dizini oluşturuluyor... %d%%',
+    'Індексація рядків... %d%%',
+    'กำลังจัดทำดัชนีบรรทัด... %d%%',
+    'Ευρετηρίαση γραμμών... %d%%',
+    'Indekserer linjer... %d%%',
+    'Indexerar rader... %d%%',
+    'Indekserer linjer... %d%%',
+    'Vísar línur... %d%%',
+    'Rivien indeksointi... %d%%',
+    'Đang lập chỉ mục dòng... %d%%');
+  Put30Text('ZeroScan.EditWaitIndexing',
+    'Indexing line positions. Please wait before editing.',
+    'Indexando as posições das linhas. Aguarde antes de editar.',
+    'Indexando las posiciones de las líneas. Espere antes de editar.',
+    'Indexation des positions des lignes en cours. Patientez avant d''éditer.',
+    'Zeilenpositionen werden indexiert. Bitte vor dem Bearbeiten warten.',
+    'Indicizzazione delle posizioni delle righe in corso. Attendere prima di modificare.',
+    'Trwa indeksowanie pozycji linii. Poczekaj przed edycją.',
+    'A indexar as posições das linhas. Aguarde antes de editar.',
+    'Se indexează pozițiile liniilor. Așteptați înainte de a edita.',
+    'A sorpozíciók indexelése folyamatban. Várjon a szerkesztés előtt.',
+    'Pozice řádků se indexují. Před úpravou počkejte.',
+    '行位置をインデックス中です。編集の前にお待ちください。',
+    '正在为行位置建立索引。请稍候再编辑。',
+    '正在為行位置建立索引。請稍候再編輯。',
+    'جارٍ فهرسة مواضع الأسطر. يرجى الانتظار قبل التحرير.',
+    'מאנדקס מיקומי שורות. אנא המתן לפני העריכה.',
+    'पंक्ति स्थितियों का अनुक्रमण जारी है। संपादन से पहले प्रतीक्षा करें।',
+    'Идёт индексация позиций строк. Подождите перед правкой.',
+    '줄 위치 인덱싱 중입니다. 편집하기 전에 기다려 주세요.',
+    'Regelposities worden geïndexeerd. Wacht even vóór bewerken.',
+    'Satır konumları dizine ekleniyor. Düzenlemeden önce bekleyin.',
+    'Триває індексація позицій рядків. Зачекайте перед редагуванням.',
+    'กำลังจัดทำดัชนีตำแหน่งบรรทัด โปรดรอก่อนแก้ไข',
+    'Ευρετηριάζονται οι θέσεις γραμμών. Περιμένετε πριν την επεξεργασία.',
+    'Indekserer linjeposisjoner. Vent før du redigerer.',
+    'Indexerar radpositioner. Vänta innan du redigerar.',
+    'Indekserer linjepositioner. Vent før du redigerer.',
+    'Vísar línustöður. Bíddu áður en þú breytir.',
+    'Rivien sijainteja indeksoidaan. Odota ennen muokkausta.',
+    'Đang lập chỉ mục vị trí dòng. Vui lòng đợi trước khi chỉnh sửa.');
+  Put30Text('ZeroScan.CloseTabWhileIndexing',
+    'Line indexing in progress. Close the Read File tab anyway?',
+    'Indexação de linhas em andamento. Fechar a aba Ler Arquivo mesmo assim?',
+    'Indexación de líneas en curso. ¿Cerrar la pestaña Leer archivo de todos modos?',
+    'Indexation des lignes en cours. Fermer l''onglet Lire le fichier quand même ?',
+    'Zeilenindexierung läuft. Registerkarte Datei lesen trotzdem schließen?',
+    'Indicizzazione righe in corso. Chiudere comunque la scheda Leggi file?',
+    'Trwa indeksowanie linii. Zamknąć kartę Odczyt pliku mimo to?',
+    'Indexação de linhas em curso. Fechar o separador Ler ficheiro mesmo assim?',
+    'Indexare linii în curs. Închideți totuși fila Citește fișier?',
+    'Sorindexelés folyamatban. Bezárja a Fájl olvasása lapot mégis?',
+    'Probíhá indexování řádků. Přesto zavřít kartu Číst soubor?',
+    '行のインデックス作成中です。読み取りタブを閉じますか？',
+    '正在为行建立索引。仍要关闭“读取文件”标签页吗？',
+    '正在為行建立索引。仍要關閉「讀取檔案」分頁嗎？',
+    'جارٍ فهرسة الأسطر. هل تريد إغلاق علامة تبويب قراءة الملف على أي حال؟',
+    'אינדוקס שורות בתהליך. לסגור בכל זאת את לשונית קריאת הקובץ?',
+    'पंक्ति अनुक्रमण जारी है। फिर भी पठन फ़ाइल टैब बंद करें?',
+    'Идёт индексация строк. Всё равно закрыть вкладку Чтение файла?',
+    '줄 인덱싱이 진행 중입니다. 그래도 파일 읽기 탭을 닫을까요?',
+    'Regelindexering bezig. Het tabblad Bestand lezen toch sluiten?',
+    'Satır dizini oluşturuluyor. Yine de Dosya Oku sekmesini kapatılsın mı?',
+    'Триває індексація рядків. Все одно закрити вкладку Читання файлу?',
+    'กำลังจัดทำดัชนีบรรทัด ต้องการปิดแท็บอ่านไฟล์หรือไม่?',
+    'Ευρετηρίαση γραμμών σε εξέλιξη. Να κλείσει ούτως ή άλλως η καρτέλα Ανάγνωση;',
+    'Linjeindeksering pågår. Lukke fanen Les fil likevel?',
+    'Radindexering pågår. Stäng fliken Läs fil ändå?',
+    'Linjeindeksering i gang. Luk fanen Læs fil alligevel?',
+    'Línuvísun í gangi. Loka lesa-skrá flipanum samt?',
+    'Rivien indeksointi käynnissä. Suljetaanko Tiedoston luku -välilehti silti?',
+    'Đang lập chỉ mục dòng. Vẫn đóng tab Đọc tệp?');
   Put30Text('ZeroScan.LinePending',
     'Loading...',
     'Carregando...',
@@ -57518,6 +57850,778 @@ begin
     'Atriði',
     'Indeksi',
     'Chỉ mục');
+end;
+
+procedure AddMergeFilesUiTranslations;
+  procedure Put30Text(const K, EN, PT, ES, FR, DE, IT, PL, PTPT, RO, HU, CZ,
+    JA, ZHCN, ZHTW, AR, HE, HI, RU, KO, NL, TR, UK, TH, EL, NB, SV, DA, ISL, FI,
+    VI: string);
+  begin
+    PutNV(GTextEnglish, K, EN);
+    PutNV(GTextPortuguese, K, PT);
+    PutNV(GTextSpanish, K, ES);
+    PutNV(GTextFrench, K, FR);
+    PutNV(GTextGerman, K, DE);
+    PutNV(GTextItalian, K, IT);
+    PutNV(GTextPolish, K, PL);
+    PutNV(GTextPortuguesePT, K, PTPT);
+    PutNV(GTextRomanian, K, RO);
+    PutNV(GTextHungarian, K, HU);
+    PutNV(GTextCzech, K, CZ);
+    PutNV(GTextJapanese, K, JA);
+    PutNV(GTextChineseSimplified, K, ZHCN);
+    PutNV(GTextChineseTraditional, K, ZHTW);
+    PutNV(GTextArabic, K, AR);
+    PutNV(GTextHebrew, K, HE);
+    PutNV(GExtraTextTables[alHindi], K, HI);
+    PutNV(GExtraTextTables[alRussian], K, RU);
+    PutNV(GExtraTextTables[alKorean], K, KO);
+    PutNV(GExtraTextTables[alDutch], K, NL);
+    PutNV(GExtraTextTables[alTurkish], K, TR);
+    PutNV(GExtraTextTables[alUkrainian], K, UK);
+    PutNV(GExtraTextTables[alThai], K, TH);
+    PutNV(GExtraTextTables[alGreek], K, EL);
+    PutNV(GExtraTextTables[alNorwegian], K, NB);
+    PutNV(GExtraTextTables[alSwedish], K, SV);
+    PutNV(GExtraTextTables[alDanish], K, DA);
+    PutNV(GExtraTextTables[alIcelandic], K, ISL);
+    PutNV(GExtraTextTables[alFinnish], K, FI);
+    PutNV(GExtraTextTables[alVietnamese], K, VI);
+  end;
+begin
+  Put30Text('MergeFiles.Guide',
+    '1) Choose destination and source  2) Copy all lines or a From–To range  3) Choose where to insert  4) Confirm',
+    '1) Escolha destino e origem  2) Copie todas as linhas ou um intervalo De–Até  3) Escolha onde inserir  4) Confirme',
+    '1) Elija destino y origen  2) Copie todas las líneas o un intervalo Desde–Hasta  3) Elija dónde insertar  4) Confirme',
+    '1) Choisissez destination et source  2) Copiez toutes les lignes ou une plage De–À  3) Choisissez où insérer  4) Confirmez',
+    '1) Ziel und Quelle wählen  2) Alle Zeilen oder Von–Bis-Bereich kopieren  3) Einfügeposition wählen  4) Bestätigen',
+    '1) Scegli destinazione e origine  2) Copia tutte le righe o un intervallo Da–A  3) Scegli dove inserire  4) Conferma',
+    '1) Wybierz cel i źródło  2) Skopiuj wszystkie wiersze lub zakres Od–Do  3) Wybierz miejsce wstawienia  4) Potwierdź',
+    '1) Escolha destino e origem  2) Copie todas as linhas ou um intervalo De–Até  3) Escolha onde inserir  4) Confirme',
+    '1) Alegeți destinația și sursa  2) Copiați toate liniile sau un interval De la–Până la  3) Alegeți unde inserați  4) Confirmați',
+    '1) Válassza a célt és a forrást  2) Másolja az összes sort vagy a Tól–Ig tartományt  3) Válassza a beszúrás helyét  4) Megerősítés',
+    '1) Zvolte cíl a zdroj  2) Zkopírujte všechny řádky nebo rozsah Od–Do  3) Zvolte místo vložení  4) Potvrďte',
+    '1) 出力先とソースを選ぶ  2) 全行または開始～終了の範囲をコピー  3) 挿入位置を選ぶ  4) 確認',
+    '1) 选择目标和源文件  2) 复制全部行或起止范围  3) 选择插入位置  4) 确认',
+    '1) 選擇目的地與來源  2) 複製全部列或起迄範圍  3) 選擇插入位置  4) 確認',
+    '1) اختر الوجهة والمصدر  2) انسخ كل الأسطر أو نطاقاً من–إلى  3) اختر موضع الإدراج  4) أكّد',
+    '1) בחר יעד ומקור  2) העתק את כל השורות או טווח מ–עד  3) בחר היכן להוסיף  4) אשר',
+    '1) गंतव्य और स्रोत चुनें  2) सभी पंक्तियाँ या से–तक सीमा कॉपी करें  3) सम्मिलन स्थान चुनें  4) पुष्टि करें',
+    '1) Выберите назначение и источник  2) Скопируйте все строки или диапазон С–По  3) Выберите место вставки  4) Подтвердите',
+    '1) 대상과 소스를 선택  2) 전체 줄 또는 시작–끝 범위 복사  3) 삽입 위치 선택  4) 확인',
+    '1) Kies bestemming en bron  2) Kopieer alle regels of een Van–Tot-bereik  3) Kies invoegpositie  4) Bevestig',
+    '1) Hedef ve kaynağı seçin  2) Tüm satırları veya Başlangıç–Bitiş aralığını kopyalayın  3) Ekleme konumunu seçin  4) Onaylayın',
+    '1) Виберіть призначення та джерело  2) Скопіюйте всі рядки або діапазон Від–До  3) Виберіть місце вставки  4) Підтвердіть',
+    '1) เลือกปลายทางและแหล่งที่มา  2) คัดลอกทุกบรรทัดหรือช่วง จาก–ถึง  3) เลือกตำแหน่งแทรก  4) ยืนยัน',
+    '1) Επιλέξτε προορισμό και πηγή  2) Αντιγράψτε όλες τις γραμμές ή εύρος Από–Έως  3) Επιλέξτε θέση εισαγωγής  4) Επιβεβαιώστε',
+    '1) Velg destinasjon og kilde  2) Kopier alle linjer eller et Fra–Til-område  3) Velg innsettingssted  4) Bekreft',
+    '1) Välj destination och källa  2) Kopiera alla rader eller ett Från–Till-intervall  3) Välj infogningsplats  4) Bekräfta',
+    '1) Vælg destination og kilde  2) Kopiér alle linjer eller et Fra–Til-interval  3) Vælg indsætningssted  4) Bekræft',
+    '1) Veldu áfangastað og uppruna  2) Afritaðu allar línur eða bil frá–til  3) Veldu innsetningarstað  4) Staðfestu',
+    '1) Valitse kohde ja lähde  2) Kopioi kaikki rivit tai Alkaen–Asti-väli  3) Valitse lisäyskohta  4) Vahvista',
+    '1) Chọn đích và nguồn  2) Sao chép tất cả dòng hoặc khoảng Từ–Đến  3) Chọn vị trí chèn  4) Xác nhận');
+  Put30Text('MergeFiles.Sec.Files',
+    'Files',
+    'Arquivos',
+    'Archivos',
+    'Fichiers',
+    'Dateien',
+    'File',
+    'Pliki',
+    'Ficheiros',
+    'Fișiere',
+    'Fájlok',
+    'Soubory',
+    'ファイル',
+    '文件',
+    '檔案',
+    'الملفات',
+    'קבצים',
+    'फ़ाइलें',
+    'Файлы',
+    '파일',
+    'Bestanden',
+    'Dosyalar',
+    'Файли',
+    'ไฟล์',
+    'Αρχεία',
+    'Filer',
+    'Filer',
+    'Filer',
+    'Skrár',
+    'Tiedostot',
+    'Tệp');
+  Put30Text('MergeFiles.Sec.Copy',
+    'What to copy',
+    'O que copiar',
+    'Qué copiar',
+    'Quoi copier',
+    'Was kopieren',
+    'Cosa copiare',
+    'Co kopiować',
+    'O que copiar',
+    'Ce se copiază',
+    'Mit másoljon',
+    'Co kopírovat',
+    'コピー内容',
+    '复制内容',
+    '複製內容',
+    'ما الذي يُنسخ',
+    'מה להעתיק',
+    'क्या कॉपी करें',
+    'Что копировать',
+    '복사할 내용',
+    'Wat kopiëren',
+    'Ne kopyalanacak',
+    'Що копіювати',
+    'สิ่งที่คัดลอก',
+    'Τι να αντιγραφεί',
+    'Hva skal kopieres',
+    'Vad ska kopieras',
+    'Hvad skal kopieres',
+    'Hvað á að afrita',
+    'Mitä kopioidaan',
+    'Nội dung sao chép');
+  Put30Text('MergeFiles.Sec.Insert',
+    'Where to insert',
+    'Onde inserir',
+    'Dónde insertar',
+    'Où insérer',
+    'Wohin einfügen',
+    'Dove inserire',
+    'Gdzie wstawić',
+    'Onde inserir',
+    'Unde se inserează',
+    'Hová szúrja be',
+    'Kam vložit',
+    '挿入位置',
+    '插入位置',
+    '插入位置',
+    'موضع الإدراج',
+    'היכן להוסיף',
+    'कहाँ सम्मिलित करें',
+    'Куда вставить',
+    '삽입 위치',
+    'Waar invoegen',
+    'Nereye eklenecek',
+    'Куди вставити',
+    'ตำแหน่งแทรก',
+    'Πού να εισαχθεί',
+    'Hvor skal det settes inn',
+    'Var ska det infogas',
+    'Hvor skal det indsættes',
+    'Hvar á að setja inn',
+    'Mihin lisätään',
+    'Vị trí chèn');
+  Put30Text('MergeFiles.TalkToAI',
+    'Talk to AI',
+    'Fale com a IA',
+    'Hablar con la IA',
+    'Parler à l''IA',
+    'Mit KI sprechen',
+    'Parla con l''IA',
+    'Porozmawiaj z AI',
+    'Fale com a IA',
+    'Vorbește cu IA',
+    'Beszéljen a MI-vel',
+    'Promluvte s AI',
+    'AIに相談',
+    '与 AI 对话',
+    '與 AI 對話',
+    'تحدث مع الذكاء الاصطناعي',
+    'דבר עם הבינה המלאכותית',
+    'AI से बात करें',
+    'Поговорить с ИИ',
+    'AI와 대화',
+    'Praat met AI',
+    'Yapay zekâ ile konuş',
+    'Поговорити з ШІ',
+    'คุยกับ AI',
+    'Μιλήστε με την ΤΝ',
+    'Snakk med KI',
+    'Prata med AI',
+    'Tal med AI',
+    'Talaðu við gervigreind',
+    'Keskustele tekoälyn kanssa',
+    'Nói chuyện với AI');
+  Put30Text('MergeFiles.Hint.LineRange',
+    'Leave unchecked to copy the entire source. For a single line, set From and To to the same number.',
+    'Deixe desmarcado para copiar a origem inteira. Para uma só linha, use o mesmo número em De e Até.',
+    'Déjelo sin marcar para copiar todo el origen. Para una sola línea, use el mismo número en Desde y Hasta.',
+    'Laissez décoché pour copier toute la source. Pour une seule ligne, mettez le même numéro dans De et À.',
+    'Deaktiviert lassen, um die gesamte Quelle zu kopieren. Für eine einzelne Zeile Von und Bis gleich setzen.',
+    'Lascia deselezionato per copiare tutta l''origine. Per una sola riga, imposta Da e A sullo stesso numero.',
+    'Zostaw odznaczone, aby skopiować całe źródło. Dla jednej linii ustaw Od i Do na tę samą liczbę.',
+    'Deixe desmarcado para copiar a origem inteira. Para uma só linha, use o mesmo número em De e Até.',
+    'Lăsați nebifat pentru a copia toată sursa. Pentru o singură linie, setați De la și Până la pe același număr.',
+    'Hagyja üresen a teljes forrás másolásához. Egyetlen sorhoz a Tól és Ig legyen ugyanaz a szám.',
+    'Nechte nezaškrtnuto pro kopírování celého zdroje. Pro jeden řádek nastavte Od a Do na stejné číslo.',
+    'オフのままにするとソース全体をコピーします。1行だけなら開始と終了に同じ番号を指定します。',
+    '保持未勾选可复制整个源文件。若只要一行，请将起止设为同一行号。',
+    '保持未勾選可複製整個來源。若只要一列，請將起迄設為相同列號。',
+    'اتركه بلا تحديد لنسخ المصدر بالكامل. لسطر واحد، اجعل من وإلى نفس الرقم.',
+    'השאר לא מסומן כדי להעתיק את כל המקור. לשורה בודדת הגדר מ ועד לאותו מספר.',
+    'पूरा स्रोत कॉपी करने के लिए अनचेक छोड़ें। एक पंक्ति के लिए से और तक एक ही संख्या रखें।',
+    'Оставьте снятым, чтобы скопировать весь источник. Для одной строки укажите одинаковые С и По.',
+    '전체 소스를 복사하려면 선택을 해제하세요. 한 줄만이면 시작과 끝을 같은 번호로 설정하세요.',
+    'Laat uitgeschakeld om de hele bron te kopiëren. Voor één regel zet Van en Tot op hetzelfde nummer.',
+    'Tüm kaynağı kopyalamak için işaretsiz bırakın. Tek satır için Başlangıç ve Bitiş aynı sayı olsun.',
+    'Залиште знятим, щоб скопіювати все джерело. Для одного рядка вкажіть однакові Від і До.',
+    'ปล่อยว่างไว้เพื่อคัดลอกทั้งแหล่งที่มา สำหรับบรรทัดเดียวให้ตั้ง จาก และ ถึง เป็นเลขเดียวกัน',
+    'Αφήστε αποεπιλεγμένο για αντιγραφή όλης της πηγής. Για μία γραμμή βάλτε το ίδιο αριθμό σε Από και Έως.',
+    'La stå uavmerket for å kopiere hele kilden. For én linje sett Fra og Til til samme tall.',
+    'Lämna omarkerat för att kopiera hela källan. För en enda rad sätt Från och Till till samma nummer.',
+    'Lad være umærket for at kopiere hele kilden. For én linje sæt Fra og Til til samme tal.',
+    'Skildu ómerkt til að afrita allan upprunann. Fyrir eina línu settu frá og til á sama númer.',
+    'Jätä valitsematta kopioidaksesi koko lähteen. Yhdelle riville aseta Alkaen ja Asti samaan numeroon.',
+    'Bỏ chọn để sao chép toàn bộ nguồn. Với một dòng, đặt Từ và Đến cùng một số.');
+  Put30Text('MergeFiles.Error.FromLineMissing',
+    'From line %d was not found in the source file.',
+    'A linha inicial %d não foi encontrada no arquivo de origem.',
+    'No se encontró la línea inicial %d en el archivo de origen.',
+    'La ligne de début %d est introuvable dans le fichier source.',
+    'Startzeile %d wurde in der Quelldatei nicht gefunden.',
+    'La riga iniziale %d non è stata trovata nel file di origine.',
+    'Nie znaleziono wiersza początkowego %d w pliku źródłowym.',
+    'A linha inicial %d não foi encontrada no ficheiro de origem.',
+    'Linia de început %d nu a fost găsită în fișierul sursă.',
+    'A(z) %d kezdősor nem található a forrásfájlban.',
+    'Počáteční řádek %d nebyl ve zdrojovém souboru nalezen.',
+    'ソースファイルに開始行 %d が見つかりませんでした。',
+    '在源文件中未找到起始行 %d。',
+    '在來源檔案中找不到起始列 %d。',
+    'لم يُعثر على سطر البداية %d في الملف المصدر.',
+    'שורת ההתחלה %d לא נמצאה בקובץ המקור.',
+    'स्रोत फ़ाइल में आरंभ पंक्ति %d नहीं मिली।',
+    'Начальная строка %d не найдена в исходном файле.',
+    '소스 파일에서 시작 줄 %d을(를) 찾을 수 없습니다.',
+    'Beginregel %d is niet gevonden in het bronbestand.',
+    'Kaynak dosyada başlangıç satırı %d bulunamadı.',
+    'Початковий рядок %d не знайдено у файлі джерела.',
+    'ไม่พบบรรทัดเริ่มต้น %d ในไฟล์ต้นทาง',
+    'Η αρχική γραμμή %d δεν βρέθηκε στο αρχείο προέλευσης.',
+    'Startlinje %d ble ikke funnet i kildefilen.',
+    'Start rad %d hittades inte i källfilen.',
+    'Startlinje %d blev ikke fundet i kildefilen.',
+    'Upphafslína %d fannst ekki í upprunaskránni.',
+    'Aloitusriviä %d ei löytynyt lähdetiedostosta.',
+    'Không tìm thấy dòng bắt đầu %d trong tệp nguồn.');
+  { Session history — Merge files (MRGF) summary only; never dumps line bodies. }
+  Put30Text('Hist.MergeFiles.Title',
+    'Merge files', 'Mesclar arquivos', 'Combinar archivos', 'Fusionner des fichiers',
+    'Dateien zusammenführen', 'Unisci file', 'Scal pliki', 'Mesclar ficheiros',
+    'Îmbinare fișiere', 'Fájlok egyesítése', 'Sloučit soubory', 'ファイルを結合',
+    '合并文件', '合併檔案',
+    'دمج الملفات', 'מיזוג קבצים', 'फ़ाइलें मर्ज करें', 'Объединение файлов', '파일 병합',
+    'Bestanden samenvoegen', 'Dosyaları birleştir', 'Об''єднання файлів', 'รวมไฟล์',
+    'Συγχώνευση αρχείων', 'Slå sammen filer', 'Slå ihop filer', 'Flet filer',
+    'Sameina skrár', 'Yhdistä tiedostot', 'Gộp tệp');
+  Put30Text('Hist.MergeFiles.Source: %s',
+    'Source: %s', 'Origem: %s', 'Origen: %s', 'Source : %s',
+    'Quelle: %s', 'Origine: %s', 'Źródło: %s', 'Origem: %s',
+    'Sursă: %s', 'Forrás: %s', 'Zdroj: %s', 'ソース: %s',
+    '源文件：%s', '來源：%s',
+    'المصدر: %s', 'מקור: %s', 'स्रोत: %s', 'Источник: %s', '소스: %s',
+    'Bron: %s', 'Kaynak: %s', 'Джерело: %s', 'แหล่งที่มา: %s',
+    'Πηγή: %s', 'Kilde: %s', 'Källa: %s', 'Kilde: %s',
+    'Uppruni: %s', 'Lähde: %s', 'Nguồn: %s');
+  Put30Text('Hist.MergeFiles.SourceSelf: %s',
+    'Source: %s (into itself)', 'Origem: %s (nele mesmo)', 'Origen: %s (en sí mismo)',
+    'Source : %s (vers lui-même)', 'Quelle: %s (in sich selbst)',
+    'Origine: %s (in se stesso)', 'Źródło: %s (do siebie)', 'Origem: %s (nele próprio)',
+    'Sursă: %s (în el însuși)', 'Forrás: %s (önmagába)', 'Zdroj: %s (do sebe)',
+    'ソース: %s（自身へ）', '源文件：%s（合并到自身）', '來源：%s（合併到自身）',
+    'المصدر: %s (إلى نفسه)', 'מקור: %s (אל עצמו)', 'स्रोत: %s (स्वयं में)',
+    'Источник: %s (в себя)', '소스: %s (자기 자신으로)',
+    'Bron: %s (naar zichzelf)', 'Kaynak: %s (kendisine)', 'Джерело: %s (у себе)',
+    'แหล่งที่มา: %s (เข้าตัวเอง)', 'Πηγή: %s (στον εαυτό του)',
+    'Kilde: %s (til seg selv)', 'Källa: %s (till sig själv)', 'Kilde: %s (til sig selv)',
+    'Uppruni: %s (í sjálfan sig)', 'Lähde: %s (itseensä)', 'Nguồn: %s (vào chính nó)');
+  Put30Text('Hist.MergeFiles.PosBeginning',
+    'Inserted at: beginning', 'Inserido em: início', 'Insertado en: inicio',
+    'Inséré : au début', 'Eingefügt: am Anfang', 'Inserito: all''inizio',
+    'Wstawiono: na początku', 'Inserido em: início', 'Inserat: la început',
+    'Beszúrva: az elejére', 'Vloženo: na začátek', '挿入位置: 先頭',
+    '插入位置：开头', '插入位置：開頭',
+    'موضع الإدراج: البداية', 'הוכנס: בהתחלה', 'सम्मिलित: आरंभ में',
+    'Вставлено: в начало', '삽입 위치: 맨 앞',
+    'Ingevoegd: aan het begin', 'Eklendi: başa', 'Вставлено: на початок',
+    'แทรกที่: ต้นไฟล์', 'Εισαγωγή: στην αρχή',
+    'Satt inn: i begynnelsen', 'Infogat: i början', 'Indsat: i begyndelsen',
+    'Sett inn: í byrjun', 'Lisätty: alkuun', 'Chèn vào: đầu tệp');
+  Put30Text('Hist.MergeFiles.PosEnd',
+    'Inserted at: end', 'Inserido em: fim', 'Insertado en: final',
+    'Inséré : à la fin', 'Eingefügt: am Ende', 'Inserito: alla fine',
+    'Wstawiono: na końcu', 'Inserido em: fim', 'Inserat: la sfârșit',
+    'Beszúrva: a végére', 'Vloženo: na konec', '挿入位置: 末尾',
+    '插入位置：末尾', '插入位置：結尾',
+    'موضع الإدراج: النهاية', 'הוכנס: בסוף', 'सम्मिलित: अंत में',
+    'Вставлено: в конец', '삽입 위치: 맨 끝',
+    'Ingevoegd: aan het einde', 'Eklendi: sona', 'Вставлено: в кінець',
+    'แทรกที่: ท้ายไฟล์', 'Εισαγωγή: στο τέλος',
+    'Satt inn: på slutten', 'Infogat: i slutet', 'Indsat: i slutningen',
+    'Sett inn: í enda', 'Lisätty: loppuun', 'Chèn vào: cuối tệp');
+  Put30Text('Hist.MergeFiles.PosAfter: %d',
+    'Inserted after destination line %d', 'Inserido após a linha %d do destino',
+    'Insertado después de la línea %d del destino', 'Inséré après la ligne %d de destination',
+    'Eingefügt nach Zielzeile %d', 'Inserito dopo la riga di destinazione %d',
+    'Wstawiono po linii docelowej %d', 'Inserido após a linha %d do destino',
+    'Inserat după linia %d din destinație', 'Beszúrva a cél %d. sora után',
+    'Vloženo za cílový řádek %d', '出力先の行 %d の後に挿入',
+    '插入到目标第 %d 行之后', '插入到目的地第 %d 列之後',
+    'أُدرج بعد سطر الوجهة %d', 'הוכנס אחרי שורת היעד %d', 'गंतव्य पंक्ति %d के बाद सम्मिलित',
+    'Вставлено после строки назначения %d', '대상 %d번째 줄 뒤에 삽입',
+    'Ingevoegd na bestemmingsregel %d', 'Hedef satır %d sonrasına eklendi',
+    'Вставлено після рядка призначення %d', 'แทรกหลังบรรทัดปลายทาง %d',
+    'Εισαγωγή μετά τη γραμμή προορισμού %d', 'Satt inn etter destinasjonslinje %d',
+    'Infogat efter destinationsrad %d', 'Indsat efter destinationslinje %d',
+    'Sett inn eftir áfangalínu %d', 'Lisätty kohderivin %d jälkeen',
+    'Chèn sau dòng đích %d');
+  Put30Text('Hist.MergeFiles.CopiedFull',
+    'Copied: full source (summary only — line bodies not stored)',
+    'Copiado: origem completa (só resumo — conteúdo das linhas não gravado)',
+    'Copiado: origen completa (solo resumen — no se guardó el cuerpo de las líneas)',
+    'Copié : source entière (résumé uniquement — corps des lignes non stocké)',
+    'Kopiert: gesamte Quelle (nur Zusammenfassung — Zeileninhalt nicht gespeichert)',
+    'Copiato: origine intera (solo riepilogo — corpo delle righe non salvato)',
+    'Skopiowano: całe źródło (tylko podsumowanie — treść wierszy nie zapisana)',
+    'Copiado: origem completa (só resumo — conteúdo das linhas não gravado)',
+    'Copiat: sursa întreagă (doar rezumat — corpul liniilor nu e stocat)',
+    'Másolva: teljes forrás (csak összegzés — a sorok tartalma nincs tárolva)',
+    'Zkopírováno: celý zdroj (pouze souhrn — těla řádků nejsou uložena)',
+    'コピー: ソース全体（要約のみ — 行本文は保存しません）',
+    '已复制：全部源文件（仅摘要 — 未存储行内容）',
+    '已複製：全部來源（僅摘要 — 未儲存列內容）',
+    'تم النسخ: المصدر بالكامل (ملخص فقط — لم تُحفظ أجسام الأسطر)',
+    'הועתק: מקור מלא (סיכום בלבד — גוף השורות לא נשמר)',
+    'कॉपी: पूरा स्रोत (केवल सारांश — पंक्ति सामग्री संग्रहीत नहीं)',
+    'Скопировано: весь источник (только сводка — тела строк не сохранены)',
+    '복사됨: 전체 소스 (요약만 — 줄 본문 미저장)',
+    'Gekopieerd: volledige bron (alleen samenvatting — regelinhoud niet opgeslagen)',
+    'Kopyalandı: tüm kaynak (yalnızca özet — satır gövdeleri saklanmadı)',
+    'Скопійовано: все джерело (лише підсумок — тіла рядків не збережено)',
+    'คัดลอกแล้ว: แหล่งทั้งหมด (สรุปเท่านั้น — ไม่เก็บเนื้อหาบรรทัด)',
+    'Αντιγράφηκε: ολόκληρη η πηγή (μόνο σύνοψη — τα σώματα γραμμών δεν αποθηκεύτηκαν)',
+    'Kopiert: hele kilden (kun sammendrag — linjeinnhold ikke lagret)',
+    'Kopierat: hela källan (endast sammanfattning — radinnehåll sparas inte)',
+    'Kopieret: hele kilden (kun oversigt — linjeindhold ikke gemt)',
+    'Afritað: allur uppruni (aðeins samantekt — línuefni ekki vistað)',
+    'Kopioitu: koko lähde (vain yhteenveto — rivisisältöä ei tallennettu)',
+    'Đã sao chép: toàn bộ nguồn (chỉ tóm tắt — không lưu nội dung dòng)');
+  Put30Text('Hist.MergeFiles.CopiedFullCount: %d',
+    'Copied: full source (%d lines; summary only)',
+    'Copiado: origem completa (%d linhas; só resumo)',
+    'Copiado: origen completa (%d líneas; solo resumen)',
+    'Copié : source entière (%d lignes ; résumé uniquement)',
+    'Kopiert: gesamte Quelle (%d Zeilen; nur Zusammenfassung)',
+    'Copiato: origine intera (%d righe; solo riepilogo)',
+    'Skopiowano: całe źródło (%d wierszy; tylko podsumowanie)',
+    'Copiado: origem completa (%d linhas; só resumo)',
+    'Copiat: sursa întreagă (%d linii; doar rezumat)',
+    'Másolva: teljes forrás (%d sor; csak összegzés)',
+    'Zkopírováno: celý zdroj (%d řádků; pouze souhrn)',
+    'コピー: ソース全体（%d 行・要約のみ）',
+    '已复制：全部源文件（%d 行；仅摘要）',
+    '已複製：全部來源（%d 列；僅摘要）',
+    'تم النسخ: المصدر بالكامل (%d أسطر؛ ملخص فقط)',
+    'הועתק: מקור מלא (%d שורות; סיכום בלבד)',
+    'कॉपी: पूरा स्रोत (%d पंक्तियाँ; केवल सारांश)',
+    'Скопировано: весь источник (%d строк; только сводка)',
+    '복사됨: 전체 소스 (%d줄; 요약만)',
+    'Gekopieerd: volledige bron (%d regels; alleen samenvatting)',
+    'Kopyalandı: tüm kaynak (%d satır; yalnızca özet)',
+    'Скопійовано: все джерело (%d рядків; лише підсумок)',
+    'คัดลอกแล้ว: แหล่งทั้งหมด (%d บรรทัด; สรุปเท่านั้น)',
+    'Αντιγράφηκε: ολόκληρη η πηγή (%d γραμμές· μόνο σύνοψη)',
+    'Kopiert: hele kilden (%d linjer; kun sammendrag)',
+    'Kopierat: hela källan (%d rader; endast sammanfattning)',
+    'Kopieret: hele kilden (%d linjer; kun oversigt)',
+    'Afritað: allur uppruni (%d línur; aðeins samantekt)',
+    'Kopioitu: koko lähde (%d riviä; vain yhteenveto)',
+    'Đã sao chép: toàn bộ nguồn (%d dòng; chỉ tóm tắt)');
+  Put30Text('Hist.MergeFiles.CopiedRange: %d %d',
+    'Copied: source lines %d–%d (summary only)',
+    'Copiado: linhas %d–%d da origem (só resumo)',
+    'Copiado: líneas %d–%d del origen (solo resumen)',
+    'Copié : lignes source %d–%d (résumé uniquement)',
+    'Kopiert: Quellzeilen %d–%d (nur Zusammenfassung)',
+    'Copiato: righe origine %d–%d (solo riepilogo)',
+    'Skopiowano: wiersze źródła %d–%d (tylko podsumowanie)',
+    'Copiado: linhas %d–%d da origem (só resumo)',
+    'Copiat: liniile sursă %d–%d (doar rezumat)',
+    'Másolva: forrássorok %d–%d (csak összegzés)',
+    'Zkopírováno: zdrojové řádky %d–%d (pouze souhrn)',
+    'コピー: ソース行 %d～%d（要約のみ）',
+    '已复制：源文件第 %d–%d 行（仅摘要）',
+    '已複製：來源第 %d–%d 列（僅摘要）',
+    'تم النسخ: أسطر المصدر %d–%d (ملخص فقط)',
+    'הועתק: שורות מקור %d–%d (סיכום בלבד)',
+    'कॉपी: स्रोत पंक्तियाँ %d–%d (केवल सारांश)',
+    'Скопировано: строки источника %d–%d (только сводка)',
+    '복사됨: 소스 %d–%d줄 (요약만)',
+    'Gekopieerd: bronregels %d–%d (alleen samenvatting)',
+    'Kopyalandı: kaynak satırlar %d–%d (yalnızca özet)',
+    'Скопійовано: рядки джерела %d–%d (лише підсумок)',
+    'คัดลอกแล้ว: บรรทัดแหล่ง %d–%d (สรุปเท่านั้น)',
+    'Αντιγράφηκε: γραμμές πηγής %d–%d (μόνο σύνοψη)',
+    'Kopiert: kildelinjer %d–%d (kun sammendrag)',
+    'Kopierat: källrader %d–%d (endast sammanfattning)',
+    'Kopieret: kildelinjer %d–%d (kun oversigt)',
+    'Afritað: upprunalínur %d–%d (aðeins samantekt)',
+    'Kopioitu: lähderivit %d–%d (vain yhteenveto)',
+    'Đã sao chép: dòng nguồn %d–%d (chỉ tóm tắt)');
+  Put30Text('Hist.MergeFiles.CopiedRangeCount: %d %d %d',
+    'Copied: source lines %d–%d (%d lines; summary only)',
+    'Copiado: linhas %d–%d da origem (%d linhas; só resumo)',
+    'Copiado: líneas %d–%d del origen (%d líneas; solo resumen)',
+    'Copié : lignes source %d–%d (%d lignes ; résumé uniquement)',
+    'Kopiert: Quellzeilen %d–%d (%d Zeilen; nur Zusammenfassung)',
+    'Copiato: righe origine %d–%d (%d righe; solo riepilogo)',
+    'Skopiowano: wiersze źródła %d–%d (%d wierszy; tylko podsumowanie)',
+    'Copiado: linhas %d–%d da origem (%d linhas; só resumo)',
+    'Copiat: liniile sursă %d–%d (%d linii; doar rezumat)',
+    'Másolva: forrássorok %d–%d (%d sor; csak összegzés)',
+    'Zkopírováno: zdrojové řádky %d–%d (%d řádků; pouze souhrn)',
+    'コピー: ソース行 %d～%d（%d 行・要約のみ）',
+    '已复制：源文件第 %d–%d 行（%d 行；仅摘要）',
+    '已複製：來源第 %d–%d 列（%d 列；僅摘要）',
+    'تم النسخ: أسطر المصدر %d–%d (%d أسطر؛ ملخص فقط)',
+    'הועתק: שורות מקור %d–%d (%d שורות; סיכום בלבד)',
+    'कॉपी: स्रोत पंक्तियाँ %d–%d (%d पंक्तियाँ; केवल सारांश)',
+    'Скопировано: строки источника %d–%d (%d строк; только сводка)',
+    '복사됨: 소스 %d–%d줄 (%d줄; 요약만)',
+    'Gekopieerd: bronregels %d–%d (%d regels; alleen samenvatting)',
+    'Kopyalandı: kaynak satırlar %d–%d (%d satır; yalnızca özet)',
+    'Скопійовано: рядки джерела %d–%d (%d рядків; лише підсумок)',
+    'คัดลอกแล้ว: บรรทัดแหล่ง %d–%d (%d บรรทัด; สรุปเท่านั้น)',
+    'Αντιγράφηκε: γραμμές πηγής %d–%d (%d γραμμές· μόνο σύνοψη)',
+    'Kopiert: kildelinjer %d–%d (%d linjer; kun sammendrag)',
+    'Kopierat: källrader %d–%d (%d rader; endast sammanfattning)',
+    'Kopieret: kildelinjer %d–%d (%d linjer; kun oversigt)',
+    'Afritað: upprunalínur %d–%d (%d línur; aðeins samantekt)',
+    'Kopioitu: lähderivit %d–%d (%d riviä; vain yhteenveto)',
+    'Đã sao chép: dòng nguồn %d–%d (%d dòng; chỉ tóm tắt)');
+  Put30Text('Hist.JournalLoggedOps',
+    'Logged: INS/EDT/DEL, BINS/BAUT/BDEL (batch), MRGF (merge files summary), UNDO/REDO. ' +
+      'Read panel: Ctrl+V paste; drag Line # to autofill; Ctrl+Shift+N insert multiple; Ctrl+Z/Y undo/redo.',
+    'Registrado: INS/EDT/DEL, BINS/BAUT/BDEL (lote), MRGF (resumo mesclar arquivos), UNDO/REDO. ' +
+      'Painel: Ctrl+V colar; arrastar nº da linha para preencher; Ctrl+Shift+N inserir várias; Ctrl+Z/Y desfazer/refazer.',
+    'Registrado: INS/EDT/DEL, BINS/BAUT/BDEL (lote), MRGF (resumen combinar archivos), UNDO/REDO. ' +
+      'Panel: Ctrl+V pegar; arrastrar nº de línea para rellenar; Ctrl+Shift+N insertar varias; Ctrl+Z/Y deshacer/rehacer.',
+    'Journal : INS/EDT/DEL, BINS/BAUT/BDEL (lot), MRGF (résumé fusion fichiers), UNDO/REDO. ' +
+      'Panneau : Ctrl+V coller ; glisser n° de ligne ; Ctrl+Shift+N insérer plusieurs ; Ctrl+Z/Y annuler/rétablir.',
+    'Protokolliert: INS/EDT/DEL, BINS/BAUT/BDEL (Batch), MRGF (Dateien-Zusammenführen-Kurzfassung), UNDO/REDO. ' +
+      'Lesen: Ctrl+V; Zeilen-Nr. ziehen; Ctrl+Shift+N mehrere einfügen; Ctrl+Z/Y Rückgängig/Wiederholen.',
+    'Registrato: INS/EDT/DEL, BINS/BAUT/BDEL (batch), MRGF (riepilogo unisci file), UNDO/REDO. ' +
+      'Pannello: Ctrl+V incolla; trascina n. riga; Ctrl+Shift+N inserisci più; Ctrl+Z/Y annulla/ripristina.',
+    'Zapisano: INS/EDT/DEL, BINS/BAUT/BDEL (wsadowo), MRGF (skrót scalania plików), UNDO/REDO. ' +
+      'Panel: Ctrl+V; przeciągnij nr linii; Ctrl+Shift+N wiele wstawień; Ctrl+Z/Y cofnij/ponów.',
+    'Registado: INS/EDT/DEL, BINS/BAUT/BDEL (lote), MRGF (resumo mesclar ficheiros), UNDO/REDO. ' +
+      'Painel: Ctrl+V colar; arrastar nº da linha; Ctrl+Shift+N inserir várias; Ctrl+Z/Y anular/refazer.',
+    'Înregistrat: INS/EDT/DEL, BINS/BAUT/BDEL (lot), MRGF (rezumat îmbinare fișiere), UNDO/REDO. ' +
+      'Panou: Ctrl+V lipire; trageți nr. linie; Ctrl+Shift+N inserare multiplă; Ctrl+Z/Y anulare/refacere.',
+    'Naplózva: INS/EDT/DEL, BINS/BAUT/BDEL (köteg), MRGF (fájlegyesítés összefoglaló), UNDO/REDO. ' +
+      'Olvasás: Ctrl+V; húzza a sorszámot; Ctrl+Shift+N több beszúrás; Ctrl+Z/Y visszavonás/újra.',
+    'Zaznamenáno: INS/EDT/DEL, BINS/BAUT/BDEL (dávka), MRGF (souhrn sloučení souborů), UNDO/REDO. ' +
+      'Panel: Ctrl+V; táhněte číslo řádku; Ctrl+Shift+N více vložení; Ctrl+Z/Y zpět/znovu.',
+    '記録: INS/EDT/DEL、BINS/BAUT/BDEL（一括）、MRGF（ファイル結合の要約）、UNDO/REDO。' +
+      '読取: Ctrl+V、行番号ドラッグ、Ctrl+Shift+N 複数挿入、Ctrl+Z/Y 元に戻す/やり直し。',
+    '已记录：INS/EDT/DEL、BINS/BAUT/BDEL（批量）、MRGF（合并文件摘要）、UNDO/REDO。' +
+      '阅读面板：Ctrl+V 粘贴；拖动行号自动填充；Ctrl+Shift+N 插入多行；Ctrl+Z/Y 撤销/重做。',
+    '已記錄：INS/EDT/DEL、BINS/BAUT/BDEL（批次）、MRGF（合併檔案摘要）、UNDO/REDO。' +
+      '讀取面板：Ctrl+V 貼上；拖曳列號自動填入；Ctrl+Shift+N 插入多列；Ctrl+Z/Y 復原/重做。',
+    'مسجّل: INS/EDT/DEL وBINS/BAUT/BDEL (دفعة) وMRGF (ملخص دمج الملفات) وUNDO/REDO. ' +
+      'لوحة القراءة: Ctrl+V؛ اسحب رقم السطر؛ Ctrl+Shift+N إدراج متعدد؛ Ctrl+Z/Y تراجع/إعادة.',
+    'נרשם: INS/EDT/DEL, BINS/BAUT/BDEL (אצווה), MRGF (סיכום מיזוג קבצים), UNDO/REDO. ' +
+      'לוח קריאה: Ctrl+V; גרור מס'' שורה; Ctrl+Shift+N הוספה מרובה; Ctrl+Z/Y בטל/בצע שוב.',
+    'लॉग: INS/EDT/DEL, BINS/BAUT/BDEL (बैच), MRGF (फ़ाइल मर्ज सारांश), UNDO/REDO. ' +
+      'पैनल: Ctrl+V; पंक्ति # खींचें; Ctrl+Shift+N एकाधिक सम्मिलन; Ctrl+Z/Y पूर्ववत/फिर से.',
+    'Журнал: INS/EDT/DEL, BINS/BAUT/BDEL (пакет), MRGF (сводка объединения файлов), UNDO/REDO. ' +
+      'Панель: Ctrl+V; перетащите № строки; Ctrl+Shift+N вставка нескольких; Ctrl+Z/Y отмена/повтор.',
+    '기록: INS/EDT/DEL, BINS/BAUT/BDEL(일괄), MRGF(파일 병합 요약), UNDO/REDO. ' +
+      '읽기: Ctrl+V; 줄 번호 드래그; Ctrl+Shift+N 여러 줄 삽입; Ctrl+Z/Y 실행 취소/다시 실행.',
+    'Gelogd: INS/EDT/DEL, BINS/BAUT/BDEL (batch), MRGF (samenvatting bestanden samenvoegen), UNDO/REDO. ' +
+      'Lezen: Ctrl+V; sleep regelnummer; Ctrl+Shift+N meerdere invoegen; Ctrl+Z/Y ongedaan/opnieuw.',
+    'Kayıt: INS/EDT/DEL, BINS/BAUT/BDEL (toplu), MRGF (dosya birleştirme özeti), UNDO/REDO. ' +
+      'Okuma: Ctrl+V; satır no sürükle; Ctrl+Shift+N çoklu ekleme; Ctrl+Z/Y geri al/yinele.',
+    'Записано: INS/EDT/DEL, BINS/BAUT/BDEL (пакет), MRGF (підсумок об''єднання файлів), UNDO/REDO. ' +
+      'Панель: Ctrl+V; перетягніть № рядка; Ctrl+Shift+N кілька вставок; Ctrl+Z/Y скасувати/повторити.',
+    'บันทึก: INS/EDT/DEL, BINS/BAUT/BDEL (ชุด), MRGF (สรุปรวมไฟล์), UNDO/REDO. ' +
+      'แผงอ่าน: Ctrl+V; ลากเลขบรรทัด; Ctrl+Shift+N แทรกหลายบรรทัด; Ctrl+Z/Y เลิกทำ/ทำซ้ำ.',
+    'Καταγραφή: INS/EDT/DEL, BINS/BAUT/BDEL (παρτίδα), MRGF (σύνοψη συγχώνευσης αρχείων), UNDO/REDO. ' +
+      'Πίνακας: Ctrl+V; σύρετε αρ. γραμμής; Ctrl+Shift+N πολλαπλή εισαγωγή; Ctrl+Z/Y αναίρεση/επαναφορά.',
+    'Logget: INS/EDT/DEL, BINS/BAUT/BDEL (batch), MRGF (sammendrag filslåing), UNDO/REDO. ' +
+      'Lesepanel: Ctrl+V; dra linjenr.; Ctrl+Shift+N flere innsettinger; Ctrl+Z/Y angre/gjør om.',
+    'Loggat: INS/EDT/DEL, BINS/BAUT/BDEL (batch), MRGF (sammanfattning filsammanfogning), UNDO/REDO. ' +
+      'Läspanel: Ctrl+V; dra radnr; Ctrl+Shift+N flera infogningar; Ctrl+Z/Y ångra/gör om.',
+    'Logført: INS/EDT/DEL, BINS/BAUT/BDEL (batch), MRGF (oversigt filsammensmeltning), UNDO/REDO. ' +
+      'Læsepanel: Ctrl+V; træk linjenr.; Ctrl+Shift+N flere indsættelser; Ctrl+Z/Y fortryd/gentag.',
+    'Skráð: INS/EDT/DEL, BINS/BAUT/BDEL (lotu), MRGF (samantekt skrásamruna), UNDO/REDO. ' +
+      'Lesborð: Ctrl+V; dragðu línunúmer; Ctrl+Shift+N margar innsetningar; Ctrl+Z/Y afturkalla/endurtaka.',
+    'Kirjattu: INS/EDT/DEL, BINS/BAUT/BDEL (erä), MRGF (tiedostojen yhdistämisen yhteenveto), UNDO/REDO. ' +
+      'Luku: Ctrl+V; vedä rivinro; Ctrl+Shift+N useita lisäyksiä; Ctrl+Z/Y kumoa/tee uudelleen.',
+    'Đã ghi: INS/EDT/DEL, BINS/BAUT/BDEL (lô), MRGF (tóm tắt gộp tệp), UNDO/REDO. ' +
+      'Panel đọc: Ctrl+V; kéo số dòng; Ctrl+Shift+N chèn nhiều; Ctrl+Z/Y hoàn tác/làm lại.');
+end;
+
+procedure AddHistRestoreDiffNavRtlExtra;
+{ AR/HE + 14 extra languages for Hist restore + Diff nav (after generated tables). }
+  procedure Put16(const K, AR, HE, HI, RU, KO, NL, TR, UK, TH, EL, NB, SV, DA, ISL, FI, VI: string);
+  begin
+    if Assigned(GTextArabic) then PutNV(GTextArabic, K, AR);
+    if Assigned(GTextHebrew) then PutNV(GTextHebrew, K, HE);
+    PutNV(GExtraTextTables[alHindi], K, HI);
+    PutNV(GExtraTextTables[alRussian], K, RU);
+    PutNV(GExtraTextTables[alKorean], K, KO);
+    PutNV(GExtraTextTables[alDutch], K, NL);
+    PutNV(GExtraTextTables[alTurkish], K, TR);
+    PutNV(GExtraTextTables[alUkrainian], K, UK);
+    PutNV(GExtraTextTables[alThai], K, TH);
+    PutNV(GExtraTextTables[alGreek], K, EL);
+    PutNV(GExtraTextTables[alNorwegian], K, NB);
+    PutNV(GExtraTextTables[alSwedish], K, SV);
+    PutNV(GExtraTextTables[alDanish], K, DA);
+    PutNV(GExtraTextTables[alIcelandic], K, ISL);
+    PutNV(GExtraTextTables[alFinnish], K, FI);
+    PutNV(GExtraTextTables[alVietnamese], K, VI);
+  end;
+begin
+  Put16('Hist.Tool.Restore',
+    'استعادة', 'שחזור',
+    'पुनर्स्थापित करें', 'Восстановить', '복원', 'Herstellen', 'Geri yükle', 'Відновити',
+    'คืนค่า', 'Επαναφορά', 'Gjenopprett', 'Återställ', 'Gendan', 'Endurheimta', 'Palauta', 'Khôi phục');
+  Put16('Hist.Tool.RestoreHint',
+    'استعد حالة السطر السابقة من حدث السجل المحدد (دون تحميل الملف بالكامل).',
+    'שחזר את מצב השורה הקודם מאירוע היומן שנבחר (ללא טעינת הקובץ כולו).',
+    'चयनित जर्नल इवेंट से पंक्ति की पिछली स्थिति पुनर्स्थापित करें (पूरी फ़ाइल लोड नहीं होती)।',
+    'Восстановить предыдущее состояние строки из выбранного события журнала (файл целиком не загружается).',
+    '선택한 저널 이벤트에서 이전 줄 상태를 복원합니다(전체 파일을 로드하지 않음).',
+    'Herstel de vorige regelstatus uit de geselecteerde journaalgebeurtenis (laadt niet het hele bestand).',
+    'Seçili günlük olayından satırın önceki durumunu geri yükler (tüm dosyayı yüklemez).',
+    'Відновити попередній стан рядка з вибраної події журналу (не завантажує весь файл).',
+    'คืนค่าสถานะบรรทัดก่อนหน้าจากเหตุการณ์ในบันทึกที่เลือก (ไม่โหลดทั้งไฟล์)',
+    'Επαναφορά της προηγούμενης κατάστασης γραμμής από το επιλεγμένο συμβάν ημερολογίου (δεν φορτώνει ολόκληρο το αρχείο).',
+    'Gjenopprett forrige linjetilstand fra valgt journalhendelse (laster ikke hele filen).',
+    'Återställ föregående radstatus från den valda journalhändelsen (laddar inte hela filen).',
+    'Gendan den forrige linjetilstand fra den valgte journalbegivenhed (indlæser ikke hele filen).',
+    'Endurheimtu fyrra ástand línu úr völdum dagbókaratburði (hleður ekki allri skránni).',
+    'Palauta rivin edellinen tila valitusta lokitapahtumasta (ei lataa koko tiedostoa).',
+    'Khôi phục trạng thái dòng trước từ sự kiện nhật ký đã chọn (không tải toàn bộ tệp).');
+  Put16('Hist.Ctx.Restore',
+    'استعادة الحالة السابقة...', 'שחזור מצב קודם...',
+    'पिछली स्थिति पुनर्स्थापित करें...', 'Восстановить предыдущее состояние...', '이전 상태 복원...',
+    'Vorige status herstellen...', 'Önceki durumu geri yükle...', 'Відновити попередній стан...',
+    'คืนค่าสถานะก่อนหน้า...', 'Επαναφορά προηγούμενης κατάστασης...', 'Gjenopprett forrige tilstand...',
+    'Återställ föregående tillstånd...', 'Gendan forrige tilstand...', 'Endurheimtu fyrra ástand...',
+    'Palauta edellinen tila...', 'Khôi phục trạng thái trước...');
+  Put16('HistDetail.Restore',
+    'استعادة الحالة السابقة', 'שחזור מצב קודם',
+    'पिछली स्थिति पुनर्स्थापित करें', 'Восстановить предыдущее состояние', '이전 상태 복원',
+    'Vorige status herstellen', 'Önceki durumu geri yükle', 'Відновити попередній стан',
+    'คืนค่าสถานะก่อนหน้า', 'Επαναφορά προηγούμενης κατάστασης', 'Gjenopprett forrige tilstand',
+    'Återställ föregående tillstånd', 'Gendan forrige tilstand', 'Endurheimtu fyrra ástand',
+    'Palauta edellinen tila', 'Khôi phục trạng thái trước');
+  Put16('HistDetail.RestoreHint',
+    'أعد كتابة محتوى السطر السابق في تبويب قراءة الملف المفتوح (مع التراجع).',
+    'כתוב בחזרה את תוכן השורה הקודם בלשונית קריאת הקובץ הפתוחה (עם ביטול).',
+    'खुले रीड फ़ाइल टैब में पंक्ति की पिछली सामग्री वापस लिखें (पूर्ववत के साथ)।',
+    'Записать прежнее содержимое строки обратно во вкладку «Чтение файла» (с отменой).',
+    '열린 파일 읽기 탭에 이전 줄 내용을 다시 씁니다(실행 취소 가능).',
+    'Schrijf de vorige regelninhoud terug naar het open tabblad Bestand lezen (met ongedaan maken).',
+    'Önceki satır içeriğini açık Dosya oku sekmesine geri yazar (geri alma ile).',
+    'Записати попередній вміст рядка назад у відкриту вкладку «Читати файл» (з скасуванням).',
+    'เขียนเนื้อหาบรรทัดก่อนหน้ากลับไปที่แท็บอ่านไฟล์ที่เปิดอยู่ (พร้อมเลิกทำ)',
+    'Ξαναγράφει το προηγούμενο περιεχόμενο γραμμής στην ανοιχτή καρτέλα Ανάγνωση αρχείου (με αναίρεση).',
+    'Skriv forrige linjeinnhold tilbake til den åpne Les fil-fanen (med angre).',
+    'Skriv tillbaka föregående radinnehåll till den öppna fliken Läs fil (med ångra).',
+    'Skriv det forrige linjeindhold tilbage til den åbne fane Læs fil (med fortryd).',
+    'Skrifaðu fyrra línuefni aftur á opna flipann Lesa skrá (með afturkalli).',
+    'Kirjoita rivin edellinen sisältö takaisin avoimeen Lue tiedosto -välilehteen (kumottavissa).',
+    'Ghi lại nội dung dòng trước vào tab Đọc tệp đang mở (có hoàn tác).');
+  Put16('Hist.Restore.Confirm',
+    'هل تريد استعادة الحالة السابقة لـ %s في السطر %d؟',
+    'לשחזר את המצב הקודם של %s בשורה %d?',
+    '%s की पंक्ति %d पर पिछली स्थिति पुनर्स्थापित करें?',
+    'Восстановить предыдущее состояние %s в строке %d?',
+    '%s의 %d번째 줄 이전 상태를 복원할까요?',
+    'Vorige status van %s op regel %d herstellen?',
+    '%s için %d. satırdaki önceki durum geri yüklensin mi?',
+    'Відновити попередній стан %s у рядку %d?',
+    'คืนค่าสถานะก่อนหน้าของ %s ที่บรรทัด %d หรือไม่?',
+    'Επαναφορά προηγούμενης κατάστασης για %s στη γραμμή %d;',
+    'Gjenopprette forrige tilstand for %s på linje %d?',
+    'Återställa föregående tillstånd för %s på rad %d?',
+    'Gendan forrige tilstand for %s på linje %d?',
+    'Endurheimta fyrra ástand fyrir %s á línu %d?',
+    'Palautetaanko %s edellinen tila rivillä %d?',
+    'Khôi phục trạng thái trước của %s tại dòng %d?');
+  Put16('Hist.Restore.Truncated',
+    'تم اقتطاع إدخال السجل عند %d حرفاً. زد حد مقتطف السطر في التفضيلات قبل الاستعادة، أو استخدم التراجع إن أمكن.',
+    'רשומת היומן קוצרה ב-%d תווים. הגדל את מגבלת קטע השורה בהעדפות לפני השחזור, או השתמש בביטול אם עדיין זמין.',
+    'यह जर्नल प्रविष्टि %d वर्णों पर काटी गई थी। पुनर्स्थापना से पहले प्राथमिकताओं में सीमा बढ़ाएँ, या अभी उपलब्ध हो तो पूर्ववत उपयोग करें।',
+    'Эта запись журнала обрезана до %d символов. Увеличьте лимит выдержки в настройках перед восстановлением или используйте отмену, если она ещё доступна.',
+    '이 저널 항목은 %d자로 잘렸습니다. 복원 전에 환경설정에서 발췌 한도를 높이거나, 가능한 경우 실행 취소를 사용하세요.',
+    'Dit journaalitem is afgekapt op %d tekens. Verhoog de excerptlimiet in Voorkeuren vóór herstel, of gebruik Ongedaan maken indien nog beschikbaar.',
+    'Bu günlük girişi %d karakterde kesildi. Geri yüklemeden önce Tercihlerde özet sınırını artırın veya hâlâ mümkünse Geri Al kullanın.',
+    'Цей запис журналу обрізано до %d символів. Збільште ліміт у Параметрах перед відновленням або скористайтеся Скасувати, якщо ще доступно.',
+    'รายการบันทึกนี้ถูกตัดที่ %d ตัวอักษร เพิ่มขีดจำกัดในค่ากำหนดก่อนคืนค่า หรือใช้เลิกทำหากยังทำได้',
+    'Αυτή η εγγραφή ημερολογίου κόπηκε στα %d χαρακτήρες. Αυξήστε το όριο στις Προτιμήσεις πριν την επαναφορά ή χρησιμοποιήστε Αναίρεση αν είναι ακόμα διαθέσιμη.',
+    'Denne journaloppføringen ble avkortet ved %d tegn. Øk grensen i Innstillinger før gjenoppretting, eller bruk Angre hvis fortsatt tilgjengelig.',
+    'Den här journalposten trunkerades vid %d tecken. Höj gränsen i Inställningar före återställning, eller använd Ångra om det fortfarande går.',
+    'Denne journalpost blev afkortet ved %d tegn. Forøg grænsen i Indstillinger før gendannelse, eller brug Fortryd hvis det stadig er muligt.',
+    'Þessi dagbókarfærsla var stytt við %d stafi. Hækkaðu mörkin í stillingum áður en þú endurheimtir, eða notaðu afturkall ef enn er hægt.',
+    'Tämä lokimerkintä katkaistiin %d merkkiin. Nosta rajaa Asetuksissa ennen palautusta tai käytä Kumoa, jos se on vielä mahdollista.',
+    'Mục nhật ký này đã bị cắt ở %d ký tự. Tăng giới hạn trong Tùy chọn trước khi khôi phục, hoặc dùng Hoàn tác nếu còn khả dụng.');
+  Put16('Hist.Restore.NeedOpenFile',
+    'افتح الملف نفسه في تبويب قراءة الملف قبل الاستعادة من سجل الجلسة.',
+    'פתח את אותו קובץ בלשונית קריאת קובץ לפני שחזור מהיסטוריית ההפעלה.',
+    'सत्र इतिहास से पुनर्स्थापित करने से पहले रीड फ़ाइल टैब में वही फ़ाइल खोलें।',
+    'Откройте тот же файл во вкладке «Чтение файла» перед восстановлением из истории сеанса.',
+    '세션 기록에서 복원하기 전에 파일 읽기 탭에서 같은 파일을 여세요.',
+    'Open hetzelfde bestand in het tabblad Bestand lezen voordat u herstelt vanuit de sessiegeschiedenis.',
+    'Oturum geçmişinden geri yüklemeden önce Dosya oku sekmesinde aynı dosyayı açın.',
+    'Перед відновленням з історії сеансу відкрийте той самий файл у вкладці «Читати файл».',
+    'เปิดไฟล์เดียวกันในแท็บอ่านไฟล์ก่อนคืนค่าจากประวัติเซสชัน',
+    'Ανοίξτε το ίδιο αρχείο στην καρτέλα Ανάγνωση αρχείου πριν την επαναφορά από το ιστορικό συνεδρίας.',
+    'Åpne samme fil i Les fil-fanen før gjenoppretting fra økthistorikk.',
+    'Öppna samma fil på fliken Läs fil innan återställning från sessionshistorik.',
+    'Åbn den samme fil i fanen Læs fil før gendannelse fra sessionshistorik.',
+    'Opnaðu sömu skrá á flipanum Lesa skrá áður en þú endurheimtir úr lotusögu.',
+    'Avaa sama tiedosto Lue tiedosto -välilehdellä ennen palautusta istuntohistoriasta.',
+    'Mở cùng tệp trong tab Đọc tệp trước khi khôi phục từ lịch sử phiên.');
+  Put16('Hist.Restore.Unsupported',
+    'لا يمكن استعادة حدث السجل هذا (يُدعم فقط EDT وDEL وINS مع نص السطر الكامل).',
+    'לא ניתן לשחזר את אירוע היומן הזה (רק EDT, DEL ו-INS עם טקסט שורה מלא נתמכים).',
+    'इस जर्नल इवेंट को पुनर्स्थापित नहीं किया जा सकता (केवल पूर्ण पंक्ति पाठ वाले EDT, DEL और INS समर्थित हैं)।',
+    'Это событие журнала нельзя восстановить (поддерживаются только EDT, DEL и INS с полным текстом строки).',
+    '이 저널 이벤트는 복원할 수 없습니다(전체 줄 텍스트가 있는 EDT, DEL, INS만 지원).',
+    'Deze journaalgebeurtenis kan niet worden hersteld (alleen EDT, DEL en INS met volledige regeltekst).',
+    'Bu günlük olayı geri yüklenemez (yalnızca tam satır metni olan EDT, DEL ve INS desteklenir).',
+    'Цю подію журналу неможливо відновити (підтримуються лише EDT, DEL і INS з повним текстом рядка).',
+    'ไม่สามารถคืนค่าเหตุการณ์บันทึกนี้ได้ (รองรับเฉพาะ EDT, DEL และ INS ที่มีข้อความทั้งบรรทัด)',
+    'Αυτό το συμβάν ημερολογίου δεν μπορεί να επαναφερθεί (υποστηρίζονται μόνο EDT, DEL και INS με πλήρες κείμενο γραμμής).',
+    'Denne journalhendelsen kan ikke gjenopprettes (kun EDT, DEL og INS med full linjetekst støttes).',
+    'Den här journalhändelsen kan inte återställas (endast EDT, DEL och INS med fullständig radtext stöds).',
+    'Denne journalbegivenhed kan ikke gendannes (kun EDT, DEL og INS med fuld linjetekst understøttes).',
+    'Ekki er hægt að endurheimta þennan dagbókaratburð (aðeins EDT, DEL og INS með fullum línutexta).',
+    'Tätä lokitapahtumaa ei voi palauttaa (vain EDT, DEL ja INS täydellä rivitekstillä tuetaan).',
+    'Không thể khôi phục sự kiện nhật ký này (chỉ hỗ trợ EDT, DEL và INS có đủ nội dung dòng).');
+  Put16('Hist.Restore.LineMismatch',
+    'نص السطر الحالي يختلف عن نص «بعد» في السجل. هل تريد الاستعادة على أي حال؟',
+    'טקסט השורה הנוכחי שונה מטקסט ה«אחרי» ביומן. לשחזר בכל זאת?',
+    'वर्तमान पंक्ति का पाठ जर्नल के «बाद» पाठ से भिन्न है। फिर भी पुनर्स्थापित करें?',
+    'Текущий текст строки отличается от текста «после» в журнале. Всё равно восстановить?',
+    '현재 줄 텍스트가 저널의 «이후» 텍스트와 다릅니다. 그래도 복원할까요?',
+    'De huidige regeltekst verschilt van de journaaltekst «na». Toch herstellen?',
+    'Geçerli satır metni günlükteki «sonra» metninden farklı. Yine de geri yüklensin mi?',
+    'Поточний текст рядка відрізняється від тексту «після» в журналі. Відновити все одно?',
+    'ข้อความบรรทัดปัจจุบันต่างจากข้อความ «หลัง» ในบันทึก คืนค่าต่อไปหรือไม่?',
+    'Το τρέχον κείμενο γραμμής διαφέρει από το κείμενο «μετά» του ημερολογίου. Επαναφορά ούτως ή άλλως;',
+    'Gjeldende linjetekst skiller seg fra journalens «etter»-tekst. Gjenopprette likevel?',
+    'Aktuell radtext skiljer sig från journalens «efter»-text. Återställa ändå?',
+    'Den aktuelle linjetekst adskiller sig fra journalens «efter»-tekst. Gendan alligevel?',
+    'Núverandi línutexti er annar en «eftir»-texti dagbókarinnar. Endurheimta samt?',
+    'Nykyinen riviteksti eroaa lokin «jälkeen»-tekstistä. Palautetaanko silti?',
+    'Văn bản dòng hiện tại khác với văn bản «sau» trong nhật ký. Vẫn khôi phục?');
+  Put16('Hist.Restore.Failed',
+    'تعذر استعادة الحالة السابقة للسطر.',
+    'לא ניתן היה לשחזר את מצב השורה הקודם.',
+    'पंक्ति की पिछली स्थिति पुनर्स्थापित नहीं हो सकी।',
+    'Не удалось восстановить предыдущее состояние строки.',
+    '이전 줄 상태를 복원할 수 없습니다.',
+    'Kon de vorige regelstatus niet herstellen.',
+    'Satırın önceki durumu geri yüklenemedi.',
+    'Не вдалося відновити попередній стан рядка.',
+    'ไม่สามารถคืนค่าสถานะบรรทัดก่อนหน้าได้',
+    'Αδυναμία επαναφοράς της προηγούμενης κατάστασης γραμμής.',
+    'Kunne ikke gjenopprette forrige linjetilstand.',
+    'Kunde inte återställa föregående radstatus.',
+    'Kunne ikke gendanne den forrige linjetilstand.',
+    'Gat ekki endurheimt fyrra ástand línu.',
+    'Rivin edellistä tilaa ei voitu palauttaa.',
+    'Không thể khôi phục trạng thái dòng trước.');
+  Put16('Hist.Restore.FailedDetail',
+    'تعذر الاستعادة: %s', 'השחזור נכשל: %s',
+    'पुनर्स्थापना विफल: %s', 'Не удалось восстановить: %s', '복원 실패: %s',
+    'Herstellen mislukt: %s', 'Geri yükleme başarısız: %s', 'Не вдалося відновити: %s',
+    'คืนค่าไม่สำเร็จ: %s', 'Αποτυχία επαναφοράς: %s', 'Gjenoppretting mislyktes: %s',
+    'Återställning misslyckades: %s', 'Gendannelse mislykkedes: %s', 'Endurheimta mistókst: %s',
+    'Palautus epäonnistui: %s', 'Khôi phục thất bại: %s');
+  Put16('Diff.PrevChange',
+    'الفرق السابق (F7)', 'ההבדל הקודם (F7)',
+    'पिछला अंतर (F7)', 'Предыдущее отличие (F7)', '이전 차이 (F7)', 'Vorige verschil (F7)',
+    'Önceki fark (F7)', 'Попередня відмінність (F7)', 'ความแตกต่างก่อนหน้า (F7)',
+    'Προηγούμενη διαφορά (F7)', 'Forrige forskjell (F7)', 'Föregående skillnad (F7)',
+    'Forrige forskel (F7)', 'Fyrri munur (F7)', 'Edellinen ero (F7)', 'Khác biệt trước (F7)');
+  Put16('Diff.NextChange',
+    'الفرق التالي (F8)', 'ההבדל הבא (F8)',
+    'अगला अंतर (F8)', 'Следующее отличие (F8)', '다음 차이 (F8)', 'Volgend verschil (F8)',
+    'Sonraki fark (F8)', 'Наступна відмінність (F8)', 'ความแตกต่างถัดไป (F8)',
+    'Επόμενη διαφορά (F8)', 'Neste forskjell (F8)', 'Nästa skillnad (F8)',
+    'Næste forskel (F8)', 'Næsti munur (F8)', 'Seuraava ero (F8)', 'Khác biệt sau (F8)');
+  Put16('Diff.PrevChangeHint',
+    'الانتقال إلى الفرق السابق في النطاق الحالي (F7).',
+    'מעבר להבדל הקודם בטווח הנוכחי (F7).',
+    'वर्तमान सीमा में पिछले अंतर पर जाएँ (F7)।',
+    'Перейти к предыдущему отличию в текущем диапазоне (F7).',
+    '현재 범위의 이전 차이로 이동합니다(F7).',
+    'Ga naar het vorige verschil in het huidige bereik (F7).',
+    'Geçerli aralıktaki önceki farka git (F7).',
+    'Перейти до попередньої відмінності в поточному діапазоні (F7).',
+    'ไปยังความแตกต่างก่อนหน้าในช่วงปัจจุบัน (F7)',
+    'Μετάβαση στην προηγούμενη διαφορά στο τρέχον εύρος (F7).',
+    'Gå til forrige forskjell i gjeldende område (F7).',
+    'Gå till föregående skillnad i aktuellt intervall (F7).',
+    'Gå til forrige forskel i det aktuelle interval (F7).',
+    'Fara í fyrri mun á núverandi bili (F7).',
+    'Siirry edelliseen eroon nykyisessä alueessa (F7).',
+    'Đi tới khác biệt trước trong phạm vi hiện tại (F7).');
+  Put16('Diff.NextChangeHint',
+    'الانتقال إلى الفرق التالي في النطاق الحالي (F8).',
+    'מעבר להבדל הבא בטווח הנוכחי (F8).',
+    'वर्तमान सीमा में अगले अंतर पर जाएँ (F8)।',
+    'Перейти к следующему отличию в текущем диапазоне (F8).',
+    '현재 범위의 다음 차이로 이동합니다(F8).',
+    'Ga naar het volgende verschil in het huidige bereik (F8).',
+    'Geçerli aralıktaki sonraki farka git (F8).',
+    'Перейти до наступної відмінності в поточному діапазоні (F8).',
+    'ไปยังความแตกต่างถัดไปในช่วงปัจจุบัน (F8)',
+    'Μετάβαση στην επόμενη διαφορά στο τρέχον εύρος (F8).',
+    'Gå til neste forskjell i gjeldende område (F8).',
+    'Gå till nästa skillnad i aktuellt intervall (F8).',
+    'Gå til næste forskel i det aktuelle interval (F8).',
+    'Fara í næsta mun á núverandi bili (F8).',
+    'Siirry seuraavaan eroon nykyisessä alueessa (F8).',
+    'Đi tới khác biệt sau trong phạm vi hiện tại (F8).');
+  Put16('Diff.NavCount',
+    'الفرق %d من %d', 'הבדל %d מתוך %d',
+    'अंतर %d में से %d', 'Отличие %d из %d', '차이 %d / %d', 'Verschil %d van %d',
+    'Fark %d / %d', 'Відмінність %d з %d', 'ความแตกต่าง %d จาก %d',
+    'Διαφορά %d από %d', 'Forskjell %d av %d', 'Skillnad %d av %d',
+    'Forskel %d af %d', 'Munur %d af %d', 'Ero %d / %d', 'Khác biệt %d / %d');
+  Put16('Diff.NavNone',
+    'لا توجد فروق', 'אין הבדלים',
+    'कोई अंतर नहीं', 'Нет отличий', '차이 없음', 'Geen verschillen',
+    'Fark yok', 'Немає відмінностей', 'ไม่มีความแตกต่าง',
+    'Καμία διαφορά', 'Ingen forskjeller', 'Inga skillnader',
+    'Ingen forskelle', 'Enginn munur', 'Ei eroja', 'Không có khác biệt');
+  Put16('Diff.LocationPaneHint',
+    'خريطة مواضع الفروق في النطاق الحالي (وليس الملف متعدد الجيجابايت بالكامل). انقر للانتقال.',
+    'מפת מיקומי ההבדלים בטווח הנוכחי (לא כל קובץ ה-GB). לחץ כדי לקפוץ.',
+    'वर्तमान सीमा में अंतरों का स्थान मानचित्र (पूरी मल्टी-GB फ़ाइल नहीं)। जाने के लिए क्लिक करें।',
+    'Карта отличий в текущем диапазоне (не весь многогигабайтный файл). Щёлкните для перехода.',
+    '현재 범위의 차이 위치 지도입니다(전체 멀티 GB 파일 아님). 클릭하여 이동합니다.',
+    'Locatiekaart van verschillen in het huidige bereik (niet het hele multi-GB-bestand). Klik om te springen.',
+    'Geçerli aralıktaki farkların konum haritası (tüm çok GB dosya değil). Atlamak için tıklayın.',
+    'Карта відмінностей у поточному діапазоні (не весь багатогігабайтний файл). Клацніть, щоб перейти.',
+    'แผนที่ตำแหน่งความแตกต่างในช่วงปัจจุบัน (ไม่ใช่ทั้งไฟล์หลาย GB) คลิกเพื่อไป',
+    'Χάρτης θέσεων διαφορών στο τρέχον εύρος (όχι ολόκληρο το αρχείο πολλών GB). Κλικ για μετάβαση.',
+    'Posisjonskart over forskjeller i gjeldende område (ikke hele multi-GB-filen). Klikk for å hoppe.',
+    'Platskarta över skillnader i aktuellt intervall (inte hela multi-GB-filen). Klicka för att hoppa.',
+    'Positionskort over forskelle i det aktuelle interval (ikke hele multi-GB-filen). Klik for at springe.',
+    'Staðsetningarkort munar á núverandi bili (ekki öll multi-GB skráin). Smelltu til að hoppa.',
+    'Erojen sijaintikartta nykyisessä alueessa (ei koko multi-GB-tiedosto). Napsauta siirtyäksesi.',
+    'Bản đồ vị trí khác biệt trong phạm vi hiện tại (không phải cả tệp nhiều GB). Nhấp để nhảy.');
 end;
 
 procedure AddSessionTabsUiTranslations;
@@ -57729,6 +58833,2229 @@ begin
     '此檔案尚無已儲存的工作階段。開啟後請使用「工作階段 → 立即儲存工作階段」(Ctrl+Alt+S)。');
 end;
 
+procedure AddAiCertTranslations;
+  procedure Set14(const K: string;
+    const EN, PT, ES, FR, DE, IT, PL, PTPT, RO, HU, CZ, JA, ZHCN, ZHTW: string);
+  begin
+    PutNV(GTextEnglish, K, EN);
+    PutNV(GTextPortuguese, K, PT);
+    PutNV(GTextSpanish, K, ES);
+    PutNV(GTextFrench, K, FR);
+    PutNV(GTextGerman, K, DE);
+    PutNV(GTextItalian, K, IT);
+    PutNV(GTextPolish, K, PL);
+    PutNV(GTextPortuguesePT, K, PTPT);
+    PutNV(GTextRomanian, K, RO);
+    PutNV(GTextHungarian, K, HU);
+    PutNV(GTextCzech, K, CZ);
+    PutNV(GTextJapanese, K, JA);
+    PutNV(GTextChineseSimplified, K, ZHCN);
+    PutNV(GTextChineseTraditional, K, ZHTW);
+  end;
+begin
+  Set14('Prefs.Section.AiCert',
+    'AI connection', 'Conexão da IA', 'Conexión de la IA', 'Connexion IA',
+    'KI-Verbindung', 'Connessione IA', 'Połączenie AI', 'Ligação da IA',
+    'Conexiune IA', 'MI-kapcsolat', 'Připojení AI', 'AI 接続',
+    'AI 连接', 'AI 連線');
+  Set14('Prefs.AiIgnoreCertCn',
+    'Allow certificate name mismatch (less secure)',
+    'Permitir certificado com nome diferente (menos seguro)',
+    'Permitir certificado con nombre distinto (menos seguro)',
+    'Autoriser un certificat au nom différent (moins sûr)',
+    'Zertifikat mit anderem Namen zulassen (weniger sicher)',
+    'Consenti certificato con nome diverso (meno sicuro)',
+    'Zezwól na certyfikat z inną nazwą (mniej bezpieczne)',
+    'Permitir certificado com nome diferente (menos seguro)',
+    'Permite certificat cu alt nume (mai puțin sigur)',
+    'Eltérő nevű tanúsítvány engedélyezése (kevésbé biztonságos)',
+    'Povolit certifikát s jiným názvem (méně bezpečné)',
+    '証明書の名前不一致を許可する（安全性が低下）',
+    '允许证书名称不匹配（较不安全）',
+    '允許憑證名稱不符（較不安全）');
+  Set14('Prefs.AiIgnoreCertCnHint',
+    'Leave this off. Turn it on only if a proxy or antivirus replaces the AI server certificate with another name. The prompt can then be read in transit.',
+    'Deixe desligado. Ligue só se um proxy ou antivírus trocar o certificado do servidor de IA por outro nome. O pedido pode então ser lido no caminho.',
+    'Déjelo desactivado. Actívelo solo si un proxy o antivirus sustituye el certificado del servidor de IA por otro nombre. La petición puede leerse en tránsito.',
+    'Laissez cette option désactivée. Activez-la seulement si un proxy ou un antivirus remplace le certificat du serveur d''IA par un autre nom. La requête peut alors être lue en transit.',
+    'Lassen Sie dies aus. Aktivieren Sie es nur, wenn ein Proxy oder Antivirus das Zertifikat des KI-Servers durch einen anderen Namen ersetzt. Die Anfrage kann dann mitgelesen werden.',
+    'Lascia disattivato. Attivalo solo se un proxy o un antivirus sostituisce il certificato del server IA con un altro nome. La richiesta può essere letta in transito.',
+    'Zostaw wyłączone. Włącz tylko wtedy, gdy proxy lub antywirus podmienia certyfikat serwera AI na inną nazwę. Żądanie może wtedy zostać odczytane po drodze.',
+    'Deixe desligado. Ligue só se um proxy ou antivírus substituir o certificado do servidor de IA por outro nome. O pedido pode então ser lido no caminho.',
+    'Lăsați dezactivat. Activați doar dacă un proxy sau un antivirus înlocuiește certificatul serverului IA cu alt nume. Cererea poate fi citită pe traseu.',
+    'Hagyja kikapcsolva. Csak akkor kapcsolja be, ha egy proxy vagy vírusirtó más névre cseréli az MI-kiszolgáló tanúsítványát. A kérés ekkor útközben olvasható.',
+    'Nechte vypnuté. Zapněte jen tehdy, když proxy nebo antivirus nahradí certifikát serveru AI jiným názvem. Požadavek pak může být cestou přečten.',
+    'オフのままにしてください。プロキシやウイルス対策が AI サーバーの証明書を別の名前に置き換える場合だけオンにします。送信内容が途中で読まれる可能性があります。',
+    '请保持关闭。仅当代理或杀毒软件将 AI 服务器证书替换为其他名称时才开启。此时请求内容可能在传输中被读取。',
+    '請保持關閉。僅當 Proxy 或防毒軟體將 AI 伺服器憑證換成其他名稱時才開啟。此時請求內容可能在傳輸中被讀取。');
+  Set14('Prefs.AiIgnoreCertCnConfirm',
+    'This lets FastFile accept a certificate issued for another server. Continue only if your network requires it.',
+    'Isto permite que o FastFile aceite um certificado emitido para outro servidor. Continue só se a sua rede exigir.',
+    'Esto permite que FastFile acepte un certificado emitido para otro servidor. Continúe solo si su red lo exige.',
+    'Cela permet à FastFile d''accepter un certificat émis pour un autre serveur. Continuez seulement si votre réseau l''exige.',
+    'Damit akzeptiert FastFile ein Zertifikat, das für einen anderen Server ausgestellt wurde. Fahren Sie nur fort, wenn Ihr Netz dies erfordert.',
+    'Questo consente a FastFile di accettare un certificato emesso per un altro server. Continuare solo se la rete lo richiede.',
+    'Pozwala to FastFile akceptować certyfikat wystawiony dla innego serwera. Kontynuuj tylko wtedy, gdy wymaga tego sieć.',
+    'Isto permite que o FastFile aceite um certificado emitido para outro servidor. Continue só se a sua rede o exigir.',
+    'Aceasta permite FastFile să accepte un certificat emis pentru alt server. Continuați doar dacă rețeaua o cere.',
+    'Ezzel a FastFile más kiszolgálónak kiállított tanúsítványt is elfogad. Csak akkor folytassa, ha a hálózata ezt megköveteli.',
+    'FastFile pak přijme certifikát vydaný pro jiný server. Pokračujte jen tehdy, když to vaše síť vyžaduje.',
+    'FastFile が別のサーバー向けの証明書を受け入れるようになります。ネットワークが必要とする場合だけ続行してください。',
+    '这将允许 FastFile 接受颁发给其他服务器的证书。仅在网络要求时继续。',
+    '這會讓 FastFile 接受發給其他伺服器的憑證。僅在網路要求時繼續。');
+  Set14('AI.CertNameInvalid',
+    'The AI server certificate does not match the expected host. The request was blocked.',
+    'O certificado do servidor de IA não corresponde ao host esperado. O pedido foi bloqueado.',
+    'El certificado del servidor de IA no coincide con el host esperado. La petición fue bloqueada.',
+    'Le certificat du serveur d''IA ne correspond pas à l''hôte attendu. La requête a été bloquée.',
+    'Das Zertifikat des KI-Servers passt nicht zum erwarteten Host. Die Anfrage wurde blockiert.',
+    'Il certificato del server IA non corrisponde all''host previsto. La richiesta è stata bloccata.',
+    'Certyfikat serwera AI nie pasuje do oczekiwanego hosta. Żądanie zostało zablokowane.',
+    'O certificado do servidor de IA não corresponde ao anfitrião esperado. O pedido foi bloqueado.',
+    'Certificatul serverului IA nu corespunde gazdei așteptate. Cererea a fost blocată.',
+    'Az MI-kiszolgáló tanúsítványa nem egyezik a várt állomással. A kérés le lett tiltva.',
+    'Certifikát serveru AI neodpovídá očekávanému hostiteli. Požadavek byl zablokován.',
+    'AI サーバーの証明書が想定ホストと一致しません。要求はブロックされました。',
+    'AI 服务器证书与预期主机不匹配。请求已被阻止。',
+    'AI 伺服器憑證與預期主機不符。要求已遭封鎖。');
+end;
+
+procedure AddAiServerTranslations;
+  procedure Set14(const K: string;
+    const EN, PT, ES, FR, DE, IT, PL, PTPT, RO, HU, CZ, JA, ZHCN, ZHTW: string);
+  begin
+    PutNV(GTextEnglish, K, EN);
+    PutNV(GTextPortuguese, K, PT);
+    PutNV(GTextSpanish, K, ES);
+    PutNV(GTextFrench, K, FR);
+    PutNV(GTextGerman, K, DE);
+    PutNV(GTextItalian, K, IT);
+    PutNV(GTextPolish, K, PL);
+    PutNV(GTextPortuguesePT, K, PTPT);
+    PutNV(GTextRomanian, K, RO);
+    PutNV(GTextHungarian, K, HU);
+    PutNV(GTextCzech, K, CZ);
+    PutNV(GTextJapanese, K, JA);
+    PutNV(GTextChineseSimplified, K, ZHCN);
+    PutNV(GTextChineseTraditional, K, ZHTW);
+  end;
+begin
+  Set14('Prefs.AiServerUrl',
+    'AI server address (blank = FastFile service)',
+    'Endereço do servidor de IA (em branco = serviço do FastFile)',
+    'Dirección del servidor de IA (en blanco = servicio de FastFile)',
+    'Adresse du serveur d''IA (vide = service FastFile)',
+    'Adresse des KI-Servers (leer = FastFile-Dienst)',
+    'Indirizzo del server IA (vuoto = servizio FastFile)',
+    'Adres serwera AI (puste = usługa FastFile)',
+    'Endereço do servidor de IA (em branco = serviço do FastFile)',
+    'Adresa serverului IA (gol = serviciul FastFile)',
+    'MI-kiszolgáló címe (üres = FastFile szolgáltatás)',
+    'Adresa serveru AI (prázdné = služba FastFile)',
+    'AI サーバーのアドレス（空欄 = FastFile のサービス）',
+    'AI 服务器地址（留空 = FastFile 服务）',
+    'AI 伺服器位址（留空 = FastFile 服務）');
+  Set14('Prefs.AiServerUrlHint',
+    'Full address of an internal gateway or local AI, for example http://localhost:11434/api/generate (Ollama). The server receives "prompt" and returns "resposta" or "response". If it ' +
+      'fails, nothing is sent to the FastFile service.',
+    'Endereço completo de um gateway interno ou de IA local, por exemplo http://localhost:11434/api/generate (Ollama). O servidor recebe "prompt" e devolve "resposta" ou "response". Se ' +
+      'ele falhar, nada é enviado ao serviço do FastFile.',
+    'Dirección completa de una pasarela interna o de una IA local, por ejemplo http://localhost:11434/api/generate (Ollama). El servidor recibe "prompt" y devuelve "resposta" o ' +
+      '"response". Si falla, no se envía nada al servicio de FastFile.',
+    'Adresse complète d''une passerelle interne ou d''une IA locale, par exemple http://localhost:11434/api/generate (Ollama). Le serveur reçoit "prompt" et renvoie "resposta" ou ' +
+      '"response". En cas d''échec, rien n''est envoyé au service FastFile.',
+    'Vollständige Adresse eines internen Gateways oder einer lokalen KI, zum Beispiel http://localhost:11434/api/generate (Ollama). Der Server erhält "prompt" und liefert "resposta" ' +
+      'oder "response". Bei einem Fehler wird nichts an den FastFile-Dienst gesendet.',
+    'Indirizzo completo di un gateway interno o di un''IA locale, per esempio http://localhost:11434/api/generate (Ollama). Il server riceve "prompt" e restituisce "resposta" o ' +
+      '"response". In caso di errore, nulla viene inviato al servizio FastFile.',
+    'Pełny adres wewnętrznej bramy lub lokalnej AI, na przykład http://localhost:11434/api/generate (Ollama). Serwer otrzymuje "prompt" i zwraca "resposta" lub "response". W razie ' +
+      'błędu nic nie jest wysyłane do usługi FastFile.',
+    'Endereço completo de um gateway interno ou de IA local, por exemplo http://localhost:11434/api/generate (Ollama). O servidor recebe "prompt" e devolve "resposta" ou "response". Se ' +
+      'falhar, nada é enviado ao serviço do FastFile.',
+    'Adresa completă a unui gateway intern sau a unei IA locale, de exemplu http://localhost:11434/api/generate (Ollama). Serverul primește "prompt" și returnează "resposta" sau ' +
+      '"response". Dacă eșuează, nimic nu este trimis serviciului FastFile.',
+    'Belső átjáró vagy helyi MI teljes címe, például http://localhost:11434/api/generate (Ollama). A kiszolgáló "prompt" mezőt kap, és "resposta" vagy "response" mezőt ad vissza. Hiba ' +
+      'esetén semmi sem kerül a FastFile szolgáltatáshoz.',
+    'Úplná adresa interní brány nebo místní AI, například http://localhost:11434/api/generate (Ollama). Server dostane "prompt" a vrátí "resposta" nebo "response". Pokud selže, službě ' +
+      'FastFile se nic neodešle.',
+    '社内ゲートウェイまたはローカル AI の完全なアドレス。例: http://localhost:11434/api/generate (Ollama)。サーバーは "prompt" を受け取り、"resposta" または "response" を返します。失敗しても FastFile のサービスには何も送信されません。',
+    '内部网关或本地 AI 的完整地址，例如 http://localhost:11434/api/generate (Ollama)。服务器接收 "prompt"，返回 "resposta" 或 "response"。如果失败，不会向 FastFile 服务发送任何内容。',
+    '內部閘道或本機 AI 的完整位址，例如 http://localhost:11434/api/generate (Ollama)。伺服器接收 "prompt"，傳回 "resposta" 或 "response"。如果失敗，不會向 FastFile 服務傳送任何內容。');
+  Set14('Prefs.AiServerModel',
+    'Model (Ollama)',
+    'Modelo (Ollama)',
+    'Modelo (Ollama)',
+    'Modèle (Ollama)',
+    'Modell (Ollama)',
+    'Modello (Ollama)',
+    'Model (Ollama)',
+    'Modelo (Ollama)',
+    'Model (Ollama)',
+    'Modell (Ollama)',
+    'Model (Ollama)',
+    'モデル (Ollama)',
+    '模型 (Ollama)',
+    '模型 (Ollama)');
+  Set14('Prefs.AiServerModelHint',
+    'Name of the installed model, for example llama3.1. Required by Ollama; leave blank for servers that do not use it.',
+    'Nome do modelo instalado, por exemplo llama3.1. Obrigatório no Ollama; deixe em branco para servidores que não o usam.',
+    'Nombre del modelo instalado, por ejemplo llama3.1. Obligatorio en Ollama; déjelo en blanco para servidores que no lo usan.',
+    'Nom du modèle installé, par exemple llama3.1. Obligatoire pour Ollama ; laissez vide pour les serveurs qui ne l''utilisent pas.',
+    'Name des installierten Modells, zum Beispiel llama3.1. Für Ollama erforderlich; für Server ohne Modellangabe leer lassen.',
+    'Nome del modello installato, per esempio llama3.1. Obbligatorio per Ollama; lascia vuoto per i server che non lo usano.',
+    'Nazwa zainstalowanego modelu, na przykład llama3.1. Wymagana przez Ollama; zostaw puste dla serwerów, które jej nie używają.',
+    'Nome do modelo instalado, por exemplo llama3.1. Obrigatório no Ollama; deixe em branco para servidores que não o utilizam.',
+    'Numele modelului instalat, de exemplu llama3.1. Obligatoriu pentru Ollama; lăsați gol pentru serverele care nu îl folosesc.',
+    'A telepített modell neve, például llama3.1. Az Ollama megköveteli; hagyja üresen, ha a kiszolgáló nem használja.',
+    'Název nainstalovaného modelu, například llama3.1. Ollama ho vyžaduje; u serverů, které ho nepoužívají, nechte prázdné.',
+    'インストール済みモデルの名前。例: llama3.1。Ollama では必須です。使用しないサーバーでは空欄にしてください。',
+    '已安装模型的名称，例如 llama3.1。Ollama 必填；不使用模型名称的服务器请留空。',
+    '已安裝模型的名稱，例如 llama3.1。Ollama 必填；不使用模型名稱的伺服器請留空。');
+  Set14('Prefs.AiServerHttpConfirm',
+    'This address uses http, without encryption. Requests to the AI, with excerpts of your files, can be read on the network. Use it anyway?',
+    'Este endereço usa http, sem criptografia. Os pedidos à IA, com trechos dos seus arquivos, podem ser lidos na rede. Usar mesmo assim?',
+    'Esta dirección usa http, sin cifrado. Las peticiones a la IA, con fragmentos de sus archivos, pueden leerse en la red. ¿Usarla de todos modos?',
+    'Cette adresse utilise http, sans chiffrement. Les requêtes à l''IA, avec des extraits de vos fichiers, peuvent être lues sur le réseau. L''utiliser quand même ?',
+    'Diese Adresse verwendet http ohne Verschlüsselung. Anfragen an die KI mit Auszügen aus Ihren Dateien können im Netzwerk mitgelesen werden. Trotzdem verwenden?',
+    'Questo indirizzo usa http, senza crittografia. Le richieste all''IA, con estratti dei tuoi file, possono essere lette in rete. Usarlo comunque?',
+    'Ten adres używa http, bez szyfrowania. Żądania do AI z fragmentami Twoich plików mogą zostać odczytane w sieci. Użyć mimo to?',
+    'Este endereço usa http, sem encriptação. Os pedidos à IA, com excertos dos seus ficheiros, podem ser lidos na rede. Usar mesmo assim?',
+    'Această adresă folosește http, fără criptare. Cererile către IA, cu fragmente din fișierele dvs., pot fi citite în rețea. O folosiți oricum?',
+    'Ez a cím http-t használ, titkosítás nélkül. Az MI-nek küldött kérések a fájljai részleteivel olvashatók a hálózaton. Mégis használja?',
+    'Tato adresa používá http bez šifrování. Požadavky na AI s úryvky vašich souborů lze v síti přečíst. Přesto použít?',
+    'このアドレスは暗号化されない http を使用します。ファイルの抜粋を含む AI への要求がネットワーク上で読まれる可能性があります。それでも使用しますか?',
+    '此地址使用未加密的 http。发送给 AI 的请求包含文件片段，可能在网络上被读取。仍要使用吗？',
+    '此位址使用未加密的 http。傳送給 AI 的要求包含檔案片段，可能在網路上被讀取。仍要使用嗎？');
+  Set14('AI.ServerUrlInvalid',
+    'The AI server address in Preferences is not valid: %s. It must start with http:// or https:// and have no spaces.',
+    'O endereço do servidor de IA nas Preferências não é válido: %s. Ele deve começar com http:// ou https:// e não ter espaços.',
+    'La dirección del servidor de IA en Preferencias no es válida: %s. Debe empezar por http:// o https:// y no tener espacios.',
+    'L''adresse du serveur d''IA dans les Préférences n''est pas valide : %s. Elle doit commencer par http:// ou https:// et ne pas contenir d''espaces.',
+    'Die Adresse des KI-Servers in den Einstellungen ist ungültig: %s. Sie muss mit http:// oder https:// beginnen und darf keine Leerzeichen enthalten.',
+    'L''indirizzo del server IA nelle Preferenze non è valido: %s. Deve iniziare con http:// o https:// e non contenere spazi.',
+    'Adres serwera AI w Preferencjach jest nieprawidłowy: %s. Musi zaczynać się od http:// lub https:// i nie zawierać spacji.',
+    'O endereço do servidor de IA nas Preferências não é válido: %s. Deve começar por http:// ou https:// e não ter espaços.',
+    'Adresa serverului IA din Preferințe nu este validă: %s. Trebuie să înceapă cu http:// sau https:// și să nu conțină spații.',
+    'Az MI-kiszolgáló Beállításokban megadott címe érvénytelen: %s. A címnek http:// vagy https:// kezdetűnek kell lennie, szóközök nélkül.',
+    'Adresa serveru AI v Předvolbách není platná: %s. Musí začínat http:// nebo https:// a nesmí obsahovat mezery.',
+    '環境設定の AI サーバーのアドレスが無効です: %s。http:// または https:// で始まり、空白を含まない必要があります。',
+    '首选项中的 AI 服务器地址无效：%s。地址必须以 http:// 或 https:// 开头，且不能包含空格。',
+    '偏好設定中的 AI 伺服器位址無效：%s。位址必須以 http:// 或 https:// 開頭，且不能包含空格。');
+end;
+
+procedure AddAgentCapsTranslations;
+  procedure Set14(const K: string;
+    const EN, PT, ES, FR, DE, IT, PL, PTPT, RO, HU, CZ, JA, ZHCN, ZHTW: string);
+  begin
+    PutNV(GTextEnglish, K, EN);
+    PutNV(GTextPortuguese, K, PT);
+    PutNV(GTextSpanish, K, ES);
+    PutNV(GTextFrench, K, FR);
+    PutNV(GTextGerman, K, DE);
+    PutNV(GTextItalian, K, IT);
+    PutNV(GTextPolish, K, PL);
+    PutNV(GTextPortuguesePT, K, PTPT);
+    PutNV(GTextRomanian, K, RO);
+    PutNV(GTextHungarian, K, HU);
+    PutNV(GTextCzech, K, CZ);
+    PutNV(GTextJapanese, K, JA);
+    PutNV(GTextChineseSimplified, K, ZHCN);
+    PutNV(GTextChineseTraditional, K, ZHTW);
+  end;
+begin
+  Set14('Prefs.AgentMaxFiles',
+    'Max files listed',
+    'Máx. de arquivos listados',
+    'Máx. de archivos listados',
+    'Fichiers listés max.',
+    'Max. aufgelistete Dateien',
+    'File elencati max.',
+    'Maks. liczba plików na liście',
+    'Máx. de ficheiros listados',
+    'Fișiere listate max.',
+    'Listázott fájlok max.',
+    'Max. počet souborů v seznamu',
+    '一覧する最大ファイル数',
+    '列出的最大文件数',
+    '列出的最大檔案數');
+  Set14('Prefs.AgentMaxReadLines',
+    'Lines per read',
+    'Linhas por leitura',
+    'Líneas por lectura',
+    'Lignes par lecture',
+    'Zeilen pro Lesevorgang',
+    'Righe per lettura',
+    'Wiersze na odczyt',
+    'Linhas por leitura',
+    'Linii pe citire',
+    'Sorok olvasásonként',
+    'Řádky na jedno čtení',
+    '1回の読み取り行数',
+    '每次读取的行数',
+    '每次讀取的行數');
+  Set14('Prefs.AgentMaxSearchHits',
+    'Search hits per search',
+    'Ocorrências por busca',
+    'Coincidencias por búsqueda',
+    'Occurrences par recherche',
+    'Treffer pro Suche',
+    'Occorrenze per ricerca',
+    'Trafienia na wyszukiwanie',
+    'Ocorrências por pesquisa',
+    'Potriviri pe căutare',
+    'Találatok keresésenként',
+    'Výskyty na jedno hledání',
+    '1回の検索ヒット数',
+    '每次搜索的命中数',
+    '每次搜尋的命中數');
+  Set14('Prefs.AgentLargeFileSampleHint',
+    'A large file is sampled: each read sends at most this many lines, each search at most this many hits. ' +
+      'The whole file is never sent to the AI. These limits apply to the AI agent and the AI diagnosis.',
+    'Arquivo grande é amostrado: cada leitura envia no máximo esse número de linhas; cada busca, no máximo esse número de ocorrências. ' +
+      'O arquivo inteiro nunca é enviado à IA. Estes tetos valem para o agente IA e o diagnóstico IA.',
+    'Un archivo grande se muestrea: cada lectura envía como máximo ese número de líneas; cada búsqueda, como máximo ese número de coincidencias. ' +
+      'El archivo entero nunca se envía a la IA. Estos límites valen para el agente IA y el diagnóstico IA.',
+    'Un fichier volumineux est échantillonné : chaque lecture envoie au plus ce nombre de lignes ; chaque recherche, au plus ce nombre d''occurrences. ' +
+      'Le fichier entier n''est jamais envoyé à l''IA. Ces plafonds valent pour l''agent IA et le diagnostic IA.',
+    'Eine große Datei wird stichprobenartig gelesen: jedes Lesen sendet höchstens so viele Zeilen, jede Suche höchstens so viele Treffer. ' +
+      'Die ganze Datei wird nie an die KI gesendet. Diese Grenzen gelten für den KI-Agenten und die KI-Diagnose.',
+    'Un file grande viene campionato: ogni lettura invia al massimo questo numero di righe; ogni ricerca, al massimo questo numero di occorrenze. ' +
+      'Il file intero non viene mai inviato all''IA. Questi tetti valgono per l''agente IA e la diagnosi IA.',
+    'Duży plik jest próbkowany: każdy odczyt wysyła najwyżej tyle wierszy, każde wyszukiwanie najwyżej tyle trafień. ' +
+      'Cały plik nigdy nie jest wysyłany do AI. Te limity obowiązują agenta AI i diagnozę AI.',
+    'Um ficheiro grande é amostrado: cada leitura envia no máximo esse número de linhas; cada pesquisa, no máximo esse número de ocorrências. ' +
+      'O ficheiro inteiro nunca é enviado à IA. Estes tetos valem para o agente IA e o diagnóstico IA.',
+    'Un fișier mare este eșantionat: fiecare citire trimite cel mult acest număr de linii; fiecare căutare, cel mult acest număr de potriviri. ' +
+      'Fișierul întreg nu este trimis niciodată IA. Aceste plafoane se aplică agentului IA și diagnosticului IA.',
+    'A nagy fájlból minta készül: minden olvasás legfeljebb ennyi sort küld, minden keresés legfeljebb ennyi találatot. ' +
+      'A teljes fájl soha nem kerül az MI-hez. Ezek a korlátok az MI-ügynökre és az MI-diagnózisra érvényesek.',
+    'Velký soubor se vzorkuje: každé čtení odešle nejvýše tolik řádků, každé hledání nejvýše tolik výskytů. ' +
+      'Celý soubor se AI nikdy neodesílá. Tyto stropy platí pro agenta AI i diagnostiku AI.',
+    '大きなファイルはサンプルされます。1回の読み取りはこの行数まで、1回の検索はこのヒット数までです。' +
+      'ファイル全体が AI に送られることはありません。この上限は AI エージェントと AI 診断に適用されます。',
+    '大文件会被抽样：每次读取最多发送这么多行，每次搜索最多发送这么多条命中。整个文件绝不会发给 AI。这些上限适用于 AI 智能体和 AI 诊断。',
+    '大型檔案會被抽樣：每次讀取最多傳送這麼多行，每次搜尋最多傳送這麼多筆命中。整個檔案絕不會傳給 AI。這些上限適用於 AI 智慧體和 AI 診斷。');
+end;
+
+procedure AddAiHistoryTranslations;
+  procedure Set14(const K: string;
+    const EN, PT, ES, FR, DE, IT, PL, PTPT, RO, HU, CZ, JA, ZHCN, ZHTW: string);
+  begin
+    PutNV(GTextEnglish, K, EN);
+    PutNV(GTextPortuguese, K, PT);
+    PutNV(GTextSpanish, K, ES);
+    PutNV(GTextFrench, K, FR);
+    PutNV(GTextGerman, K, DE);
+    PutNV(GTextItalian, K, IT);
+    PutNV(GTextPolish, K, PL);
+    PutNV(GTextPortuguesePT, K, PTPT);
+    PutNV(GTextRomanian, K, RO);
+    PutNV(GTextHungarian, K, HU);
+    PutNV(GTextCzech, K, CZ);
+    PutNV(GTextJapanese, K, JA);
+    PutNV(GTextChineseSimplified, K, ZHCN);
+    PutNV(GTextChineseTraditional, K, ZHTW);
+  end;
+begin
+  Set14('Agent.History',
+    'History', 'Histórico', 'Historial', 'Historique',
+    'Verlauf', 'Cronologia', 'Historia', 'Histórico',
+    'Istoric', 'Előzmények', 'Historie', '履歴',
+    '历史', '歷程');
+  Set14('Agent.HistoryHint',
+    'Show past AI agent and diagnosis runs: request, files read, tools, findings and decisions.',
+    'Mostra execuções anteriores do agente e do diagnóstico: pedido, arquivos lidos, ferramentas, achados e decisões.',
+    'Muestra ejecuciones anteriores del agente y del diagnóstico: petición, archivos leídos, herramientas, hallazgos y decisiones.',
+    'Affiche les exécutions passées de l''agent et du diagnostic : demande, fichiers lus, outils, constats et décisions.',
+    'Zeigt frühere Läufe von KI-Agent und Diagnose: Anfrage, gelesene Dateien, Werkzeuge, Befunde und Entscheidungen.',
+    'Mostra le esecuzioni precedenti di agente e diagnosi: richiesta, file letti, strumenti, risultati e decisioni.',
+    'Pokazuje wcześniejsze przebiegi agenta i diagnozy: żądanie, odczytane pliki, narzędzia, ustalenia i decyzje.',
+    'Mostra execuções anteriores do agente e do diagnóstico: pedido, ficheiros lidos, ferramentas, achados e decisões.',
+    'Afișează rulările anterioare ale agentului și diagnosticului: cerere, fișiere citite, unelte, constatări și decizii.',
+    'Korábbi ügynök- és diagnózisfuttatások: kérés, olvasott fájlok, eszközök, megállapítások és döntések.',
+    'Ukáže dřívější běhy agenta a diagnostiky: požadavek, čtené soubory, nástroje, nálezy a rozhodnutí.',
+    '過去の AI エージェントと診断の実行を表示します。依頼、読んだファイル、ツール、所見、判断。',
+    '显示以往的 AI 代理和诊断运行：请求、已读文件、工具、发现和决定。',
+    '顯示以往的 AI 代理與診斷執行：要求、已讀檔案、工具、發現和決定。');
+  Set14('Agent.HistoryTitle',
+    'AI run history', 'Histórico das execuções de IA', 'Historial de ejecuciones de IA',
+    'Historique des exécutions IA', 'Verlauf der KI-Läufe', 'Cronologia delle esecuzioni IA',
+    'Historia przebiegów AI', 'Histórico das execuções de IA', 'Istoricul rulărilor IA',
+    'MI-futtatások előzményei', 'Historie běhů AI', 'AI 実行履歴',
+    'AI 运行历史', 'AI 執行歷程');
+  Set14('Agent.HistoryEmpty',
+    'No AI runs recorded yet.', 'Ainda não há execuções de IA registradas.',
+    'Aún no hay ejecuciones de IA registradas.', 'Aucune exécution IA enregistrée pour le moment.',
+    'Noch keine KI-Läufe aufgezeichnet.', 'Nessuna esecuzione IA registrata.',
+    'Nie zapisano jeszcze żadnych przebiegów AI.', 'Ainda não há execuções de IA registadas.',
+    'Nu există încă rulări IA înregistrate.', 'Még nincs rögzített MI-futtatás.',
+    'Zatím nejsou zaznamenány žádné běhy AI.', 'まだ AI の実行は記録されていません。',
+    '尚未记录任何 AI 运行。', '尚未記錄任何 AI 執行。');
+  Set14('Agent.HistoryClear',
+    'Clear history', 'Limpar histórico', 'Borrar historial', 'Effacer l''historique',
+    'Verlauf löschen', 'Cancella cronologia', 'Wyczyść historię', 'Limpar histórico',
+    'Șterge istoricul', 'Előzmények törlése', 'Vymazat historii', '履歴を消去',
+    '清除历史', '清除歷程');
+  Set14('Agent.HistoryClearConfirm',
+    'Delete every recorded AI agent and diagnosis run?',
+    'Apagar todas as execuções registradas do agente e do diagnóstico?',
+    '¿Borrar todas las ejecuciones registradas del agente y del diagnóstico?',
+    'Supprimer toutes les exécutions enregistrées de l''agent et du diagnostic ?',
+    'Alle aufgezeichneten Läufe von KI-Agent und Diagnose löschen?',
+    'Eliminare tutte le esecuzioni registrate di agente e diagnosi?',
+    'Usunąć wszystkie zapisane przebiegi agenta i diagnozy?',
+    'Apagar todas as execuções registadas do agente e do diagnóstico?',
+    'Ștergeți toate rulările înregistrate ale agentului și diagnosticului?',
+    'Törli az összes rögzített ügynök- és diagnózisfuttatást?',
+    'Smazat všechny zaznamenané běhy agenta a diagnostiky?',
+    '記録された AI エージェントと診断の実行をすべて削除しますか？',
+    '删除所有已记录的 AI 代理和诊断运行？',
+    '刪除所有已記錄的 AI 代理與診斷執行？');
+  Set14('Agent.HistoryExport',
+    'Export', 'Exportar', 'Exportar', 'Exporter',
+    'Exportieren', 'Esporta', 'Eksportuj', 'Exportar',
+    'Exportă', 'Exportálás', 'Exportovat', 'エクスポート',
+    '导出', '匯出');
+  Set14('Agent.HistoryRestore',
+    'Restore request', 'Restaurar pedido', 'Restaurar petición', 'Restaurer la demande',
+    'Anfrage wiederherstellen', 'Ripristina richiesta', 'Przywróć żądanie', 'Restaurar pedido',
+    'Restaurează cererea', 'Kérés visszaállítása', 'Obnovit požadavek', '依頼を復元',
+    '恢复请求', '還原要求');
+  Set14('Agent.HistoryFilterAll',
+    'All runs', 'Todas as execuções', 'Todas las ejecuciones', 'Toutes les exécutions',
+    'Alle Läufe', 'Tutte le esecuzioni', 'Wszystkie przebiegi', 'Todas as execuções',
+    'Toate rulările', 'Minden futtatás', 'Všechny běhy', 'すべての実行',
+    '全部运行', '全部執行');
+  Set14('Agent.HistoryFilterAgent',
+    'AI agent', 'Agente IA', 'Agente IA', 'Agent IA',
+    'KI-Agent', 'Agente IA', 'Agent AI', 'Agente IA',
+    'Agent IA', 'MI-ügynök', 'Agent AI', 'AI エージェント',
+    'AI 代理', 'AI 代理');
+  Set14('Agent.HistoryFilterHub',
+    'AI diagnosis', 'Diagnóstico IA', 'Diagnóstico IA', 'Diagnostic IA',
+    'KI-Diagnose', 'Diagnosi IA', 'Diagnoza AI', 'Diagnóstico IA',
+    'Diagnostic IA', 'MI-diagnózis', 'Diagnostika AI', 'AI 診断',
+    'AI 诊断', 'AI 診斷');
+  Set14('Agent.HistoryKindAgent',
+    'Agent', 'Agente', 'Agente', 'Agent',
+    'Agent', 'Agente', 'Agent', 'Agente',
+    'Agent', 'Ügynök', 'Agent', 'エージェント',
+    '代理', '代理');
+  Set14('Agent.HistoryKindHub',
+    'Diagnosis', 'Diagnóstico', 'Diagnóstico', 'Diagnostic',
+    'Diagnose', 'Diagnosi', 'Diagnoza', 'Diagnóstico',
+    'Diagnostic', 'Diagnózis', 'Diagnostika', '診断',
+    '诊断', '診斷');
+  Set14('Agent.HistoryStatusRunning',
+    'running', 'em curso', 'en curso', 'en cours',
+    'läuft', 'in corso', 'w toku', 'em curso',
+    'în curs', 'folyamatban', 'probíhá', '実行中',
+    '进行中', '進行中');
+  Set14('Agent.HistoryStatusDone',
+    'done', 'concluída', 'terminada', 'terminée',
+    'fertig', 'completata', 'ukończona', 'concluída',
+    'încheiată', 'kész', 'dokončeno', '完了',
+    '已完成', '已完成');
+  Set14('Agent.HistoryStatusStopped',
+    'stopped', 'interrompida', 'detenida', 'arrêtée',
+    'gestoppt', 'interrotta', 'zatrzymana', 'interrompida',
+    'oprită', 'leállítva', 'zastaveno', '停止',
+    '已停止', '已停止');
+  Set14('Agent.HistoryStatusFailed',
+    'failed', 'falhou', 'falló', 'échouée',
+    'fehlgeschlagen', 'non riuscita', 'nieudana', 'falhou',
+    'eșuată', 'sikertelen', 'selhalo', '失敗',
+    '失败', '失敗');
+  Set14('Agent.HistoryStatusCancelled',
+    'cancelled', 'cancelada', 'cancelada', 'annulée',
+    'abgebrochen', 'annullata', 'anulowana', 'cancelada',
+    'anulată', 'megszakítva', 'zrušeno', 'キャンセル',
+    '已取消', '已取消');
+  Set14('Agent.HistoryRestored',
+    'Request and sources restored from history.',
+    'Pedido e fontes restaurados do histórico.',
+    'Petición y fuentes restauradas del historial.',
+    'Demande et sources restaurées depuis l''historique.',
+    'Anfrage und Quellen aus dem Verlauf wiederhergestellt.',
+    'Richiesta e origini ripristinate dalla cronologia.',
+    'Żądanie i źródła przywrócone z historii.',
+    'Pedido e fontes restaurados do histórico.',
+    'Cererea și sursele au fost restaurate din istoric.',
+    'A kérés és a források visszaállítva az előzményekből.',
+    'Požadavek a zdroje obnoveny z historie.',
+    '履歴から依頼とソースを復元しました。',
+    '已从历史恢复请求和来源。',
+    '已從歷程還原要求與來源。');
+  Set14('Agent.SampleLimits',
+    'Limits: %d files, %d lines per read, %d search hits, %d files in the prompt.',
+    'Limites: %d arquivos, %d linhas por leitura, %d ocorrências, %d arquivos no pedido.',
+    'Límites: %d archivos, %d líneas por lectura, %d coincidencias, %d archivos en la petición.',
+    'Limites : %d fichiers, %d lignes par lecture, %d occurrences, %d fichiers dans la demande.',
+    'Grenzen: %d Dateien, %d Zeilen pro Lesen, %d Treffer, %d Dateien in der Anfrage.',
+    'Limiti: %d file, %d righe per lettura, %d occorrenze, %d file nella richiesta.',
+    'Limity: %d plików, %d wierszy na odczyt, %d trafień, %d plików w żądaniu.',
+    'Limites: %d ficheiros, %d linhas por leitura, %d ocorrências, %d ficheiros no pedido.',
+    'Limite: %d fișiere, %d linii pe citire, %d potriviri, %d fișiere în cerere.',
+    'Korlátok: %d fájl, %d sor olvasásonként, %d találat, %d fájl a kérésben.',
+    'Limity: %d souborů, %d řádků na čtení, %d zásahů, %d souborů v požadavku.',
+    '上限: ファイル %d、読み取り %d 行、検索 %d 件、依頼内ファイル %d。',
+    '上限：%d 个文件，每次读取 %d 行，%d 条搜索结果，请求中 %d 个文件。',
+    '上限：%d 個檔案，每次讀取 %d 行，%d 筆搜尋結果，要求中 %d 個檔案。');
+  Set14('Agent.SampleListed',
+    '%d file(s) listed. Each read sends at most %d lines; each search at most %d hits.',
+    '%d arquivo(s) listado(s). Cada leitura envia no máximo %d linhas; cada busca, no máximo %d ocorrências.',
+    '%d archivo(s) listado(s). Cada lectura envía como máximo %d líneas; cada búsqueda, como máximo %d coincidencias.',
+    '%d fichier(s) listé(s). Chaque lecture envoie au plus %d lignes ; chaque recherche, au plus %d occurrences.',
+    '%d Datei(en) gelistet. Jedes Lesen sendet höchstens %d Zeilen; jede Suche höchstens %d Treffer.',
+    '%d file elencati. Ogni lettura invia al massimo %d righe; ogni ricerca al massimo %d occorrenze.',
+    'Wylistowano %d plik(ów). Każdy odczyt wysyła najwyżej %d wierszy; każde wyszukiwanie najwyżej %d trafień.',
+    '%d ficheiro(s) listado(s). Cada leitura envia no máximo %d linhas; cada pesquisa, no máximo %d ocorrências.',
+    '%d fișier(e) listate. Fiecare citire trimite cel mult %d linii; fiecare căutare, cel mult %d potriviri.',
+    '%d fájl listázva. Minden olvasás legfeljebb %d sort küld; minden keresés legfeljebb %d találatot.',
+    'Vypsáno %d souborů. Každé čtení odešle nejvýše %d řádků; každé hledání nejvýše %d zásahů.',
+    '%d 件のファイルを一覧しました。読み取りは最大 %d 行、検索は最大 %d 件です。',
+    '已列出 %d 个文件。每次读取最多发送 %d 行；每次搜索最多 %d 条结果。',
+    '已列出 %d 個檔案。每次讀取最多傳送 %d 行；每次搜尋最多 %d 筆結果。');
+  Set14('AICaps.Item.HistoryAgent',
+    'Open the run history to review past requests, files read, tools, proposals and Accept/Reject decisions.|' +
+      'Show the history of AI agent runs.',
+    'Abra o histórico para rever pedidos, arquivos lidos, ferramentas, propostas e decisões de Aceitar/Rejeitar.|' +
+      'Mostre o histórico das execuções do Agente IA.',
+    'Abra el historial para revisar peticiones, archivos leídos, herramientas, propuestas y decisiones de Aceptar/Rechazar.|' +
+      'Muestre el historial de ejecuciones del Agente IA.',
+    'Ouvrez l''historique pour revoir demandes, fichiers lus, outils, propositions et décisions Accepter/Rejeter.|' +
+      'Montrez l''historique des exécutions de l''Agent IA.',
+    'Öffnen Sie den Verlauf, um Anfragen, gelesene Dateien, Werkzeuge, Vorschläge und Annehmen/Ablehnen zu prüfen.|' +
+      'Zeige den Verlauf der KI-Agent-Läufe.',
+    'Apri la cronologia per rivedere richieste, file letti, strumenti, proposte e decisioni Accetta/Rifiuta.|' +
+      'Mostra la cronologia delle esecuzioni dell''Agente IA.',
+    'Otwórz historię, aby przejrzeć żądania, odczytane pliki, narzędzia, propozycje i decyzje Akceptuj/Odrzuć.|' +
+      'Pokaż historię przebiegów Agenta AI.',
+    'Abra o histórico para rever pedidos, ficheiros lidos, ferramentas, propostas e decisões de Aceitar/Rejeitar.|' +
+      'Mostre o histórico das execuções do Agente IA.',
+    'Deschideți istoricul pentru a revedea cereri, fișiere citite, unelte, propuneri și decizii Acceptă/Respinge.|' +
+      'Arată istoricul rulărilor Agentului IA.',
+    'Nyissa meg az előzményeket a kérések, olvasott fájlok, eszközök, javaslatok és Elfogad/Elutasít döntések áttekintéséhez.|' +
+      'Mutasd az MI-ügynök futtatásainak előzményeit.',
+    'Otevřete historii a prohlédněte požadavky, čtené soubory, nástroje, návrhy a rozhodnutí Přijmout/Odmítnout.|' +
+      'Ukaž historii běhů Agenta AI.',
+    '実行履歴を開き、過去の依頼、読んだファイル、ツール、提案、承諾/却下を確認します。|' +
+      'AI エージェントの実行履歴を表示して。',
+    '打开运行历史，查看以往请求、已读文件、工具、提案以及接受/拒绝决定。|' +
+      '显示 AI 代理的运行历史。',
+    '開啟執行歷程，查看以往要求、已讀檔案、工具、提案以及接受/拒絕決定。|' +
+      '顯示 AI 代理的執行歷程。');
+  Set14('AICaps.Item.HistoryHub',
+    'Open the run history to review past diagnoses: files listed, specialist tools, findings and the report.|' +
+      'Show the history of AI diagnosis runs.',
+    'Abra o histórico para rever diagnósticos: arquivos listados, ferramentas dos especialistas, achados e o relatório.|' +
+      'Mostre o histórico das execuções do Diagnóstico IA.',
+    'Abra el historial para revisar diagnósticos: archivos listados, herramientas de especialistas, hallazgos e informe.|' +
+      'Muestre el historial de ejecuciones del Diagnóstico IA.',
+    'Ouvrez l''historique pour revoir les diagnostics : fichiers listés, outils des spécialistes, constats et rapport.|' +
+      'Montrez l''historique des exécutions du Diagnostic IA.',
+    'Öffnen Sie den Verlauf früherer Diagnosen: gelistete Dateien, Spezialistenwerkzeuge, Befunde und Bericht.|' +
+      'Zeige den Verlauf der KI-Diagnose-Läufe.',
+    'Apri la cronologia per rivedere le diagnosi: file elencati, strumenti degli specialisti, risultati e rapporto.|' +
+      'Mostra la cronologia delle esecuzioni della Diagnosi IA.',
+    'Otwórz historię, aby przejrzeć diagnozy: wylistowane pliki, narzędzia specjalistów, ustalenia i raport.|' +
+      'Pokaż historię przebiegów Diagnozy AI.',
+    'Abra o histórico para rever diagnósticos: ficheiros listados, ferramentas dos especialistas, achados e o relatório.|' +
+      'Mostre o histórico das execuções do Diagnóstico IA.',
+    'Deschideți istoricul pentru a revedea diagnostice: fișiere listate, unelte ale specialiștilor, constatări și raport.|' +
+      'Arată istoricul rulărilor Diagnosticului IA.',
+    'Nyissa meg az előzményeket a diagnózisok áttekintéséhez: listázott fájlok, szakértői eszközök, megállapítások és jelentés.|' +
+      'Mutasd az MI-diagnózis futtatásainak előzményeit.',
+    'Otevřete historii a prohlédněte diagnostiky: vypsané soubory, nástroje specialistů, nálezy a zprávu.|' +
+      'Ukaž historii běhů Diagnostiky AI.',
+    '実行履歴を開き、過去の診断（一覧ファイル、専門ツール、所見、報告）を確認します。|' +
+      'AI 診断の実行履歴を表示して。',
+    '打开运行历史，查看以往诊断：已列文件、专家工具、发现和报告。|' +
+      '显示 AI 诊断的运行历史。',
+    '開啟執行歷程，查看以往診斷：已列檔案、專家工具、發現和報告。|' +
+      '顯示 AI 診斷的執行歷程。');
+end;
+
+procedure AddHubFindingClickTranslations;
+  procedure Set14(const K: string;
+    const EN, PT, ES, FR, DE, IT, PL, PTPT, RO, HU, CZ, JA, ZHCN, ZHTW: string);
+  begin
+    PutNV(GTextEnglish, K, EN);
+    PutNV(GTextPortuguese, K, PT);
+    PutNV(GTextSpanish, K, ES);
+    PutNV(GTextFrench, K, FR);
+    PutNV(GTextGerman, K, DE);
+    PutNV(GTextItalian, K, IT);
+    PutNV(GTextPolish, K, PL);
+    PutNV(GTextPortuguesePT, K, PTPT);
+    PutNV(GTextRomanian, K, RO);
+    PutNV(GTextHungarian, K, HU);
+    PutNV(GTextCzech, K, CZ);
+    PutNV(GTextJapanese, K, JA);
+    PutNV(GTextChineseSimplified, K, ZHCN);
+    PutNV(GTextChineseTraditional, K, ZHTW);
+  end;
+begin
+  Set14('Hub.Finding.Hint',
+    'Click a finding to open the file at the evidence line.',
+    'Clique em um achado para abrir o arquivo na linha da evidência.',
+    'Haga clic en un hallazgo para abrir el archivo en la línea de la evidencia.',
+    'Cliquez sur un constat pour ouvrir le fichier à la ligne de la preuve.',
+    'Klicken Sie auf einen Befund, um die Datei an der Beweiszeile zu öffnen.',
+    'Fare clic su un risultato per aprire il file alla riga della prova.',
+    'Kliknij ustalenie, aby otworzyć plik w wierszu dowodu.',
+    'Clique num achado para abrir o ficheiro na linha da evidência.',
+    'Faceți clic pe o constatare pentru a deschide fișierul la linia dovezii.',
+    'Kattintson egy megállapításra a fájl megnyitásához a bizonyíték sorában.',
+    'Klikněte na zjištění a otevřete soubor na řádku důkazu.',
+    '所見をクリックすると、証拠の行でファイルが開きます。',
+    '单击一项发现，即可在证据所在行打开文件。',
+    '按一下一項發現，即可在證據所在列開啟檔案。');
+  Set14('Hub.Finding.NoFile',
+    'This finding has no file to open.',
+    'Este achado não tem arquivo para abrir.',
+    'Este hallazgo no tiene archivo para abrir.',
+    'Ce constat n''a pas de fichier à ouvrir.',
+    'Dieser Befund hat keine Datei zum Öffnen.',
+    'Questo risultato non ha un file da aprire.',
+    'To ustalenie nie ma pliku do otwarcia.',
+    'Este achado não tem ficheiro para abrir.',
+    'Această constatare nu are un fișier de deschis.',
+    'Ehhez a megállapításhoz nincs megnyitható fájl.',
+    'Toto zjištění nemá soubor k otevření.',
+    'この所見には開くファイルがありません。',
+    '这项发现没有可打开的文件。',
+    '這項發現沒有可開啟的檔案。');
+  Set14('Hub.Finding.Missing',
+    'File not found: %s',
+    'Arquivo não encontrado: %s',
+    'Archivo no encontrado: %s',
+    'Fichier introuvable : %s',
+    'Datei nicht gefunden: %s',
+    'File non trovato: %s',
+    'Nie znaleziono pliku: %s',
+    'Ficheiro não encontrado: %s',
+    'Fișierul nu a fost găsit: %s',
+    'A fájl nem található: %s',
+    'Soubor nebyl nalezen: %s',
+    'ファイルが見つかりません: %s',
+    '找不到文件：%s',
+    '找不到檔案：%s');
+  Set14('Hub.Finding.Opened',
+    'Opened %s at line %d.',
+    'Aberto %s na linha %d.',
+    'Abierto %s en la línea %d.',
+    'Ouvert %s à la ligne %d.',
+    '%s in Zeile %d geöffnet.',
+    'Aperto %s alla riga %d.',
+    'Otwarto %s w wierszu %d.',
+    'Aberto %s na linha %d.',
+    'Deschis %s la linia %d.',
+    'Megnyitva: %s, %d. sor.',
+    'Otevřeno %s na řádku %d.',
+    '%s を %d 行目で開きました。',
+    '已打开 %s，位于第 %d 行。',
+    '已開啟 %s，位於第 %d 列。');
+  Set14('Hub.Finding.OpenedFile',
+    'Opened %s.',
+    'Aberto %s.',
+    'Abierto %s.',
+    'Ouvert %s.',
+    '%s geöffnet.',
+    'Aperto %s.',
+    'Otwarto %s.',
+    'Aberto %s.',
+    'Deschis %s.',
+    'Megnyitva: %s.',
+    'Otevřeno %s.',
+    '%s を開きました。',
+    '已打开 %s。',
+    '已開啟 %s。');
+end;
+
+procedure AddHubContinueTranslations;
+  procedure Set14(const K: string;
+    const EN, PT, ES, FR, DE, IT, PL, PTPT, RO, HU, CZ, JA, ZHCN, ZHTW: string);
+  begin
+    PutNV(GTextEnglish, K, EN);
+    PutNV(GTextPortuguese, K, PT);
+    PutNV(GTextSpanish, K, ES);
+    PutNV(GTextFrench, K, FR);
+    PutNV(GTextGerman, K, DE);
+    PutNV(GTextItalian, K, IT);
+    PutNV(GTextPolish, K, PL);
+    PutNV(GTextPortuguesePT, K, PTPT);
+    PutNV(GTextRomanian, K, RO);
+    PutNV(GTextHungarian, K, HU);
+    PutNV(GTextCzech, K, CZ);
+    PutNV(GTextJapanese, K, JA);
+    PutNV(GTextChineseSimplified, K, ZHCN);
+    PutNV(GTextChineseTraditional, K, ZHTW);
+  end;
+begin
+  Set14('Hub.Continue.Button',
+    'Continue in AI agent',
+    'Continuar no Agente IA',
+    'Continuar en el Agente IA',
+    'Continuer dans l''Agent IA',
+    'Im KI-Agenten fortfahren',
+    'Continua nell''Agente IA',
+    'Kontynuuj w Agencie AI',
+    'Continuar no Agente IA',
+    'Continuă în Agentul IA',
+    'Folytatás az MI-ügynökben',
+    'Pokračovat v AI agentovi',
+    'AIエージェントで続ける',
+    '在 AI 智能体中继续',
+    '在 AI 智慧體中繼續');
+  Set14('Hub.Continue.Hint',
+    'Takes the selected finding, the same sources and scan options, and a ' +
+      'ready-made request to the AI agent. Nothing is sent or written until you ' +
+      'review it.',
+    'Leva ao Agente IA o achado selecionado, as mesmas fontes e opções de ' +
+      'varredura e um pedido pronto. Nada é enviado nem gravado antes da sua ' +
+      'revisão.',
+    'Lleva al Agente IA el hallazgo seleccionado, las mismas fuentes y opciones ' +
+      'de exploración y una petición lista. Nada se envía ni se escribe antes de ' +
+      'su revisión.',
+    'Transmet à l''Agent IA le constat sélectionné, les mêmes sources et options ' +
+      'd''analyse, et une demande prête. Rien n''est envoyé ni écrit avant votre ' +
+      'vérification.',
+    'Übergibt dem KI-Agenten den ausgewählten Befund, dieselben Quellen und ' +
+      'Suchoptionen und eine fertige Anfrage. Vor Ihrer Prüfung wird nichts ' +
+      'gesendet oder geschrieben.',
+    'Porta all''Agente IA il risultato selezionato, le stesse origini e opzioni ' +
+      'di scansione e una richiesta pronta. Nulla viene inviato o scritto prima ' +
+      'della tua revisione.',
+    'Przekazuje Agentowi AI wybrane ustalenie, te same źródła i opcje ' +
+      'skanowania oraz gotowe żądanie. Nic nie zostanie wysłane ani zapisane ' +
+      'przed Twoim sprawdzeniem.',
+    'Leva ao Agente IA o achado selecionado, as mesmas fontes e opções de ' +
+      'análise e um pedido pronto. Nada é enviado nem gravado antes da sua ' +
+      'revisão.',
+    'Duce la Agentul IA constatarea selectată, aceleași surse și opțiuni de ' +
+      'scanare și o cerere gata pregătită. Nimic nu se trimite și nu se scrie ' +
+      'înainte de verificarea dvs.',
+    'Átadja az MI-ügynöknek a kijelölt megállapítást, ugyanazokat a forrásokat ' +
+      'és keresési beállításokat, valamint egy kész kérést. Az Ön ellenőrzése ' +
+      'előtt semmi sem kerül elküldésre vagy kiírásra.',
+    'Předá AI agentovi vybrané zjištění, stejné zdroje a možnosti prohledávání ' +
+      'a připravený požadavek. Před vaší kontrolou se nic neodešle ani nezapíše.',
+    '選択した所見、同じソースとスキャン設定、作成済みの依頼を AIエージェントに渡します。確認するまで送信も書き込みも行いません。',
+    '将所选发现、相同的来源和扫描选项以及准备好的请求带到 AI 智能体。在您检查之前，不会发送或写入任何内容。',
+    '將所選發現、相同的來源和掃描選項以及準備好的要求帶到 AI 智慧體。在您檢查之前，不會傳送或寫入任何內容。');
+  Set14('Hub.Continue.AskEmails',
+    'Anonymize the e-mail addresses reported in this finding, in the whole file ' +
+      'and not only on the evidence lines. Leave everything else unchanged.',
+    'Anonimize os endereços de e-mail apontados neste achado, no arquivo ' +
+      'inteiro e não só nas linhas da evidência. Não altere mais nada.',
+    'Anonimice las direcciones de correo electrónico indicadas en este ' +
+      'hallazgo, en todo el archivo y no solo en las líneas de la evidencia. No ' +
+      'cambie nada más.',
+    'Anonymisez les adresses e-mail signalées dans ce constat, dans tout le ' +
+      'fichier et pas seulement aux lignes de la preuve. Ne modifiez rien d''autre.',
+    'Anonymisiere die in diesem Befund gemeldeten E-Mail-Adressen in der ganzen ' +
+      'Datei, nicht nur in den Beweiszeilen. Lass alles andere unverändert.',
+    'Anonimizza gli indirizzi e-mail segnalati in questo risultato, in tutto il ' +
+      'file e non solo nelle righe della prova. Non modificare altro.',
+    'Zanonimizuj adresy e-mail wskazane w tym ustaleniu w całym pliku, nie ' +
+      'tylko w wierszach dowodu. Pozostałą treść zostaw bez zmian.',
+    'Anonimize os endereços de e-mail indicados neste achado, em todo o ' +
+      'ficheiro e não só nas linhas da evidência. Não altere mais nada.',
+    'Anonimizează adresele de e-mail semnalate în această constatare, în tot ' +
+      'fișierul și nu doar pe liniile dovezii. Lasă restul neschimbat.',
+    'Anonimizáld az ebben a megállapításban jelzett e-mail-címeket a teljes ' +
+      'fájlban, ne csak a bizonyíték soraiban. Minden mást hagyj változatlanul.',
+    'Anonymizuj e-mailové adresy uvedené v tomto zjištění v celém souboru, ' +
+      'nejen na řádcích důkazu. Vše ostatní ponech beze změny.',
+    'この所見で報告されたメールアドレスを、証拠の行だけでなくファイル全体で匿名化してください。それ以外は変更しないでください。',
+    '对这项发现中报告的电子邮件地址进行匿名化，范围是整个文件，而不仅是证据所在的行。其他内容保持不变。',
+    '對這項發現中回報的電子郵件地址進行匿名化，範圍是整個檔案，而不只是證據所在的列。其他內容保持不變。');
+  Set14('Hub.Continue.AskPrivacy',
+    'Anonymize only the personal data reported in this finding, in the whole ' +
+      'file and not only on the evidence lines. Leave everything else unchanged.',
+    'Anonimize somente os dados pessoais apontados neste achado, no arquivo ' +
+      'inteiro e não só nas linhas da evidência. Não altere mais nada.',
+    'Anonimice solo los datos personales indicados en este hallazgo, en todo el ' +
+      'archivo y no solo en las líneas de la evidencia. No cambie nada más.',
+    'Anonymisez uniquement les données personnelles signalées dans ce constat, ' +
+      'dans tout le fichier et pas seulement aux lignes de la preuve. Ne modifiez ' +
+      'rien d''autre.',
+    'Anonymisiere nur die in diesem Befund gemeldeten personenbezogenen Daten ' +
+      'in der ganzen Datei, nicht nur in den Beweiszeilen. Lass alles andere ' +
+      'unverändert.',
+    'Anonimizza solo i dati personali segnalati in questo risultato, in tutto ' +
+      'il file e non solo nelle righe della prova. Non modificare altro.',
+    'Zanonimizuj tylko dane osobowe wskazane w tym ustaleniu w całym pliku, nie ' +
+      'tylko w wierszach dowodu. Pozostałą treść zostaw bez zmian.',
+    'Anonimize apenas os dados pessoais indicados neste achado, em todo o ' +
+      'ficheiro e não só nas linhas da evidência. Não altere mais nada.',
+    'Anonimizează doar datele personale semnalate în această constatare, în tot ' +
+      'fișierul și nu doar pe liniile dovezii. Lasă restul neschimbat.',
+    'Csak az ebben a megállapításban jelzett személyes adatokat anonimizáld a ' +
+      'teljes fájlban, ne csak a bizonyíték soraiban. Minden mást hagyj ' +
+      'változatlanul.',
+    'Anonymizuj pouze osobní údaje uvedené v tomto zjištění v celém souboru, ' +
+      'nejen na řádcích důkazu. Vše ostatní ponech beze změny.',
+    'この所見で報告された個人データだけを、証拠の行だけでなくファイル全体で匿名化してください。それ以外は変更しないでください。',
+    '仅对这项发现中报告的个人数据进行匿名化，范围是整个文件，而不仅是证据所在的行。其他内容保持不变。',
+    '僅對這項發現中回報的個人資料進行匿名化，範圍是整個檔案，而不只是證據所在的列。其他內容保持不變。');
+  Set14('Hub.Continue.AskFix',
+    'Check this finding and propose the edits that fix it. If no edit is ' +
+      'needed, explain why.',
+    'Verifique este achado e proponha as edições que o corrigem. Se nenhuma ' +
+      'edição for necessária, explique por quê.',
+    'Revise este hallazgo y proponga las ediciones que lo corrigen. Si no hace ' +
+      'falta ninguna edición, explique por qué.',
+    'Vérifiez ce constat et proposez les modifications qui le corrigent. Si ' +
+      'aucune modification n''est nécessaire, expliquez pourquoi.',
+    'Prüfe diesen Befund und schlage die Änderungen vor, die ihn beheben. Falls ' +
+      'keine Änderung nötig ist, erkläre warum.',
+    'Controlla questo risultato e proponi le modifiche che lo correggono. Se ' +
+      'non serve alcuna modifica, spiega perché.',
+    'Sprawdź to ustalenie i zaproponuj edycje, które je naprawią. Jeśli żadna ' +
+      'edycja nie jest potrzebna, wyjaśnij dlaczego.',
+    'Verifique este achado e proponha as edições que o corrigem. Se não for ' +
+      'necessária nenhuma edição, explique porquê.',
+    'Verifică această constatare și propune editările care o corectează. Dacă ' +
+      'nu este necesară nicio editare, explică de ce.',
+    'Ellenőrizd ezt a megállapítást, és javasolj szerkesztéseket a ' +
+      'kijavítására. Ha nincs szükség szerkesztésre, magyarázd el, miért.',
+    'Ověř toto zjištění a navrhni úpravy, které ho opraví. Pokud není žádná ' +
+      'úprava potřeba, vysvětli proč.',
+    'この所見を確認し、修正するための編集を提案してください。編集が不要な場合は、その理由を説明してください。',
+    '检查这项发现，并提出能够修复它的编辑。如果不需要编辑，请说明原因。',
+    '檢查這項發現，並提出能夠修正它的編輯。如果不需要編輯，請說明原因。');
+  Set14('Hub.Continue.Finding',
+    'Finding %s: %s',
+    'Achado %s: %s',
+    'Hallazgo %s: %s',
+    'Constat %s : %s',
+    'Befund %s: %s',
+    'Risultato %s: %s',
+    'Ustalenie %s: %s',
+    'Achado %s: %s',
+    'Constatarea %s: %s',
+    'Megállapítás %s: %s',
+    'Zjištění %s: %s',
+    '所見 %s: %s',
+    '发现 %s：%s',
+    '發現 %s：%s');
+  Set14('Hub.Continue.File',
+    'File: %s',
+    'Arquivo: %s',
+    'Archivo: %s',
+    'Fichier : %s',
+    'Datei: %s',
+    'File: %s',
+    'Plik: %s',
+    'Ficheiro: %s',
+    'Fișier: %s',
+    'Fájl: %s',
+    'Soubor: %s',
+    'ファイル: %s',
+    '文件：%s',
+    '檔案：%s');
+  Set14('Hub.Continue.FileLines',
+    'File: %s (evidence lines: %s)',
+    'Arquivo: %s (linhas da evidência: %s)',
+    'Archivo: %s (líneas de la evidencia: %s)',
+    'Fichier : %s (lignes de la preuve : %s)',
+    'Datei: %s (Beweiszeilen: %s)',
+    'File: %s (righe della prova: %s)',
+    'Plik: %s (wiersze dowodu: %s)',
+    'Ficheiro: %s (linhas da evidência: %s)',
+    'Fișier: %s (liniile dovezii: %s)',
+    'Fájl: %s (a bizonyíték sorai: %s)',
+    'Soubor: %s (řádky důkazu: %s)',
+    'ファイル: %s（証拠の行: %s）',
+    '文件：%s（证据行：%s）',
+    '檔案：%s（證據列：%s）');
+  Set14('Hub.Continue.Recommendation',
+    'Recommendation: %s',
+    'Recomendação: %s',
+    'Recomendación: %s',
+    'Recommandation : %s',
+    'Empfehlung: %s',
+    'Raccomandazione: %s',
+    'Zalecenie: %s',
+    'Recomendação: %s',
+    'Recomandare: %s',
+    'Javaslat: %s',
+    'Doporučení: %s',
+    '推奨事項: %s',
+    '建议：%s',
+    '建議：%s');
+  Set14('Hub.Continue.Ready',
+    'Request for finding %s is ready. Review it before sending.',
+    'O pedido do achado %s está pronto. Revise antes de enviar.',
+    'La petición del hallazgo %s está lista. Revísela antes de enviarla.',
+    'La demande pour le constat %s est prête. Vérifiez-la avant de l''envoyer.',
+    'Die Anfrage zu Befund %s ist bereit. Prüfen Sie sie vor dem Senden.',
+    'La richiesta per il risultato %s è pronta. Controllala prima di inviarla.',
+    'Żądanie dla ustalenia %s jest gotowe. Sprawdź je przed wysłaniem.',
+    'O pedido do achado %s está pronto. Reveja-o antes de enviar.',
+    'Cererea pentru constatarea %s este gata. Verificați-o înainte de trimitere.',
+    'A(z) %s megállapításhoz tartozó kérés elkészült. Küldés előtt ellenőrizze.',
+    'Požadavek pro zjištění %s je připraven. Před odesláním ho zkontrolujte.',
+    '所見 %s の依頼を用意しました。送信前に確認してください。',
+    '发现 %s 的请求已准备好。发送前请先检查。',
+    '發現 %s 的要求已準備好。傳送前請先檢查。');
+end;
+
+procedure AddHubLogTranslations;
+  procedure Set14(const K: string;
+    const EN, PT, ES, FR, DE, IT, PL, PTPT, RO, HU, CZ, JA, ZHCN, ZHTW: string);
+  begin
+    PutNV(GTextEnglish, K, EN);
+    PutNV(GTextPortuguese, K, PT);
+    PutNV(GTextSpanish, K, ES);
+    PutNV(GTextFrench, K, FR);
+    PutNV(GTextGerman, K, DE);
+    PutNV(GTextItalian, K, IT);
+    PutNV(GTextPolish, K, PL);
+    PutNV(GTextPortuguesePT, K, PTPT);
+    PutNV(GTextRomanian, K, RO);
+    PutNV(GTextHungarian, K, HU);
+    PutNV(GTextCzech, K, CZ);
+    PutNV(GTextJapanese, K, JA);
+    PutNV(GTextChineseSimplified, K, ZHCN);
+    PutNV(GTextChineseTraditional, K, ZHTW);
+  end;
+begin
+  Set14('Hub.Log.Title',
+    'Lines in %s: %d with ERROR, %d with WARN',
+    'Linhas em %s: %d com ERROR, %d com WARN',
+    'Líneas en %s: %d con ERROR, %d con WARN',
+    'Lignes dans %s : %d avec ERROR, %d avec WARN',
+    'Zeilen in %s: %d mit ERROR, %d mit WARN',
+    'Righe in %s: %d con ERROR, %d con WARN',
+    'Wiersze w %s: %d z ERROR, %d z WARN',
+    'Linhas em %s: %d com ERROR, %d com WARN',
+    'Linii în %s: %d cu ERROR, %d cu WARN',
+    'Sorok itt: %s: %d ERROR, %d WARN',
+    'Řádky v %s: %d s ERROR, %d s WARN',
+    '%s の行: ERROR %d 行、WARN %d 行',
+    '%s 中的行：%d 行含 ERROR，%d 行含 WARN',
+    '%s 中的列：%d 列含 ERROR，%d 列含 WARN');
+  Set14('Hub.Log.Errors',
+    'Lines with ERROR or FATAL: %d. First and last: %s.',
+    'Linhas com ERROR ou FATAL: %d. Primeira e última: %s.',
+    'Líneas con ERROR o FATAL: %d. Primera y última: %s.',
+    'Lignes avec ERROR ou FATAL : %d. Première et dernière : %s.',
+    'Zeilen mit ERROR oder FATAL: %d. Erste und letzte: %s.',
+    'Righe con ERROR o FATAL: %d. Prima e ultima: %s.',
+    'Wiersze z ERROR lub FATAL: %d. Pierwszy i ostatni: %s.',
+    'Linhas com ERROR ou FATAL: %d. Primeira e última: %s.',
+    'Linii cu ERROR sau FATAL: %d. Prima și ultima: %s.',
+    'ERROR vagy FATAL szót tartalmazó sorok: %d. Első és utolsó: %s.',
+    'Řádky s ERROR nebo FATAL: %d. První a poslední: %s.',
+    'ERROR または FATAL を含む行: %d。最初と最後: %s。',
+    '含 ERROR 或 FATAL 的行：%d。首行和末行：%s。',
+    '含 ERROR 或 FATAL 的列：%d。第一列和最後一列：%s。');
+  Set14('Hub.Log.Warnings',
+    'Lines with only WARN or WARNING: %d. First and last: %s.',
+    'Linhas só com WARN ou WARNING: %d. Primeira e última: %s.',
+    'Líneas solo con WARN o WARNING: %d. Primera y última: %s.',
+    'Lignes avec seulement WARN ou WARNING : %d. Première et dernière : %s.',
+    'Zeilen nur mit WARN oder WARNING: %d. Erste und letzte: %s.',
+    'Righe solo con WARN o WARNING: %d. Prima e ultima: %s.',
+    'Wiersze tylko z WARN lub WARNING: %d. Pierwszy i ostatni: %s.',
+    'Linhas apenas com WARN ou WARNING: %d. Primeira e última: %s.',
+    'Linii doar cu WARN sau WARNING: %d. Prima și ultima: %s.',
+    'Csak WARN vagy WARNING szót tartalmazó sorok: %d. Első és utolsó: %s.',
+    'Řádky pouze s WARN nebo WARNING: %d. První a poslední: %s.',
+    'WARN または WARNING だけを含む行: %d。最初と最後: %s。',
+    '仅含 WARN 或 WARNING 的行：%d。首行和末行：%s。',
+    '僅含 WARN 或 WARNING 的列：%d。第一列和最後一列：%s。');
+  Set14('Hub.Log.Peak',
+    'Highest concentration: %d in lines %s.',
+    'Maior concentração: %d nas linhas %s.',
+    'Mayor concentración: %d en las líneas %s.',
+    'Plus forte concentration : %d aux lignes %s.',
+    'Höchste Konzentration: %d in den Zeilen %s.',
+    'Concentrazione massima: %d nelle righe %s.',
+    'Największe zagęszczenie: %d w wierszach %s.',
+    'Maior concentração: %d nas linhas %s.',
+    'Cea mai mare concentrație: %d în liniile %s.',
+    'Legnagyobb sűrűség: %d a következő sorokban: %s.',
+    'Nejvyšší koncentrace: %d na řádcích %s.',
+    '最も集中している箇所: %d 行（行 %s）。',
+    '最集中处：%d 行，位于第 %s 行。',
+    '最集中處：%d 列，位於第 %s 列。');
+  Set14('Hub.Log.Suggest',
+    'To see only these lines, filter the file with: %s',
+    'Para ver só essas linhas, filtre o arquivo com: %s',
+    'Para ver solo esas líneas, filtre el archivo con: %s',
+    'Pour ne voir que ces lignes, filtrez le fichier avec : %s',
+    'Um nur diese Zeilen zu sehen, filtern Sie die Datei mit: %s',
+    'Per vedere solo queste righe, filtra il file con: %s',
+    'Aby zobaczyć tylko te wiersze, przefiltruj plik za pomocą: %s',
+    'Para ver apenas essas linhas, filtre o ficheiro com: %s',
+    'Pentru a vedea doar aceste linii, filtrați fișierul cu: %s',
+    'Ha csak ezeket a sorokat szeretné látni, szűrje a fájlt ezzel: %s',
+    'Chcete-li vidět jen tyto řádky, filtrujte soubor pomocí: %s',
+    'これらの行だけを表示するには、次の条件でファイルをフィルターしてください: %s',
+    '若只看这些行，请用以下条件筛选文件：%s',
+    '若只要檢視這些列，請用以下條件篩選檔案：%s');
+  Set14('Hub.Log.Partial',
+    '%s: the count was stopped at your request. The counts cover only the first %d lines.',
+    '%s: a contagem foi interrompida a seu pedido. As contagens cobrem só as primeiras %d linhas.',
+    '%s: el recuento se detuvo a petición suya. Los recuentos abarcan solo las primeras %d líneas.',
+    '%s : le décompte a été arrêté à votre demande. Les décomptes ne couvrent que les %d premières lignes.',
+    '%s: Die Zählung wurde auf Ihren Wunsch beendet. Sie umfasst nur die ersten %d Zeilen.',
+    '%s: il conteggio è stato interrotto su richiesta. I conteggi coprono solo le prime %d righe.',
+    '%s: zliczanie przerwano na Twoje żądanie. Liczby obejmują tylko wiersze od początku pliku, w liczbie %d.',
+    '%s: a contagem foi interrompida a seu pedido. As contagens abrangem apenas as primeiras %d linhas.',
+    '%s: numărarea a fost oprită la cererea dvs. Numărătoarea acoperă doar primele %d linii.',
+    '%s: a számlálás az Ön kérésére leállt. A számok csak az első %d sorra vonatkoznak.',
+    '%s: počítání bylo zastaveno na vaši žádost. Počty zahrnují pouze prvních %d řádků.',
+    '%s: ご要望により集計を停止しました。件数は先頭の %d 行のみが対象です。',
+    '%s：已按您的要求停止计数。计数仅涵盖前 %d 行。',
+    '%s：已依您的要求停止計數。計數僅涵蓋前 %d 列。');
+  Set14('Hub.Log.NotRead',
+    'Log files not read (count stopped or no access): %d.',
+    'Arquivos de log não lidos (contagem interrompida ou sem acesso): %d.',
+    'Archivos de registro no leídos (recuento detenido o sin acceso): %d.',
+    'Fichiers journaux non lus (décompte arrêté ou accès impossible) : %d.',
+    'Nicht gelesene Protokolldateien (Zählung beendet oder kein Zugriff): %d.',
+    'File di log non letti (conteggio interrotto o accesso negato): %d.',
+    'Nieodczytane pliki dziennika (zliczanie przerwane lub brak dostępu): %d.',
+    'Ficheiros de registo não lidos (contagem interrompida ou sem acesso): %d.',
+    'Fișiere jurnal necitite (numărare oprită sau fără acces): %d.',
+    'Be nem olvasott naplófájlok (leállított számlálás vagy nincs hozzáférés): %d.',
+    'Nepřečtené soubory protokolu (počítání zastaveno nebo bez přístupu): %d.',
+    '読み取れなかったログファイル（集計の停止またはアクセス不可）: %d。',
+    '未读取的日志文件（计数已停止或无法访问）：%d。',
+    '未讀取的日誌檔案（計數已停止或無法存取）：%d。');
+  Set14('Hub.Log.Heading',
+    'Log severity',
+    'Severidade dos logs',
+    'Gravedad de los registros',
+    'Gravité des journaux',
+    'Protokollschwere',
+    'Gravità dei log',
+    'Poziomy w dziennikach',
+    'Gravidade dos registos',
+    'Severitatea jurnalelor',
+    'Naplók súlyossága',
+    'Závažnost v protokolech',
+    'ログの重大度',
+    '日志严重级别',
+    '日誌嚴重程度');
+  Set14('Hub.Log.Total',
+    'Log files read: %d. Lines with ERROR or FATAL: %d. Lines with only WARN or WARNING: %d.',
+    'Arquivos de log lidos: %d. Linhas com ERROR ou FATAL: %d. Linhas só com WARN ou WARNING: %d.',
+    'Archivos de registro leídos: %d. Líneas con ERROR o FATAL: %d. Líneas solo con WARN o WARNING: %d.',
+    'Fichiers journaux lus : %d. Lignes avec ERROR ou FATAL : %d. Lignes avec seulement WARN ou WARNING : %d.',
+    'Gelesene Protokolldateien: %d. Zeilen mit ERROR oder FATAL: %d. Zeilen nur mit WARN oder WARNING: %d.',
+    'File di log letti: %d. Righe con ERROR o FATAL: %d. Righe solo con WARN o WARNING: %d.',
+    'Odczytane pliki dziennika: %d. Wiersze z ERROR lub FATAL: %d. Wiersze tylko z WARN lub WARNING: %d.',
+    'Ficheiros de registo lidos: %d. Linhas com ERROR ou FATAL: %d. Linhas apenas com WARN ou WARNING: %d.',
+    'Fișiere jurnal citite: %d. Linii cu ERROR sau FATAL: %d. Linii doar cu WARN sau WARNING: %d.',
+    'Beolvasott naplófájlok: %d. ERROR vagy FATAL szót tartalmazó sorok: %d. Csak WARN vagy WARNING szót tartalmazó sorok: %d.',
+    'Přečtené soubory protokolu: %d. Řádky s ERROR nebo FATAL: %d. Řádky pouze s WARN nebo WARNING: %d.',
+    '読み取ったログファイル: %d。ERROR または FATAL を含む行: %d。WARN または WARNING だけを含む行: %d。',
+    '已读取的日志文件：%d。含 ERROR 或 FATAL 的行：%d。仅含 WARN 或 WARNING 的行：%d。',
+    '已讀取的日誌檔案：%d。含 ERROR 或 FATAL 的列：%d。僅含 WARN 或 WARNING 的列：%d。');
+  Set14('Hub.Log.More',
+    'The findings list the %d log files with the most occurrences, out of %d.',
+    'Os achados listam os %d arquivos de log com mais ocorrências, de um total de %d.',
+    'Los hallazgos incluyen los %d archivos de registro con más apariciones, de un total de %d.',
+    'Les constats présentent les %d fichiers journaux ayant le plus d''occurrences, sur un total de %d.',
+    'Die Befunde zeigen die %d Protokolldateien mit den meisten Vorkommen von insgesamt %d.',
+    'I risultati elencano i %d file di log con più occorrenze, su un totale di %d.',
+    'Ustalenia obejmują pliki dziennika z największą liczbą wystąpień: %d z %d.',
+    'Os achados listam os %d ficheiros de registo com mais ocorrências, de um total de %d.',
+    'Constatările includ cele %d fișiere jurnal cu cele mai multe apariții, dintr-un total de %d.',
+    'A megállapítások a legtöbb előfordulást tartalmazó %d naplófájlt mutatják, összesen %d közül.',
+    'Zjištění uvádějí soubory protokolu s nejvíce výskyty: %d z %d.',
+    '所見には出現数の多いログファイル %d 件を表示しています（全 %d 件中）。',
+    '发现中列出出现次数最多的 %d 个日志文件，共 %d 个。',
+    '發現中列出出現次數最多的 %d 個日誌檔案，共 %d 個。');
+  Set14('Hub.Log.Scanning',
+    'counting ERROR and WARN in %s (file %d of %d)',
+    'contando ERROR e WARN em %s (arquivo %d de %d)',
+    'contando ERROR y WARN en %s (archivo %d de %d)',
+    'comptage de ERROR et WARN dans %s (fichier %d sur %d)',
+    'ERROR und WARN werden gezählt in %s (Datei %d von %d)',
+    'conteggio di ERROR e WARN in %s (file %d di %d)',
+    'liczenie ERROR i WARN w %s (plik %d z %d)',
+    'a contar ERROR e WARN em %s (ficheiro %d de %d)',
+    'se numără ERROR și WARN în %s (fișierul %d din %d)',
+    'ERROR és WARN számlálása itt: %s (%d. fájl, összesen %d)',
+    'počítání ERROR a WARN v %s (soubor %d z %d)',
+    '%s の ERROR と WARN を集計中（ファイル %d / %d）',
+    '正在统计 %s 中的 ERROR 和 WARN（文件 %d / %d）',
+    '正在統計 %s 中的 ERROR 和 WARN（檔案 %d / %d）');
+  Set14('Hub.Log.FilterButton',
+    'Filter lines',
+    'Filtrar linhas',
+    'Filtrar líneas',
+    'Filtrer les lignes',
+    'Zeilen filtern',
+    'Filtra righe',
+    'Filtruj wiersze',
+    'Filtrar linhas',
+    'Filtrează liniile',
+    'Sorok szűrése',
+    'Filtrovat řádky',
+    '行をフィルター',
+    '筛选行',
+    '篩選列');
+  Set14('Hub.Log.FilterHint',
+    'Opens the file of the selected log finding and applies the suggested filter. The file is not changed.',
+    'Abre o arquivo do achado de log selecionado e aplica o filtro sugerido. O arquivo não é alterado.',
+    'Abre el archivo del hallazgo de registro seleccionado y aplica el filtro sugerido. El archivo no se modifica.',
+    'Ouvre le fichier du constat de journal sélectionné et applique le filtre suggéré. Le fichier n''est pas modifié.',
+    'Öffnet die Datei des ausgewählten Protokollbefunds und wendet den vorgeschlagenen Filter an. Die Datei wird nicht geändert.',
+    'Apre il file del risultato di log selezionato e applica il filtro suggerito. Il file non viene modificato.',
+    'Otwiera plik wybranego ustalenia z dziennika i stosuje sugerowany filtr. Plik nie jest zmieniany.',
+    'Abre o ficheiro do achado de registo selecionado e aplica o filtro sugerido. O ficheiro não é alterado.',
+    'Deschide fișierul constatării de jurnal selectate și aplică filtrul sugerat. Fișierul nu este modificat.',
+    'Megnyitja a kijelölt naplómegállapítás fájlját, és alkalmazza a javasolt szűrőt. A fájl nem változik.',
+    'Otevře soubor vybraného zjištění z protokolu a použije navržený filtr. Soubor se nemění.',
+    '選択したログの所見のファイルを開き、提案されたフィルターを適用します。ファイルは変更されません。',
+    '打开所选日志发现对应的文件并应用建议的筛选器。文件不会被更改。',
+    '開啟所選日誌發現對應的檔案並套用建議的篩選器。檔案不會變更。');
+  Set14('Hub.Log.Filtering',
+    'Applying the filter to %s: %s',
+    'Aplicando o filtro em %s: %s',
+    'Aplicando el filtro en %s: %s',
+    'Application du filtre à %s : %s',
+    'Filter wird angewendet auf %s: %s',
+    'Applicazione del filtro a %s: %s',
+    'Stosowanie filtra do %s: %s',
+    'A aplicar o filtro em %s: %s',
+    'Se aplică filtrul la %s: %s',
+    'Szűrő alkalmazása itt: %s: %s',
+    'Použití filtru na %s: %s',
+    '%s にフィルターを適用中: %s',
+    '正在对 %s 应用筛选器：%s',
+    '正在對 %s 套用篩選器：%s');
+  Set14('AICaps.Item.HubLog',
+    'Counts the lines with ERROR and WARN in log files, shows where they are most concentrated and suggests a filter. The count is made on this ' +
+      'computer.|In these logs, which files have the most errors, and in which lines?',
+    'Conta as linhas com ERROR e WARN nos arquivos de log, mostra onde elas mais se concentram e sugere um filtro. A contagem é feita neste ' +
+      'computador.|Nestes logs, quais arquivos têm mais erros e em quais linhas?',
+    'Cuenta las líneas con ERROR y WARN en los archivos de registro, muestra dónde se concentran más y sugiere un filtro. El recuento se hace en este ' +
+      'equipo.|En estos registros, ¿qué archivos tienen más errores y en qué líneas?',
+    'Compte les lignes avec ERROR et WARN dans les fichiers journaux, montre où elles sont le plus concentrées et suggère un filtre. Le décompte est ' +
+      'fait sur cet ordinateur.|Dans ces journaux, quels fichiers contiennent le plus d''erreurs, et à quelles lignes ?',
+    'Zählt die Zeilen mit ERROR und WARN in Protokolldateien, zeigt, wo sie sich am stärksten häufen, und schlägt einen Filter vor. Gezählt wird auf ' +
+      'diesem Computer.|Welche dieser Protokolldateien enthalten die meisten Fehler, und in welchen Zeilen?',
+    'Conta le righe con ERROR e WARN nei file di log, mostra dove sono più concentrate e suggerisce un filtro. Il conteggio avviene su questo ' +
+      'computer.|In questi log, quali file hanno più errori e in quali righe?',
+    'Liczy wiersze z ERROR i WARN w plikach dziennika, pokazuje, gdzie jest ich najwięcej, i sugeruje filtr. Liczenie odbywa się na tym ' +
+      'komputerze.|Które z tych plików dziennika mają najwięcej błędów i w których wierszach?',
+    'Conta as linhas com ERROR e WARN nos ficheiros de registo, mostra onde mais se concentram e sugere um filtro. A contagem é feita neste ' +
+      'computador.|Nestes registos, que ficheiros têm mais erros e em que linhas?',
+    'Numără liniile cu ERROR și WARN din fișierele jurnal, arată unde sunt cel mai concentrate și sugerează un filtru. Numărătoarea se face pe ' +
+      'acest computer.|În aceste jurnale, ce fișiere au cele mai multe erori și în ce linii?',
+    'Megszámolja az ERROR és WARN sorokat a naplófájlokban, megmutatja, hol sűrűsödnek leginkább, és szűrőt javasol. A számlálás ezen a ' +
+      'számítógépen történik.|Ezekben a naplókban mely fájlokban van a legtöbb hiba, és mely sorokban?',
+    'Spočítá řádky s ERROR a WARN v souborech protokolu, ukáže, kde se nejvíce hromadí, a navrhne filtr. Počítání probíhá v tomto ' +
+      'počítači.|Které z těchto protokolů mají nejvíce chyb a na kterých řádcích?',
+    'ログファイルの ERROR と WARN の行を数え、最も集中している箇所を示し、フィルターを提案します。集計はこの' +
+      'コンピューターで行います。|これらのログで、エラーが最も多いファイルと該当する行はどこですか？',
+    '统计日志文件中含 ERROR 和 WARN ' +
+      '的行，显示最集中的位置并建议筛选器。统计在本机完成。|这些日志中，哪些文件的错误最多，分别在哪些行？',
+    '統計日誌檔案中含 ERROR 和 WARN 的列，顯示最集中的位置並建議篩選器。統計在這台電腦上完成。|這些日誌中，哪' +
+      '些檔案的錯誤最多，分別在哪些列？');
+end;
+
+procedure AddHubPrivacyTranslations;
+  procedure Set14(const K: string;
+    const EN, PT, ES, FR, DE, IT, PL, PTPT, RO, HU, CZ, JA, ZHCN, ZHTW: string);
+  begin
+    PutNV(GTextEnglish, K, EN);
+    PutNV(GTextPortuguese, K, PT);
+    PutNV(GTextSpanish, K, ES);
+    PutNV(GTextFrench, K, FR);
+    PutNV(GTextGerman, K, DE);
+    PutNV(GTextItalian, K, IT);
+    PutNV(GTextPolish, K, PL);
+    PutNV(GTextPortuguesePT, K, PTPT);
+    PutNV(GTextRomanian, K, RO);
+    PutNV(GTextHungarian, K, HU);
+    PutNV(GTextCzech, K, CZ);
+    PutNV(GTextJapanese, K, JA);
+    PutNV(GTextChineseSimplified, K, ZHCN);
+    PutNV(GTextChineseTraditional, K, ZHTW);
+  end;
+begin
+  Set14('Hub.Priv.Heading',
+    'Personal data',
+    'Dados pessoais',
+    'Datos personales',
+    'Données personnelles',
+    'Personenbezogene Daten',
+    'Dati personali',
+    'Dane osobowe',
+    'Dados pessoais',
+    'Date personale',
+    'Személyes adatok',
+    'Osobní údaje',
+    '個人データ',
+    '个人数据',
+    '個人資料');
+  Set14('Hub.Priv.Title',
+    'Personal data in %s: %s',
+    'Dados pessoais em %s: %s',
+    'Datos personales en %s: %s',
+    'Données personnelles dans %s : %s',
+    'Personenbezogene Daten in %s: %s',
+    'Dati personali in %s: %s',
+    'Dane osobowe w %s: %s',
+    'Dados pessoais em %s: %s',
+    'Date personale în %s: %s',
+    'Személyes adatok itt: %s: %s',
+    'Osobní údaje v %s: %s',
+    '%s の個人データ: %s',
+    '%s 中的个人数据：%s',
+    '%s 中的個人資料：%s');
+  Set14('Hub.Priv.Item',
+    '%s: %d. First and last line: %s. Masked sample: %s',
+    '%s: %d. Primeira e última linha: %s. Amostra mascarada: %s',
+    '%s: %d. Primera y última línea: %s. Muestra enmascarada: %s',
+    '%s : %d. Première et dernière ligne : %s. Échantillon masqué : %s',
+    '%s: %d. Erste und letzte Zeile: %s. Maskiertes Beispiel: %s',
+    '%s: %d. Prima e ultima riga: %s. Campione mascherato: %s',
+    '%s: %d. Pierwszy i ostatni wiersz: %s. Zamaskowana próbka: %s',
+    '%s: %d. Primeira e última linha: %s. Amostra mascarada: %s',
+    '%s: %d. Prima și ultima linie: %s. Mostră mascată: %s',
+    '%s: %d. Első és utolsó sor: %s. Maszkolt minta: %s',
+    '%s: %d. První a poslední řádek: %s. Maskovaná ukázka: %s',
+    '%s: %d 件。最初と最後の行: %s。マスク済みの例: %s',
+    '%s：%d。首行和末行：%s。脱敏示例：%s',
+    '%s：%d。第一列和最後一列：%s。遮罩範例：%s');
+  Set14('Hub.Priv.Email',
+    'E-mail',
+    'E-mail',
+    'Correo electrónico',
+    'Adresse e-mail',
+    'E-Mail',
+    'E-mail',
+    'E-mail',
+    'E-mail',
+    'E-mail',
+    'E-mail',
+    'E-mail',
+    'メールアドレス',
+    '电子邮件',
+    '電子郵件');
+  Set14('Hub.Priv.Card',
+    'Card number',
+    'Número de cartão',
+    'Número de tarjeta',
+    'Numéro de carte',
+    'Kartennummer',
+    'Numero di carta',
+    'Numer karty',
+    'Número de cartão',
+    'Număr de card',
+    'Kártyaszám',
+    'Číslo karty',
+    'カード番号',
+    '卡号',
+    '卡號');
+  Set14('Hub.Priv.Phone',
+    'Phone',
+    'Telefone',
+    'Teléfono',
+    'Téléphone',
+    'Telefon',
+    'Telefono',
+    'Telefon',
+    'Telefone',
+    'Telefon',
+    'Telefon',
+    'Telefon',
+    '電話番号',
+    '电话',
+    '電話');
+  Set14('Hub.Priv.Total',
+    'Text files read: %d. Files with personal data: %d. Found: %s.',
+    'Arquivos de texto lidos: %d. Arquivos com dados pessoais: %d. Encontrados: %s.',
+    'Archivos de texto leídos: %d. Archivos con datos personales: %d. Encontrados: %s.',
+    'Fichiers texte lus : %d. Fichiers avec des données personnelles : %d. Trouvé : %s.',
+    'Gelesene Textdateien: %d. Dateien mit personenbezogenen Daten: %d. Gefunden: %s.',
+    'File di testo letti: %d. File con dati personali: %d. Trovati: %s.',
+    'Odczytane pliki tekstowe: %d. Pliki z danymi osobowymi: %d. Znaleziono: %s.',
+    'Ficheiros de texto lidos: %d. Ficheiros com dados pessoais: %d. Encontrados: %s.',
+    'Fișiere text citite: %d. Fișiere cu date personale: %d. Găsite: %s.',
+    'Beolvasott szövegfájlok: %d. Személyes adatot tartalmazó fájlok: %d. Találatok: %s.',
+    'Přečtené textové soubory: %d. Soubory s osobními údaji: %d. Nalezeno: %s.',
+    '読み取ったテキストファイル: %d。個人データを含むファイル: %d。検出: %s。',
+    '已读取的文本文件：%d。含个人数据的文件：%d。发现：%s。',
+    '已讀取的文字檔：%d。含個人資料的檔案：%d。找到：%s。');
+  Set14('Hub.Priv.None',
+    'No e-mail, CPF, CNPJ, card number or phone was found in the %d text files read.',
+    'Nenhum e-mail, CPF, CNPJ, número de cartão ou telefone foi encontrado nos %d arquivos de texto lidos.',
+    'No se encontró ningún correo electrónico, CPF, CNPJ, número de tarjeta ni teléfono en los %d archivos de texto leídos.',
+    'Aucun e-mail, CPF, CNPJ, numéro de carte ou téléphone n''a été trouvé dans les %d fichiers texte lus.',
+    'In den %d gelesenen Textdateien wurde keine E-Mail, CPF, CNPJ, Kartennummer oder Telefonnummer gefunden.',
+    'Nessun e-mail, CPF, CNPJ, numero di carta o telefono trovato nei %d file di testo letti.',
+    'Nie znaleziono adresów e-mail, CPF, CNPJ, numerów kart ani telefonów. Odczytane pliki tekstowe: %d.',
+    'Não foi encontrado nenhum e-mail, CPF, CNPJ, número de cartão ou telefone nos %d ficheiros de texto lidos.',
+    'Nu s-a găsit niciun e-mail, CPF, CNPJ, număr de card sau telefon în cele %d fișiere text citite.',
+    'Nem található e-mail, CPF, CNPJ, kártyaszám vagy telefonszám a beolvasott %d szövegfájlban.',
+    'Nebyl nalezen žádný e-mail, CPF, CNPJ, číslo karty ani telefon. Přečtené textové soubory: %d.',
+    '読み取った %d 件のテキストファイルに、メールアドレス、CPF、CNPJ、カード番号、電話番号は見つかりませんでした。',
+    '在读取的 %d 个文本文件中未发现电子邮件、CPF、CNPJ、卡号或电话。',
+    '在讀取的 %d 個文字檔中未找到電子郵件、CPF、CNPJ、卡號或電話。');
+  Set14('Hub.Priv.More',
+    'The findings list the %d files with the most occurrences, out of %d.',
+    'Os achados listam os %d arquivos com mais ocorrências, de um total de %d.',
+    'Los hallazgos incluyen los %d archivos con más apariciones, de un total de %d.',
+    'Les constats présentent les %d fichiers ayant le plus d''occurrences, sur un total de %d.',
+    'Die Befunde zeigen die %d Dateien mit den meisten Vorkommen von insgesamt %d.',
+    'I risultati elencano i %d file con più occorrenze, su un totale di %d.',
+    'Ustalenia obejmują pliki z największą liczbą wystąpień: %d z %d.',
+    'As conclusões listam os %d ficheiros com mais ocorrências, de um total de %d.',
+    'Constatările prezintă cele %d fișiere cu cele mai multe apariții, dintr-un total de %d.',
+    'A megállapítások a legtöbb előfordulást tartalmazó %d fájlt sorolják fel, összesen %d közül.',
+    'Zjištění uvádějí soubory s nejvíce výskyty: %d z %d.',
+    '所見には出現数の多いファイル %d 件を表示しています（全 %d 件中）。',
+    '发现中列出出现次数最多的 %d 个文件，共 %d 个。',
+    '發現中列出出現次數最多的 %d 個檔案，共 %d 個。');
+  Set14('Hub.Priv.NotRead',
+    'Files not checked for personal data (binary, no access or count stopped): %d.',
+    'Arquivos não verificados quanto a dados pessoais (binário, sem acesso ou contagem interrompida): %d.',
+    'Archivos no revisados en busca de datos personales (binario, sin acceso o recuento detenido): %d.',
+    'Fichiers non vérifiés pour les données personnelles (binaire, accès impossible ou décompte arrêté) : %d.',
+    'Nicht auf personenbezogene Daten geprüfte Dateien (binär, kein Zugriff oder Zählung beendet): %d.',
+    'File non controllati per i dati personali (binario, nessun accesso o conteggio interrotto): %d.',
+    'Pliki niesprawdzone pod kątem danych osobowych (binarne, brak dostępu lub zliczanie przerwane): %d.',
+    'Ficheiros não verificados quanto a dados pessoais (binário, sem acesso ou contagem interrompida): %d.',
+    'Fișiere neverificate pentru date personale (binar, fără acces sau numărare oprită): %d.',
+    'Személyes adatokra nem ellenőrzött fájlok (bináris, nincs hozzáférés vagy leállított számlálás): %d.',
+    'Soubory nezkontrolované na osobní údaje (binární, bez přístupu nebo počítání zastaveno): %d.',
+    '個人データを確認しなかったファイル（バイナリ、アクセス不可、または集計の停止）: %d。',
+    '未检查个人数据的文件（二进制、无法访问或计数已停止）：%d。',
+    '未檢查個人資料的檔案（二進位、無法存取或計數已停止）：%d。');
+  Set14('Hub.Priv.Scanning',
+    'looking for personal data in %s (file %d of %d)',
+    'procurando dados pessoais em %s (arquivo %d de %d)',
+    'buscando datos personales en %s (archivo %d de %d)',
+    'recherche de données personnelles dans %s (fichier %d sur %d)',
+    'Suche nach personenbezogenen Daten in %s (Datei %d von %d)',
+    'ricerca di dati personali in %s (file %d di %d)',
+    'szukanie danych osobowych w %s (plik %d z %d)',
+    'a procurar dados pessoais em %s (ficheiro %d de %d)',
+    'căutarea datelor personale în %s (fișierul %d din %d)',
+    'személyes adatok keresése itt: %s (%d. fájl, összesen %d)',
+    'hledání osobních údajů v %s (soubor %d z %d)',
+    '%s の個人データを検索中（ファイル %d / %d）',
+    '正在 %s 中查找个人数据（文件 %d / %d）',
+    '正在 %s 中尋找個人資料（檔案 %d / %d）');
+  Set14('Hub.Priv.Advice',
+    'Anonymize these values before sharing the file.',
+    'Anonimize esses valores antes de compartilhar o arquivo.',
+    'Anonimice estos valores antes de compartir el archivo.',
+    'Anonymisez ces valeurs avant de partager le fichier.',
+    'Anonymisieren Sie diese Werte, bevor Sie die Datei weitergeben.',
+    'Anonimizzare questi valori prima di condividere il file.',
+    'Zanonimizuj te wartości przed udostępnieniem pliku.',
+    'Anonimize estes valores antes de partilhar o ficheiro.',
+    'Anonimizați aceste valori înainte de a partaja fișierul.',
+    'A fájl megosztása előtt anonimizálja ezeket az értékeket.',
+    'Před sdílením souboru tyto hodnoty anonymizujte.',
+    'ファイルを共有する前に、これらの値を匿名化してください。',
+    '共享文件前请先将这些值匿名化。',
+    '分享檔案前請先將這些值匿名化。');
+  Set14('Hub.Priv.Rule',
+    'CPF, CNPJ and card numbers count only with valid check digits, and phones only when formatted. Names and addresses are not counted.',
+    'CPF, CNPJ e número de cartão só contam com dígitos verificadores válidos, e telefones só quando formatados. Nomes e endereços não são contados.',
+    'CPF, CNPJ y números de tarjeta solo cuentan con dígitos de control válidos, y los teléfonos solo si tienen formato. No se cuentan nombres ni direcciones.',
+    'Les CPF, CNPJ et numéros de carte ne comptent que si leurs chiffres de contrôle sont valides, et les téléphones que s''ils sont mis en forme. Les noms et adresses ne sont pas comptés.',
+    'CPF, CNPJ und Kartennummern zählen nur mit gültigen Prüfziffern, Telefonnummern nur, wenn sie formatiert sind. Namen und Adressen werden nicht gezählt.',
+    'CPF, CNPJ e numeri di carta contano solo con cifre di controllo valide, e i telefoni solo se formattati. Nomi e indirizzi non vengono contati.',
+    'CPF, CNPJ i numery kart są liczone tylko z poprawnymi cyframi kontrolnymi, a telefony tylko sformatowane. Imiona, nazwiska i adresy nie są liczone.',
+    'CPF, CNPJ e números de cartão só contam com dígitos de controlo válidos, e os telefones só quando formatados. Nomes e moradas não são contados.',
+    'CPF, CNPJ și numerele de card se numără doar cu cifre de control valide, iar telefoanele doar dacă sunt formatate. Numele și adresele nu se numără.',
+    'A CPF, a CNPJ és a kártyaszám csak érvényes ellenőrző számjeggyel számít, a telefonszám csak formázva. A nevek és címek nem számítanak bele.',
+    'CPF, CNPJ a čísla karet se počítají jen s platnými kontrolními číslicemi a telefony jen formátované. Jména a adresy se nepočítají.',
+    'CPF、CNPJ、カード番号はチェックディジットが有効な場合のみ、電話番号は書式付きの場合のみ数えます。氏名と住所は数えません。',
+    'CPF、CNPJ 和卡号仅在校验位有效时计数，电话仅在带格式时计数。姓名和地址不计数。',
+    'CPF、CNPJ 和卡號僅在檢查碼有效時計數，電話僅在有格式時計數。姓名和地址不計數。');
+end;
+
+procedure AddHubCompareTranslations;
+  procedure Set14(const K: string;
+    const EN, PT, ES, FR, DE, IT, PL, PTPT, RO, HU, CZ, JA, ZHCN, ZHTW: string);
+  begin
+    PutNV(GTextEnglish, K, EN);
+    PutNV(GTextPortuguese, K, PT);
+    PutNV(GTextSpanish, K, ES);
+    PutNV(GTextFrench, K, FR);
+    PutNV(GTextGerman, K, DE);
+    PutNV(GTextItalian, K, IT);
+    PutNV(GTextPolish, K, PL);
+    PutNV(GTextPortuguesePT, K, PTPT);
+    PutNV(GTextRomanian, K, RO);
+    PutNV(GTextHungarian, K, HU);
+    PutNV(GTextCzech, K, CZ);
+    PutNV(GTextJapanese, K, JA);
+    PutNV(GTextChineseSimplified, K, ZHCN);
+    PutNV(GTextChineseTraditional, K, ZHTW);
+  end;
+begin
+  Set14('Hub.Compare.Mode',
+    'Compare folders', 'Comparar pastas', 'Comparar carpetas',
+    'Comparer les dossiers', 'Ordner vergleichen', 'Confronta cartelle',
+    'Porównaj foldery', 'Comparar pastas', 'Compară folderele',
+    'Mappák összehasonlítása', 'Porovnat složky', 'フォルダーを比較', '比较文件夹', '比較資料夾');
+  Set14('Hub.Compare.Hint',
+    'Lists two folders side by side: extension, size and files only on one side. No AI. The first folder is the left side.',
+    'Lista duas pastas lado a lado: extensão, tamanho e arquivos só de um lado. Sem IA. A primeira pasta é o lado esquerdo.',
+    'Lista dos carpetas lado a lado: extensión, tamaño y archivos solo de un lado. Sin IA. La primera carpeta es el lado izquierdo.',
+    'Liste deux dossiers côte à côte : extension, taille et fichiers présents d''un seul côté. Sans IA. Le premier dossier est le côté gauche.',
+    'Listet zwei Ordner nebeneinander: Erweiterung, Größe und Dateien nur auf einer Seite. Ohne KI. Der erste Ordner ist die linke Seite.',
+    'Elenca due cartelle fianco a fianco: estensione, dimensione e file presenti da un solo lato. Senza IA. La prima cartella è il lato sinistro.',
+    'Wypisuje dwa foldery obok siebie: rozszerzenie, rozmiar i pliki tylko po jednej stronie. Bez AI. Pierwszy folder to lewa strona.',
+    'Lista duas pastas lado a lado: extensão, tamanho e ficheiros só de um lado. Sem IA. A primeira pasta é o lado esquerdo.',
+    'Listează două foldere alăturat: extensie, dimensiune și fișiere doar pe o parte. Fără IA. Primul folder este partea stângă.',
+    'Két mappát listáz egymás mellett: kiterjesztés, méret és csak az egyik oldalon lévő fájlok. MI nélkül. Az első mappa a bal oldal.',
+    'Vypíše dvě složky vedle sebe: příponu, velikost a soubory jen na jedné straně. Bez AI. První složka je levá strana.',
+    '2 つのフォルダーを並べて一覧します。拡張子、サイズ、片方にだけあるファイル。AI は使いません。先頭のフォルダーが左側です。',
+    '并排列出两个文件夹：扩展名、大小以及只在一侧出现的文件。不使用 AI。第一个文件夹为左侧。',
+    '並排列出兩個資料夾：副檔名、大小以及只在一側出現的檔案。不使用 AI。第一個資料夾為左側。');
+  Set14('Hub.Compare.Button',
+    'Compare', 'Comparar', 'Comparar',
+    'Comparer', 'Vergleichen', 'Confronta',
+    'Porównaj', 'Comparar', 'Compară',
+    'Összehasonlítás', 'Porovnat', '比較', '比较', '比較');
+  Set14('Hub.Compare.NeedTwo',
+    'Add exactly two folders to compare.',
+    'Inclua exatamente duas pastas para comparar.',
+    'Añada exactamente dos carpetas para comparar.',
+    'Ajoutez exactement deux dossiers à comparer.',
+    'Fügen Sie genau zwei Ordner zum Vergleichen hinzu.',
+    'Aggiungi esattamente due cartelle da confrontare.',
+    'Dodaj dokładnie dwa foldery do porównania.',
+    'Inclua exatamente duas pastas para comparar.',
+    'Adăugați exact două foldere de comparat.',
+    'Az összehasonlításhoz pontosan két mappát adjon hozzá.',
+    'Pro porovnání přidejte přesně dvě složky.',
+    '比較するにはフォルダーをちょうど 2 つ追加してください。',
+    '请恰好添加两个文件夹进行比较。',
+    '請恰好加入兩個資料夾以進行比較。');
+  Set14('Hub.Compare.NeedFolders',
+    'Compare folders needs two folders. Remove files from the source list.',
+    'Comparar pastas precisa de duas pastas. Remova os arquivos da lista de fontes.',
+    'Comparar carpetas necesita dos carpetas. Quite los archivos de la lista de orígenes.',
+    'Comparer les dossiers exige deux dossiers. Retirez les fichiers de la liste des sources.',
+    'Ordner vergleichen braucht zwei Ordner. Entfernen Sie Dateien aus der Quellenliste.',
+    'Confronta cartelle richiede due cartelle. Rimuovi i file dall''elenco delle origini.',
+    'Porównanie folderów wymaga dwóch folderów. Usuń pliki z listy źródeł.',
+    'Comparar pastas precisa de duas pastas. Remova os ficheiros da lista de origens.',
+    'Compararea folderelor necesită două foldere. Scoateți fișierele din lista de surse.',
+    'A mappa-összehasonlításhoz két mappa kell. Távolítsa el a fájlokat a forráslistából.',
+    'Porovnání složek vyžaduje dvě složky. Odeberte soubory ze seznamu zdrojů.',
+    'フォルダー比較にはフォルダーが 2 つ必要です。ソース一覧からファイルを外してください。',
+    '比较文件夹需要两个文件夹。请从来源列表中移除文件。',
+    '比較資料夾需要兩個資料夾。請從來源清單中移除檔案。');
+  Set14('Hub.Compare.Heading',
+    'Folder comparison', 'Comparação de pastas', 'Comparación de carpetas',
+    'Comparaison de dossiers', 'Ordnervergleich', 'Confronto cartelle',
+    'Porównanie folderów', 'Comparação de pastas', 'Compararea folderelor',
+    'Mappa-összehasonlítás', 'Porovnání složek', 'フォルダー比較', '文件夹比较', '資料夾比較');
+  Set14('Hub.Compare.Left',
+    'Left', 'Esquerda', 'Izquierda', 'Gauche', 'Links', 'Sinistra',
+    'Lewa', 'Esquerda', 'Stânga', 'Bal', 'Levá', '左', '左侧', '左側');
+  Set14('Hub.Compare.Right',
+    'Right', 'Direita', 'Derecha', 'Droite', 'Rechts', 'Destra',
+    'Prawa', 'Direita', 'Dreapta', 'Jobb', 'Pravá', '右', '右侧', '右側');
+  Set14('Hub.Compare.Side',
+    '%s (%s): %d files, %d bytes',
+    '%s (%s): %d arquivos, %d bytes',
+    '%s (%s): %d archivos, %d bytes',
+    '%s (%s) : %d fichiers, %d octets',
+    '%s (%s): %d Dateien, %d Bytes',
+    '%s (%s): %d file, %d byte',
+    '%s (%s): %d plików, %d bajtów',
+    '%s (%s): %d ficheiros, %d bytes',
+    '%s (%s): %d fișiere, %d octeți',
+    '%s (%s): %d fájl, %d bájt',
+    '%s (%s): %d souborů, %d bajtů',
+    '%s (%s): %d ファイル、%d バイト',
+    '%s（%s）：%d 个文件，%d 字节',
+    '%s（%s）：%d 個檔案，%d 位元組');
+  Set14('Hub.Compare.Totals',
+    'Only on the left: %d. Only on the right: %d. Same size on both sides: %d. Different size: %d.',
+    'Só na esquerda: %d. Só na direita: %d. Mesmo tamanho nos dois lados: %d. Tamanho diferente: %d.',
+    'Solo a la izquierda: %d. Solo a la derecha: %d. Mismo tamaño en ambos lados: %d. Tamaño distinto: %d.',
+    'Seulement à gauche : %d. Seulement à droite : %d. Même taille des deux côtés : %d. Taille différente : %d.',
+    'Nur links: %d. Nur rechts: %d. Gleiche Größe auf beiden Seiten: %d. Unterschiedliche Größe: %d.',
+    'Solo a sinistra: %d. Solo a destra: %d. Stessa dimensione da entrambi i lati: %d. Dimensione diversa: %d.',
+    'Tylko po lewej: %d. Tylko po prawej: %d. Ten sam rozmiar po obu stronach: %d. Inny rozmiar: %d.',
+    'Só na esquerda: %d. Só na direita: %d. Mesmo tamanho nos dois lados: %d. Tamanho diferente: %d.',
+    'Doar în stânga: %d. Doar în dreapta: %d. Aceeași dimensiune pe ambele părți: %d. Dimensiune diferită: %d.',
+    'Csak bal oldalon: %d. Csak jobb oldalon: %d. Azonos méret mindkét oldalon: %d. Eltérő méret: %d.',
+    'Jen vlevo: %d. Jen vpravo: %d. Stejná velikost na obou stranách: %d. Jiná velikost: %d.',
+    '左側のみ: %d。右側のみ: %d。両側で同じサイズ: %d。サイズが異なる: %d。',
+    '仅左侧：%d。仅右侧：%d。两侧大小相同：%d。大小不同：%d。',
+    '僅左側：%d。僅右側：%d。兩側大小相同：%d。大小不同：%d。');
+  Set14('Hub.Compare.ExtHead',
+    'Extension, left files, left bytes, right files, right bytes',
+    'Extensão, arquivos à esquerda, bytes à esquerda, arquivos à direita, bytes à direita',
+    'Extensión, archivos a la izquierda, bytes a la izquierda, archivos a la derecha, bytes a la derecha',
+    'Extension, fichiers à gauche, octets à gauche, fichiers à droite, octets à droite',
+    'Erweiterung, Dateien links, Bytes links, Dateien rechts, Bytes rechts',
+    'Estensione, file a sinistra, byte a sinistra, file a destra, byte a destra',
+    'Rozszerzenie, pliki po lewej, bajty po lewej, pliki po prawej, bajty po prawej',
+    'Extensão, ficheiros à esquerda, bytes à esquerda, ficheiros à direita, bytes à direita',
+    'Extensie, fișiere în stânga, octeți în stânga, fișiere în dreapta, octeți în dreapta',
+    'Kiterjesztés, fájlok bal oldalon, bájtok bal oldalon, fájlok jobb oldalon, bájtok jobb oldalon',
+    'Přípona, soubory vlevo, bajty vlevo, soubory vpravo, bajty vpravo',
+    '拡張子、左のファイル数、左のバイト数、右のファイル数、右のバイト数',
+    '扩展名、左侧文件数、左侧字节、右侧文件数、右侧字节',
+    '副檔名、左側檔案數、左側位元組、右側檔案數、右側位元組');
+  Set14('Hub.Compare.ExtRow',
+    '%s: left %d files, %d bytes; right %d files, %d bytes',
+    '%s: esquerda %d arquivos, %d bytes; direita %d arquivos, %d bytes',
+    '%s: izquierda %d archivos, %d bytes; derecha %d archivos, %d bytes',
+    '%s : gauche %d fichiers, %d octets ; droite %d fichiers, %d octets',
+    '%s: links %d Dateien, %d Bytes; rechts %d Dateien, %d Bytes',
+    '%s: sinistra %d file, %d byte; destra %d file, %d byte',
+    '%s: lewa %d plików, %d bajtów; prawa %d plików, %d bajtów',
+    '%s: esquerda %d ficheiros, %d bytes; direita %d ficheiros, %d bytes',
+    '%s: stânga %d fișiere, %d octeți; dreapta %d fișiere, %d octeți',
+    '%s: bal %d fájl, %d bájt; jobb %d fájl, %d bájt',
+    '%s: vlevo %d souborů, %d bajtů; vpravo %d souborů, %d bajtů',
+    '%s: 左 %d ファイル、%d バイト、右 %d ファイル、%d バイト',
+    '%s：左侧 %d 个文件，%d 字节；右侧 %d 个文件，%d 字节',
+    '%s：左側 %d 個檔案，%d 位元組；右側 %d 個檔案，%d 位元組');
+  Set14('Hub.Compare.OnlyLeft',
+    'Only on the left', 'Só na esquerda', 'Solo a la izquierda',
+    'Seulement à gauche', 'Nur links', 'Solo a sinistra',
+    'Tylko po lewej', 'Só na esquerda', 'Doar în stânga',
+    'Csak bal oldalon', 'Jen vlevo', '左側のみ', '仅左侧', '僅左側');
+  Set14('Hub.Compare.OnlyRight',
+    'Only on the right', 'Só na direita', 'Solo a la derecha',
+    'Seulement à droite', 'Nur rechts', 'Solo a destra',
+    'Tylko po prawej', 'Só na direita', 'Doar în dreapta',
+    'Csak jobb oldalon', 'Jen vpravo', '右側のみ', '仅右侧', '僅右側');
+  Set14('Hub.Compare.DiffSize',
+    'Same path, different size', 'Mesmo caminho, tamanho diferente', 'Misma ruta, tamaño distinto',
+    'Même chemin, taille différente', 'Gleicher Pfad, andere Größe', 'Stesso percorso, dimensione diversa',
+    'Ta sama ścieżka, inny rozmiar', 'Mesmo caminho, tamanho diferente', 'Aceeași cale, dimensiune diferită',
+    'Azonos útvonal, eltérő méret', 'Stejná cesta, jiná velikost', '同じパス、サイズが異なる', '相同路径，大小不同', '相同路徑，大小不同');
+  Set14('Hub.Compare.None',
+    'none', 'nenhum', 'ninguno', 'aucun', 'keine', 'nessuno',
+    'brak', 'nenhum', 'niciunul', 'nincs', 'žádný', 'なし', '无', '無');
+  Set14('Hub.Compare.More',
+    'Showing %d of %d.', 'Mostrando %d de %d.', 'Mostrando %d de %d.',
+    'Affichage de %d sur %d.', '%d von %d werden angezeigt.', 'Mostrati %d di %d.',
+    'Pokazano %d z %d.', 'A mostrar %d de %d.', 'Se afișează %d din %d.',
+    '%d / %d látható.', 'Zobrazeno %d z %d.', '%d / %d 件を表示しています。', '显示 %d / %d。', '顯示 %d / %d。');
+  Set14('Hub.Compare.Same',
+    'The two folders have the same files and sizes.',
+    'As duas pastas têm os mesmos arquivos e tamanhos.',
+    'Las dos carpetas tienen los mismos archivos y tamaños.',
+    'Les deux dossiers ont les mêmes fichiers et les mêmes tailles.',
+    'Die beiden Ordner haben dieselben Dateien und Größen.',
+    'Le due cartelle hanno gli stessi file e le stesse dimensioni.',
+    'Oba foldery mają te same pliki i rozmiary.',
+    'As duas pastas têm os mesmos ficheiros e tamanhos.',
+    'Cele două foldere au aceleași fișiere și dimensiuni.',
+    'A két mappa ugyanazokat a fájlokat és méreteket tartalmazza.',
+    'Obě složky mají stejné soubory a velikosti.',
+    '2 つのフォルダーは同じファイルと同じサイズです。',
+    '这两个文件夹的文件和大小相同。',
+    '這兩個資料夾的檔案和大小相同。');
+  Set14('Hub.Compare.TitleLeft',
+    'Only on the left: %s', 'Só na esquerda: %s', 'Solo a la izquierda: %s',
+    'Seulement à gauche : %s', 'Nur links: %s', 'Solo a sinistra: %s',
+    'Tylko po lewej: %s', 'Só na esquerda: %s', 'Doar în stânga: %s',
+    'Csak bal oldalon: %s', 'Jen vlevo: %s', '左側のみ: %s', '仅左侧：%s', '僅左側：%s');
+  Set14('Hub.Compare.TitleRight',
+    'Only on the right: %s', 'Só na direita: %s', 'Solo a la derecha: %s',
+    'Seulement à droite : %s', 'Nur rechts: %s', 'Solo a destra: %s',
+    'Tylko po prawej: %s', 'Só na direita: %s', 'Doar în dreapta: %s',
+    'Csak jobb oldalon: %s', 'Jen vpravo: %s', '右側のみ: %s', '仅右侧：%s', '僅右側：%s');
+  Set14('Hub.Compare.TitleDiff',
+    'Different size: %s', 'Tamanho diferente: %s', 'Tamaño distinto: %s',
+    'Taille différente : %s', 'Unterschiedliche Größe: %s', 'Dimensione diversa: %s',
+    'Inny rozmiar: %s', 'Tamanho diferente: %s', 'Dimensiune diferită: %s',
+    'Eltérő méret: %s', 'Jiná velikost: %s', 'サイズが異なる: %s', '大小不同：%s', '大小不同：%s');
+  Set14('Hub.Compare.DescLeft',
+    'This relative path is in the left folder and missing from the right folder.',
+    'Este caminho relativo está na pasta da esquerda e falta na pasta da direita.',
+    'Esta ruta relativa está en la carpeta izquierda y falta en la carpeta derecha.',
+    'Ce chemin relatif est dans le dossier de gauche et manque dans le dossier de droite.',
+    'Dieser relative Pfad liegt im linken Ordner und fehlt im rechten Ordner.',
+    'Questo percorso relativo è nella cartella di sinistra e manca in quella di destra.',
+    'Ta ścieżka względna jest w lewym folderze i brakuje jej w prawym folderze.',
+    'Este caminho relativo está na pasta da esquerda e falta na pasta da direita.',
+    'Această cale relativă este în folderul din stânga și lipsește din folderul din dreapta.',
+    'Ez a relatív útvonal a bal oldali mappában van, és hiányzik a jobb oldaliból.',
+    'Tato relativní cesta je v levé složce a v pravé složce chybí.',
+    'この相対パスは左のフォルダーにあり、右のフォルダーにはありません。',
+    '此相对路径位于左侧文件夹，右侧文件夹中没有。',
+    '此相對路徑位於左側資料夾，右側資料夾中沒有。');
+  Set14('Hub.Compare.DescRight',
+    'This relative path is in the right folder and missing from the left folder.',
+    'Este caminho relativo está na pasta da direita e falta na pasta da esquerda.',
+    'Esta ruta relativa está en la carpeta derecha y falta en la carpeta izquierda.',
+    'Ce chemin relatif est dans le dossier de droite et manque dans le dossier de gauche.',
+    'Dieser relative Pfad liegt im rechten Ordner und fehlt im linken Ordner.',
+    'Questo percorso relativo è nella cartella di destra e manca in quella di sinistra.',
+    'Ta ścieżka względna jest w prawym folderze i brakuje jej w lewym folderze.',
+    'Este caminho relativo está na pasta da direita e falta na pasta da esquerda.',
+    'Această cale relativă este în folderul din dreapta și lipsește din folderul din stânga.',
+    'Ez a relatív útvonal a jobb oldali mappában van, és hiányzik a bal oldaliból.',
+    'Tato relativní cesta je v pravé složce a v levé složce chybí.',
+    'この相対パスは右のフォルダーにあり、左のフォルダーにはありません。',
+    '此相对路径位于右侧文件夹，左侧文件夹中没有。',
+    '此相對路徑位於右側資料夾，左側資料夾中沒有。');
+  Set14('Hub.Compare.DescDiff',
+    'Left: %d bytes. Right: %d bytes.',
+    'Esquerda: %d bytes. Direita: %d bytes.',
+    'Izquierda: %d bytes. Derecha: %d bytes.',
+    'Gauche : %d octets. Droite : %d octets.',
+    'Links: %d Bytes. Rechts: %d Bytes.',
+    'Sinistra: %d byte. Destra: %d byte.',
+    'Lewa: %d bajtów. Prawa: %d bajtów.',
+    'Esquerda: %d bytes. Direita: %d bytes.',
+    'Stânga: %d octeți. Dreapta: %d octeți.',
+    'Bal: %d bájt. Jobb: %d bájt.',
+    'Vlevo: %d bajtů. Vpravo: %d bajtů.',
+    '左: %d バイト。右: %d バイト。',
+    '左侧：%d 字节。右侧：%d 字节。',
+    '左側：%d 位元組。右側：%d 位元組。');
+  Set14('Hub.Compare.Advice',
+    'Open the file to review it. This comparison does not change files.',
+    'Abra o arquivo para conferir. Esta comparação não altera arquivos.',
+    'Abra el archivo para revisarlo. Esta comparación no cambia archivos.',
+    'Ouvrez le fichier pour le vérifier. Cette comparaison ne modifie pas les fichiers.',
+    'Öffnen Sie die Datei zur Prüfung. Dieser Vergleich ändert keine Dateien.',
+    'Apri il file per controllarlo. Questo confronto non modifica i file.',
+    'Otwórz plik, aby go sprawdzić. To porównanie nie zmienia plików.',
+    'Abra o ficheiro para o conferir. Esta comparação não altera ficheiros.',
+    'Deschideți fișierul pentru a-l verifica. Această comparare nu modifică fișierele.',
+    'Nyissa meg a fájlt az ellenőrzéshez. Ez az összehasonlítás nem módosít fájlokat.',
+    'Otevřete soubor a zkontrolujte ho. Toto porovnání soubory nemění.',
+    '確認するにはファイルを開いてください。この比較はファイルを変更しません。',
+    '打开文件进行核对。此比较不会更改文件。',
+    '開啟檔案進行核對。此比較不會變更檔案。');
+  Set14('Hub.Compare.Truncated',
+    '%s: the file list was cut at MaxFiles=%d.',
+    '%s: a lista de arquivos foi cortada em MaxFiles=%d.',
+    '%s: la lista de archivos se cortó en MaxFiles=%d.',
+    '%s : la liste de fichiers a été coupée à MaxFiles=%d.',
+    '%s: Die Dateiliste wurde bei MaxFiles=%d abgeschnitten.',
+    '%s: l''elenco dei file è stato tagliato a MaxFiles=%d.',
+    '%s: lista plików została ucięta przy MaxFiles=%d.',
+    '%s: a lista de ficheiros foi cortada em MaxFiles=%d.',
+    '%s: lista de fișiere a fost tăiată la MaxFiles=%d.',
+    '%s: a fájllista MaxFiles=%d értéknél megszakadt.',
+    '%s: seznam souborů byl uříznut při MaxFiles=%d.',
+    '%s: ファイル一覧は MaxFiles=%d で打ち切られました。',
+    '%s：文件列表在 MaxFiles=%d 处截断。',
+    '%s：檔案清單在 MaxFiles=%d 處截斷。');
+  Set14('Hub.Compare.Empty',
+    '%s: no files matched the current mask.',
+    '%s: nenhum arquivo correspondeu à máscara atual.',
+    '%s: ningún archivo coincidió con la máscara actual.',
+    '%s : aucun fichier ne correspond au masque actuel.',
+    '%s: Keine Datei entsprach der aktuellen Maske.',
+    '%s: nessun file corrisponde alla maschera attuale.',
+    '%s: żaden plik nie pasuje do bieżącej maski.',
+    '%s: nenhum ficheiro correspondeu à máscara atual.',
+    '%s: niciun fișier nu corespunde măștii curente.',
+    '%s: egyetlen fájl sem felelt meg a jelenlegi maszknak.',
+    '%s: žádný soubor neodpovídá aktuální masce.',
+    '%s: 現在のマスクに一致するファイルはありません。',
+    '%s：没有文件符合当前掩码。',
+    '%s：沒有檔案符合目前的遮罩。');
+  Set14('Hub.Compare.DiffLine',
+    '%s  left %d bytes  right %d bytes',
+    '%s  esquerda %d bytes  direita %d bytes',
+    '%s  izquierda %d bytes  derecha %d bytes',
+    '%s  gauche %d octets  droite %d octets',
+    '%s  links %d Bytes  rechts %d Bytes',
+    '%s  sinistra %d byte  destra %d byte',
+    '%s  lewa %d bajtów  prawa %d bajtów',
+    '%s  esquerda %d bytes  direita %d bytes',
+    '%s  stânga %d octeți  dreapta %d octeți',
+    '%s  bal %d bájt  jobb %d bájt',
+    '%s  vlevo %d bajtů  vpravo %d bajtů',
+    '%s  左 %d バイト  右 %d バイト',
+    '%s  左侧 %d 字节  右侧 %d 字节',
+    '%s  左側 %d 位元組  右側 %d 位元組');
+  Set14('Hub.Compare.NoAI',
+    'Inventory only. This comparison does not use AI and does not change files.',
+    'Somente inventário. Esta comparação não usa IA e não altera arquivos.',
+    'Solo inventario. Esta comparación no usa IA y no cambia archivos.',
+    'Inventaire seulement. Cette comparaison n''utilise pas l''IA et ne modifie pas les fichiers.',
+    'Nur Inventar. Dieser Vergleich verwendet keine KI und ändert keine Dateien.',
+    'Solo inventario. Questo confronto non usa l''IA e non modifica i file.',
+    'Tylko inwentarz. To porównanie nie używa AI i nie zmienia plików.',
+    'Apenas inventário. Esta comparação não usa IA e não altera ficheiros.',
+    'Doar inventar. Această comparare nu folosește IA și nu modifică fișierele.',
+    'Csak leltár. Ez az összehasonlítás nem használ MI-t, és nem módosít fájlokat.',
+    'Jen inventář. Toto porovnání nepoužívá AI a soubory nemění.',
+    '一覧のみです。この比較は AI を使わず、ファイルも変更しません。',
+    '仅清点。此比较不使用 AI，也不更改文件。',
+    '僅清點。此比較不使用 AI，也不變更檔案。');
+  Set14('AICaps.Item.HubCompare',
+    'Compares two folders side by side: extension, size and files only on one side. No AI.|Compare these two folders.',
+    'Compara duas pastas lado a lado: extensão, tamanho e arquivos só de um lado. Sem IA.|Compare estas duas pastas.',
+    'Compara dos carpetas lado a lado: extensión, tamaño y archivos solo de un lado. Sin IA.|Compare estas dos carpetas.',
+    'Compare deux dossiers côte à côte : extension, taille et fichiers d''un seul côté. Sans IA.|Comparez ces deux dossiers.',
+    'Vergleicht zwei Ordner nebeneinander: Erweiterung, Größe und Dateien nur auf einer Seite. Ohne KI.|Vergleichen Sie diese beiden Ordner.',
+    'Confronta due cartelle fianco a fianco: estensione, dimensione e file da un solo lato. Senza IA.|Confronta queste due cartelle.',
+    'Porównuje dwa foldery obok siebie: rozszerzenie, rozmiar i pliki tylko po jednej stronie. Bez AI.|Porównaj te dwa foldery.',
+    'Compara duas pastas lado a lado: extensão, tamanho e ficheiros só de um lado. Sem IA.|Compare estas duas pastas.',
+    'Compară două foldere alăturat: extensie, dimensiune și fișiere doar pe o parte. Fără IA.|Compară aceste două foldere.',
+    'Két mappát hasonlít össze egymás mellett: kiterjesztés, méret és csak az egyik oldalon lévő fájlok. MI nélkül.|Hasonlítsa össze ezt a két mappát.',
+    'Porovná dvě složky vedle sebe: příponu, velikost a soubory jen na jedné straně. Bez AI.|Porovnejte tyto dvě složky.',
+    '2 つのフォルダーを並べて比較します。拡張子、サイズ、片方にだけあるファイル。AI なし。|この 2 つのフォルダーを比較して。',
+    '并排比较两个文件夹：扩展名、大小以及只在一侧出现的文件。不使用 AI。|比较这两个文件夹。',
+    '並排比較兩個資料夾：副檔名、大小以及只在一側出現的檔案。不使用 AI。|比較這兩個資料夾。');
+end;
+
+procedure AddHubResumeTranslations;
+  procedure Set14(const K: string;
+    const EN, PT, ES, FR, DE, IT, PL, PTPT, RO, HU, CZ, JA, ZHCN, ZHTW: string);
+  begin
+    PutNV(GTextEnglish, K, EN);
+    PutNV(GTextPortuguese, K, PT);
+    PutNV(GTextSpanish, K, ES);
+    PutNV(GTextFrench, K, FR);
+    PutNV(GTextGerman, K, DE);
+    PutNV(GTextItalian, K, IT);
+    PutNV(GTextPolish, K, PL);
+    PutNV(GTextPortuguesePT, K, PTPT);
+    PutNV(GTextRomanian, K, RO);
+    PutNV(GTextHungarian, K, HU);
+    PutNV(GTextCzech, K, CZ);
+    PutNV(GTextJapanese, K, JA);
+    PutNV(GTextChineseSimplified, K, ZHCN);
+    PutNV(GTextChineseTraditional, K, ZHTW);
+  end;
+begin
+  Set14('Hub.Resume.Button',
+    'Resume',
+    'Retomar',
+    'Reanudar',
+    'Reprendre',
+    'Fortsetzen',
+    'Riprendi',
+    'Wznów',
+    'Retomar',
+    'Reia',
+    'Folytatás',
+    'Pokračovat',
+    '再開',
+    '继续',
+    '繼續');
+  Set14('Hub.Resume.Hint',
+    'Runs only the specialists that did not finish. The request, sources, file list and finished results stay the same.',
+    'Executa só os especialistas que não terminaram. O pedido, as fontes, a lista de arquivos e os resultados prontos continuam os mesmos.',
+    'Ejecuta solo los especialistas que no terminaron. La solicitud, los orígenes, la lista de archivos y los resultados listos no cambian.',
+    'Exécute seulement les spécialistes qui n''ont pas terminé. La demande, les sources, la liste de fichiers et les résultats prêts restent les mêmes.',
+    'Führt nur die Spezialisten aus, die nicht fertig wurden. Anfrage, Quellen, Dateiliste und fertige Ergebnisse bleiben gleich.',
+    'Esegue solo gli specialisti che non hanno finito. La richiesta, le origini, l''elenco dei file e i risultati pronti restano gli stessi.',
+    'Uruchamia tylko specjalistów, którzy nie skończyli. Żądanie, źródła, lista plików i gotowe wyniki pozostają bez zmian.',
+    'Executa só os especialistas que não terminaram. O pedido, as origens, a lista de ficheiros e os resultados prontos mantêm-se.',
+    'Rulează doar specialiștii care nu au terminat. Cererea, sursele, lista de fișiere și rezultatele gata rămân aceleași.',
+    'Csak azokat a szakértőket futtatja, amelyek nem fejeződtek be. A kérés, a források, a fájllista és a kész eredmények nem változnak.',
+    'Spustí jen specialisty, kteří neskončili. Požadavek, zdroje, seznam souborů a hotové výsledky zůstávají stejné.',
+    '完了していない専門担当だけを実行します。依頼、ソース、ファイル一覧、完了した結果はそのままです。',
+    '只运行未完成的专家。请求、来源、文件列表和已完成的结果保持不变。',
+    '只執行未完成的專家。要求、來源、檔案清單和已完成的結果維持不變。');
+  Set14('Hub.Resume.Left',
+    'Not finished: %s. Click Resume to run only what is missing.',
+    'Não terminou: %s. Clique em Retomar para executar só o que falta.',
+    'Sin terminar: %s. Haga clic en Reanudar para ejecutar solo lo que falta.',
+    'Non terminé : %s. Cliquez sur Reprendre pour exécuter seulement ce qui manque.',
+    'Nicht fertig: %s. Klicken Sie auf Fortsetzen, um nur das Fehlende auszuführen.',
+    'Non terminato: %s. Fare clic su Riprendi per eseguire solo ciò che manca.',
+    'Nieukończone: %s. Kliknij Wznów, aby uruchomić tylko to, czego brakuje.',
+    'Não terminou: %s. Clique em Retomar para executar só o que falta.',
+    'Neterminat: %s. Faceți clic pe Reia pentru a rula doar ce lipsește.',
+    'Nem fejeződött be: %s. Kattintson a Folytatás gombra, hogy csak a hiányzó rész fusson.',
+    'Nedokončeno: %s. Klikněte na Pokračovat a spustí se jen to, co chybí.',
+    '未完了: %s。「再開」をクリックすると、残りだけを実行します。',
+    '未完成：%s。单击“继续”只运行缺少的部分。',
+    '未完成：%s。按一下「繼續」只執行缺少的部分。');
+  Set14('Hub.Resume.Status',
+    'Resuming: %s',
+    'Retomando: %s',
+    'Reanudando: %s',
+    'Reprise : %s',
+    'Wird fortgesetzt: %s',
+    'Ripresa: %s',
+    'Wznawianie: %s',
+    'A retomar: %s',
+    'Se reia: %s',
+    'Folytatás: %s',
+    'Pokračuje se: %s',
+    '再開中: %s',
+    '正在继续：%s',
+    '正在繼續：%s');
+  Set14('Hub.Resume.Note',
+    'Resumed diagnosis. This part ran: %s. The file list, the counts and the other results come from the earlier part.',
+    'Diagnóstico retomado. Esta parte executou: %s. A lista de arquivos, as contagens e os outros resultados vêm da parte anterior.',
+    'Diagnóstico reanudado. Esta parte ejecutó: %s. La lista de archivos, los recuentos y los demás resultados vienen de la parte anterior.',
+    'Diagnostic repris. Cette partie a exécuté : %s. La liste de fichiers, les comptages et les autres résultats viennent de la partie précédente.',
+    'Fortgesetzte Diagnose. In diesem Teil ausgeführt: %s. Dateiliste, Zählungen und die übrigen Ergebnisse stammen aus dem früheren Teil.',
+    'Diagnosi ripresa. Questa parte ha eseguito: %s. L''elenco dei file, i conteggi e gli altri risultati vengono dalla parte precedente.',
+    'Wznowiona diagnoza. W tej części wykonano: %s. Lista plików, zliczenia i pozostałe wyniki pochodzą z wcześniejszej części.',
+    'Diagnóstico retomado. Esta parte executou: %s. A lista de ficheiros, as contagens e os outros resultados vêm da parte anterior.',
+    'Diagnostic reluat. Această parte a rulat: %s. Lista de fișiere, numărătorile și celelalte rezultate provin din partea anterioară.',
+    'Folytatott diagnózis. Ebben a részben lefutott: %s. A fájllista, a számlálások és a többi eredmény a korábbi részből származik.',
+    'Diagnostika pokračovala. V této části proběhlo: %s. Seznam souborů, počty a ostatní výsledky pocházejí z dřívější části.',
+    '再開した診断です。今回実行した部分: %s。ファイル一覧、件数、その他の結果は前回の部分のものです。',
+    '继续执行的诊断。本次运行：%s。文件列表、计数和其他结果来自之前的部分。',
+    '繼續執行的診斷。本次執行：%s。檔案清單、計數和其他結果來自先前的部分。');
+  Set14('AICaps.Item.HubResume',
+    'If the diagnosis is stopped or a specialist fails, the Resume button runs only what is missing and keeps the finished results.|Diagnose the structure, content and privacy of this folder.',
+    'Se o diagnóstico for parado ou um especialista falhar, o botão Retomar executa só o que falta e mantém os resultados prontos.|Diagnostique a estrutura, o conteúdo e a privacidade desta pasta.',
+    'Si el diagnóstico se detiene o un especialista falla, el botón Reanudar ejecuta solo lo que falta y conserva los resultados listos.|Diagnostique la estructura, el contenido y la privacidad de esta ' +
+      'carpeta.',
+    'Si le diagnostic est arrêté ou si un spécialiste échoue, le bouton Reprendre exécute seulement ce qui manque et garde les résultats prêts.|Diagnostiquez la structure, le contenu et la ' +
+      'confidentialité de ce dossier.',
+    'Wird die Diagnose gestoppt oder schlägt ein Spezialist fehl, führt Fortsetzen nur das Fehlende aus und behält die fertigen Ergebnisse.|Diagnostiziere Struktur, Inhalt und Datenschutz dieses ' +
+      'Ordners.',
+    'Se la diagnosi viene interrotta o uno specialista non riesce, il pulsante Riprendi esegue solo ciò che manca e mantiene i risultati pronti.|Diagnostica la struttura, il contenuto e la privacy di ' +
+      'questa cartella.',
+    'Gdy diagnoza zostanie zatrzymana lub specjalista zawiedzie, przycisk Wznów uruchamia tylko to, czego brakuje, i zachowuje gotowe wyniki.|Zdiagnozuj strukturę, treść i prywatność tego folderu.',
+    'Se o diagnóstico for parado ou um especialista falhar, o botão Retomar executa só o que falta e mantém os resultados prontos.|Diagnostique a estrutura, o conteúdo e a privacidade desta pasta.',
+    'Dacă diagnosticul este oprit sau un specialist eșuează, butonul Reia rulează doar ce lipsește și păstrează rezultatele gata.|Diagnosticați structura, conținutul și confidențialitatea ' +
+      'acestui folder.',
+    'Ha a diagnózist leállítják, vagy egy szakértő hibázik, a Folytatás gomb csak a hiányzó részt futtatja, és megtartja a kész eredményeket.|Diagnosztizálja a mappa szerkezetét, ' +
+      'tartalmát és adatvédelmét.',
+    'Když se diagnostika zastaví nebo specialista selže, tlačítko Pokračovat spustí jen to, co chybí, a hotové výsledky ponechá.|Proveďte diagnostiku struktury, obsahu a soukromí této ' +
+      'složky.',
+    '診断を停止した場合や専門担当が失敗した場合、「再開」ボタンで残りだけを実行し、完了した結果は保持します。|このフォルダーの構造、内容、プライバシーを診断して。',
+    '如果诊断被停止或某个专家失败，“继续”按钮只运行缺少的部分，并保留已完成的结果。|诊断此文件夹的结构、内容和隐私。',
+    '如果診斷被停止或某個專家失敗，「繼續」按鈕只執行缺少的部分，並保留已完成的結果。|診斷此資料夾的結構、內容和隱私。');
+end;
+
+procedure AddSqlJoinTranslations;
+  procedure Set14(const K: string;
+    const EN, PT, ES, FR, DE, IT, PL, PTPT, RO, HU, CZ, JA, ZHCN, ZHTW: string);
+  begin
+    PutNV(GTextEnglish, K, EN);
+    PutNV(GTextPortuguese, K, PT);
+    PutNV(GTextSpanish, K, ES);
+    PutNV(GTextFrench, K, FR);
+    PutNV(GTextGerman, K, DE);
+    PutNV(GTextItalian, K, IT);
+    PutNV(GTextPolish, K, PL);
+    PutNV(GTextPortuguesePT, K, PTPT);
+    PutNV(GTextRomanian, K, RO);
+    PutNV(GTextHungarian, K, HU);
+    PutNV(GTextCzech, K, CZ);
+    PutNV(GTextJapanese, K, JA);
+    PutNV(GTextChineseSimplified, K, ZHCN);
+    PutNV(GTextChineseTraditional, K, ZHTW);
+  end;
+begin
+  Set14('Agent.SqlJoin',
+    'Files joined by key: %s (%s) = %s (%s)',
+    'Arquivos cruzados pela chave: %s (%s) = %s (%s)',
+    'Archivos combinados por la clave: %s (%s) = %s (%s)',
+    'Fichiers joints par la clé : %s (%s) = %s (%s)',
+    'Über den Schlüssel verknüpfte Dateien: %s (%s) = %s (%s)',
+    'File uniti tramite la chiave: %s (%s) = %s (%s)',
+    'Pliki połączone według klucza: %s (%s) = %s (%s)',
+    'Ficheiros cruzados pela chave: %s (%s) = %s (%s)',
+    'Fișiere unite după cheie: %s (%s) = %s (%s)',
+    'Kulcs alapján összekapcsolt fájlok: %s (%s) = %s (%s)',
+    'Soubory spojené podle klíče: %s (%s) = %s (%s)',
+    'キーで結合したファイル: %s (%s) = %s (%s)',
+    '按键联接的文件：%s (%s) = %s (%s)',
+    '依索引鍵聯結的檔案：%s (%s) = %s (%s)');
+  Set14('Agent.SqlJoinSide',
+    '%s: %d row(s) read, %d without a match.',
+    '%s: %d linha(s) lida(s), %d sem correspondência.',
+    '%s: %d fila(s) leída(s), %d sin coincidencia.',
+    '%s : %d ligne(s) lue(s), %d sans correspondance.',
+    '%s: %d Zeile(n) gelesen, %d ohne Entsprechung.',
+    '%s: %d riga/e lette, %d senza corrispondenza.',
+    '%s: odczytano wierszy: %d, bez dopasowania: %d.',
+    '%s: %d linha(s) lida(s), %d sem correspondência.',
+    '%s: %d rând(uri) citite, %d fără corespondență.',
+    '%s: %d sor beolvasva, %d egyezés nélkül.',
+    '%s: načteno řádků: %d, bez shody: %d.',
+    '%s: 読み取り %d 行、一致なし %d 行。',
+    '%s：已读取 %d 行，%d 行没有匹配。',
+    '%s：已讀取 %d 列，%d 列沒有相符項目。');
+  Set14('Agent.SqlJoinRepeat',
+    'Note: some keys repeat in both files, so rows multiply and totals may count the same row more than once.',
+    'Observação: há chaves repetidas nos dois arquivos; as linhas se multiplicam e os totais podem contar a mesma linha mais de uma vez.',
+    'Nota: hay claves repetidas en los dos archivos; las filas se multiplican y los totales pueden contar la misma fila más de una vez.',
+    'Remarque : certaines clés se répètent dans les deux fichiers ; les lignes se multiplient et les totaux peuvent compter la même ligne plusieurs fois.',
+    'Hinweis: Einige Schlüssel kommen in beiden Dateien mehrfach vor. Dadurch vervielfachen sich die Zeilen, und Summen können dieselbe Zeile mehrmals zählen.',
+    'Nota: alcune chiavi si ripetono in entrambi i file; le righe si moltiplicano e i totali possono contare la stessa riga più di una volta.',
+    'Uwaga: niektóre klucze powtarzają się w obu plikach, więc wiersze się mnożą, a sumy mogą liczyć ten sam wiersz więcej niż raz.',
+    'Nota: há chaves repetidas nos dois ficheiros; as linhas multiplicam-se e os totais podem contar a mesma linha mais do que uma vez.',
+    'Notă: unele chei se repetă în ambele fișiere; rândurile se multiplică, iar totalurile pot număra același rând de mai multe ori.',
+    'Megjegyzés: egyes kulcsok mindkét fájlban ismétlődnek, ezért a sorok megsokszorozódnak, és az összegek ugyanazt a sort többször is számolhatják.',
+    'Poznámka: některé klíče se opakují v obou souborech, takže se řádky násobí a součty mohou započítat stejný řádek vícekrát.',
+    '注: 両方のファイルで重複しているキーがあります。行が増えるため、合計で同じ行が複数回数えられることがあります。',
+    '注意：有些键在两个文件中都重复，因此行会成倍增加，合计可能会多次计算同一行。',
+    '注意：有些索引鍵在兩個檔案中都重複，因此資料列會倍增，合計可能會多次計算同一列。');
+  Set14('Agent.SqlJoinPreview',
+    'Preview only: the result of the join was not saved to any file.',
+    'Só prévia: o resultado do cruzamento não foi gravado em nenhum arquivo.',
+    'Solo vista previa: el resultado de la combinación no se guardó en ningún archivo.',
+    'Aperçu uniquement : le résultat de la jointure n''a été enregistré dans aucun fichier.',
+    'Nur Vorschau: Das Ergebnis der Verknüpfung wurde in keiner Datei gespeichert.',
+    'Solo anteprima: il risultato dell''unione non è stato salvato in alcun file.',
+    'Tylko podgląd: wynik połączenia nie został zapisany w żadnym pliku.',
+    'Apenas pré-visualização: o resultado do cruzamento não foi gravado em nenhum ficheiro.',
+    'Doar previzualizare: rezultatul unirii nu a fost salvat în niciun fișier.',
+    'Csak előnézet: az összekapcsolás eredménye nem lett fájlba mentve.',
+    'Pouze náhled: výsledek spojení nebyl uložen do žádného souboru.',
+    'プレビューのみ: 結合の結果はどのファイルにも保存されていません。',
+    '仅预览：联接结果未保存到任何文件。',
+    '僅供預覽：聯結結果未儲存到任何檔案。');
+  Set14('AICaps.Item.SqlJoin',
+    'Joins two CSV files by a key column with SQL and shows a preview; nothing is saved.|' +
+      'Join clientes.csv and vendas.csv by customer id and show the total per customer.',
+    'Cruza dois arquivos CSV por uma coluna-chave com SQL e mostra uma prévia; nada é gravado.|' +
+      'Cruze clientes.csv e vendas.csv pelo id do cliente e mostre o total por cliente.',
+    'Combina dos archivos CSV por una columna clave con SQL y muestra una vista previa; no se guarda nada.|' +
+      'Combina clientes.csv y vendas.csv por el id del cliente y muestra el total por cliente.',
+    'Joint deux fichiers CSV par une colonne clé en SQL et affiche un aperçu ; rien n''est enregistré.|' +
+      'Joins clientes.csv et vendas.csv par l''identifiant du client et affiche le total par client.',
+    'Verknüpft zwei CSV-Dateien per SQL über eine Schlüsselspalte und zeigt eine Vorschau; nichts wird gespeichert.|' +
+      'Verknüpfe clientes.csv und vendas.csv über die Kunden-ID und zeige die Summe pro Kunde.',
+    'Unisce due file CSV tramite una colonna chiave con SQL e mostra un''anteprima; non viene salvato nulla.|' +
+      'Unisci clientes.csv e vendas.csv tramite l''id del cliente e mostra il totale per cliente.',
+    'Łączy dwa pliki CSV według kolumny klucza za pomocą SQL i pokazuje podgląd; nic nie jest zapisywane.|' +
+      'Połącz clientes.csv i vendas.csv według identyfikatora klienta i pokaż sumę dla każdego klienta.',
+    'Cruza dois ficheiros CSV por uma coluna-chave com SQL e mostra uma pré-visualização; nada é gravado.|' +
+      'Cruze clientes.csv e vendas.csv pelo id do cliente e mostre o total por cliente.',
+    'Unește două fișiere CSV după o coloană cheie cu SQL și afișează o previzualizare; nu se salvează nimic.|' +
+      'Unește clientes.csv și vendas.csv după id-ul clientului și arată totalul pe client.',
+    'Két CSV-fájlt kapcsol össze egy kulcsoszlop alapján SQL-lel, és előnézetet mutat; semmi sem lesz mentve.|' +
+      'Kapcsold össze a clientes.csv és a vendas.csv fájlt az ügyfél-azonosító alapján, és mutasd az összeget ügyfelenként.',
+    'Spojí dva soubory CSV podle klíčového sloupce pomocí SQL a zobrazí náhled; nic se neukládá.|' +
+      'Spoj clientes.csv a vendas.csv podle id zákazníka a zobraz součet za každého zákazníka.',
+    '2 つの CSV ファイルを SQL でキー列により結合し、プレビューを表示します。何も保存しません。|' +
+      'clientes.csv と vendas.csv を顧客 ID で結合し、顧客ごとの合計を表示して。',
+    '用 SQL 按键列联接两个 CSV 文件并显示预览；不保存任何内容。|' +
+      '按客户 id 联接 clientes.csv 和 vendas.csv，并显示每个客户的合计。',
+    '用 SQL 依索引鍵欄聯結兩個 CSV 檔案並顯示預覽；不儲存任何內容。|' +
+      '依客戶 id 聯結 clientes.csv 和 vendas.csv，並顯示每個客戶的合計。');
+end;
+
+procedure AddAgentPauseTimeTranslations;
+  procedure Set14(const K: string;
+    const EN, PT, ES, FR, DE, IT, PL, PTPT, RO, HU, CZ, JA, ZHCN, ZHTW: string);
+  begin
+    PutNV(GTextEnglish, K, EN);
+    PutNV(GTextPortuguese, K, PT);
+    PutNV(GTextSpanish, K, ES);
+    PutNV(GTextFrench, K, FR);
+    PutNV(GTextGerman, K, DE);
+    PutNV(GTextItalian, K, IT);
+    PutNV(GTextPolish, K, PL);
+    PutNV(GTextPortuguesePT, K, PTPT);
+    PutNV(GTextRomanian, K, RO);
+    PutNV(GTextHungarian, K, HU);
+    PutNV(GTextCzech, K, CZ);
+    PutNV(GTextJapanese, K, JA);
+    PutNV(GTextChineseSimplified, K, ZHCN);
+    PutNV(GTextChineseTraditional, K, ZHTW);
+  end;
+begin
+  Set14('Agent.PauseTime',
+    'Pause time',
+    'Pausar prazo',
+    'Pausar plazo',
+    'Suspendre le délai',
+    'Frist anhalten',
+    'Sospendi tempo',
+    'Wstrzymaj czas',
+    'Pausar prazo',
+    'Oprește timpul',
+    'Idő szüneteltetése',
+    'Pozastavit čas',
+    '時間を一時停止',
+    '暂停计时',
+    '暫停計時');
+  Set14('Agent.ResumeTime',
+    'Resume time',
+    'Retomar prazo',
+    'Reanudar plazo',
+    'Reprendre le délai',
+    'Frist fortsetzen',
+    'Riprendi tempo',
+    'Wznów czas',
+    'Retomar prazo',
+    'Reia timpul',
+    'Idő folytatása',
+    'Obnovit čas',
+    '時間を再開',
+    '继续计时',
+    '繼續計時');
+  Set14('Agent.PauseTimeHint',
+    'Stops the countdown while you read the preview. The proposals wait for your decision; nothing is written until you click Accept.',
+    'Para a contagem enquanto você lê a prévia. As propostas esperam a sua decisão; nada é gravado até você clicar em Aceitar.',
+    'Detiene la cuenta atrás mientras lee la vista previa. Las propuestas esperan su decisión; no se escribe nada hasta que haga clic en Aceptar.',
+    'Arrête le compte à rebours pendant que vous lisez l''aperçu. Les propositions attendent votre décision ; rien n''est écrit avant de cliquer sur Accepter.',
+    'Hält den Countdown an, während Sie die Vorschau lesen. Die Vorschläge warten auf Ihre Entscheidung; erst mit Übernehmen wird etwas geschrieben.',
+    'Ferma il conto alla rovescia mentre leggi l''anteprima. Le proposte attendono la tua decisione; nulla viene scritto finché non fai clic su Accetta.',
+    'Zatrzymuje odliczanie, gdy czytasz podgląd. Propozycje czekają na Twoją decyzję; nic nie zostanie zapisane, dopóki nie klikniesz Akceptuj.',
+    'Para a contagem enquanto lê a pré-visualização. As propostas aguardam a sua decisão; nada é gravado até clicar em Aceitar.',
+    'Oprește numărătoarea cât timp citiți previzualizarea. Propunerile așteaptă decizia dvs.; nimic nu se scrie până nu faceți clic pe Acceptare.',
+    'Megállítja a visszaszámlálást, amíg az előnézetet olvassa. A javaslatok megvárják a döntését; semmi sem íródik ki, amíg nem kattint az ' +
+      'Elfogadás gombra.',
+    'Zastaví odpočet, zatímco čtete náhled. Návrhy počkají na vaše rozhodnutí; nic se nezapíše, dokud nekliknete na Přijmout.',
+    'プレビューを読んでいる間、カウントダウンを止めます。提案は判断を待ち、［適用］をクリックするまで何も' +
+      '書き込まれません。',
+    '阅读预览时停止倒计时。建议会等待您的决定；点击“接受”之前不会写入任何内容。',
+    '閱讀預覽時停止倒數。建議會等待您的決定；按「接受」之前不會寫入任何內容。');
+  Set14('Agent.ResumeTimeHint',
+    'Resumes the countdown from where it stopped.',
+    'Retoma a contagem de onde parou.',
+    'Reanuda la cuenta atrás desde donde se detuvo.',
+    'Reprend le compte à rebours là où il s''est arrêté.',
+    'Setzt den Countdown an der Stelle fort, an der er angehalten wurde.',
+    'Riprende il conto alla rovescia da dove si era fermato.',
+    'Wznawia odliczanie od miejsca, w którym się zatrzymało.',
+    'Retoma a contagem no ponto em que parou.',
+    'Reia numărătoarea de unde s-a oprit.',
+    'Onnan folytatja a visszaszámlálást, ahol megállt.',
+    'Obnoví odpočet tam, kde se zastavil.',
+    '止まったところからカウントダウンを再開します。',
+    '从停止处继续倒计时。',
+    '從停止處繼續倒數。');
+  Set14('Agent.PausedLeft',
+    'Paused (%d s left)',
+    'Pausado (restam %d s)',
+    'En pausa (quedan %d s)',
+    'En pause (reste %d s)',
+    'Angehalten (noch %d s)',
+    'In pausa (restano %d s)',
+    'Wstrzymano (zostało %d s)',
+    'Em pausa (restam %d s)',
+    'În pauză (rămân %d s)',
+    'Szünetel (még %d mp)',
+    'Pozastaveno (zbývá %d s)',
+    '一時停止中（残り %d 秒）',
+    '已暂停（剩余 %d 秒）',
+    '已暫停（剩餘 %d 秒）');
+  Set14('Agent.PausedHint',
+    'The countdown is paused and the proposals are kept. Accept or reject them, or resume the time. Sending another request discards them.',
+    'A contagem está pausada e as propostas continuam na lista. Aceite, rejeite ou retome o prazo. Enviar outro pedido descarta as propostas.',
+    'La cuenta atrás está en pausa y las propuestas se conservan. Acéptelas, rechácelas o reanude el plazo. Enviar otra solicitud las descarta.',
+    'Le compte à rebours est suspendu et les propositions sont conservées. Acceptez-les, rejetez-les ou reprenez le délai. L''envoi d''une autre demande les ' +
+      'abandonne.',
+    'Der Countdown ist angehalten, die Vorschläge bleiben erhalten. Übernehmen Sie sie, lehnen Sie sie ab oder setzen Sie die Frist fort. Eine neue Anfrage ' +
+      'verwirft sie.',
+    'Il conto alla rovescia è in pausa e le proposte restano nell''elenco. Accettale, rifiutale o riprendi il tempo. L''invio di un''altra richiesta le scarta.',
+    'Odliczanie jest wstrzymane, a propozycje pozostają na liście. Zaakceptuj je, odrzuć albo wznów czas. Wysłanie kolejnej prośby je usunie.',
+    'A contagem está em pausa e as propostas mantêm-se na lista. Aceite, rejeite ou retome o prazo. Enviar outro pedido descarta as propostas.',
+    'Numărătoarea este în pauză, iar propunerile sunt păstrate. Acceptați-le, respingeți-le sau reluați timpul. Trimiterea altei cereri le elimină.',
+    'A visszaszámlálás szünetel, a javaslatok megmaradnak. Fogadja el vagy utasítsa el őket, vagy folytassa az időt. Új kérés küldésekor a javaslatok ' +
+      'elvesznek.',
+    'Odpočet je pozastaven a návrhy zůstávají v seznamu. Přijměte je, odmítněte nebo obnovte čas. Odesláním dalšího požadavku se zahodí.',
+    'カウントダウンは一時停止中で、提案は保持されています。適用または却下するか、時間を再開してください。' +
+      '別の依頼を送信すると提案は破棄されます。',
+    '倒计时已暂停，建议会保留。请接受或拒绝，或继续计时。发送其他请求会丢弃这些建议。',
+    '倒數已暫停，建議會保留。請接受或拒絕，或繼續計時。傳送其他要求會捨棄這些建議。');
+  Set14('Agent.ChangedSince',
+    'Attention: %s changed after these edits were proposed, so the line numbers may point to other text. Check the preview before applying.',
+    'Atenção: %s mudou depois que estas edições foram propostas; os números de linha podem apontar para outro texto. Confira a prévia antes de aplicar.',
+    'Atención: %s cambió después de proponerse estas ediciones; los números de línea pueden apuntar a otro texto. Revise la vista previa antes de aplicar.',
+    'Attention : %s a changé après la proposition de ces modifications ; les numéros de ligne peuvent désigner un autre texte. Vérifiez l''aperçu avant ' +
+      'd''appliquer.',
+    'Achtung: %s wurde geändert, nachdem diese Änderungen vorgeschlagen wurden. Die Zeilennummern können auf anderen Text zeigen. Prüfen Sie vor dem Anwenden ' +
+      'die Vorschau.',
+    'Attenzione: %s è cambiato dopo la proposta di queste modifiche; i numeri di riga possono indicare un altro testo. Controlla l''anteprima prima di applicare.',
+    'Uwaga: plik %s zmienił się po zaproponowaniu tych zmian, więc numery wierszy mogą wskazywać inny tekst. Sprawdź podgląd przed zastosowaniem.',
+    'Atenção: %s mudou depois de estas alterações serem propostas; os números de linha podem apontar para outro texto. Verifique a pré-visualização antes de ' +
+      'aplicar.',
+    'Atenție: %s s-a modificat după propunerea acestor editări; numerele de rând pot indica alt text. Verificați previzualizarea înainte de aplicare.',
+    'Figyelem: a(z) %s fájl megváltozott a módosítások javaslata óta, ezért a sorszámok más szövegre mutathatnak. Alkalmazás előtt ellenőrizze az ' +
+      'előnézetet.',
+    'Pozor: soubor %s se od navržení těchto úprav změnil, čísla řádků proto mohou ukazovat na jiný text. Před použitím zkontrolujte náhled.',
+    '注意: %s ' +
+      'はこれらの編集が提案された後に変更されました。行番号が別のテキストを指している可能性があります。適用' +
+      'する前にプレビューを確認してください。',
+    '注意：提出这些编辑后，%s 已发生变化，行号可能指向其他文本。应用前请检查预览。',
+    '注意：提出這些編輯後，%s 已有變更，行號可能指向其他文字。套用前請檢查預覽。');
+  Set14('AICaps.Item.PauseTime',
+    'Pause time stops the countdown while you read the proposed edits. Nothing is written until you click Accept.|Replace ; with , in lines 2 to 6 of clientes.csv.',
+    'Pausar prazo para a contagem enquanto você lê as edições propostas. Nada é gravado até você clicar em Aceitar.|Troque ; por , nas linhas 2 a 6 do ' +
+      'clientes.csv.',
+    'Pausar plazo detiene la cuenta atrás mientras lee las ediciones propuestas. No se escribe nada hasta que haga clic en Aceptar.|Reemplaza ; por , en las ' +
+      'líneas 2 a 6 de clientes.csv.',
+    'Suspendre le délai arrête le compte à rebours pendant que vous lisez les modifications proposées. Rien n''est écrit avant de cliquer sur Accepter.|Remplace ' +
+      '; par , dans les lignes 2 à 6 de clientes.csv.',
+    'Frist anhalten stoppt den Countdown, während Sie die vorgeschlagenen Änderungen lesen. Erst mit Übernehmen wird etwas geschrieben.|Ersetze ; durch , in den ' +
+      'Zeilen 2 bis 6 von clientes.csv.',
+    'Sospendi tempo ferma il conto alla rovescia mentre leggi le modifiche proposte. Nulla viene scritto finché non fai clic su Accetta.|Sostituisci ; con , nelle ' +
+      'righe da 2 a 6 di clientes.csv.',
+    'Wstrzymaj czas zatrzymuje odliczanie, gdy czytasz proponowane zmiany. Nic nie zostanie zapisane, dopóki nie klikniesz Akceptuj.|Zamień ; na , w wierszach od ' +
+      '2 do 6 pliku clientes.csv.',
+    'Pausar prazo para a contagem enquanto lê as alterações propostas. Nada é gravado até clicar em Aceitar.|Substitua ; por , nas linhas 2 a 6 do clientes.csv.',
+    'Oprește timpul întrerupe numărătoarea cât timp citiți modificările propuse. Nimic nu se scrie până nu faceți clic pe Acceptare.|Înlocuiește ; cu , ' +
+      'în rândurile 2-6 din clientes.csv.',
+    'Az Idő szüneteltetése megállítja a visszaszámlálást, amíg a javasolt módosításokat olvassa. Semmi sem íródik ki, amíg nem kattint az Elfogadás ' +
+      'gombra.|Cseréld a ; jelet , jelre a clientes.csv 2-6. sorában.',
+    'Pozastavit čas zastaví odpočet, zatímco čtete navržené úpravy. Nic se nezapíše, dokud nekliknete na Přijmout.|Nahraď ; za , na řádcích 2 až 6 ' +
+      'souboru clientes.csv.',
+    '「時間を一時停止」は、提案された編集を読んでいる間カウントダウンを止めます。［適用］をクリックするま' +
+      'で何も書き込まれません。|clientes.csv の 2～6 行目の ; を , に置き換えて。',
+    '“暂停计时”在您阅读建议的编辑时停止倒计时。点击“接受”之前不会写入任何内容。|将 clientes.csv 第 2 至 6 行中的 ; ' +
+      '替换为 ,。',
+    '「暫停計時」會在您閱讀建議的編輯時停止倒數。按「接受」之前不會寫入任何內容。|將 clientes.csv 第 2 至 6 行中的 ; ' +
+      '取代為 ,。');
+end;
+
+
+procedure AddLongLineTranslations;
+  procedure Set14(const K: string;
+    const EN, PT, ES, FR, DE, IT, PL, PTPT, RO, HU, CZ, JA, ZHCN, ZHTW: string);
+  begin
+    PutNV(GTextEnglish, K, EN);
+    PutNV(GTextPortuguese, K, PT);
+    PutNV(GTextSpanish, K, ES);
+    PutNV(GTextFrench, K, FR);
+    PutNV(GTextGerman, K, DE);
+    PutNV(GTextItalian, K, IT);
+    PutNV(GTextPolish, K, PL);
+    PutNV(GTextPortuguesePT, K, PTPT);
+    PutNV(GTextRomanian, K, RO);
+    PutNV(GTextHungarian, K, HU);
+    PutNV(GTextCzech, K, CZ);
+    PutNV(GTextJapanese, K, JA);
+    PutNV(GTextChineseSimplified, K, ZHCN);
+    PutNV(GTextChineseTraditional, K, ZHTW);
+  end;
+begin
+  Set14('Hub.Scan.LongLine',
+    '%s: a line longer than %d bytes was cut. The rest of that line was not read.',
+    '%s: uma linha com mais de %d bytes foi cortada. O restante dessa linha não foi lido.',
+    '%s: se cortó una línea de más de %d bytes. El resto de esa línea no se leyó.',
+    '%s : une ligne de plus de %d octets a été coupée. Le reste de cette ligne n''a pas été lu.',
+    '%s: Eine Zeile mit mehr als %d Bytes wurde gekürzt. Der Rest dieser Zeile wurde nicht gelesen.',
+    '%s: una riga più lunga di %d byte è stata tagliata. Il resto di quella riga non è stato letto.',
+    '%s: wiersz dłuższy niż %d bajtów został ucięty. Reszta tego wiersza nie została odczytana.',
+    '%s: uma linha com mais de %d bytes foi cortada. O restante dessa linha não foi lido.',
+    '%s: o linie mai lungă de %d octeți a fost tăiată. Restul acelei linii nu a fost citit.',
+    '%s: egy %d bájtnál hosszabb sor le lett vágva. A sor többi része nem lett beolvasva.',
+    '%s: řádek delší než %d bajtů byl zkrácen. Zbytek tohoto řádku nebyl načten.',
+    '%s: %d バイトを超える行を切り詰めました。その行の残りは読み取っていません。',
+    '%s：超过 %d 字节的行已被截断。该行的其余部分未读取。',
+    '%s：超過 %d 位元組的列已被截斷。該列的其餘部分未讀取。');
+  Set14('Hub.Scan.UsePartial',
+    'Use partial count',
+    'Usar contagem parcial',
+    'Usar recuento parcial',
+    'Utiliser le décompte partiel',
+    'Teilzählung verwenden',
+    'Usa conteggio parziale',
+    'Użyj częściowego wyniku',
+    'Usar contagem parcial',
+    'Folosește numărarea parțială',
+    'Részleges számlálás használata',
+    'Použít částečný počet',
+    '途中までの集計を使用',
+    '使用部分计数',
+    '使用部分計數');
+  Set14('Hub.Scan.UsePartialHint',
+    'Stops the current count and continues the diagnosis with what was already read. The report says how far it went.',
+    'Interrompe a contagem atual e continua o diagnóstico com o que já foi lido. O relatório informa até onde ela foi.',
+    'Detiene el recuento actual y continúa el diagnóstico con lo ya leído. El informe indica hasta dónde llegó.',
+    'Arrête le décompte en cours et poursuit le diagnostic avec ce qui a déjà été lu. Le rapport indique jusqu''où il est allé.',
+    'Beendet die aktuelle Zählung und setzt die Diagnose mit dem bereits Gelesenen fort. Der Bericht gibt an, wie weit sie kam.',
+    'Interrompe il conteggio in corso e continua la diagnosi con quanto già letto. Il rapporto indica fin dove è arrivato.',
+    'Przerywa bieżące zliczanie i kontynuuje diagnozę na podstawie tego, co już odczytano. Raport podaje, dokąd dotarło.',
+    'Interrompe a contagem atual e continua o diagnóstico com o que já foi lido. O relatório indica até onde chegou.',
+    'Oprește numărarea curentă și continuă diagnosticul cu ce s-a citit deja. Raportul arată până unde s-a ajuns.',
+    'Leállítja a jelenlegi számlálást, és a már beolvasott résszel folytatja a diagnózist. A jelentés megadja, meddig jutott.',
+    'Zastaví aktuální počítání a pokračuje v diagnostice s tím, co už bylo přečteno. Zpráva uvádí, kam až došlo.',
+    '現在の集計を停止し、読み取り済みの分で診断を続けます。どこまで読み取ったかはレポートに記載されます。',
+    '停止当前计数，并用已读取的内容继续诊断。报告会说明读到了哪里。',
+    '停止目前的計數，並以已讀取的內容繼續診斷。報告會說明讀到哪裡。');
+  Set14('Agent.SqlNoHeader',
+    'The first line is data, not a header: the columns are c1, c2, c3... by position.',
+    'A primeira linha é um dado, não um cabeçalho: as colunas são c1, c2, c3... pela posição.',
+    'La primera línea es un dato, no un encabezado: las columnas son c1, c2, c3... por posición.',
+    'La première ligne est une donnée, pas un en-tête : les colonnes sont c1, c2, c3... selon leur position.',
+    'Die erste Zeile enthält Daten, keine Kopfzeile: Die Spalten heißen nach ihrer Position c1, c2, c3...',
+    'La prima riga è un dato, non un''intestazione: le colonne sono c1, c2, c3... in base alla posizione.',
+    'Pierwszy wiersz to dane, a nie nagłówek: kolumny to c1, c2, c3... według pozycji.',
+    'A primeira linha é um dado, não um cabeçalho: as colunas são c1, c2, c3... pela posição.',
+    'Prima linie conține date, nu un antet: coloanele sunt c1, c2, c3... după poziție.',
+    'Az első sor adat, nem fejléc: az oszlopok neve a helyük szerint c1, c2, c3...',
+    'První řádek jsou data, ne záhlaví: sloupce jsou podle pozice c1, c2, c3...',
+    '最初の行は見出しではなくデータです。列名は位置順に c1、c2、c3... となります。',
+    '第一行是数据而不是标题:各列按位置命名为 c1、c2、c3...',
+    '第一列是資料而不是標題:各欄依位置命名為 c1、c2、c3...');
+  Set14('Agent.SqlWebLog',
+    'Web server access log recognized. Columns: %s.',
+    'Log de acesso de servidor web reconhecido. Colunas: %s.',
+    'Registro de acceso de servidor web reconocido. Columnas: %s.',
+    'Journal d''accès de serveur web reconnu. Colonnes : %s.',
+    'Zugriffsprotokoll eines Webservers erkannt. Spalten: %s.',
+    'Log di accesso di un server web riconosciuto. Colonne: %s.',
+    'Rozpoznano dziennik dostępu serwera WWW. Kolumny: %s.',
+    'Registo de acesso de servidor web reconhecido. Colunas: %s.',
+    'Jurnal de acces al unui server web recunoscut. Coloane: %s.',
+    'Webkiszolgáló hozzáférési naplója felismerve. Oszlopok: %s.',
+    'Rozpoznán přístupový protokol webového serveru. Sloupce: %s.',
+    'Web サーバーのアクセスログとして認識しました。列: %s。',
+    '已识别为 Web 服务器访问日志。列:%s。',
+    '已識別為 Web 伺服器存取記錄。欄位:%s。');
+  Set14('Agent.SqlWebMissed',
+    '%d line(s) do not follow the log format; their columns are empty.',
+    '%d linha(s) fora do formato do log; as colunas delas ficam vazias.',
+    '%d línea(s) no siguen el formato del registro; sus columnas quedan vacías.',
+    '%d ligne(s) ne suivent pas le format du journal ; leurs colonnes sont vides.',
+    '%d Zeile(n) entsprechen nicht dem Protokollformat; ihre Spalten sind leer.',
+    '%d riga/righe non seguono il formato del log; le loro colonne sono vuote.',
+    'Wiersze niezgodne z formatem dziennika: %d; ich kolumny są puste.',
+    '%d linha(s) fora do formato do registo; as respetivas colunas ficam vazias.',
+    '%d linie(i) nu respectă formatul jurnalului; coloanele lor sunt goale.',
+    '%d sor nem követi a napló formátumát; az oszlopaik üresek.',
+    'Řádky, které neodpovídají formátu protokolu: %d; jejich sloupce jsou prázdné.',
+    'ログ形式に合わない行が %d 行あります。それらの列は空です。',
+    '有 %d 行不符合日志格式,其各列为空。',
+    '有 %d 列不符合記錄格式,其各欄為空。');
+  Set14('Agent.SqlLongLine',
+    'A line longer than %d bytes was cut. The SQL result may miss data on that line.',
+    'Uma linha com mais de %d bytes foi cortada. O resultado SQL pode omitir dados dessa linha.',
+    'Se cortó una línea de más de %d bytes. El resultado SQL puede omitir datos de esa línea.',
+    'Une ligne de plus de %d octets a été coupée. Le résultat SQL peut omettre des données de cette ligne.',
+    'Eine Zeile mit mehr als %d Bytes wurde gekürzt. Das SQL-Ergebnis kann Daten dieser Zeile auslassen.',
+    'Una riga più lunga di %d byte è stata tagliata. Il risultato SQL può omettere dati di quella riga.',
+    'Wiersz dłuższy niż %d bajtów został ucięty. Wynik SQL może pominąć dane z tego wiersza.',
+    'Uma linha com mais de %d bytes foi cortada. O resultado SQL pode omitir dados dessa linha.',
+    'O linie mai lungă de %d octeți a fost tăiată. Rezultatul SQL poate omite date din acea linie.',
+    'Egy %d bájtnál hosszabb sor le lett vágva. Az SQL-eredmény kihagyhatja annak a sornak az adatait.',
+    'Řádek delší než %d bajtů byl zkrácen. Výsledek SQL může vynechat data z tohoto řádku.',
+    '%d バイトを超える行を切り詰めました。SQL の結果はその行のデータを欠くことがあります。',
+    '超过 %d 字节的行已被截断。SQL 结果可能缺少该行中的数据。',
+    '超過 %d 位元組的列已被截斷。SQL 結果可能缺少該列中的資料。');
+  Set14('Assistant.Reply.LongLineCut',
+    'A line longer than %d bytes was cut. The counts skip the unread rest of that line.',
+    'Uma linha com mais de %d bytes foi cortada. As contagens ignoram o restante não lido dessa linha.',
+    'Se cortó una línea de más de %d bytes. Los recuentos omiten el resto no leído de esa línea.',
+    'Une ligne de plus de %d octets a été coupée. Les décomptes ignorent le reste non lu de cette ligne.',
+    'Eine Zeile mit mehr als %d Bytes wurde gekürzt. Die Zählung lässt den ungelesenen Rest dieser Zeile aus.',
+    'Una riga più lunga di %d byte è stata tagliata. I conteggi saltano il resto non letto di quella riga.',
+    'Wiersz dłuższy niż %d bajtów został ucięty. Liczniki pomijają nieodczytaną resztę tego wiersza.',
+    'Uma linha com mais de %d bytes foi cortada. As contagens ignoram o restante não lido dessa linha.',
+    'O linie mai lungă de %d octeți a fost tăiată. Numărătorile omit restul necitit al acelei linii.',
+    'Egy %d bájtnál hosszabb sor le lett vágva. A számolás kihagyja a sor be nem olvasott részét.',
+    'Řádek delší než %d bajtů byl zkrácen. Počty vynechávají nenačtený zbytek tohoto řádku.',
+    '%d バイトを超える行を切り詰めました。件数はその行の未読部分を含みません。',
+    '超过 %d 字节的行已被截断。计数不含该行未读取的其余部分。',
+    '超過 %d 位元組的列已被截斷。計數不含該列未讀取的其餘部分。');
+end;
+
 procedure FillTranslationDataBody;
 var
   L: TExtraLanguage;
@@ -57777,6 +61104,7 @@ begin
   AddCommonTranslationsWorkflowWizard;
   AddCommonTranslationsAnonymize;
   AddCommonTranslationsHistLineDetail;
+  AddCommonTranslationsHistRestoreDiffNav;
 
   AddCommonTranslationsAuditFill;
   AddCommonTranslationsHistLegend;
@@ -58563,6 +61891,19 @@ begin
   AddSearchDockTranslations;
   AddRtlLanguageOptionTranslations;
   AddSessionTabsUiTranslations;
+  AddAiCertTranslations;
+  AddAiHistoryTranslations;
+  AddHubFindingClickTranslations;
+  AddHubContinueTranslations;
+  AddHubLogTranslations;
+  AddHubPrivacyTranslations;
+  AddHubCompareTranslations;
+  AddHubResumeTranslations;
+  AddSqlJoinTranslations;
+  AddAgentPauseTimeTranslations;
+  AddAiServerTranslations;
+  AddAgentCapsTranslations;
+  AddLongLineTranslations;
   AddTranslationGapFill;
   { Arabic / Hebrew: generated by tools\gen_rtl_i18n.py into uI18nRtl.pas.
     Missing keys fall back to English (Tr / TrText). }
@@ -58577,10 +61918,14 @@ begin
       GPopulatingExtraLanguage := L;
       AddExtraTranslations(AppLanguageCode(L), PutExtra);
     end;
+  { After AR/HE/Extra exist so locale prefs reach all 30 languages. }
+  AddAppLocalePrefsTranslations;
   AddLogSeverityTranslations;
   AddLogJsonPreviewTranslations;
   { After AR/HE/Extra tables exist so PutNV reaches all 30 languages. }
   AddZeroScanProgressiveUiTranslations;
+  AddMergeFilesUiTranslations;
+  AddHistRestoreDiffNavRtlExtra;
   PutNV(GTextEnglish,
     '  Ctrl+Shift+H ....... Compare / merge + session history (two-file diff, journal)',
     '  Ctrl+Shift+H ....... Compare / merge + session history (two-file diff, session log)');
@@ -59168,6 +62513,197 @@ begin
     '複製全部相符項目（%d）');
 end;
 
+procedure AddAppLocalePrefsTranslations;
+  procedure Set14(const K: string;
+    const EN, PT, ES, FR, DE, IT, PL, PTPT, RO, HU, CZ, JA, ZHCN, ZHTW: string);
+  begin
+    PutNV(GTextEnglish, K, EN);
+    PutNV(GTextPortuguese, K, PT);
+    PutNV(GTextSpanish, K, ES);
+    PutNV(GTextFrench, K, FR);
+    PutNV(GTextGerman, K, DE);
+    PutNV(GTextItalian, K, IT);
+    PutNV(GTextPolish, K, PL);
+    PutNV(GTextPortuguesePT, K, PTPT);
+    PutNV(GTextRomanian, K, RO);
+    PutNV(GTextHungarian, K, HU);
+    PutNV(GTextCzech, K, CZ);
+    PutNV(GTextJapanese, K, JA);
+    PutNV(GTextChineseSimplified, K, ZHCN);
+    PutNV(GTextChineseTraditional, K, ZHTW);
+  end;
+  procedure PutAllExtra(const K, HI, RU, KO, NL, TR, UK, TH, EL, NB, SV, DA, ISL, FI, VI: string);
+  begin
+    { Prefs UI uses TrText → GExtraTextTables / GTextArabic / GTextHebrew. }
+    if Assigned(GExtraTextTables[alHindi]) then PutNV(GExtraTextTables[alHindi], K, HI);
+    if Assigned(GExtraTextTables[alRussian]) then PutNV(GExtraTextTables[alRussian], K, RU);
+    if Assigned(GExtraTextTables[alKorean]) then PutNV(GExtraTextTables[alKorean], K, KO);
+    if Assigned(GExtraTextTables[alDutch]) then PutNV(GExtraTextTables[alDutch], K, NL);
+    if Assigned(GExtraTextTables[alTurkish]) then PutNV(GExtraTextTables[alTurkish], K, TR);
+    if Assigned(GExtraTextTables[alUkrainian]) then PutNV(GExtraTextTables[alUkrainian], K, UK);
+    if Assigned(GExtraTextTables[alThai]) then PutNV(GExtraTextTables[alThai], K, TH);
+    if Assigned(GExtraTextTables[alGreek]) then PutNV(GExtraTextTables[alGreek], K, EL);
+    if Assigned(GExtraTextTables[alNorwegian]) then PutNV(GExtraTextTables[alNorwegian], K, NB);
+    if Assigned(GExtraTextTables[alSwedish]) then PutNV(GExtraTextTables[alSwedish], K, SV);
+    if Assigned(GExtraTextTables[alDanish]) then PutNV(GExtraTextTables[alDanish], K, DA);
+    if Assigned(GExtraTextTables[alIcelandic]) then PutNV(GExtraTextTables[alIcelandic], K, ISL);
+    if Assigned(GExtraTextTables[alFinnish]) then PutNV(GExtraTextTables[alFinnish], K, FI);
+    if Assigned(GExtraTextTables[alVietnamese]) then PutNV(GExtraTextTables[alVietnamese], K, VI);
+  end;
+begin
+  Set14('Prefs.Section.Locale',
+    'Regional formats', 'Formatos regionais', 'Formatos regionales', 'Formats r'#233'gionaux',
+    'Regionale Formate', 'Formati regionali', 'Formaty regionalne', 'Formatos regionais',
+    'Formate regionale', 'Ter'#252'leti form'#225'tumok', 'Region'#225'ln'#237' form'#225'ty', '地域の形式',
+    '区域格式', '區域格式');
+  Set14('Prefs.LocaleMode',
+    'Format source', 'Origem dos formatos', 'Origen de los formatos', 'Source des formats',
+    'Formatquelle', 'Origine dei formati', 'Źródło formatów', 'Origem dos formatos',
+    'Sursa formatelor', 'Formátum forrása', 'Zdroj formátů', '形式のソース',
+    '格式来源', '格式來源');
+  Set14('Prefs.LocaleMode.FollowWindows',
+    'Match Windows regional settings',
+    'Seguir as configurações regionais do Windows',
+    'Seguir la configuración regional de Windows',
+    'Suivre les paramètres régionaux de Windows',
+    'Windows-Regionseinstellungen verwenden',
+    'Usa le impostazioni regionali di Windows',
+    'Użyj ustawień regionalnych Windows',
+    'Seguir as definições regionais do Windows',
+    'Folosește setările regionale Windows',
+    'Windows területi beállítások',
+    'Použít místní nastavení Windows',
+    'Windows の地域設定に合わせる',
+    '匹配 Windows 区域设置',
+    '符合 Windows 區域設定');
+  Set14('Prefs.LocaleMode.FollowUI',
+    'Match application language',
+    'Seguir o idioma do aplicativo',
+    'Seguir el idioma de la aplicación',
+    'Suivre la langue de l''application',
+    'Anwendungssprache verwenden',
+    'Usa la lingua dell''applicazione',
+    'Użyj języka aplikacji',
+    'Seguir o idioma da aplicação',
+    'Folosește limba aplicației',
+    'Alkalmazás nyelve',
+    'Použít jazyk aplikace',
+    'アプリの言語に合わせる',
+    '匹配应用程序语言',
+    '符合應用程式語言');
+  Set14('Prefs.LocaleMode.Custom',
+    'Custom', 'Personalizado', 'Personalizado', 'Personnalisé',
+    'Benutzerdefiniert', 'Personalizzato', 'Niestandardowy', 'Personalizado',
+    'Personalizat', 'Egyéni', 'Vlastní', 'カスタム',
+    '自定义', '自訂');
+  Set14('Prefs.Locale.DateOrder',
+    'Date format (custom)', 'Formato de data (personalizado)', 'Formato de fecha (personalizado)',
+    'Format de date (personnalisé)', 'Datumsformat (benutzerdefiniert)',
+    'Formato data (personalizzato)', 'Format daty (niestandardowy)',
+    'Formato de data (personalizado)', 'Format dată (personalizat)',
+    'Dátumformátum (egyéni)', 'Formát data (vlastní)', '日付形式（カスタム）',
+    '日期格式（自定义）', '日期格式（自訂）');
+  Set14('Prefs.Locale.Preview',
+    'Example: %s', 'Exemplo: %s', 'Ejemplo: %s', 'Exemple : %s',
+    'Beispiel: %s', 'Esempio: %s', 'Przykład: %s', 'Exemplo: %s',
+    'Exemplu: %s', 'Példa: %s', 'Příklad: %s', '例: %s',
+    '示例：%s', '範例：%s');
+  Set14('Prefs.Locale.Hint',
+    'Affects dates, times and thousand separators in the UI. Session log timestamps stay ISO (yyyy-mm-dd).',
+    'Afeta datas, horas e separadores de milhar na interface. O carimbo do histórico de sessão permanece ISO (yyyy-mm-dd).',
+    'Afecta fechas, horas y separadores de miles en la interfaz. Las marcas del historial de sesión siguen en ISO (yyyy-mm-dd).',
+    'Affecte les dates, heures et séparateurs de milliers dans l''interface. Les horodatages du journal de session restent en ISO (yyyy-mm-dd).',
+    'Betrifft Datum, Uhrzeit und Tausendertrennzeichen in der Oberfläche. Sitzungsprotokoll-Zeitstempel bleiben ISO (yyyy-mm-dd).',
+    'Influisce su date, ore e separatori delle migliaia nell''interfaccia. I timestamp del diario di sessione restano ISO (yyyy-mm-dd).',
+    'Wpływa na daty, godziny i separatory tysięcy w interfejsie. Znaczniki czasu dziennika sesji pozostają w ISO (yyyy-mm-dd).',
+    'Afeta datas, horas e separadores de milhar na interface. O carimbo do histórico de sessão permanece ISO (yyyy-mm-dd).',
+    'Afectează datele, orele și separatoarele de mii în interfață. Marcajele jurnalului de sesiune rămân ISO (yyyy-mm-dd).',
+    'A felületen a dátumot, időt és ezreselválasztót érinti. A munkamenet-napló időbélyegei ISO maradnak (yyyy-mm-dd).',
+    'Ovlivňuje data, časy a oddělovače tisíců v rozhraní. Časová razítka deníku relace zůstávají ISO (yyyy-mm-dd).',
+    'UI の日付・時刻・桁区切りに影響します。セッション履歴の時刻は ISO (yyyy-mm-dd) のままです。',
+    '影响界面中的日期、时间和千位分隔符。会话历史时间戳仍为 ISO（yyyy-mm-dd）。',
+    '影響介面中的日期、時間與千分位分隔符。工作階段歷史時間戳仍為 ISO（yyyy-mm-dd）。');
+  if Assigned(GTextArabic) then
+  begin
+    PutNV(GTextArabic, 'Prefs.Section.Locale', 'التنسيقات الإقليمية');
+    PutNV(GTextArabic, 'Prefs.LocaleMode', 'مصدر التنسيق');
+    PutNV(GTextArabic, 'Prefs.LocaleMode.FollowWindows', 'مطابقة الإعدادات الإقليمية لـ Windows');
+    PutNV(GTextArabic, 'Prefs.LocaleMode.FollowUI', 'مطابقة لغة التطبيق');
+    PutNV(GTextArabic, 'Prefs.LocaleMode.Custom', 'مخصص');
+    PutNV(GTextArabic, 'Prefs.Locale.DateOrder', 'تنسيق التاريخ (مخصص)');
+    PutNV(GTextArabic, 'Prefs.Locale.Preview', 'مثال: %s');
+    PutNV(GTextArabic, 'Prefs.Locale.Hint',
+      'يؤثر على التواريخ والأوقات وفواصل الآلاف في الواجهة. تبقى طوابع سجل الجلسة بتنسيق ISO (yyyy-mm-dd).');
+  end;
+  if Assigned(GTextHebrew) then
+  begin
+    PutNV(GTextHebrew, 'Prefs.Section.Locale', 'תבניות אזוריות');
+    PutNV(GTextHebrew, 'Prefs.LocaleMode', 'מקור התבניות');
+    PutNV(GTextHebrew, 'Prefs.LocaleMode.FollowWindows', 'להתאים להגדרות האזוריות של Windows');
+    PutNV(GTextHebrew, 'Prefs.LocaleMode.FollowUI', 'להתאים לשפת היישום');
+    PutNV(GTextHebrew, 'Prefs.LocaleMode.Custom', 'מותאם אישית');
+    PutNV(GTextHebrew, 'Prefs.Locale.DateOrder', 'תבנית תאריך (מותאמת)');
+    PutNV(GTextHebrew, 'Prefs.Locale.Preview', 'דוגמה: %s');
+    PutNV(GTextHebrew, 'Prefs.Locale.Hint',
+      'משפיע על תאריכים, שעות ומפרידי אלפים בממשק. חותמות יומן ההפעלה נשארות ISO (yyyy-mm-dd).');
+  end;
+  PutAllExtra('Prefs.Section.Locale',
+    'क्षेत्रीय प्रारूप', 'Региональные форматы', '지역 형식', 'Landinstellingen',
+    'Bölgesel biçimler', 'Регіональні формати', 'รูปแบบภูมิภาค', 'Τοπικές μορφές',
+    'Regionale formater', 'Regionala format', 'Regionale formater', 'Svæðisbundin snið',
+    'Alueelliset muodot', 'Định dạng vùng');
+  PutAllExtra('Prefs.LocaleMode',
+    'प्रारूप स्रोत', 'Источник форматов', '형식 소스', 'Opmaakbron',
+    'Biçim kaynağı', 'Джерело форматів', 'แหล่งรูปแบบ', 'Πηγή μορφών',
+    'Formatkilde', 'Formatkälla', 'Formatkilde', 'Uppruni sniðs',
+    'Muodon lähde', 'Nguồn định dạng');
+  PutAllExtra('Prefs.LocaleMode.FollowWindows',
+    'Windows क्षेत्रीय सेटिंग से मिलाएँ', 'Как региональные параметры Windows',
+    'Windows 국가별 설정에 맞춤', 'Windows-landinstellingen volgen',
+    'Windows bölgesel ayarlarını kullan', 'Як регіональні параметри Windows',
+    'ใช้การตั้งค่าภูมิภาคของ Windows', 'Ακολούθησε τις τοπικές ρυθμίσεις Windows',
+    'Bruk Windows-nasjonale innstillinger', 'Följ Windows nationella inställningar',
+    'Brug Windows landestandarder', 'Nota Windows-svæðisstillingar',
+    'Käytä Windowsin maa-asetuksia', 'Theo cài đặt vùng Windows');
+  PutAllExtra('Prefs.LocaleMode.FollowUI',
+    'ऐप की भाषा से मिलाएँ', 'Как язык приложения', '앱 언어에 맞춤',
+    'Taal van de app volgen', 'Uygulama dilini kullan', 'Як мова програми',
+    'ใช้ภาษาของแอป', 'Ακολούθησε τη γλώσσα της εφαρμογής',
+    'Bruk programspråket', 'Följ programmets språk', 'Brug programsproget',
+    'Nota tungumál forritsins', 'Käytä sovelluksen kieltä', 'Theo ngôn ngữ ứng dụng');
+  PutAllExtra('Prefs.LocaleMode.Custom',
+    'कस्टम', 'Настраиваемый', '사용자 지정', 'Aangepast',
+    'Özel', 'Власний', 'กำหนดเอง', 'Προσαρμοσμένο',
+    'Egendefinert', 'Anpassat', 'Brugerdefineret', 'Sérsniðið',
+    'Mukautettu', 'Tùy chỉnh');
+  PutAllExtra('Prefs.Locale.DateOrder',
+    'दिनांक प्रारूप (कस्टम)', 'Формат даты (свой)', '날짜 형식(사용자 지정)',
+    'Datumnotatie (aangepast)', 'Tarih biçimi (özel)', 'Формат дати (власний)',
+    'รูปแบบวันที่ (กำหนดเอง)', 'Μορφή ημερομηνίας (προσαρμοσμένη)',
+    'Datoformat (egendefinert)', 'Datumformat (anpassat)', 'Datoformat (brugerdefineret)',
+    'Dagsetningarsnið (sérsniðið)', 'Päivämäärämuoto (mukautettu)', 'Định dạng ngày (tùy chỉnh)');
+  PutAllExtra('Prefs.Locale.Preview',
+    'उदाहरण: %s', 'Пример: %s', '예: %s', 'Voorbeeld: %s',
+    'Örnek: %s', 'Приклад: %s', 'ตัวอย่าง: %s', 'Παράδειγμα: %s',
+    'Eksempel: %s', 'Exempel: %s', 'Eksempel: %s', 'Dæmi: %s',
+    'Esimerkki: %s', 'Ví dụ: %s');
+  PutAllExtra('Prefs.Locale.Hint',
+    'UI में दिनांक, समय और हज़ार विभाजक प्रभावित होते हैं। सत्र लॉग टाइमस्टैम्प ISO (yyyy-mm-dd) रहेंगे।',
+    'Влияет на даты, время и разделители тысяч в интерфейсе. Метки журнала сессии остаются в ISO (yyyy-mm-dd).',
+    'UI의 날짜·시간·천 단위 구분 기호에 영향을 줍니다. 세션 로그 타임스탬프는 ISO(yyyy-mm-dd)를 유지합니다.',
+    'Beïnvloedt datums, tijden en duizendtallen in de UI. Sessie-logtijdstempels blijven ISO (yyyy-mm-dd).',
+    'Arayüzdeki tarih, saat ve binlik ayırıcıları etkiler. Oturum günlüğü damgaları ISO (yyyy-mm-dd) kalır.',
+    'Впливає на дати, час і роздільники тисяч у інтерфейсі. Мітки журналу сесії лишаються ISO (yyyy-mm-dd).',
+    'มีผลกับวันที่ เวลา และตัวคั่นหลักพันใน UI ตราประทับบันทึกเซสชันยังเป็น ISO (yyyy-mm-dd)',
+    'Επηρεάζει ημερομηνίες, ώρες και διαχωριστικά χιλιάδων στο UI. Τα χρονικά σήματα του ημερολογίου παραμένουν ISO (yyyy-mm-dd).',
+    'Påvirker datoer, klokkeslett og tusenskilletegn i grensesnittet. Sesjonslogg-tidsstempler forblir ISO (yyyy-mm-dd).',
+    'Påverkar datum, tid och tusentalsavgränsare i gränssnittet. Sessionsloggens tidsstämplar förblir ISO (yyyy-mm-dd).',
+    'Påvirker datoer, klokkeslæt og tusindtalsseparatorer i brugerfladen. Sessionslog-tidsstempler forbliver ISO (yyyy-mm-dd).',
+    'Hefur áhrif á dagsetningar, tíma og þúsundaskil í viðmóti. Tímastimplar lotuskrár haldast ISO (yyyy-mm-dd).',
+    'Vaikuttaa käyttöliittymän päivämääriin, kellonaikoihin ja tuhaterottimiin. Istuntolokin aikaleimat pysyvät ISO-muodossa (yyyy-mm-dd).',
+    'Ảnh hưởng ngày, giờ và dấu phân cách hàng nghìn trên giao diện. Dấu thời gian nhật ký phiên vẫn ISO (yyyy-mm-dd).');
+end;
+
 procedure AddSplitEqualPartsUiTranslations;
   procedure Set14(const K: string;
     const EN, PT, ES, FR, DE, IT, PL, PTPT, RO, HU, CZ, JA, ZHCN, ZHTW: string);
@@ -59724,7 +63260,7 @@ begin
   for I := 0 to Table.Count - 1 do
   begin
     Line := Table[I];
-    P := Pos(Table.NameValueSeparator, Line);
+    P := PosBMH(Table.NameValueSeparator, Line);
     if P <= 0 then Continue;
     Dest.Add(LangCode + '|' + Kind + '|' + DumpEsc(UnescKey(Copy(Line, 1, P - 1))) +
       '|' + DumpEsc(Copy(Line, P + 1, MaxInt)));
@@ -59990,7 +63526,7 @@ var
 
 function LooksLikeIdKey(const K: string): Boolean;
 begin
-  Result := (Pos(' ', K) = 0) and (Pos('.', K) > 0);
+  Result := (PosBMH(' ', K) = 0) and (PosBMH('.', K) > 0);
 end;
 
 { Sorted map: translated text (OldLang) -> English source key.
@@ -60161,7 +63697,7 @@ begin
   for i := 0 to T.Count - 1 do
   begin
     V := T.ValueFromIndex[i];
-    if Pos('%', V) = 0 then Continue;
+    if PosBMH('%', V) = 0 then Continue;
     Info := TFmtTplInfo.Create;
     if not SplitFmtTemplate(V, Info.Lits, Info.Specs) then
     begin
@@ -60223,7 +63759,7 @@ begin
     p := Length(Lits[0]) + 1;
     for k := 1 to n - 1 do
     begin
-      q := Pos(Lits[k], Current, p);
+      q := PosBMHFrom(Lits[k], Current, p);
       if q = 0 then Exit;
       Captured.Add(Copy(Current, p, q - p));
       p := q + Length(Lits[k]);

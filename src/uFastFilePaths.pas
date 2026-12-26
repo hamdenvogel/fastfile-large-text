@@ -3,7 +3,7 @@ unit uFastFilePaths;
 interface
 
 uses
-  Windows, SysUtils, Classes, UnConsts, Types;
+  Windows, SysUtils, Classes, UnConsts, Types, uBlockLineScan;
 
 type
   { Optional scan heartbeat (percent 0..100). Set ACancel to abort. }
@@ -54,6 +54,20 @@ function FastFileCollectMatchingLines(const APath, ANeedle: string;
 function FastFileForEachRawLine(const APath: string;
   ACallback: TFastFileRawLineCallback; AUser: Pointer;
   AOnProgress: TFastFileScanProgress = nil): Boolean;
+{ Runs a parallel block scan with the same line rule and line cap as the readers above.
+  Sets FastFileScanLineWasCut on the calling thread. AOnProgress runs on it too.
+  A scanner with a TotalsKey starts from the totals of its last scan, when they still
+  describe the file (uBlockTotals). }
+function FastFileRunBlockScan(const APath: string; AScanner: TBlockLineScanner;
+  AOnProgress: TFastFileScanProgress = nil): Boolean;
+{ Hard cap of one line kept in memory by the readers. A longer line is
+  cut at this size, the rest of that line is skipped, and the scan continues. }
+const
+  FASTFILE_MAX_RAW_LINE_BYTES = 16 * 1024 * 1024;
+{ True when the last scan on this thread cut a line at the cap. }
+function FastFileScanLineWasCut: Boolean;
+function FastFileScanCutLineNo: Int64;
+function FastFileScanCutCount: Integer;
 { Count LF-terminated lines on disk. Uses F5 index if valid, else one binary pass. }
 function FastFileCountLines(const APath: string): Int64;
 { Instant: F5 index or a previous binary scan of the same path/size/mtime. 0 if unknown. }
@@ -81,6 +95,12 @@ function LineIndexCachePath: string;
 { True quando AMetaPath descreve exatamente AExpectedPath (caminho, tamanho e data). }
 function ReadLineIndexMetaFile(const AMetaPath, AExpectedPath: string;
   AFileSize: Int64; const AWriteTime: TFileTime; out ALineCount: Int64): Boolean;
+{ Conteudo do meta, sem comparar com nada. ATime: FILETIME em Int64. }
+function ReadLineIndexMetaRecord(const AMetaPath: string; out APath: string;
+  out ASize, ATime, ALineCount: Int64): Boolean;
+{ So' o meta ao lado do executavel, sem copiar o checkpoint para fastfile_temp (Tail). }
+function SaveWorkingLineIndexMeta(const ASourcePath: string; AFileSize, ALineCount: Int64;
+  const AWriteTime: TFileTime): Boolean;
 
 implementation
 
@@ -89,7 +109,8 @@ uses
   UnUtils,
   uPosBMH,
   uEolPolicy,
-  uTextEncoding;
+  uTextEncoding,
+  uBlockTotals;
 
 function FastFileBaseDir: string;
 begin
@@ -224,7 +245,7 @@ begin
   for I := 1 to Length(Result) do
   begin
     C := Result[I];
-    if Pos(C, ILLEGAL_FILENAME_CHARS) > 0 then
+    if PosBMH(C, ILLEGAL_FILENAME_CHARS) > 0 then
       Result[I] := '_';
   end;
 end;
@@ -336,6 +357,44 @@ begin
     Result := GLineCountMem.Count;
 end;
 
+
+threadvar
+  GScanLineWasCut: Boolean;
+  GScanCutLineNo: Int64;
+  GScanCutCount: Integer;
+
+procedure ResetScanLineCut;
+begin
+  GScanLineWasCut := False;
+  GScanCutLineNo := 0;
+  GScanCutCount := 0;
+end;
+
+procedure NoteScanLineCut(ALineNo: Int64);
+begin
+  if not GScanLineWasCut then
+  begin
+    GScanLineWasCut := True;
+    GScanCutLineNo := ALineNo;
+  end;
+  Inc(GScanCutCount);
+end;
+
+function FastFileScanLineWasCut: Boolean;
+begin
+  Result := GScanLineWasCut;
+end;
+
+function FastFileScanCutLineNo: Int64;
+begin
+  Result := GScanCutLineNo;
+end;
+
+function FastFileScanCutCount: Integer;
+begin
+  Result := GScanCutCount;
+end;
+
 function FastFileForEachRawLine(const APath: string;
   ACallback: TFastFileRawLineCallback; AUser: Pointer;
   AOnProgress: TFastFileScanProgress): Boolean;
@@ -347,16 +406,24 @@ var
   LineBuf: array of AnsiChar;
   LineLen, LineCap, BytesRead, i, LastPct: Integer;
   FileSize, Processed, LineNo: Int64;
-  LastWasLF, Stop, Cancel: Boolean;
+  LastWasLF, Stop, Cancel, Skipping: Boolean;
   TermB: Byte;
 
   procedure EnsureLineCap(ANeed: Integer);
+  var
+    Cap: Int64;
   begin
     if ANeed <= LineCap then Exit;
-    if LineCap < 8192 then
-      LineCap := 8192;
-    while LineCap < ANeed do
-      LineCap := LineCap * 2;
+    if ANeed > FASTFILE_MAX_RAW_LINE_BYTES then
+      ANeed := FASTFILE_MAX_RAW_LINE_BYTES;
+    Cap := LineCap;
+    if Cap < 8192 then
+      Cap := 8192;
+    while Cap < ANeed do
+      Cap := Cap * 2;
+    if Cap > FASTFILE_MAX_RAW_LINE_BYTES then
+      Cap := FASTFILE_MAX_RAW_LINE_BYTES;
+    LineCap := Integer(Cap);
     SetLength(LineBuf, LineCap);
   end;
 
@@ -384,9 +451,11 @@ begin
   Buffer := nil;
   Stop := False;
   Cancel := False;
+  Skipping := False;
   LineCap := 0;
   LineLen := 0;
   LineNo := 0;
+  ResetScanLineCut;
   EnsureLineCap(8192);
   TermB := LineTermByteForFile(APath);
   try
@@ -406,12 +475,21 @@ begin
         begin
           EmitLine;
           LastWasLF := True;
+          Skipping := False;
           if Stop then
             Break;
         end
         else
         begin
           LastWasLF := False;
+          if Skipping then
+            Continue;
+          if LineLen >= FASTFILE_MAX_RAW_LINE_BYTES then
+          begin
+            Skipping := True;
+            NoteScanLineCut(LineNo + 1);
+            Continue;
+          end;
           EnsureLineCap(LineLen + 1);
           LineBuf[LineLen] := Buffer[i];
           Inc(LineLen);
@@ -624,138 +702,58 @@ begin
     FreeMem(Buffer);
 end;
 
+function FastFileRunBlockScan(const APath: string; AScanner: TBlockLineScanner;
+  AOnProgress: TFastFileScanProgress): Boolean;
+var
+  SizeBefore, SizeAfter: Int64;
+  TimeBefore, TimeAfter: TFileTime;
+  Known: Boolean;
+  Term: Byte;
+  Totals: TBlockTotals;
+begin
+  Result := False;
+  ResetScanLineCut;
+  if (APath = '') or (not FileExists(APath)) then Exit;
+  Known := TryFileIdentity(APath, SizeBefore, TimeBefore);
+  Term := LineTermByteForFile(APath);
+  BlockTotalsBegin(APath, Term, AScanner, Totals);
+  Result := AScanner.Execute(APath, Term, FASTFILE_MAX_RAW_LINE_BYTES, AOnProgress);
+  if Result then
+    BlockTotalsEnd(APath, AScanner, Totals);
+  GScanCutCount := AScanner.CutCount;
+  GScanLineWasCut := AScanner.CutCount > 0;
+  GScanCutLineNo := AScanner.CutLineNo;
+  { The count is kept only if the file is still the one that was read. }
+  if Result and Known and TryFileIdentity(APath, SizeAfter, TimeAfter) and
+     (SizeBefore = AScanner.ScannedSize) and (SizeAfter = SizeBefore) and
+     (CompareFileTime(TimeBefore, TimeAfter) = 0) then
+    RememberScannedLineCount(APath, AScanner.Lines);
+end;
+
 function FastFileCountLineContains(const APath: string;
   const ANeedles: array of string; out ACounts: TInt64DynArray;
   out ATotalLines: Int64; AOnProgress: TFastFileScanProgress): Boolean;
-const
-  BUF_SIZE = 256 * 1024;
+{ Parallel block reader (uBlockLineScan). }
 var
-  F: TFileStream;
-  Buffer: PAnsiChar;
-  NeedA: array of RawByteString;
-  LineBuf: array of AnsiChar;
-  LineLen, LineCap, BytesRead, i, n, LastPct: Integer;
-  FileSize, Processed: Int64;
-  Enc: string;
-  NeedUnicode: Boolean;
-  LastWasLF, Cancel: Boolean;
-  TermB: Byte;
-
-  procedure EnsureLineCap(ANeed: Integer);
-  begin
-    if ANeed <= LineCap then Exit;
-    if LineCap < 8192 then
-      LineCap := 8192;
-    while LineCap < ANeed do
-      LineCap := LineCap * 2;
-    SetLength(LineBuf, LineCap);
-  end;
-
-  procedure FlushLine;
-  var
-    Line: RawByteString;
-    k: Integer;
-  begin
-    Inc(ATotalLines);
-    if LineLen > 0 then
-    begin
-      SetString(Line, PAnsiChar(@LineBuf[0]), LineLen);
-      for k := 0 to n - 1 do
-        if NeedA[k] <> '' then
-        begin
-          if NeedUnicode then
-          begin
-            if UnicodeLineMatches(Line, ANeedles[k], Enc, False, False) then
-              Inc(ACounts[k]);
-          end
-          else if AsciiContainsRaw(Line, NeedA[k]) then
-            Inc(ACounts[k]);
-        end;
-    end;
-    LineLen := 0;
-  end;
-
+  Scan: TNeedleScanner;
+  i: Integer;
 begin
   Result := False;
   ATotalLines := 0;
-  n := Length(ANeedles);
-  SetLength(ACounts, n);
-  SetLength(NeedA, n);
-  Enc := DetectTextFileEncoding(APath);
-  NeedUnicode := False;
-  for i := 0 to n - 1 do
-  begin
+  SetLength(ACounts, Length(ANeedles));
+  for i := 0 to High(ACounts) do
     ACounts[i] := 0;
-    NeedA[i] := UnicodeTextToFileBytes(ANeedles[i], Enc);
-    if EncodingNeedsWideCompare(Enc, ANeedles[i]) then
-      NeedUnicode := True;
-  end;
-  if (APath = '') or (not FileExists(APath)) or (n = 0) then Exit;
-
-  F := nil;
-  Buffer := nil;
-  Cancel := False;
-  LineCap := 0;
-  LineLen := 0;
-  EnsureLineCap(8192);
+  if (APath = '') or (not FileExists(APath)) or (Length(ANeedles) = 0) then Exit;
+  Scan := TNeedleScanner.Create(DetectTextFileEncoding(APath));
   try
-    GetMem(Buffer, BUF_SIZE);
-    F := TFileStream.Create(APath, fmOpenRead or fmShareDenyNone);
-    FileSize := F.Size;
-    Processed := 0;
-    LastPct := -1;
-    LastWasLF := False;
-    TermB := LineTermByteForFile(APath);
-    while True do
-    begin
-      BytesRead := F.Read(Buffer^, BUF_SIZE);
-      if BytesRead <= 0 then Break;
-      for i := 0 to BytesRead - 1 do
-      begin
-        if Byte(Buffer[i]) = TermB then
-        begin
-          FlushLine;
-          LastWasLF := True;
-        end
-        else
-        begin
-          LastWasLF := False;
-          EnsureLineCap(LineLen + 1);
-          LineBuf[LineLen] := Buffer[i];
-          Inc(LineLen);
-        end;
-      end;
-      Inc(Processed, BytesRead);
-      if Assigned(AOnProgress) and (FileSize > 0) then
-      begin
-        i := Integer((Processed * 100) div FileSize);
-        if i > 100 then i := 100;
-        if i > LastPct then
-        begin
-          LastPct := i;
-          ReportScanProgress(AOnProgress, Processed, FileSize, Cancel);
-          if Cancel then
-          begin
-            Result := False;
-            Exit;
-          end;
-        end;
-      end;
-    end;
-    if (FileSize > 0) and (not LastWasLF) and (LineLen > 0) then
-      FlushLine;
-    if Assigned(AOnProgress) then
-      ReportScanProgress(AOnProgress, FileSize, FileSize, Cancel);
-    Result := not Cancel;
-    if Result then
-      RememberScannedLineCount(APath, ATotalLines);
-  except
-    Result := False;
+    Scan.AddContains(ANeedles);
+    Result := FastFileRunBlockScan(APath, Scan, AOnProgress);
+    ATotalLines := Scan.Lines;
+    for i := 0 to High(ACounts) do
+      ACounts[i] := Scan.HitCount(i);
+  finally
+    Scan.Free;
   end;
-  if Assigned(F) then
-    F.Free;
-  if Buffer <> nil then
-    FreeMem(Buffer);
 end;
 
 type
@@ -802,7 +800,7 @@ begin
   if St.WideCmp then
     Hit := UnicodeLineMatches(Raw, St.NeedleText, St.Enc, St.CaseSensitive, False)
   else if St.CaseSensitive then
-    Hit := Pos(St.Needle, Raw) > 0
+    Hit := PosBMH(St.Needle, Raw) > 0
   else
     Hit := AsciiContainsRaw(Raw, St.Needle);
   if not Hit then Exit;
@@ -1016,6 +1014,43 @@ begin
   SL.Free;
 end;
 
+function ReadLineIndexMetaRecord(const AMetaPath: string; out APath: string;
+  out ASize, ATime, ALineCount: Int64): Boolean;
+var
+  SL: TStringList;
+begin
+  Result := False;
+  APath := '';
+  ASize := -1;
+  ATime := -1;
+  ALineCount := 0;
+  if (AMetaPath = '') or (not FileExists(AMetaPath)) then Exit;
+  SL := TStringList.Create;
+  try
+    try
+      SL.LoadFromFile(AMetaPath);
+      if (SL.Count < 5) or (Trim(SL[0]) <> 'V1') then Exit;
+      APath := Trim(SL[1]);
+      ASize := StrToInt64Def(Trim(SL[2]), -1);
+      ATime := StrToInt64Def(Trim(SL[3]), -1);
+      ALineCount := StrToInt64Def(Trim(SL[4]), -1);
+      Result := (APath <> '') and (ASize >= 0) and (ALineCount > 0);
+    except
+      Result := False;
+    end;
+  finally
+    SL.Free;
+  end;
+end;
+
+function SaveWorkingLineIndexMeta(const ASourcePath: string; AFileSize, ALineCount: Int64;
+  const AWriteTime: TFileTime): Boolean;
+begin
+  Result := (AFileSize > 0) and (ALineCount > 0) and
+    WriteLineIndexMetaFile(LineIndexCachePath, ExpandFileName(ASourcePath), AFileSize, ALineCount,
+      AWriteTime);
+end;
+
 function LineIndexCacheFilesReady(AFileSize: Int64): Boolean;
 var
   CkptPath, DensePath: string;
@@ -1205,6 +1240,7 @@ begin
     GLineCountMem.Count := 0;
     FillChar(GLineCountMem.WriteTime, SizeOf(GLineCountMem.WriteTime), 0);
   end;
+  BlockTotalsDrop(Path);
   if TryDeleteCacheFile(SourceSidecarCkptPath(Path)) then Inc(Result);
   if TryDeleteCacheFile(SourceSidecarMetaPath(Path)) then Inc(Result);
   if TryDeleteCacheFile(LegacyBesideSourceCkptPath(Path)) then Inc(Result);

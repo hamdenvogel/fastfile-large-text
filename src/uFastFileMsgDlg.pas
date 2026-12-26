@@ -498,6 +498,7 @@ function TFfMsgForm.MeasureMsgHeight(const AText: string; AWidth: Integer): Inte
 var
   R: TRect;
   Bmp: TBitmap;
+  LinePad: Integer;
 begin
   Bmp := TBitmap.Create;
   try
@@ -506,8 +507,11 @@ begin
     Bmp.Canvas.Font.Size := 11;
     R := Rect(0, 0, Max(40, AWidth), 0);
     DrawText(Bmp.Canvas.Handle, PChar(AText), Length(AText), R,
-      DT_CALCRECT or DT_WORDBREAK or DT_LEFT or DT_NOPREFIX);
+      DT_CALCRECT or DT_WORDBREAK or DT_LEFT or DT_NOPREFIX or DT_EDITCONTROL);
     Result := R.Bottom - R.Top;
+    { DT_CALCRECT often clips descenders on the last wrapped line (e.g. "continue?"). }
+    LinePad := Max(FfPx(6), Bmp.Canvas.TextHeight('gypq') - Bmp.Canvas.TextHeight('n') + FfPx(2));
+    Inc(Result, LinePad);
   finally
     Bmp.Free;
   end;
@@ -561,7 +565,7 @@ begin
   if MsgH < FfPx(30) then MsgH := FfPx(30);
 
   ClientWidth := Max(MinW, MaxW);
-  NeedH := Pad + CapH + Max(IconSz, MsgH) + FfPx(18) + FooterH + FfPx(8);
+  NeedH := Pad + CapH + Max(IconSz, MsgH) + FfPx(22) + FooterH + FfPx(10);
   if NeedH < FfPx(MSG_MIN_H) then NeedH := FfPx(MSG_MIN_H);
   ClientHeight := NeedH;
 
@@ -602,8 +606,14 @@ begin
   FIconHost.SetBounds(IconLeft, Pad + CapH, IconSz, IconSz);
   FMsg.SetBounds(TextLeft, MsgTop, TextW, MsgH);
 
-  if FMsg.Top + FMsg.Height > FBtnRow.Top - FfPx(4) then
-    FMsg.Height := Max(FfPx(20), FBtnRow.Top - FfPx(4) - FMsg.Top);
+  { Grow the dialog instead of shrinking the label (that clipped "continue?"). }
+  if FMsg.Top + FMsg.Height > FBtnRow.Top - FfPx(8) then
+  begin
+    NeedH := FMsg.Top + FMsg.Height + FfPx(8) + FooterH;
+    if NeedH < FfPx(MSG_MIN_H) then NeedH := FfPx(MSG_MIN_H);
+    ClientHeight := NeedH;
+    FBtnRow.SetBounds(0, ClientHeight - FooterH, ClientWidth, FooterH);
+  end;
 
   Gap := FfPx(10);
   TotalW := 0;

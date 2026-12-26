@@ -118,6 +118,9 @@ $(PostBuildEvent)]]></PostBuildEvent>
         <DCCReference Include="uCompareMergeUI.pas">
             <Form>frmCompareMerge</Form>
         </DCCReference>
+        <DCCReference Include="uLineLocator.pas"/>
+        <DCCReference Include="uBlockLineScan.pas"/>
+        <DCCReference Include="uBlockTotals.pas"/>
         <DCCReference Include="uTailMacro.pas"/>
         <DCCReference Include="uTailExportDialog.pas">
             <Form>frmTailExportDialog</Form>
@@ -135,6 +138,7 @@ $(PostBuildEvent)]]></PostBuildEvent>
         <DCCReference Include="uAgentTools.pas"/>
         <DCCReference Include="uAgentPatch.pas"/>
         <DCCReference Include="uAgentMatchIntent.pas"/>
+        <DCCReference Include="uAgentSqlRow.pas"/>
         <DCCReference Include="uAgentSql.pas"/>
         <DCCReference Include="uExportDoneDlg.pas"/>
         <DCCReference Include="uAgentBridge.pas"/>
@@ -143,11 +147,17 @@ $(PostBuildEvent)]]></PostBuildEvent>
         <DCCReference Include="uAgentTargets.pas"/>
         <DCCReference Include="uAgentDescribe.pas"/>
         <DCCReference Include="uAgentActions.pas"/>
+        <DCCReference Include="uAgentDecision.pas"/>
         <DCCReference Include="uAgentWorkspace.pas"/>
         <DCCReference Include="uAgentHubModel.pas"/>
         <DCCReference Include="uAgentDiscovery.pas"/>
+        <DCCReference Include="uAgentLogScan.pas"/>
+        <DCCReference Include="uAgentPrivacyScan.pas"/>
+        <DCCReference Include="uAgentFolderCompare.pas"/>
         <DCCReference Include="uAgentHub.pas"/>
         <DCCReference Include="uAgentHubWorkspace.pas"/>
+        <DCCReference Include="uAgentRunHistory.pas"/>
+        <DCCReference Include="uAgentRunHistoryDlg.pas"/>
         <DCCReference Include="uSourceLabWorkspace.pas"/>
         <DCCReference Include="uFolderPickDlg.pas"/>
         <DCCReference Include="uFastFileAssistantHost.pas"/>
@@ -176,6 +186,7 @@ $(PostBuildEvent)]]></PostBuildEvent>
         <DCCReference Include="uSearchCommandDialog.pas"/>
         <DCCReference Include="uMruFind.pas"/>
         <DCCReference Include="uPanelSearchMru.pas"/>
+        <DCCReference Include="uAppLocale.pas"/>
         <DCCReference Include="uUserPrefs.pas"/>
         <DCCReference Include="uPrefsDialog.pas"/>
         <DCCReference Include="uFastFileAppGuard.pas"/>

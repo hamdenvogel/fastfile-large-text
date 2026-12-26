@@ -12,7 +12,8 @@ unit uEolPolicy;
 interface
 
 uses
-  uFileFormatConvert;
+  uFileFormatConvert,
+  uPosBMH;
 
 function EolKindForFile(const AFileName: string): TLineEndingKind;
 function LineTermByteForFile(const AFileName: string): Byte;
@@ -141,7 +142,7 @@ var
   Kind: TLineEndingKind;
 begin
   Result := S;
-  if (Pos(#13, S) = 0) and (Pos(#10, S) = 0) then Exit;
+  if (PosBMH(#13, S) = 0) and (PosBMH(#10, S) = 0) then Exit;
   Kind := EolKindForFile(AFileName);
   if not (Kind in [lekWindows, lekUnix, lekMac]) then Exit;
   Result := StringReplace(Result, #13#10, #10, [rfReplaceAll]);

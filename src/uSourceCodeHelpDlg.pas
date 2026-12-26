@@ -20,7 +20,8 @@ implementation
 uses
   UnConsts,
   Windows, SysUtils, Classes, Graphics, Controls, Forms, StdCtrls, ExtCtrls, Clipbrd, Math,
-  uI18n, uFastFileScale, uSourceValidators, uBidiLayout;
+  uI18n, uFastFileScale, uSourceValidators, uBidiLayout,
+  uPosBMH;
 
 type
   TRowKind = (rkSection, rkItem);
@@ -95,11 +96,11 @@ begin
   ATitle := '';
   ADesc := S;
   AExample := '';
-  P := Pos('|', S);
+  P := PosBMH('|', S);
   if P = 0 then Exit;
   ATitle := Trim(Copy(S, 1, P - 1));
   S := Copy(S, P + 1, MaxInt);
-  P := Pos('|', S);
+  P := PosBMH('|', S);
   if P = 0 then
     ADesc := Trim(S)
   else

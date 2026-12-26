@@ -6,7 +6,8 @@ unit uLineExtract;
 interface
 
 uses
-  Classes;
+  Classes,
+  uPosBMH;
 
 { True = substituir a origem por AResult. }
 function ShowLineExtractDialog(AOwner: TComponent; const ASource: string;
@@ -254,7 +255,7 @@ begin
     for T in S.Split([',', ';', ' ']) do
     begin
       if Trim(T) = '' then Continue;
-      D := Pos('-', T);
+      D := PosBMH('-', T);
       if D > 0 then
       begin
         A := StrToIntDef(Trim(Copy(T, 1, D - 1)), 0);
@@ -561,17 +562,17 @@ begin
       U := UpperCase(L);
       if (APattern = '') and U.StartsWith('REGEX') then
       begin
-        P := Pos(':', L);
+        P := PosBMH(':', L);
         if P > 0 then
           APattern := Trim(Copy(L, P + 1, MaxInt));
       end
       else if U.StartsWith('GROUP1') then
-        AGroup1 := Pos('YES', U) > 0
+        AGroup1 := PosBMH('YES', U) > 0
       else if U.StartsWith('MATCHCASE') then
-        AMatchCase := Ord(Pos('YES', U) > 0)
+        AMatchCase := Ord(PosBMH('YES', U) > 0)
       else if U.StartsWith('EXPLANATION') then
       begin
-        P := Pos(':', L);
+        P := PosBMH(':', L);
         if P > 0 then
           AExplanation := Trim(Copy(L, P + 1, MaxInt));
         while (I + 1 < Lines.Count) and (Trim(Lines[I + 1]) <> '') and

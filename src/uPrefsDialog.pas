@@ -35,6 +35,13 @@ type
     FLblHistExcerpt: TLabel;
     FEdtHistExcerpt: TEdit;
     FLblHistExcerptHint: TLabel;
+    FGrpLocale: TGroupBox;
+    FLblLocaleMode: TLabel;
+    FCboLocaleMode: TComboBox;
+    FLblLocaleDate: TLabel;
+    FCboLocaleDate: TComboBox;
+    FLblLocalePreview: TLabel;
+    FLblLocaleHint: TLabel;
     FGrpDisplay: TGroupBox;
     FLblUIScale: TLabel;
     FEdtUIScale: TEdit;
@@ -44,6 +51,16 @@ type
     FChkShowJsonPreview: TCheckBox;
     FBtnShowWorkflowWizardNow: TButton;
     FShowWorkflowWizardNow: Boolean;
+    FGrpAiCert: TGroupBox;
+    FLblAiServerUrl: TLabel;
+    FEdtAiServerUrl: TEdit;
+    FLblAiServerUrlHint: TLabel;
+    FLblAiServerModel: TLabel;
+    FEdtAiServerModel: TEdit;
+    FLblAiServerModelHint: TLabel;
+    FChkAiIgnoreCertCn: TCheckBox;
+    FLblAiIgnoreCertCnHint: TLabel;
+    FLoadingPrefs: Boolean;
     FGrpAgent: TGroupBox;
     FLblAgentSecs: TLabel;
     FEdtAgentSecs: TEdit;
@@ -54,6 +71,16 @@ type
     FLblPythonMacroSample: TLabel;
     FEdtPythonMacroSample: TEdit;
     FLblPythonMacroSampleHint: TLabel;
+    FLblAgentMaxFiles: TLabel;
+    FEdtAgentMaxFiles: TEdit;
+    FLblAgentMaxFilesHint: TLabel;
+    FLblAgentMaxReadLines: TLabel;
+    FEdtAgentMaxReadLines: TEdit;
+    FLblAgentMaxReadLinesHint: TLabel;
+    FLblAgentMaxSearchHits: TLabel;
+    FEdtAgentMaxSearchHits: TEdit;
+    FLblAgentMaxSearchHitsHint: TLabel;
+    FLblAgentSampleWarn: TLabel;
     FGrpSelLines: TGroupBox;
     FLblSelLinesMax: TLabel;
     FEdtSelLinesMax: TEdit;
@@ -91,12 +118,17 @@ type
     procedure BuildUi;
     procedure LayoutAfterI18n;
     procedure LoadFromPrefs;
+    function CheckAiServerUrl(const AUrl: string): Boolean;
     procedure ApplyI18n;
     function CollectToPrefs: Boolean;
     procedure btnResetClick(Sender: TObject);
     procedure btnOKClick(Sender: TObject);
     procedure btnCancelClick(Sender: TObject);
     procedure btnShowWorkflowWizardNowClick(Sender: TObject);
+    procedure chkAiIgnoreCertCnClick(Sender: TObject);
+    procedure LocaleControlsChanged(Sender: TObject);
+    procedure RefreshLocalePreview;
+    procedure SyncLocaleCustomEnabled;
   public
     procedure MouseWheelHandler(var Message: TMessage); override;
     class function Execute(out AShowWorkflowWizardNow: Boolean): Boolean;
@@ -105,7 +137,8 @@ type
 implementation
 
 uses
-  Graphics, Windows, Dialogs, Math, Menus, uI18n, UnConsts, uUserPrefs;
+  Graphics, Windows, Dialogs, Math, Menus, uI18n, UnConsts, uUserPrefs, uAppLocale,
+  uFastFileAIClient, uAgentPrefs;
 
 function RangeHint(AMin, AMax, ADef: Integer): string;
 begin
@@ -120,7 +153,7 @@ const
 var
   FooterDivider: TPanel;
   Accent: TPanel;
-  Sections: array[0..6] of TGroupBox;
+  Sections: array[0..7] of TGroupBox;
   I: Integer;
 begin
   BorderStyle := bsDialog;
@@ -252,9 +285,43 @@ begin
   FLblHistExcerptHint.SetBounds(12, 42, 420, 13);
   FLblHistExcerptHint.Font.Color := clGrayText;
 
+  FGrpLocale := TGroupBox.Create(Self);
+  FGrpLocale.Parent := FScroll;
+  FGrpLocale.SetBounds(L, 456, W, 128);
+
+  FLblLocaleMode := TLabel.Create(Self);
+  FLblLocaleMode.Parent := FGrpLocale;
+  FLblLocaleMode.SetBounds(12, 24, 290, 13);
+  FCboLocaleMode := TComboBox.Create(Self);
+  FCboLocaleMode.Parent := FGrpLocale;
+  FCboLocaleMode.SetBounds(310, 20, 280, 21);
+  FCboLocaleMode.Style := csDropDownList;
+  FCboLocaleMode.OnChange := LocaleControlsChanged;
+
+  FLblLocaleDate := TLabel.Create(Self);
+  FLblLocaleDate.Parent := FGrpLocale;
+  FLblLocaleDate.SetBounds(12, 52, 290, 13);
+  FCboLocaleDate := TComboBox.Create(Self);
+  FCboLocaleDate.Parent := FGrpLocale;
+  FCboLocaleDate.SetBounds(310, 48, 160, 21);
+  FCboLocaleDate.Style := csDropDownList;
+  FCboLocaleDate.OnChange := LocaleControlsChanged;
+
+  FLblLocalePreview := TLabel.Create(Self);
+  FLblLocalePreview.Parent := FGrpLocale;
+  FLblLocalePreview.SetBounds(12, 78, W - 36, 13);
+  FLblLocalePreview.Font.Color := $00374656;
+
+  FLblLocaleHint := TLabel.Create(Self);
+  FLblLocaleHint.Parent := FGrpLocale;
+  FLblLocaleHint.SetBounds(12, 98, W - 36, 22);
+  FLblLocaleHint.AutoSize := False;
+  FLblLocaleHint.WordWrap := True;
+  FLblLocaleHint.Font.Color := clGrayText;
+
   FGrpDisplay := TGroupBox.Create(Self);
   FGrpDisplay.Parent := FScroll;
-  FGrpDisplay.SetBounds(L, 456, W, 172);
+  FGrpDisplay.SetBounds(L, 594, W, 172);
 
   FLblUIScale := TLabel.Create(Self);
   FLblUIScale.Parent := FGrpDisplay;
@@ -280,9 +347,49 @@ begin
   FBtnShowWorkflowWizardNow.SetBounds(12, 138, 180, 26);
   FBtnShowWorkflowWizardNow.OnClick := btnShowWorkflowWizardNowClick;
 
+  FGrpAiCert := TGroupBox.Create(Self);
+  FGrpAiCert.Parent := FScroll;
+  FGrpAiCert.SetBounds(L, 776, W, 96);
+
+  { Positions: LayoutAfterI18n. }
+  FLblAiServerUrl := TLabel.Create(Self);
+  FLblAiServerUrl.Parent := FGrpAiCert;
+  FEdtAiServerUrl := TEdit.Create(Self);
+  FEdtAiServerUrl.Parent := FGrpAiCert;
+  FEdtAiServerUrl.MaxLength := 500;
+  FEdtAiServerUrl.BiDiMode := bdLeftToRight;
+  FLblAiServerUrlHint := TLabel.Create(Self);
+  FLblAiServerUrlHint.Parent := FGrpAiCert;
+  FLblAiServerUrlHint.AutoSize := False;
+  FLblAiServerUrlHint.WordWrap := True;
+  FLblAiServerUrlHint.Font.Color := clGrayText;
+
+  FLblAiServerModel := TLabel.Create(Self);
+  FLblAiServerModel.Parent := FGrpAiCert;
+  FEdtAiServerModel := TEdit.Create(Self);
+  FEdtAiServerModel.Parent := FGrpAiCert;
+  FEdtAiServerModel.MaxLength := 200;
+  FEdtAiServerModel.BiDiMode := bdLeftToRight;
+  FLblAiServerModelHint := TLabel.Create(Self);
+  FLblAiServerModelHint.Parent := FGrpAiCert;
+  FLblAiServerModelHint.AutoSize := False;
+  FLblAiServerModelHint.WordWrap := True;
+  FLblAiServerModelHint.Font.Color := clGrayText;
+
+  FChkAiIgnoreCertCn := TCheckBox.Create(Self);
+  FChkAiIgnoreCertCn.Parent := FGrpAiCert;
+  FChkAiIgnoreCertCn.SetBounds(12, 24, W - 24, 20);
+  FChkAiIgnoreCertCn.OnClick := chkAiIgnoreCertCnClick;
+  FLblAiIgnoreCertCnHint := TLabel.Create(Self);
+  FLblAiIgnoreCertCnHint.Parent := FGrpAiCert;
+  FLblAiIgnoreCertCnHint.SetBounds(12, 48, W - 36, 40);
+  FLblAiIgnoreCertCnHint.AutoSize := False;
+  FLblAiIgnoreCertCnHint.WordWrap := True;
+  FLblAiIgnoreCertCnHint.Font.Color := clGrayText;
+
   FGrpAgent := TGroupBox.Create(Self);
   FGrpAgent.Parent := FScroll;
-  FGrpAgent.SetBounds(L, 532, W, 150);
+  FGrpAgent.SetBounds(L, 882, W, 292);
 
   FLblAgentSecs := TLabel.Create(Self);
   FLblAgentSecs.Parent := FGrpAgent;
@@ -320,9 +427,52 @@ begin
   FLblPythonMacroSampleHint.SetBounds(12, 126, 420, 13);
   FLblPythonMacroSampleHint.Font.Color := clGrayText;
 
+  FLblAgentMaxFiles := TLabel.Create(Self);
+  FLblAgentMaxFiles.Parent := FGrpAgent;
+  FLblAgentMaxFiles.SetBounds(12, 150, 290, 13);
+  FEdtAgentMaxFiles := TEdit.Create(Self);
+  FEdtAgentMaxFiles.Parent := FGrpAgent;
+  FEdtAgentMaxFiles.SetBounds(310, 146, EDIT_W, 21);
+  FEdtAgentMaxFiles.MaxLength := 5;
+  FLblAgentMaxFilesHint := TLabel.Create(Self);
+  FLblAgentMaxFilesHint.Parent := FGrpAgent;
+  FLblAgentMaxFilesHint.SetBounds(12, 168, 420, 13);
+  FLblAgentMaxFilesHint.Font.Color := clGrayText;
+
+  FLblAgentMaxReadLines := TLabel.Create(Self);
+  FLblAgentMaxReadLines.Parent := FGrpAgent;
+  FLblAgentMaxReadLines.SetBounds(12, 192, 290, 13);
+  FEdtAgentMaxReadLines := TEdit.Create(Self);
+  FEdtAgentMaxReadLines.Parent := FGrpAgent;
+  FEdtAgentMaxReadLines.SetBounds(310, 188, EDIT_W, 21);
+  FEdtAgentMaxReadLines.MaxLength := 3;
+  FLblAgentMaxReadLinesHint := TLabel.Create(Self);
+  FLblAgentMaxReadLinesHint.Parent := FGrpAgent;
+  FLblAgentMaxReadLinesHint.SetBounds(12, 210, 420, 13);
+  FLblAgentMaxReadLinesHint.Font.Color := clGrayText;
+
+  FLblAgentMaxSearchHits := TLabel.Create(Self);
+  FLblAgentMaxSearchHits.Parent := FGrpAgent;
+  FLblAgentMaxSearchHits.SetBounds(12, 234, 290, 13);
+  FEdtAgentMaxSearchHits := TEdit.Create(Self);
+  FEdtAgentMaxSearchHits.Parent := FGrpAgent;
+  FEdtAgentMaxSearchHits.SetBounds(310, 230, EDIT_W, 21);
+  FEdtAgentMaxSearchHits.MaxLength := 2;
+  FLblAgentMaxSearchHitsHint := TLabel.Create(Self);
+  FLblAgentMaxSearchHitsHint.Parent := FGrpAgent;
+  FLblAgentMaxSearchHitsHint.SetBounds(12, 252, 420, 13);
+  FLblAgentMaxSearchHitsHint.Font.Color := clGrayText;
+
+  FLblAgentSampleWarn := TLabel.Create(Self);
+  FLblAgentSampleWarn.Parent := FGrpAgent;
+  FLblAgentSampleWarn.AutoSize := False;
+  FLblAgentSampleWarn.WordWrap := True;
+  FLblAgentSampleWarn.Font.Color := clGrayText;
+  FLblAgentSampleWarn.SetBounds(12, 270, W - 36, 36);
+
   FGrpSelLines := TGroupBox.Create(Self);
   FGrpSelLines.Parent := FScroll;
-  FGrpSelLines.SetBounds(L, 608, W, 192);
+  FGrpSelLines.SetBounds(L, 936, W, 192);
 
   FLblSelLinesMax := TLabel.Create(Self);
   FLblSelLinesMax.Parent := FGrpSelLines;
@@ -374,7 +524,7 @@ begin
 
   FGrpMore := TGroupBox.Create(Self);
   FGrpMore.Parent := FScroll;
-  FGrpMore.SetBounds(L, 820, W, 234);
+  FGrpMore.SetBounds(L, 1138, W, 234);
 
   FLblExportClip := TLabel.Create(Self);
   FLblExportClip.Parent := FGrpMore;
@@ -456,10 +606,11 @@ begin
   Sections[0] := FGrpMru;
   Sections[1] := FGrpHints;
   Sections[2] := FGrpHistory;
-  Sections[3] := FGrpDisplay;
-  Sections[4] := FGrpAgent;
-  Sections[5] := FGrpSelLines;
-  Sections[6] := FGrpMore;
+  Sections[3] := FGrpLocale;
+  Sections[4] := FGrpDisplay;
+  Sections[5] := FGrpAgent;
+  Sections[6] := FGrpSelLines;
+  Sections[7] := FGrpMore;
   for I := Low(Sections) to High(Sections) do
   begin
     Accent := TPanel.Create(Sections[I]);
@@ -486,18 +637,33 @@ var
   IntroH, Y, NeedH, MaxH, MaxW, W, LblW, HintW, EditLeft, ResetW, OkW,
     CancelW, ShowNowW, I, G: Integer;
   R: TRect;
-  Groups: array[0..6] of TGroupBox;
+  Groups: array[0..8] of TGroupBox;
   C: TControl;
   IsHint: Boolean;
+
+  { Places a wrapped hint of the AI group and returns the next free top. }
+  function PlaceHint(ALabel: TLabel; ATop: Integer): Integer;
+  var
+    HR: TRect;
+  begin
+    HR := Rect(0, 0, W - 36, 0);
+    DrawText(Canvas.Handle, PChar(ALabel.Caption), -1, HR,
+      DT_LEFT or DT_WORDBREAK or DT_CALCRECT or DT_NOPREFIX);
+    ALabel.SetBounds(12, ATop, W - 36, Max(13, HR.Bottom - HR.Top));
+    Result := ALabel.Top + ALabel.Height;
+  end;
+
 begin
   Canvas.Font := Font;
   Groups[0] := FGrpMru;
   Groups[1] := FGrpHints;
   Groups[2] := FGrpHistory;
-  Groups[3] := FGrpDisplay;
-  Groups[4] := FGrpAgent;
-  Groups[5] := FGrpSelLines;
-  Groups[6] := FGrpMore;
+  Groups[3] := FGrpLocale;
+  Groups[4] := FGrpDisplay;
+  Groups[5] := FGrpAiCert;
+  Groups[6] := FGrpAgent;
+  Groups[7] := FGrpSelLines;
+  Groups[8] := FGrpMore;
 
   for G := 0 to High(Groups) do
   begin
@@ -530,12 +696,17 @@ begin
         begin
           TLabel(C).Font.Color := $00738393;
           TLabel(C).Tag := 1;
-          HintW := Max(HintW, Canvas.TextWidth(TLabel(C).Caption));
+          { These wrap: they do not widen the dialog. }
+          if (C <> FLblAiServerUrlHint) and (C <> FLblAiServerModelHint) and
+            (C <> FLblAgentSampleWarn) then
+            HintW := Max(HintW, Canvas.TextWidth(TLabel(C).Caption));
         end
         else
         begin
           TLabel(C).Font.Color := $00374656;
-          LblW := Max(LblW, Canvas.TextWidth(TLabel(C).Caption) + 8);
+          { Has a line of its own. }
+          if C <> FLblAiServerUrl then
+            LblW := Max(LblW, Canvas.TextWidth(TLabel(C).Caption) + 8);
         end;
       end
       else if C is TEdit then
@@ -548,6 +719,11 @@ begin
       begin
         TCheckBox(C).ParentFont := False;
         TCheckBox(C).Font.Assign(Font);
+      end
+      else if C is TComboBox then
+      begin
+        TComboBox(C).ParentFont := False;
+        TComboBox(C).Font.Assign(Font);
       end
       else if C is TButton then
       begin
@@ -583,11 +759,22 @@ begin
         C.Left := EditLeft;
         C.Width := EDIT_W;
       end
+      else if C is TComboBox then
+      begin
+        C.Left := EditLeft;
+        if C = FCboLocaleMode then
+          C.Width := Max(180, W - EditLeft - 24)
+        else
+          C.Width := Max(EDIT_W, 160);
+      end
       else if C is TCheckBox then
         C.Width := W - 24
       else if C is TLabel then
       begin
         if TLabel(C).Tag = 1 then
+          C.Width := W - 24
+        else if (C = FLblLocalePreview) or (C = FLblLocaleHint) or
+          (C = FLblAiIgnoreCertCnHint) then
           C.Width := W - 24
         else
           C.Width := LblW;
@@ -608,13 +795,26 @@ begin
   Y := FGrpHints.Top + FGrpHints.Height + GAP;
   FGrpHistory.SetBounds(L, Y, W, FGrpHistory.Height);
   Y := FGrpHistory.Top + FGrpHistory.Height + GAP;
+  FGrpLocale.SetBounds(L, Y, W, 128);
+  Y := FGrpLocale.Top + FGrpLocale.Height + GAP;
   FGrpDisplay.SetBounds(L, Y, W, 172);
   FChkShowWorkflowWizard.SetBounds(12, 64, W - 24, 20);
   FChkShowLogSeverity.SetBounds(12, 88, W - 24, 20);
   FChkShowJsonPreview.SetBounds(12, 112, W - 24, 20);
   FBtnShowWorkflowWizardNow.SetBounds(12, 138, Min(ShowNowW, W - 40), 28);
   Y := FGrpDisplay.Top + FGrpDisplay.Height + GAP;
-  FGrpAgent.SetBounds(L, Y, W, FGrpAgent.Height);
+  FLblAiServerUrl.SetBounds(12, 24, W - 36, 16);
+  FEdtAiServerUrl.SetBounds(12, 42, W - 36, 21);
+  I := PlaceHint(FLblAiServerUrlHint, 70) + 12;
+  FLblAiServerModel.SetBounds(12, I + 4, LblW, 16);
+  FEdtAiServerModel.SetBounds(EditLeft, I, W - EditLeft - 24, 21);
+  I := PlaceHint(FLblAiServerModelHint, I + 27) + 12;
+  FChkAiIgnoreCertCn.SetBounds(12, I, W - 24, 20);
+  I := PlaceHint(FLblAiIgnoreCertCnHint, I + 24);
+  FGrpAiCert.SetBounds(L, Y, W, I + 10);
+  Y := FGrpAiCert.Top + FGrpAiCert.Height + GAP;
+  I := PlaceHint(FLblAgentSampleWarn, 270);
+  FGrpAgent.SetBounds(L, Y, W, I + 10);
   Y := FGrpAgent.Top + FGrpAgent.Height + GAP;
   FGrpSelLines.SetBounds(L, Y, W, FGrpSelLines.Height);
   Y := FGrpSelLines.Top + FGrpSelLines.Height + GAP;
@@ -635,6 +835,8 @@ begin
 end;
 
 procedure TfrmUserPrefs.ApplyI18n;
+var
+  I: Integer;
   function WithDefault(const ACaption: string; ADefault: Integer): string;
   begin
     Result := ACaption + ' (' + Format(TrText('Limit.DefaultValue'), [ADefault]) + ')';
@@ -660,6 +862,28 @@ begin
   FLblHistExcerpt.Caption := TrText('Prefs.HistoryLineExcerptMax');
   FLblHistExcerptHint.Caption := RangeHint(MIN_HISTORY_LINE_EXCERPT_MAX,
     MAX_HISTORY_LINE_EXCERPT_MAX, DEF_HISTORY_LINE_EXCERPT_MAX);
+  FGrpLocale.Caption := TrText('Prefs.Section.Locale');
+  FLblLocaleMode.Caption := TrText('Prefs.LocaleMode');
+  FLblLocaleDate.Caption := TrText('Prefs.Locale.DateOrder');
+  FLblLocaleHint.Caption := TrText('Prefs.Locale.Hint');
+  FLblLocaleHint.Tag := 1;
+  FCboLocaleMode.Items.BeginUpdate;
+  try
+    FCboLocaleMode.Items.Clear;
+    FCboLocaleMode.Items.Add(TrText('Prefs.LocaleMode.FollowWindows'));
+    FCboLocaleMode.Items.Add(TrText('Prefs.LocaleMode.FollowUI'));
+    FCboLocaleMode.Items.Add(TrText('Prefs.LocaleMode.Custom'));
+  finally
+    FCboLocaleMode.Items.EndUpdate;
+  end;
+  FCboLocaleDate.Items.BeginUpdate;
+  try
+    FCboLocaleDate.Items.Clear;
+    for I := Low(cAppLocaleDatePatterns) to High(cAppLocaleDatePatterns) do
+      FCboLocaleDate.Items.Add(cAppLocaleDatePatterns[I]);
+  finally
+    FCboLocaleDate.Items.EndUpdate;
+  end;
   FGrpDisplay.Caption := TrText('Prefs.Section.Display');
   FLblUIScale.Caption := TrText('Prefs.DefaultUIScalePPI');
   FLblUIScaleHint.Caption := Format(TrText('Prefs.DefaultUIScalePPIHint'),
@@ -668,6 +892,22 @@ begin
   FChkShowLogSeverity.Caption := Tr('Log.SeverityHighlight', 'Highlight log severity');
   FChkShowJsonPreview.Caption := Tr('Log.JsonPreview', 'JSON preview (read-only)');
   FBtnShowWorkflowWizardNow.Caption := TrText('WorkflowWizard.ShowNow');
+  FGrpAiCert.Caption := TrText('Prefs.Section.AiCert');
+  FLblAiServerUrl.Caption := TrText('Prefs.AiServerUrl');
+  FLblAiServerUrlHint.Caption := TrText('Prefs.AiServerUrlHint');
+  FLblAiServerModel.Caption := TrText('Prefs.AiServerModel');
+  FLblAiServerModelHint.Caption := TrText('Prefs.AiServerModelHint');
+  { The dialog is left-to-right; without this the address splits an Arabic/Hebrew sentence. }
+  if IsRtlLanguage(GetCurrentLanguage) then
+  begin
+    FLblAiServerUrl.BiDiMode := bdRightToLeftReadingOnly;
+    FLblAiServerUrlHint.BiDiMode := bdRightToLeftReadingOnly;
+    FLblAiServerModel.BiDiMode := bdRightToLeftReadingOnly;
+    FLblAiServerModelHint.BiDiMode := bdRightToLeftReadingOnly;
+  end;
+  FChkAiIgnoreCertCn.Caption := TrText('Prefs.AiIgnoreCertCn');
+  FLblAiIgnoreCertCnHint.Caption := TrText('Prefs.AiIgnoreCertCnHint');
+  FLblAiIgnoreCertCnHint.Tag := 1;
   FGrpAgent.Caption := TrText('Prefs.Section.Agent');
   FLblAgentSecs.Caption := TrText('Prefs.AgentDecisionSeconds');
   FLblAgentSecsHint.Caption := RangeHint(MIN_AGENT_DECISION_SECONDS,
@@ -681,6 +921,19 @@ begin
     TrText('Prefs.PythonMacroSampleLinesHint') + ' ' +
     RangeHint(MIN_PYTHON_MACRO_SAMPLE_LINES, MAX_PYTHON_MACRO_SAMPLE_LINES,
       DEF_PYTHON_MACRO_SAMPLE_LINES);
+  FLblAgentMaxFiles.Caption := WithDefault(TrText('Prefs.AgentMaxFiles'), AGENT_DEF_MAX_FILES);
+  FLblAgentMaxFilesHint.Caption := RangeHint(AGENT_MIN_MAX_FILES, AGENT_MAX_MAX_FILES,
+    AGENT_DEF_MAX_FILES);
+  FLblAgentMaxReadLines.Caption := WithDefault(TrText('Prefs.AgentMaxReadLines'),
+    AGENT_DEF_MAX_READ_LINES);
+  FLblAgentMaxReadLinesHint.Caption := RangeHint(AGENT_MIN_MAX_READ_LINES,
+    AGENT_MAX_MAX_READ_LINES, AGENT_DEF_MAX_READ_LINES);
+  FLblAgentMaxSearchHits.Caption := WithDefault(TrText('Prefs.AgentMaxSearchHits'),
+    AGENT_DEF_MAX_SEARCH_HITS);
+  FLblAgentMaxSearchHitsHint.Caption := RangeHint(AGENT_MIN_MAX_SEARCH_HITS,
+    AGENT_MAX_MAX_SEARCH_HITS, AGENT_DEF_MAX_SEARCH_HITS);
+  FLblAgentSampleWarn.Caption := TrText('Prefs.AgentLargeFileSampleHint');
+  FLblAgentSampleWarn.Tag := 1;
   FGrpSelLines.Caption := TrText('Prefs.Section.SelLines');
   FLblSelLinesMax.Caption := WithDefault(TrText('Prefs.SelectedLinesActionMax'), DEF_SELECTED_LINES_ACTION_MAX);
   FLblSelLinesMaxHint.Caption := RangeHint(MIN_SELECTED_LINES_ACTION_MAX,
@@ -716,10 +969,63 @@ begin
   LayoutAfterI18n;
 end;
 
+procedure TfrmUserPrefs.SyncLocaleCustomEnabled;
+begin
+  FCboLocaleDate.Enabled := FCboLocaleMode.ItemIndex = Ord(almCustom);
+  FLblLocaleDate.Enabled := FCboLocaleDate.Enabled;
+end;
+
+procedure TfrmUserPrefs.RefreshLocalePreview;
+var
+  Mode: TAppLocaleMode;
+  Pat: string;
+  P: TAppLocaleProfile;
+  SampleNum: string;
+  FS: TFormatSettings;
+begin
+  if FCboLocaleMode.ItemIndex < 0 then
+    Mode := almFollowWindows
+  else
+    Mode := TAppLocaleMode(FCboLocaleMode.ItemIndex);
+  if FCboLocaleDate.ItemIndex >= 0 then
+    Pat := FCboLocaleDate.Items[FCboLocaleDate.ItemIndex]
+  else
+    Pat := cAppLocaleDatePatterns[0];
+  case Mode of
+    almFollowUILanguage: P := DefaultLocaleProfileForLanguage(GetCurrentLanguage);
+    almCustom: P := CustomLocaleProfile(Pat);
+  else
+    P := WindowsLocaleProfile;
+  end;
+  FS := FormatSettings;
+  FS.ShortDateFormat := P.ShortDateFormat;
+  FS.DateSeparator := P.DateSeparator;
+  FS.DecimalSeparator := P.DecimalSeparator;
+  FS.ThousandSeparator := P.ThousandSeparator;
+  if FS.ThousandSeparator = FS.DecimalSeparator then
+    if FS.DecimalSeparator = ',' then
+      FS.ThousandSeparator := '.'
+    else
+      FS.ThousandSeparator := ',';
+  SampleNum := FormatFloat('#,##0', 165062, FS);
+  FLblLocalePreview.Caption := Format(TrText('Prefs.Locale.Preview'),
+    [FormatDateTime(P.ShortDateFormat, Date, FS) + '  ·  ' + SampleNum]);
+end;
+
+procedure TfrmUserPrefs.LocaleControlsChanged(Sender: TObject);
+begin
+  SyncLocaleCustomEnabled;
+  RefreshLocalePreview;
+end;
+
 procedure TfrmUserPrefs.LoadFromPrefs;
 var
   V: TUserPrefValues;
+  P: TAgentPrefs;
+  I: Integer;
 begin
+  FLoadingPrefs := True;
+  try
   V := GetUserPrefValues;
   FEdtFilterMru.Text := IntToStr(V.FilterRecentMax);
   FEdtAssistMru.Text := IntToStr(V.AssistantRecentMax);
@@ -728,13 +1034,30 @@ begin
   FEdtHintChars.Text := IntToStr(V.LineHintMaxChars);
   FEdtHintLines.Text := IntToStr(V.LineHintMaxLines);
   FEdtHistExcerpt.Text := IntToStr(V.HistoryLineExcerptMax);
+  FCboLocaleMode.ItemIndex := Ord(V.LocaleMode);
+  FCboLocaleDate.ItemIndex := 0;
+  for I := 0 to FCboLocaleDate.Items.Count - 1 do
+    if SameText(FCboLocaleDate.Items[I], V.LocaleCustomShortDate) then
+    begin
+      FCboLocaleDate.ItemIndex := I;
+      Break;
+    end;
+  SyncLocaleCustomEnabled;
+  RefreshLocalePreview;
   FEdtUIScale.Text := IntToStr(V.DefaultUIScalePPI);
   FChkShowWorkflowWizard.Checked := V.ShowWorkflowWizard;
   FChkShowLogSeverity.Checked := V.ShowLogSeverity;
   FChkShowJsonPreview.Checked := V.ShowJsonPreview;
+  FEdtAiServerUrl.Text := V.AiServerUrl;
+  FEdtAiServerModel.Text := V.AiServerModel;
+  FChkAiIgnoreCertCn.Checked := V.AiIgnoreCertCnInvalid;
   FEdtAgentSecs.Text := IntToStr(V.AgentDecisionSeconds);
   FEdtAgentSample.Text := IntToStr(V.AgentSampleLines);
   FEdtPythonMacroSample.Text := IntToStr(V.PythonMacroSampleLines);
+  P := LoadAgentPrefs;
+  FEdtAgentMaxFiles.Text := IntToStr(P.MaxFiles);
+  FEdtAgentMaxReadLines.Text := IntToStr(P.MaxReadLines);
+  FEdtAgentMaxSearchHits.Text := IntToStr(P.MaxSearchHits);
   FEdtSelLinesMax.Text := IntToStr(V.SelectedLinesActionMax);
   FEdtAnonMax.Text := IntToStr(V.AnonymizeMaxLines);
   FEdtMergeMax.Text := IntToStr(V.MergeMaxLines);
@@ -744,6 +1067,9 @@ begin
   FEdtInsertMax.Text := IntToStr(V.InsertMaxLines);
   FEdtSplitFiles.Text := IntToStr(V.SplitFilesMax);
   FEdtSplitParts.Text := IntToStr(V.SplitPartsMax);
+  finally
+    FLoadingPrefs := False;
+  end;
 end;
 
 { Strict: digits only, never blank. On any problem the default goes back into the field
@@ -822,9 +1148,27 @@ begin
   Result := True;
 end;
 
+{ Blank is fine: FastFile gateway. Plain http outside this PC needs a confirmation, once. }
+function TfrmUserPrefs.CheckAiServerUrl(const AUrl: string): Boolean;
+var
+  Server: TFastFileAIServer;
+begin
+  Result := AUrl = '';
+  if Result then Exit;
+  if not FastFileAIParseServerUrl(AUrl, Server) then
+    MessageDlg(Format(TrText('AI.ServerUrlInvalid'), [AUrl]), mtError, [mbOK], 0)
+  else
+    Result := Server.Secure or Server.Loopback or
+      (AUrl = GetUserPrefValues.AiServerUrl) or
+      (MessageDlg(TrText('Prefs.AiServerHttpConfirm'), mtWarning, [mbYes, mbNo], 0) = mrYes);
+  if not Result and FEdtAiServerUrl.CanFocus then
+    FEdtAiServerUrl.SetFocus;
+end;
+
 function TfrmUserPrefs.CollectToPrefs: Boolean;
 var
   V: TUserPrefValues;
+  MaxFiles, MaxReadLines, MaxSearchHits: Integer;
 begin
   Result := False;
   if not ParseField(FEdtFilterMru, MIN_FILTER_RECENT_MAX, MAX_FILTER_RECENT_MAX,
@@ -841,12 +1185,24 @@ begin
     DEF_LINE_HINT_MAX_LINES, TrText('Prefs.LineHintMaxLines'), V.LineHintMaxLines) then Exit;
   if not ParseField(FEdtHistExcerpt, MIN_HISTORY_LINE_EXCERPT_MAX, MAX_HISTORY_LINE_EXCERPT_MAX,
     DEF_HISTORY_LINE_EXCERPT_MAX, TrText('Prefs.HistoryLineExcerptMax'), V.HistoryLineExcerptMax) then Exit;
+  if FCboLocaleMode.ItemIndex < 0 then
+    V.LocaleMode := almFollowWindows
+  else
+    V.LocaleMode := TAppLocaleMode(FCboLocaleMode.ItemIndex);
+  if FCboLocaleDate.ItemIndex >= 0 then
+    V.LocaleCustomShortDate := FCboLocaleDate.Items[FCboLocaleDate.ItemIndex]
+  else
+    V.LocaleCustomShortDate := cAppLocaleDatePatterns[0];
   { 0 = Windows DPI, otherwise MIN_UI_SCALE_PPI..MAX_UI_SCALE_PPI. }
   if not ParseField(FEdtUIScale, 0, MAX_UI_SCALE_PPI,
     DEF_UI_SCALE_PPI, TrText('Prefs.DefaultUIScalePPI'), V.DefaultUIScalePPI) then Exit;
   V.ShowWorkflowWizard := FChkShowWorkflowWizard.Checked;
   V.ShowLogSeverity := FChkShowLogSeverity.Checked;
   V.ShowJsonPreview := FChkShowJsonPreview.Checked;
+  V.AiIgnoreCertCnInvalid := FChkAiIgnoreCertCn.Checked;
+  V.AiServerUrl := Trim(FEdtAiServerUrl.Text);
+  V.AiServerModel := Trim(FEdtAiServerModel.Text);
+  if not CheckAiServerUrl(V.AiServerUrl) then Exit;
   if (V.DefaultUIScalePPI > 0) and (V.DefaultUIScalePPI < MIN_UI_SCALE_PPI) then
   begin
     MessageDlg(Format(TrText('Prefs.OutOfRange'),
@@ -861,6 +1217,12 @@ begin
   if not ParseStrictField(FEdtPythonMacroSample, MIN_PYTHON_MACRO_SAMPLE_LINES,
     MAX_PYTHON_MACRO_SAMPLE_LINES, DEF_PYTHON_MACRO_SAMPLE_LINES,
     TrText('Prefs.PythonMacroSampleLines'), V.PythonMacroSampleLines) then Exit;
+  if not ParseStrictField(FEdtAgentMaxFiles, AGENT_MIN_MAX_FILES, AGENT_MAX_MAX_FILES,
+    AGENT_DEF_MAX_FILES, TrText('Prefs.AgentMaxFiles'), MaxFiles) then Exit;
+  if not ParseStrictField(FEdtAgentMaxReadLines, AGENT_MIN_MAX_READ_LINES, AGENT_MAX_MAX_READ_LINES,
+    AGENT_DEF_MAX_READ_LINES, TrText('Prefs.AgentMaxReadLines'), MaxReadLines) then Exit;
+  if not ParseStrictField(FEdtAgentMaxSearchHits, AGENT_MIN_MAX_SEARCH_HITS, AGENT_MAX_MAX_SEARCH_HITS,
+    AGENT_DEF_MAX_SEARCH_HITS, TrText('Prefs.AgentMaxSearchHits'), MaxSearchHits) then Exit;
   if not ParseStrictField(FEdtSelLinesMax, MIN_SELECTED_LINES_ACTION_MAX, MAX_SELECTED_LINES_ACTION_MAX,
     DEF_SELECTED_LINES_ACTION_MAX, TrText('Prefs.SelectedLinesActionMax'), V.SelectedLinesActionMax) then Exit;
   if not ParseStrictField(FEdtAnonMax, MIN_ANONYMIZE_MAX_LINES, MAX_ANONYMIZE_MAX_LINES,
@@ -880,36 +1242,65 @@ begin
   if not ParseStrictField(FEdtSplitParts, MIN_SPLIT_PARTS_MAX, MAX_SPLIT_PARTS_MAX,
     DEF_SPLIT_PARTS_MAX, TrText('Prefs.SplitPartsMax'), V.SplitPartsMax) then Exit;
   SetUserPrefValues(V);
+  SaveAgentScanCaps(MaxFiles, MaxReadLines, MaxSearchHits);
   Result := True;
 end;
 
 procedure TfrmUserPrefs.MouseWheelHandler(var Message: TMessage);
 var
   Pt: TPoint;
-  Lines, Step: Integer;
-begin
-  if Assigned(FScroll) and FScroll.HandleAllocated then
+  Lines, Step, Delta: Integer;
+
+  function ComboDropped(ACombo: TComboBox): Boolean;
   begin
-    Pt := FScroll.ScreenToClient(SmallPointToPoint(TWMMouseWheel(Message).Pos));
-    if PtInRect(FScroll.ClientRect, Pt) then
-    begin
-      Lines := Mouse.WheelScrollLines;
-      if (Lines < 1) or (DWORD(Lines) = WHEEL_PAGESCROLL) then
-        Lines := 3;
-      Step := TWMMouseWheel(Message).WheelDelta * Lines * 24 div WHEEL_DELTA;
-      if Step <> 0 then
-        FScroll.VertScrollBar.Position := FScroll.VertScrollBar.Position - Step;
-      Message.Result := 1;
-      Exit;
-    end;
+    Result := Assigned(ACombo) and ACombo.HandleAllocated and
+      (SendMessage(ACombo.Handle, CB_GETDROPPEDSTATE, 0, 0) <> 0);
+  end;
+
+begin
+  { VCL forwards WM_MOUSEWHEEL to the form as TCMMouseWheel. }
+  if ComboDropped(FCboLocaleMode) or ComboDropped(FCboLocaleDate) then
+  begin
+    inherited MouseWheelHandler(Message);
+    Exit;
+  end;
+  if Assigned(FScroll) and FScroll.HandleAllocated and GetCursorPos(Pt) and
+     HandleAllocated and PtInRect(ClientRect, ScreenToClient(Pt)) then
+  begin
+    Lines := Mouse.WheelScrollLines;
+    if (Lines < 1) or (DWORD(Lines) = WHEEL_PAGESCROLL) then
+      Lines := 3;
+    Delta := TCMMouseWheel(Message).WheelDelta;
+    Step := Delta * Lines * 24 div WHEEL_DELTA;
+    if Step <> 0 then
+      FScroll.VertScrollBar.Position := FScroll.VertScrollBar.Position - Step;
+    Message.Result := 1;
+    Exit;
   end;
   inherited MouseWheelHandler(Message);
 end;
 
 procedure TfrmUserPrefs.btnResetClick(Sender: TObject);
+var
+  Saved: TUserPrefValues;
+  Url, Model: string;
 begin
+  { Only fills the fields; OK applies them. The AI server stays: resetting it here would
+    send the next request to the FastFile gateway. }
+  Saved := GetUserPrefValues;
+  Url := FEdtAiServerUrl.Text;
+  Model := FEdtAiServerModel.Text;
   ResetUserPrefsToDefaults;
-  LoadFromPrefs;
+  try
+    LoadFromPrefs;
+  finally
+    SetUserPrefValues(Saved);
+  end;
+  FEdtAiServerUrl.Text := Url;
+  FEdtAiServerModel.Text := Model;
+  FEdtAgentMaxFiles.Text := IntToStr(AGENT_DEF_MAX_FILES);
+  FEdtAgentMaxReadLines.Text := IntToStr(AGENT_DEF_MAX_READ_LINES);
+  FEdtAgentMaxSearchHits.Text := IntToStr(AGENT_DEF_MAX_SEARCH_HITS);
 end;
 
 procedure TfrmUserPrefs.btnOKClick(Sender: TObject);
@@ -928,6 +1319,14 @@ begin
   FShowWorkflowWizardNow := True;
   FChkShowWorkflowWizard.Checked := True;
   btnOKClick(Sender);
+end;
+
+procedure TfrmUserPrefs.chkAiIgnoreCertCnClick(Sender: TObject);
+begin
+  if FLoadingPrefs then Exit;
+  if not FChkAiIgnoreCertCn.Checked then Exit;
+  if MessageDlg(TrText('Prefs.AiIgnoreCertCnConfirm'), mtWarning, [mbYes, mbNo], 0) <> mrYes then
+    FChkAiIgnoreCertCn.Checked := False;
 end;
 
 class function TfrmUserPrefs.Execute(
