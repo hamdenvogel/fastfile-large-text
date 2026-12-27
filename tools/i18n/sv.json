@@ -1,5 +1,5 @@
 {
-  "sha256": "df3554afd255e8686132fb3e983517efdbc3959655be1399026bb6efd7cb5abc",
+  "sha256": "491ae2e48dd100fad712811ef39c56132b2e8054942da7b1322d2222495ae18b",
   "unchanged": {
     "2": "Version is the same word in this Swedish product title.",
     "28": "A single hyphen has no translatable text.",
@@ -2854,7 +2854,7 @@
     "2776": "Status",
     "2777": "Skapa utdata",
     "2778": "Hela resultatet skrivs till en ny fil. Du väljer namn och mapp i nästa steg.",
-    "2779": "Hela resultatet visas i panelen för skriptutdata.",
+    "2779": "Hela resultatet visas i panelen för skriptutdata. Sedan kan du spara det i en fil.",
     "2780": "Kör skriptet på ett urval av %d rader för förhandsgranskning...",
     "2781": "Förhandsgranskningsurval: %d rader - %d OK, %d överhoppade, %d fel.",
     "2782": "(transform returnerade None: den här raden visas inte i utdata)",

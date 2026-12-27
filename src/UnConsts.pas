@@ -312,6 +312,8 @@ const
   STUB_PASS_ONLY = 'deftransform(line,ctx):pass';
   B64Chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
   TAIL_MACRO_CHUNK_MAX_LINES = 100000;
+  { Selected lines of a file of 1 GB or more whose macro result still goes to the panel. }
+  SCRIPT_PANEL_MAX_SELECTED = 5000;
   TAIL_MAX_LINE = 2 * 1024 * 1024;
   ONE_MB = Int64(1024) * 1024;
   FF_TAIL_MACRO_EXAMPLE_SEP = '================================================================';

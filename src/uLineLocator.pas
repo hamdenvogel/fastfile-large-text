@@ -25,6 +25,11 @@ type
   { True = parar. ADone: bytes ja' lidos. }
   TLineLocatorPoll = function(const ADone, ATotal: Int64): Boolean of object;
 
+  { Inicio (a partir de 0) de uma linha (1-based) que o chamador ja' conhece. }
+  TLineHint = record
+    Line, Ofs: Int64;
+  end;
+
   TLineLocator = class
   private
     FPath: string;
@@ -45,6 +50,7 @@ type
     { Inicio conhecido mais recente: linhas seguidas sao lidas sem voltar ao indice. }
     FCurLine, FCurOfs: Int64;
     FMem: TList<Int64>;
+    FHints: TArray<TLineHint>;
     procedure OpenIndex(const AStamp: Int64; AIndexedSize: Int64);
     procedure DropIndex;
     function IndexRecord(const ARec: Int64; out AOfs: Int64): Boolean;
@@ -56,6 +62,7 @@ type
     function Bounds(const ALine: Int64; out AStart, AEnd: Int64): Boolean;
     function UnitIs(P: PByte; AValue: Byte): Boolean;
     function GetIndexed: Boolean;
+    function NearestHint(const ALine: Int64; out AHint: TLineHint): Boolean;
   public
     { AIndexedSize >= 0: arquivo que so' cresce (Tail). Aceita o indice feito para esse tamanho,
       mesmo que o arquivo ja' tenha crescido de novo; as linhas alem dele nao existem para o indice. }
@@ -71,6 +78,8 @@ type
     { Bytes da linha sem a quebra, ate' AMaxLen. }
     function ReadLine(const ALine: Int64; AMaxLen: Integer; out AText: AnsiString;
       out AHadCR: Boolean): Boolean;
+    { Sem indice em disco (abertura instantanea): de onde partir, em ordem de linha. }
+    property Hints: TArray<TLineHint> read FHints write FHints;
     property Indexed: Boolean read GetIndexed;
     property Kind: TLineIndexKind read FKind;
     property FileSize: Int64 read FSize;
@@ -422,9 +431,28 @@ begin
     FMem.Add(AOfs);
 end;
 
+function TLineLocator.NearestHint(const ALine: Int64; out AHint: TLineHint): Boolean;
+var
+  Lo, Hi, Mid: Integer;
+begin
+  Lo := 0;
+  Hi := High(FHints);
+  while Lo <= Hi do
+  begin
+    Mid := Lo + (Hi - Lo) div 2;
+    if FHints[Mid].Line <= ALine then
+      Lo := Mid + 1
+    else
+      Hi := Mid - 1;
+  end;
+  Result := Hi >= 0;
+  if Result then AHint := FHints[Hi];
+end;
+
 function TLineLocator.Locate(const ALine: Int64; out AStart: Int64): Boolean;
 var
   K, Line, Ofs, Next: Int64;
+  Hint: TLineHint;
 begin
   Result := False;
   AStart := -1;
@@ -467,6 +495,12 @@ begin
         Line := FCurLine;
         Ofs := FCurOfs;
       end;
+      if NearestHint(ALine, Hint) and (Hint.Line > Line) and StartsLine(Hint.Ofs) then
+      begin
+        Line := Hint.Line;
+        Ofs := Hint.Ofs;
+      end;
+      if FCancelled then Exit;
     end;
   end;
 

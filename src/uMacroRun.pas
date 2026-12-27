@@ -14,7 +14,7 @@ unit uMacroRun;
 interface
 
 uses
-  SysUtils;
+  SysUtils, Classes;
 
 const
   MACRO_PART_EXT = '.part';
@@ -45,13 +45,16 @@ function MacroSetParams(const ACode: string; const AParams: TArray<TMacroParam>)
 function MacroSameFile(const A, B: string): Boolean;
 { Gives the final name to a finished result. Waits a little for who still holds the file. }
 function MacroCommitResult(const APart, AFinal: string): Boolean;
+{ Writes ALines as a run over the whole file would: encoding AEnc and the line breaks of ASource.
+  AFile only appears when complete. Returns how many lines did not fit the encoding. }
+function MacroSaveLines(const AFile, ASource, AEnc: string; ALines: TStrings): Int64;
 { True when the incomplete result no longer exists. }
 function MacroDropResult(const APart: string): Boolean;
 
 implementation
 
 uses
-  Windows, StrUtils;
+  Windows, StrUtils, uTextEncoding, uEolPolicy;
 
 function MacroSampleRows(const ATotal: Int64; AMax: Integer): TArray<Int64>;
 var
@@ -403,6 +406,73 @@ begin
   Result := FileIdentity(A, X) and FileIdentity(B, Y) and
     (X.dwVolumeSerialNumber = Y.dwVolumeSerialNumber) and
     (X.nFileIndexHigh = Y.nFileIndexHigh) and (X.nFileIndexLow = Y.nFileIndexLow);
+end;
+
+function MacroSaveLines(const AFile, ASource, AEnc: string; ALines: TStrings): Int64;
+var
+  F: TFileStream;
+  M: TMemoryStream;
+  Part, S: string;
+  Eol, B: AnsiString;
+  I: Integer;
+
+  procedure Put(const ABytes: AnsiString);
+  begin
+    if ABytes <> '' then M.WriteBuffer(ABytes[1], Length(ABytes));
+  end;
+
+  function SourceHasUtf8Mark: Boolean;
+  var
+    H: TFileStream;
+    Mark: array[0..2] of Byte;
+  begin
+    Result := False;
+    if not FileExists(ASource) then Exit;
+    H := TFileStream.Create(ASource, fmOpenRead or fmShareDenyNone);
+    try
+      Result := (H.Read(Mark, 3) = 3) and (Mark[0] = $EF) and (Mark[1] = $BB) and (Mark[2] = $BF);
+    finally
+      H.Free;
+    end;
+  end;
+
+begin
+  Result := 0;
+  Part := AFile + MACRO_PART_EXT;
+  while FileExists(Part) do
+    Part := Part + MACRO_PART_EXT;
+  Eol := UnicodeTextToFileBytes(string(OutputEolForFile(ASource)), AEnc);
+  try
+    M := nil;
+    F := TFileStream.Create(Part, fmCreate);
+    try
+      M := TMemoryStream.Create;
+      if (EncodedLineScanKindOf(AEnc) <> elskByte) or (IsUtf8Encoding(AEnc) and SourceHasUtf8Mark) then
+        Put(UnicodeTextToFileBytes(#$FEFF, AEnc));
+      for I := 0 to ALines.Count - 1 do
+      begin
+        S := ALines[I];
+        if (I = 0) and (S <> '') and (S[1] = #$FEFF) then Delete(S, 1, 1);
+        B := UnicodeTextToFileBytes(S, AEnc);
+        if (S <> '') and (DisplayTextFromFileBytes(B, AEnc) <> S) then Inc(Result);
+        Put(B);
+        Put(Eol);
+        if M.Size >= 1024 * 1024 then
+        begin
+          F.WriteBuffer(M.Memory^, M.Size);
+          M.Clear;
+        end;
+      end;
+      if M.Size > 0 then F.WriteBuffer(M.Memory^, M.Size);
+    finally
+      M.Free;
+      F.Free;
+    end;
+    if not MacroCommitResult(Part, AFile) then RaiseLastOSError;
+  except
+    MacroDropResult(Part);
+    raise;
+  end;
 end;
 
 function MacroCommitResult(const APart, AFinal: string): Boolean;

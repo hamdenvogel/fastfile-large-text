@@ -80,6 +80,15 @@ type
       distinguished by FKind. The BOM and terminator remain outside the range. }
     function TryGetEditableLineBounds(const ALine0: Int64; const AEncoding: string;
       out AStart0, AEnd0: Int64; out AIdentity: TByHandleFileInformation): Boolean;
+    { Sparse index as in temp_ckpt.txt: one record every AInterval lines. Requires a
+      complete index. AFinalStart >= 0: start of the empty line after the last break. }
+    procedure SaveCheckpoints(const AFileName: string; AInterval: Integer;
+      const AFinalStart: Int64 = -1);
+    { Leaves on disk the index that F5 would have made for the bytes already read, for who
+      needs it to grow (Tail). Returns the lines counted as F5 does: breaks + 1. AWrite: date
+      of the file when it was read. }
+    function SaveAsWorkingIndex(const AWrite: TFileTime): Int64;
+    property FileSize: Int64 read FFileSize;
     { Returns a line only when the requested byte has already been scanned. }
     function TryGetLineForByte(const AByte0: Int64; out ALine0: Int64): Boolean;
     { A partial line exposes only its scanned prefix; later lines are pending. }
@@ -90,7 +99,8 @@ type
 implementation
 
 uses
-  uProgressiveLineScan, uLineIndexScan, uEolPolicy, uMMF;
+  uProgressiveLineScan, uLineIndexScan, uEolPolicy, uMMF, UnConsts, uFastFilePaths,
+  uLineLocator;
 
 const
   PROG_OFFSET_BUF_CAP = 65536;
@@ -654,6 +664,95 @@ begin
   finally
     FLock.Release;
   end;
+end;
+
+procedure TProgressiveLineIndex.SaveCheckpoints(const AFileName: string;
+  AInterval: Integer; const AFinalStart: Int64);
+const
+  BLOCK_LINES = 65536;
+var
+  F: TFileStream;
+  M: TMemoryStream;
+  Starts: array of Int64;
+  Line, Count: Int64;
+  I, N: Integer;
+
+  procedure Add(AOfs1: Int64);
+  var
+    R: array[0..19] of AnsiChar;
+    K: Integer;
+  begin
+    FillChar(R, 18, ' ');
+    R[18] := #13;
+    R[19] := #10;
+    K := 17;
+    repeat
+      R[K] := AnsiChar(Ord('0') + AOfs1 mod 10);
+      AOfs1 := AOfs1 div 10;
+      Dec(K);
+    until AOfs1 = 0;
+    M.WriteBuffer(R, SizeOf(R));
+    if M.Size < 1024 * 1024 then Exit;
+    F.WriteBuffer(M.Memory^, M.Size);
+    M.Clear;
+  end;
+
+begin
+  if Snapshot.Status <> pisComplete then
+    raise EInvalidOpException.Create('Progressive index is not complete');
+  Count := Snapshot.CompletedLines;
+  M := nil;
+  F := TFileStream.Create(AFileName, fmCreate);
+  try
+    M := TMemoryStream.Create;
+    Line := 0;
+    { Far apart: one read for each record. Close together: whole blocks. }
+    N := 1;
+    if AInterval < 64 then N := BLOCK_LINES - BLOCK_LINES mod AInterval;
+    SetLength(Starts, N);
+    while Line < Count do
+    begin
+      if N > Count - Line then N := Integer(Count - Line);
+      FLock.Acquire;
+      try
+        { Complete: every start is on disk. }
+        FReader.Position := Line * SizeOf(Int64);
+        FReader.ReadBuffer(Starts[0], N * SizeOf(Int64));
+      finally
+        FLock.Release;
+      end;
+      I := 0;
+      while I < N do
+      begin
+        Add(Starts[I] + 1);
+        Inc(I, AInterval);
+      end;
+      Inc(Line, I);
+    end;
+    if (AFinalStart >= 0) and (Count mod AInterval = 0) then Add(AFinalStart + 1);
+    if M.Size > 0 then F.WriteBuffer(M.Memory^, M.Size);
+  finally
+    M.Free;
+    F.Free;
+  end;
+end;
+
+function TProgressiveLineIndex.SaveAsWorkingIndex(const AWrite: TFileTime): Int64;
+var
+  Final: Int64;
+  Dense: string;
+begin
+  Final := -1;
+  if FileEndsWithLineBreak(FSourcePath, FFileSize) then Final := FFileSize;
+  Result := Snapshot.CompletedLines + Ord(Final >= 0);
+  Dense := FastFileExeDirPath(TEMPFILE);
+  { Without the meta, half-written indexes are never used. }
+  SysUtils.DeleteFile(LineIndexCachePath);
+  if FileExists(Dense) and not SysUtils.DeleteFile(Dense) then RaiseLastOSError;
+  SaveCheckpoints(FastFileExeDirPath(TEMP_CKPT_FILE), CKPT_INTERVAL, Final);
+  { The viewer follows the sparse index byte by byte: wide encodings need every line. }
+  if FKind <> elskByte then SaveCheckpoints(Dense, 1, Final);
+  SaveWorkingLineIndexMeta(FSourcePath, FFileSize, Result, AWrite);
 end;
 
 function TProgressiveLineIndex.TryGetLineForByte(const AByte0: Int64;

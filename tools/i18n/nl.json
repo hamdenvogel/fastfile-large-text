@@ -1,5 +1,5 @@
 {
-  "sha256": "df3554afd255e8686132fb3e983517efdbc3959655be1399026bb6efd7cb5abc",
+  "sha256": "491ae2e48dd100fad712811ef39c56132b2e8054942da7b1322d2222495ae18b",
   "unchanged": {
     "95": "Help is the standard Dutch menu label; its mnemonic remains functional.",
     "149": "AI is the established technical abbreviation for artificial intelligence.",
@@ -2861,7 +2861,7 @@
     "2776": "Status",
     "2777": "Uitvoer genereren",
     "2778": "Het volledige resultaat wordt naar een nieuw bestand geschreven. In de volgende stap kiest u de naam en de map.",
-    "2779": "Het volledige resultaat wordt in het scriptuitvoerpaneel getoond.",
+    "2779": "Het volledige resultaat wordt in het scriptuitvoerpaneel getoond. Daarna kunt u het in een bestand opslaan.",
     "2780": "Script uitvoeren op een steekproef van %d regels voor het voorbeeld...",
     "2781": "Voorbeeldsteekproef: %d regels - %d OK, %d overgeslagen, %d fouten.",
     "2782": "(transform gaf None terug: deze regel verschijnt niet in de uitvoer)",

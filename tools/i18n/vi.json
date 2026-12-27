@@ -1,5 +1,5 @@
 {
-  "sha256": "df3554afd255e8686132fb3e983517efdbc3959655be1399026bb6efd7cb5abc",
+  "sha256": "491ae2e48dd100fad712811ef39c56132b2e8054942da7b1322d2222495ae18b",
   "unchanged": {
     "28": "Dash separator unchanged.",
     "81": "Menu label keeps AI and Consumer product names.",
@@ -2831,7 +2831,7 @@
     "2776": "Trạng thái",
     "2777": "Tạo đầu ra",
     "2778": "Toàn bộ kết quả sẽ được ghi vào tệp mới. Bạn chọn tên và thư mục ở bước tiếp theo.",
-    "2779": "Kết quả đầy đủ sẽ hiện trong bảng đầu ra script.",
+    "2779": "Kết quả đầy đủ sẽ hiện trong bảng đầu ra script. Sau đó bạn có thể lưu vào tệp.",
     "2780": "Đang chạy script trên mẫu %d dòng để xem trước...",
     "2781": "Mẫu xem trước: %d dòng - %d OK, %d bỏ qua, %d lỗi.",
     "2782": "(transform trả về None: dòng này sẽ không xuất hiện trong đầu ra)",

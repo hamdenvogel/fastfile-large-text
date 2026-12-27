@@ -1,5 +1,5 @@
 {
-  "sha256": "df3554afd255e8686132fb3e983517efdbc3959655be1399026bb6efd7cb5abc",
+  "sha256": "491ae2e48dd100fad712811ef39c56132b2e8054942da7b1322d2222495ae18b",
   "unchanged": {
     "736": "Python is the proper name of the programming language and is used as a technical label.",
     "962": "Unicode is the formal name of the character-encoding standard; U+ is its canonical notation.",
@@ -2814,7 +2814,7 @@
     "2776": "Durum",
     "2777": "Çıktı oluştur",
     "2778": "Sonucun tamamı yeni bir dosyaya yazılacak. Adı ve klasörü sonraki adımda seçersiniz.",
-    "2779": "Tam sonuç betik çıktı panelinde gösterilir.",
+    "2779": "Tam sonuç betik çıktı panelinde gösterilir. Ardından bir dosyaya kaydedebilirsiniz.",
     "2780": "Önizleme için %d satırlık bir örnekte betik çalıştırılıyor...",
     "2781": "Önizleme örneği: %d satır - %d başarılı, %d atlandı, %d hata.",
     "2782": "(transform None döndürdü: bu satır çıktıda görünmeyecek)",

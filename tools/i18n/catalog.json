@@ -1,5 +1,5 @@
 {
-  "sha256": "df3554afd255e8686132fb3e983517efdbc3959655be1399026bb6efd7cb5abc",
+  "sha256": "491ae2e48dd100fad712811ef39c56132b2e8054942da7b1322d2222495ae18b",
   "entries": [
     {"kind": "K", "key": "consumer_ai.connected", "source": "FastFile AI connected"},
     {"kind": "K", "key": "consumer_ai.initializing", "source": "Initializing FastFile AI..."},
@@ -2780,7 +2780,7 @@
     {"kind": "T", "key": "ScriptPreview.ColStatus", "source": "Status"},
     {"kind": "T", "key": "ScriptPreview.Generate", "source": "Generate output"},
     {"kind": "T", "key": "ScriptPreview.NoteFile", "source": "The full result will be written to a new file. You choose the name and the folder in the next step."},
-    {"kind": "T", "key": "ScriptPreview.NoteMemo", "source": "The full result will be shown in the script output panel."},
+    {"kind": "T", "key": "ScriptPreview.NoteMemo", "source": "The full result will be shown in the script output panel. You can then save it to a file."},
     {"kind": "T", "key": "ScriptPreview.Running", "source": "Running the script on a sample of %d lines for preview..."},
     {"kind": "T", "key": "ScriptPreview.SampleDone", "source": "Preview sample: %d lines - %d OK, %d skipped, %d errors."},
     {"kind": "T", "key": "ScriptPreview.SkipDetail", "source": "(transform returned None: this line will not appear in the output)"},

@@ -9,7 +9,7 @@ uses
   uPosBMH,
   uFastLineSearch,
   uLogSeverity,
-  uLogJsonPreview, uProgressiveLineIndex, uProgressiveTextEdit, uZeroScanExactCount,
+  uLogJsonPreview, uProgressiveLineIndex, uLineLocator, uProgressiveTextEdit, uZeroScanExactCount,
   uAgentPrefs,
   Windows, Messages, SysUtils, Classes, Graphics, Controls, Forms, Dialogs, ExtCtrls, ExtDlgs, ComCtrls, StdCtrls,
   FileCtrl, ImgList, Buttons, Menus, Mask, ActnList, StdActns, ToolWin, CheckLst, StopWatch, CommCtrl, Math, ClipBrd, ShellAPI, // XPMan,
@@ -1915,6 +1915,12 @@ type
     FScriptRecipeDesc: string;
     { Unfinished result on disk; gets the chosen name only at the end. }
     FScriptPartFile: string;
+    { Result shown in the panel, without the messages around it, and where it came from. }
+    FScriptPanelResult: TStringList;
+    FScriptPanelSource: string;
+    FScriptPanelEnc: string;
+    { Sparse index written for one full run of a file opened without index. }
+    FScriptTempCkpt: string;
     { Engine started; an old reader thread must not stop a new engine. }
     FScriptEngineRun: Integer;
     { Changed file the user accepted to run on. }
@@ -2412,6 +2418,8 @@ type
     function ScriptPreviewIndexOf(ALineNo: Int64): Integer;
     function HandleScriptPreviewProtocolLine(const ALine: string): Boolean;
     procedure ShowScriptPreviewResult;
+    procedure SaveScriptPanelResult;
+    procedure AddScriptPanelResult(const AText: string);
     procedure NoteScriptErrorKind(const AMsg: string; ACount: Integer);
     procedure NoteScriptLineError(const ALineNum, AText: string);
     procedure AppendScriptErrorSummary;
@@ -3020,6 +3028,7 @@ type
     procedure ShutdownApplicationWork;
     procedure RemovePythonDataWorkspaceFolder;
     procedure ToggleTailMode;
+    function PrepareTailIndex: Boolean;
     procedure StopTailFollowMode;
     procedure TailAppendNewLines;
     procedure ToggleTailPause;
@@ -3045,6 +3054,8 @@ type
     function FastFileCkptFilePath: string;
     function CurrentFileHasLineIndex(out ADenseIndexPath, ACkptPath: string;
       out AUseSparseIndex: Boolean): Boolean;
+    function ProgressiveLineHints(const ALines: array of Int64): TArray<TLineHint>;
+    procedure DropScriptTempCkpt;
     procedure ResetTailMacroBusyStateIfStale;
     function EnsureTailMacroScriptEngine: Boolean;
     function WaitTailMacroCompiled(ATimeoutMs: Cardinal): Boolean;
@@ -3726,7 +3737,7 @@ uses
   acAnimation, UnUtils, StrUtils, UnDM, UnSplash, UnFormAboutFF, uTextEncoding, uI18n,
   ComObj, ActiveX, uCompareMergeUI, uFileSessionHistory, uFastFileAIScreenHelp,
   uFastFileAIClient, uFastFileAIPythonMacroHelp, uMacroRecipesDlg, uMacroRun, uScriptRunPreview, uSourceValidators, uVBScriptRegex,
-  uTailMacro, uMMF, uLineLocator,
+  uTailMacro, uMMF,
   uZeroScanBlockIndex, uDiskSpaceCheck, uEmEditorFeatures, uExportDoneDlg,
   uFastFileAssistant, uFastFileAssistantCatalog, uAssistantPostAction, uAssistantPipelineStore,
   uFastFileExternalExe, UnBufferedTextWriter,
@@ -7242,6 +7253,7 @@ type
     FUseSparseIndex: Boolean;
     FDisplayEncoding: string;
     FLocator: TLineLocator;
+    FHints: TArray<TLineHint>;
     FErrorText: string;
     FDoneSent: Boolean;
     FUseRunFileMode: Boolean;
@@ -7260,7 +7272,7 @@ type
       const ALineNumbers: array of Int64; ATotalLines: Int64;
       AUseSelected: Boolean; const ASourceFileName, AIndexFileName, ACkptFileName: string;
       AUseSparseIndex: Boolean; const ADisplayEncoding: string;
-      ACaptureTexts: Boolean = False);
+      ACaptureTexts: Boolean = False; const AHints: TArray<TLineHint> = nil);
     destructor Destroy; override;
   end;
 
@@ -7733,7 +7745,8 @@ end;
 constructor TScriptEngineRunThread.Create(AOwner: TfrmMain; const AScriptB64: string;
   const ALineNumbers: array of Int64; ATotalLines: Int64;
   AUseSelected: Boolean; const ASourceFileName, AIndexFileName, ACkptFileName: string;
-  AUseSparseIndex: Boolean; const ADisplayEncoding: string; ACaptureTexts: Boolean);
+  AUseSparseIndex: Boolean; const ADisplayEncoding: string; ACaptureTexts: Boolean;
+  const AHints: TArray<TLineHint>);
 var
   I: Integer;
 begin
@@ -7750,6 +7763,7 @@ begin
   FCkptFileName := ACkptFileName;
   FUseSparseIndex := AUseSparseIndex;
   FDisplayEncoding := ADisplayEncoding;
+  FHints := AHints;
   FDoneSent := False;
   FUseRunFileMode := False;
   FRunFileWritesOutFile := False;
@@ -8052,6 +8066,7 @@ begin
     begin
       FLocator := TLineLocator.Create(FSourceFileName);
       FLocator.OnPoll := PollLocator;
+      FLocator.Hints := FHints;
       BatchStream := TMemoryStream.Create;
       BatchLineCount := 0;
 
@@ -8116,7 +8131,7 @@ begin
           'CKPT=' + ExpandFileName(FCkptFileName) + #10 +
           'CKPT_INTERVAL=' + IntToStr(CKPT_INTERVAL);
       end
-      else
+      else if FIndexFileName <> '' then
         PayloadText := PayloadText + #10 + 'INDEX=' + ExpandFileName(FIndexFileName);
       if FRunFileWritesOutFile then
       begin
@@ -14120,6 +14135,43 @@ begin
     Result := PParam;
 end;
 
+{ Instant Open keeps the line starts in the progressive index, not in temp.txt. ALines in
+  ascending order; one start for each block of CKPT_INTERVAL lines is enough. }
+function TfrmMain.ProgressiveLineHints(const ALines: array of Int64): TArray<TLineHint>;
+var
+  I, N: Integer;
+  Line0, Last0, Start0, End0: Int64;
+begin
+  Result := nil;
+  if not Assigned(FProgressiveIndex) then Exit;
+  { Changed on disk: the starts may no longer be there. }
+  if not (FOpenDiskSnapValid and SameText(ExpandFileName(CurrentEffectiveFilePath), FOpenDiskSnapPath) and
+     UnUtils.SameFileSizeAndWriteTime(CurrentEffectiveFilePath, FOpenDiskSnapSize, FOpenDiskSnapWrite)) then Exit;
+  SetLength(Result, Length(ALines));
+  N := 0;
+  Last0 := -1;
+  for I := 0 to High(ALines) do
+  begin
+    if ALines[I] < 1 then Continue;
+    Line0 := ((ALines[I] - 1) div CKPT_INTERVAL) * CKPT_INTERVAL;
+    if Line0 = Last0 then Continue;
+    Last0 := Line0;
+    if not FProgressiveIndex.TryGetLineBounds(Line0, Start0, End0) then Break;
+    Result[N].Line := Line0 + 1;
+    Result[N].Ofs := Start0;
+    Inc(N);
+  end;
+  SetLength(Result, N);
+end;
+
+procedure TfrmMain.DropScriptTempCkpt;
+begin
+  if FScriptTempCkpt = '' then Exit;
+  { Still held by the engine: stays noted for the next call. }
+  if SysUtils.DeleteFile(FScriptTempCkpt) or not FileExists(FScriptTempCkpt) then
+    FScriptTempCkpt := '';
+end;
+
 function TfrmMain.CurrentFileHasLineIndex(out ADenseIndexPath, ACkptPath: string;
   out AUseSparseIndex: Boolean): Boolean;
 var
@@ -15407,6 +15459,7 @@ var
   SampleTotal: Int64;
   SampleIndex: string;
   SampleSparse: Boolean;
+  FromProgressive: Boolean;
 begin
   RunPreview := not FScriptPreviewApproved;
   FScriptPreviewApproved := False;
@@ -15516,6 +15569,7 @@ begin
     SelectedTotal := Length(SelectedLines);
 
   FScriptOutputMemo.Clear;
+  FreeAndNil(FScriptPanelResult);
   HideScriptExportNotice;
   SetScriptEngineStatus(TrText('Compiling...'));
   FScriptRunStartTick := GetTickCount;
@@ -15549,6 +15603,8 @@ begin
 
   SourceFileName := CurrentEffectiveFilePath;
   DisplayEncoding := EffectiveDisplayEncoding;
+  FScriptPanelSource := SourceFileName;
+  FScriptPanelEnc := DisplayEncoding;
   FScriptDirectOutputFileName := '';
   CloseScriptDirectOutput;
 
@@ -15568,7 +15624,31 @@ begin
     Exit;
   end;
 
-  if not CurrentFileHasLineIndex(IndexFileName, CkptFileName, UseSparseIndex) then
+  { Instant Open (Zero Scan): the positions are in the progressive index, and a temp.txt on
+    disk would belong to another file. Selected lines need only what was already read; the
+    whole file needs the final count. }
+  FromProgressive := Assigned(FProgressiveIndex);
+  if (FromProgressive and not FProgressiveCountFinished and
+      not (UseSelectedScope and ProgressiveIndexReadyForUi)) or
+     (not FromProgressive and ZeroScanExactCountActive) then
+  begin
+    if FromProgressive then
+      I := ProgressiveIndexProgressPct
+    else
+      I := ZeroScanExactCountProgressPct;
+    SetScriptEngineStatus(Format(TrText('ZeroScan.StillLoading'), [I]));
+    AppendScriptEngineOutput('[INFO] ' + Format(TrText('ZeroScan.StillLoading'), [I]));
+    if Assigned(FScriptEngineRunButton) then FScriptEngineRunButton.Enabled := True;
+    Exit;
+  end;
+
+  if FromProgressive then
+  begin
+    IndexFileName := '';
+    CkptFileName := '';
+    UseSparseIndex := False;
+  end
+  else if not CurrentFileHasLineIndex(IndexFileName, CkptFileName, UseSparseIndex) then
   begin
     SetScriptEngineStatus(TrText('File not loaded'));
     AppendScriptEngineOutput('[ERROR] ' +
@@ -15615,7 +15695,7 @@ begin
   { Dynamic output strategy:
     - estimate how much text may be written to memo
     - choose direct-to-file mode when projected output is too large
-    - always force direct mode for very large source files }
+    - always force direct mode for very large source files, except for small selections }
   if totalLines > 0 then
     AvgLineBytes := SourceSize div totalLines
   else
@@ -15658,7 +15738,10 @@ begin
   if LineCountLimit > 600000 then LineCountLimit := 600000;
 
   ForceDirectOutput := False;
-  if SourceSize >= (Int64(1024) * ONE_MB) then
+  { A few lines of a giant file fit in the panel. }
+  if (SourceSize >= (Int64(1024) * ONE_MB)) and
+     not (UseSelectedScope and (SelectedTotal <= SCRIPT_PANEL_MAX_SELECTED) and
+       ((SourceSize / totalLines) * SelectedTotal <= 8 * ONE_MB)) then
     ForceDirectOutput := True
   else if EstimatedUiFootprintBytes > DynamicLimitBytes then
     ForceDirectOutput := True
@@ -15683,16 +15766,19 @@ begin
     SampleRows := nil;
     if UseSelectedScope then
     begin
-      if ValidLineIndexFor(SourceFileName, -1, SelectedLines[High(SelectedLines)], SampleIndex, SampleSparse) then
+      if FromProgressive or
+         ValidLineIndexFor(SourceFileName, -1, SelectedLines[High(SelectedLines)], SampleIndex, SampleSparse) then
         SampleRows := MacroSampleRows(LinesToProcess, SampleN);
     end
     else
     begin
-      { The empty line after the last break has no text to show. }
+      { The empty line after the last break has no text to show; the progressive index
+        does not count it. }
       SampleTotal := LinesToProcess;
-      if (SampleTotal > SampleN) and FileEndsWithLineBreak(SourceFileName) then
+      if (not FromProgressive) and (SampleTotal > SampleN) and FileEndsWithLineBreak(SourceFileName) then
         Dec(SampleTotal);
-      if ValidLineIndexFor(SourceFileName, -1, SampleTotal, SampleIndex, SampleSparse) then
+      if FromProgressive or
+         ValidLineIndexFor(SourceFileName, -1, SampleTotal, SampleIndex, SampleSparse) then
         SampleRows := MacroSampleRows(SampleTotal, SampleN);
     end;
     if Length(SampleRows) <> SampleN then
@@ -15724,7 +15810,8 @@ begin
     AppendScriptEngineOutput('[INFO] ' + Format(TrText('ScriptPreview.Running'), [SampleN]));
     FScriptEngineRunThread := TScriptEngineRunThread.Create(Self, B64Script,
       SampleLines, totalLines, True, SourceFileName,
-      IndexFileName, CkptFileName, UseSparseIndex, DisplayEncoding, True);
+      IndexFileName, CkptFileName, UseSparseIndex, DisplayEncoding, True,
+      ProgressiveLineHints(SampleLines));
     SetScriptEngineStatus(TrText('Processing...'));
     Exit;
   end;
@@ -15769,6 +15856,28 @@ begin
     end;
   end;
 
+  { ScriptEngine 6 reads the whole file without an index; the older ones ask for it. }
+  if FromProgressive and (not UseSelectedScope) and (FScriptEngineVersion < 6) then
+  begin
+    DropScriptTempCkpt;
+    FScriptTempCkpt := FastFileScratchTempPath('macrockpt');
+    try
+      FProgressiveIndex.SaveCheckpoints(FScriptTempCkpt, CKPT_INTERVAL);
+    except
+      on E: Exception do
+      begin
+        DropScriptTempCkpt;
+        DropScriptPartFile;
+        SetScriptEngineStatus(TrText('Run error'));
+        AppendScriptEngineOutput('[ERROR] ' + E.Message);
+        if Assigned(FScriptEngineRunButton) then FScriptEngineRunButton.Enabled := True;
+        Exit;
+      end;
+    end;
+    CkptFileName := FScriptTempCkpt;
+    UseSparseIndex := True;
+  end;
+
   if UseSelectedScope then
     FScriptExpectedLines := SelectedTotal
   else
@@ -15782,7 +15891,8 @@ begin
 
   FScriptEngineRunThread := TScriptEngineRunThread.Create(Self, B64Script,
     SelectedLines, totalLines, UseSelectedScope, SourceFileName,
-    IndexFileName, CkptFileName, UseSparseIndex, DisplayEncoding);
+    IndexFileName, CkptFileName, UseSparseIndex, DisplayEncoding, False,
+    ProgressiveLineHints(SelectedLines));
 
   SetScriptEngineStatus(TrText('Processing...'));
 end;
@@ -15790,6 +15900,11 @@ end;
 procedure TfrmMain.ScriptEngineSaveClick(Sender: TObject);
 begin
   if not Assigned(FScriptOutputMemo) then Exit;
+  if Assigned(FScriptPanelResult) and not Assigned(FScriptEngineRunThread) then
+  begin
+    SaveScriptPanelResult;
+    Exit;
+  end;
   with TSaveDialog.Create(nil) do
   try
     Filter := TrText('Text files (*.txt)') + '|*.txt|' + TrText('All files (*.*)') + '|*.*';
@@ -15868,6 +15983,7 @@ end;
 procedure TfrmMain.ScriptOutputPopupClear(Sender: TObject);
 begin
   if Assigned(FScriptOutputMemo) then FScriptOutputMemo.Clear;
+  if not Assigned(FScriptEngineRunThread) then FreeAndNil(FScriptPanelResult);
 end;
 
 procedure TfrmMain.ScriptOutputPopupPopup(Sender: TObject);
@@ -17325,6 +17441,50 @@ begin
   Result := False;
 end;
 
+procedure TfrmMain.AddScriptPanelResult(const AText: string);
+begin
+  if not Assigned(FScriptPanelResult) then FScriptPanelResult := TStringList.Create;
+  FScriptPanelResult.Add(AText);
+end;
+
+{ Offered when a run ends in the panel, and again by "Save output". Cancelling keeps the
+  result in the panel. }
+procedure TfrmMain.SaveScriptPanelResult;
+var
+  OutFile: string;
+  Lossy, Ok, Skipped, Errors: Int64;
+  L: TStringList;
+begin
+  if FApplicationClosing or Assigned(FScriptEngineRunThread) or
+     not Assigned(FScriptPanelResult) then Exit;
+  { Another run may start while the windows are open. }
+  L := TStringList.Create;
+  try
+    L.Assign(FScriptPanelResult);
+    Ok := FScriptProcessedOkLines;
+    Skipped := FScriptSkippedLines;
+    Errors := FScriptErrorLines;
+    if not AskScriptOutputFile(FScriptPanelSource, Length(L.Text), OutFile) then Exit;
+    try
+      Lossy := MacroSaveLines(OutFile, FScriptPanelSource, FScriptPanelEnc, L);
+    except
+      on E: Exception do
+      begin
+        AppendScriptEngineOutput('[ERROR] ' + E.Message);
+        ShowAppMessage(E.Message);
+        Exit;
+      end;
+    end;
+    if Lossy > 0 then
+      AppendScriptEngineOutput('[WARN] ' + Format(TrText('ScriptOut.Lossy'),
+        [FormatFloat('#,##0', Lossy)]));
+    QueueScriptGeneratedFileDialog(OutFile, Ok, Format(TrText('ScriptOut.DoneDetail'),
+      [FormatFloat('#,##0', Skipped), FormatFloat('#,##0', Errors)]));
+  finally
+    L.Free;
+  end;
+end;
+
 procedure TfrmMain.ShowScriptPreviewResult;
 begin
   if FApplicationClosing then Exit;
@@ -17463,7 +17623,10 @@ begin
       QueueScriptGeneratedFileDialog(SavedOutFile, FScriptProcessedOkLines,
         Format(TrText('ScriptOut.DoneDetail'),
           [FormatFloat('#,##0', FScriptSkippedLines), FormatFloat('#,##0', FScriptErrorLines)]) +
-        '   ' + #$00B7 + '   ' + ElapsedInfo);
+        '   ' + #$00B7 + '   ' + ElapsedInfo)
+    else if Assigned(FScriptPanelResult) then
+      { After the protocol batch: the result is only then in the panel. }
+      TThread.ForceQueue(nil, SaveScriptPanelResult);
     Exit;
   end;
 
@@ -17500,8 +17663,12 @@ begin
       Text := Copy(ALine, Colon2 + 1, MaxInt);
       if FScriptDirectOutputMode then
         WriteScriptDirectOutputLine(Text)
-      else if not FScriptBulkOutBatch then
-        AppendScriptEngineOutput(Text);
+      else
+      begin
+        AddScriptPanelResult(Text);
+        if not FScriptBulkOutBatch then
+          AppendScriptEngineOutput(Text);
+      end;
     end;
     Exit;
   end;
@@ -17560,10 +17727,14 @@ begin
       Exit
     else if FScriptDirectOutputMode then
       WriteScriptDirectOutputLine(Text)
-    else if not FScriptBulkOutBatch then
+    else
+    begin
+      AddScriptPanelResult(Text);
       { FScriptBulkOutBatch=True means HandleScriptEngineProtocolBatch will do
         a single bulk EM_REPLACESEL - skip individual Lines.Add here. }
-      AppendScriptEngineOutput(Text);
+      if not FScriptBulkOutBatch then
+        AppendScriptEngineOutput(Text);
+    end;
     Exit;
   end;
 
@@ -17660,6 +17831,7 @@ begin
     FScriptEngineRunThread.Free;
     FScriptEngineRunThread := nil;
   end;
+  DropScriptTempCkpt;
 end;
 
 function TfrmMain.FindNewestScriptEngineOnDisk: string;
@@ -18004,7 +18176,9 @@ begin
   FTailMacroRunThread := nil;
   FScriptPreviewMode := False;
   FreeAndNil(FScriptErrorKinds);
+  if FApplicationClosing then FreeAndNil(FScriptPanelResult);
   DropScriptPartFile;
+  DropScriptTempCkpt;
   if AppUiUpdatesAllowed then
   begin
     if Assigned(FScriptEngineRunButton)  then FScriptEngineRunButton.Enabled  := True;
@@ -63239,6 +63413,56 @@ begin
   end;
 end;
 
+{ Tail reopens the file at each growth, which discards the progressive index of the Instant
+  Open. It goes to disk first; from then on the file is followed as after a normal read. }
+function TfrmMain.PrepareTailIndex: Boolean;
+var
+  Size, Lines: Int64;
+  Wt: TFileTime;
+  Pct: Integer;
+begin
+  Result := True;
+  if not Assigned(FProgressiveIndex) and not ZeroScanExactCountActive then Exit;
+  Result := False;
+  if not (Assigned(FProgressiveIndex) and FProgressiveCountFinished) then
+  begin
+    if Assigned(FProgressiveIndex) then
+      Pct := ProgressiveIndexProgressPct
+    else
+      Pct := ZeroScanExactCountProgressPct;
+    ShowAppMessage(Format(TrText('ZeroScan.StillLoading'), [Pct]));
+    Exit;
+  end;
+  Size := FProgressiveIndex.FileSize;
+  if FOpenDiskSnapValid and (FOpenDiskSnapSize = Size) then
+    Wt := FOpenDiskSnapWrite
+  else
+    UnUtils.GetFileSizeAndWriteTime(CurrentEffectiveFilePath, Lines, Wt);
+  Screen.Cursor := crHourGlass;
+  try
+    try
+      Lines := FProgressiveIndex.SaveAsWorkingIndex(Wt);
+    except
+      on E: Exception do
+      begin
+        ShowAppMessage(E.Message);
+        Exit;
+      end;
+    end;
+    OpenFileStreams(CurrentEffectiveFilePath);
+    if not Assigned(FSourceFileStream) then Exit;
+    { What was written after the opening arrives as the first growth. }
+    FSourceFileSize := Size;
+    CaptureOpenFileDiskSnapshot;
+    totalLines := Lines;
+    ItemCount := totalLines;
+    InvalidateLineCache;
+    Result := True;
+  finally
+    Screen.Cursor := crDefault;
+  end;
+end;
+
 procedure TfrmMain.ToggleTailMode;
 begin
   if FTailActive then
@@ -63247,6 +63471,7 @@ begin
     if CurrentEffectiveFilePath = '' then begin ShowAppMessage('Please select a file first.'); Exit; end;
     if not FileExists(CurrentEffectiveFilePath) then begin ShowAppMessage('File not found.'); Exit; end;
     if not Assigned(FSourceFileStream) then begin ShowAppMessage('Please read the file first.'); Exit; end;
+    if not PrepareTailIndex then Exit;
     FTailLastFileSize := SourceFileSize64;
     FTailLastLineCount := totalLines;
     FTailHighlightFromLine := 0;

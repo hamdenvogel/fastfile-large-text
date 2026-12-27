@@ -91,7 +91,6 @@ $(PostBuildEvent)]]></PostBuildEvent>
         <DCCReference Include="UnConsts.pas"/>
         <DCCReference Include="uFileOpenPolicy.pas"/>
         <DCCReference Include="uPosBMH.pas"/>
-        <DCCReference Include="uInt64Scale.pas"/>
         <DCCReference Include="uFastLineSearch.pas"/>
         <DCCReference Include="uLogSeverity.pas"/>
         <DCCReference Include="uLogJsonPreview.pas"/>
@@ -100,7 +99,6 @@ $(PostBuildEvent)]]></PostBuildEvent>
         <DCCReference Include="uTemporaryFileStream.pas"/>
         <DCCReference Include="uZeroScanBlockIndex.pas"/>
         <DCCReference Include="uLineIndexScan.pas"/>
-        <DCCReference Include="uZeroScanExactCount.pas"/>
         <DCCReference Include="uFastLineEdit.pas"/>
         <DCCReference Include="uSmoothLoading.pas">
             <Form>frmSmoothLoadingForm</Form>
@@ -188,7 +186,6 @@ $(PostBuildEvent)]]></PostBuildEvent>
         <DCCReference Include="uDelimOrder.pas"/>
         <DCCReference Include="uSearchCommandDialog.pas"/>
         <DCCReference Include="uMruFind.pas"/>
-        <DCCReference Include="uPanelSearchMru.pas"/>
         <DCCReference Include="uAppLocale.pas"/>
         <DCCReference Include="uUserPrefs.pas"/>
         <DCCReference Include="uPrefsDialog.pas"/>

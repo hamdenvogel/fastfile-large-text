@@ -1,5 +1,5 @@
 {
-  "sha256": "df3554afd255e8686132fb3e983517efdbc3959655be1399026bb6efd7cb5abc",
+  "sha256": "491ae2e48dd100fad712811ef39c56132b2e8054942da7b1322d2222495ae18b",
   "unchanged": {
     "2": "Version is the same word in Danish, and FastFile and AI stay as tokens.",
     "91": "Find is the same word in Danish.",
@@ -2869,7 +2869,7 @@
     "2776": "Status",
     "2777": "Opret resultat",
     "2778": "Hele resultatet skrives til en ny fil. Du vælger navn og mappe i næste trin.",
-    "2779": "Det fulde resultat vises i panelet med scriptresultatet.",
+    "2779": "Det fulde resultat vises i panelet med scriptresultatet. Derefter kan du gemme det i en fil.",
     "2780": "Kører scriptet på en stikprøve på %d linjer til forhåndsvisning...",
     "2781": "Forhåndsvisning af stikprøve: %d linjer - %d OK, %d sprunget over, %d fejl.",
     "2782": "(transform returnerede None: denne linje kommer ikke med i resultatet)",

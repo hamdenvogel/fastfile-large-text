@@ -1,5 +1,5 @@
 {
-  "sha256": "df3554afd255e8686132fb3e983517efdbc3959655be1399026bb6efd7cb5abc",
+  "sha256": "491ae2e48dd100fad712811ef39c56132b2e8054942da7b1322d2222495ae18b",
   "unchanged": {
     "28": "No translatable words.",
     "149": "The token AI is kept unchanged.",
@@ -2818,7 +2818,7 @@
     "2776": "Staða",
     "2777": "Búa til úttak",
     "2778": "Heildarniðurstaðan verður skrifuð í nýja skrá. Þú velur heiti og möppu í næsta skrefi.",
-    "2779": "Öll niðurstaðan birtist á úttaksspjaldi skriftunnar.",
+    "2779": "Öll niðurstaðan birtist á úttaksspjaldi skriftunnar. Síðan er hægt að vista hana í skrá.",
     "2780": "Keyri skriftuna á sýni af %d línum fyrir forskoðun...",
     "2781": "Forskoðunarsýni: %d línur - %d OK, %d sleppt, %d villur.",
     "2782": "(transform skilaði None: þessi lína birtist ekki í úttakinu)",

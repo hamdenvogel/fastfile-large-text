@@ -1,5 +1,5 @@
 {
-  "sha256": "df3554afd255e8686132fb3e983517efdbc3959655be1399026bb6efd7cb5abc",
+  "sha256": "491ae2e48dd100fad712811ef39c56132b2e8054942da7b1322d2222495ae18b",
   "unchanged": {
     "28": "The hyphen is a separator glyph, not a word.",
     "149": "AI stays as the product token.",
@@ -2846,7 +2846,7 @@
     "2776": "Status",
     "2777": "Generer utdata",
     "2778": "Hele resultatet skrives til en ny fil. Du velger navn og mappe i neste trinn.",
-    "2779": "Hele resultatet vises i panelet for skriptutdata.",
+    "2779": "Hele resultatet vises i panelet for skriptutdata. Deretter kan du lagre det i en fil.",
     "2780": "Kjører skriptet på et utvalg av %d linjer for forhåndsvisning...",
     "2781": "Forhåndsvisningsutvalg: %d linjer – %d OK, %d hoppet over, %d feil.",
     "2782": "(transform returnerte None: denne linjen vises ikke i utdata)",

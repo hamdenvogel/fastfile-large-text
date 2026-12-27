@@ -1,5 +1,5 @@
 {
-  "sha256": "df3554afd255e8686132fb3e983517efdbc3959655be1399026bb6efd7cb5abc",
+  "sha256": "491ae2e48dd100fad712811ef39c56132b2e8054942da7b1322d2222495ae18b",
   "unchanged": {
     "149": "AI is the standard technical abbreviation used in Korean.",
     "668": "SQL and AI are standard technical abbreviations used in Korean.",
@@ -2815,7 +2815,7 @@
     "2776": "상태",
     "2777": "출력 생성",
     "2778": "전체 결과는 새 파일에 기록됩니다. 다음 단계에서 이름과 폴더를 선택합니다.",
-    "2779": "전체 결과는 스크립트 출력 패널에 표시됩니다.",
+    "2779": "전체 결과는 스크립트 출력 패널에 표시됩니다. 그런 다음 파일로 저장할 수 있습니다.",
     "2780": "미리 보기를 위해 %d개 줄 샘플에서 스크립트 실행 중...",
     "2781": "미리 보기 샘플: %d개 줄 - 정상 %d개, 건너뜀 %d개, 오류 %d개.",
     "2782": "(transform이 None 반환: 이 줄은 출력에 나타나지 않음)",

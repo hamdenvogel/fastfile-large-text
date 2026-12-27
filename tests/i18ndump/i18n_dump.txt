@@ -2796,7 +2796,7 @@ en|T|ScriptPreview.ColResult|Result
 en|T|ScriptPreview.ColStatus|Status
 en|T|ScriptPreview.Generate|Generate output
 en|T|ScriptPreview.NoteFile|The full result will be written to a new file. You choose the name and the folder in the next step.
-en|T|ScriptPreview.NoteMemo|The full result will be shown in the script output panel.
+en|T|ScriptPreview.NoteMemo|The full result will be shown in the script output panel. You can then save it to a file.
 en|T|ScriptPreview.NoteSpread|The sample takes lines from the beginning, middle and end. A macro that adds up values from line to line may show different numbers in the middle and at the end.
 en|T|ScriptPreview.Running|Running the script on a sample of %d lines for preview...
 en|T|ScriptPreview.SampleDone|Preview sample: %d lines - %d OK, %d skipped, %d errors.
@@ -6497,7 +6497,7 @@ pt-BR|T|ScriptPreview.ColResult|Resultado
 pt-BR|T|ScriptPreview.ColStatus|Status
 pt-BR|T|ScriptPreview.Generate|Gerar saída
 pt-BR|T|ScriptPreview.NoteFile|O resultado completo será gravado em um novo arquivo. Você escolhe o nome e a pasta no próximo passo.
-pt-BR|T|ScriptPreview.NoteMemo|O resultado completo será exibido no painel de saída do script.
+pt-BR|T|ScriptPreview.NoteMemo|O resultado completo será exibido no painel de saída do script. Em seguida, você poderá salvá-lo em um arquivo.
 pt-BR|T|ScriptPreview.NoteSpread|A amostra pega linhas do início, do meio e do fim. Uma macro que acumula valores de linha em linha pode mostrar outros números no meio e no fim.
 pt-BR|T|ScriptPreview.Running|Executando o script em uma amostra de %d linhas para a prévia...
 pt-BR|T|ScriptPreview.SampleDone|Amostra da prévia: %d linhas - %d OK, %d ignoradas, %d erros.
@@ -10277,7 +10277,7 @@ es|T|ScriptPreview.ColResult|Resultado
 es|T|ScriptPreview.ColStatus|Estado
 es|T|ScriptPreview.Generate|Generar salida
 es|T|ScriptPreview.NoteFile|El resultado completo se escribirá en un archivo nuevo. Elige el nombre y la carpeta en el paso siguiente.
-es|T|ScriptPreview.NoteMemo|El resultado completo se mostrará en el panel de salida del script.
+es|T|ScriptPreview.NoteMemo|El resultado completo se mostrará en el panel de salida del script. Después podrá guardarlo en un archivo.
 es|T|ScriptPreview.NoteSpread|La muestra toma líneas del principio, del medio y del final. Una macro que acumula valores de línea en línea puede mostrar otros números en el medio y al final.
 es|T|ScriptPreview.Running|Ejecutando el script en una muestra de %d líneas para la vista previa...
 es|T|ScriptPreview.SampleDone|Muestra de vista previa: %d líneas - %d OK, %d omitidas, %d errores.
@@ -14055,7 +14055,7 @@ fr|T|ScriptPreview.ColResult|Résultat
 fr|T|ScriptPreview.ColStatus|Statut
 fr|T|ScriptPreview.Generate|Générer la sortie
 fr|T|ScriptPreview.NoteFile|Le résultat complet sera écrit dans un nouveau fichier. Vous choisissez le nom et le dossier à l’étape suivante.
-fr|T|ScriptPreview.NoteMemo|Le résultat complet sera affiché dans le panneau de sortie du script.
+fr|T|ScriptPreview.NoteMemo|Le résultat complet sera affiché dans le panneau de sortie du script. Vous pourrez ensuite l’enregistrer dans un fichier.
 fr|T|ScriptPreview.NoteSpread|L’échantillon prend des lignes au début, au milieu et à la fin. Une macro qui cumule des valeurs d’une ligne à l’autre peut afficher d’autres nombres au milieu et à la fin.
 fr|T|ScriptPreview.Running|Exécution du script sur un échantillon de %d lignes pour l'aperçu...
 fr|T|ScriptPreview.SampleDone|Échantillon d'aperçu : %d lignes - %d OK, %d ignorées, %d erreurs.
@@ -17833,7 +17833,7 @@ de|T|ScriptPreview.ColResult|Ergebnis
 de|T|ScriptPreview.ColStatus|Status
 de|T|ScriptPreview.Generate|Ausgabe erzeugen
 de|T|ScriptPreview.NoteFile|Das vollständige Ergebnis wird in eine neue Datei geschrieben. Name und Ordner wählen Sie im nächsten Schritt.
-de|T|ScriptPreview.NoteMemo|Das vollständige Ergebnis wird im Skript-Ausgabebereich angezeigt.
+de|T|ScriptPreview.NoteMemo|Das vollständige Ergebnis wird im Skript-Ausgabebereich angezeigt. Anschließend können Sie es in einer Datei speichern.
 de|T|ScriptPreview.NoteSpread|Die Stichprobe enthält Zeilen vom Anfang, aus der Mitte und vom Ende. Ein Makro, das Werte von Zeile zu Zeile aufsummiert, kann in der Mitte und am Ende andere Zahlen zeigen.
 de|T|ScriptPreview.Running|Skript wird für die Vorschau auf %d Zeilen ausgeführt...
 de|T|ScriptPreview.SampleDone|Vorschau-Stichprobe: %d Zeilen - %d OK, %d übersprungen, %d Fehler.
@@ -21611,7 +21611,7 @@ it|T|ScriptPreview.ColResult|Risultato
 it|T|ScriptPreview.ColStatus|Stato
 it|T|ScriptPreview.Generate|Genera output
 it|T|ScriptPreview.NoteFile|Il risultato completo verrà scritto in un nuovo file. Nome e cartella si scelgono nel passaggio successivo.
-it|T|ScriptPreview.NoteMemo|Il risultato completo verrà mostrato nel pannello di output dello script.
+it|T|ScriptPreview.NoteMemo|Il risultato completo verrà mostrato nel pannello di output dello script. Potrà poi essere salvato in un file.
 it|T|ScriptPreview.NoteSpread|Il campione prende righe dall’inizio, dal centro e dalla fine. Una macro che accumula valori di riga in riga può mostrare numeri diversi al centro e alla fine.
 it|T|ScriptPreview.Running|Esecuzione dello script su un campione di %d righe per l'anteprima...
 it|T|ScriptPreview.SampleDone|Campione anteprima: %d righe - %d OK, %d saltate, %d errori.
@@ -25369,7 +25369,7 @@ pl|T|ScriptPreview.ColResult|Wynik
 pl|T|ScriptPreview.ColStatus|Status
 pl|T|ScriptPreview.Generate|Generuj wynik
 pl|T|ScriptPreview.NoteFile|Pełny wynik zostanie zapisany w nowym pliku. Nazwę i folder wybierzesz w następnym kroku.
-pl|T|ScriptPreview.NoteMemo|Pełny wynik zostanie wyświetlony w panelu wyjścia skryptu.
+pl|T|ScriptPreview.NoteMemo|Pełny wynik zostanie wyświetlony w panelu wyjścia skryptu. Następnie można go zapisać w pliku.
 pl|T|ScriptPreview.NoteSpread|Próbka zawiera wiersze z początku, środka i końca. Makro sumujące wartości z wiersza na wiersz może pokazać inne liczby w środku i na końcu.
 pl|T|ScriptPreview.Running|Uruchamianie skryptu na próbce %d wierszy do podglądu...
 pl|T|ScriptPreview.SampleDone|Próbka podglądu: %d wierszy - %d OK, %d pominiętych, %d błędów.
@@ -29121,7 +29121,7 @@ pt-PT|T|ScriptPreview.ColResult|Resultado
 pt-PT|T|ScriptPreview.ColStatus|Estado
 pt-PT|T|ScriptPreview.Generate|Gerar saída
 pt-PT|T|ScriptPreview.NoteFile|O resultado completo será gravado num novo ficheiro. O nome e a pasta escolhem-se no passo seguinte.
-pt-PT|T|ScriptPreview.NoteMemo|O resultado completo será mostrado no painel de saída do script.
+pt-PT|T|ScriptPreview.NoteMemo|O resultado completo será mostrado no painel de saída do script. Em seguida, poderá guardá-lo num ficheiro.
 pt-PT|T|ScriptPreview.NoteSpread|A amostra usa linhas do início, do meio e do fim. Uma macro que acumula valores de linha em linha pode mostrar outros números no meio e no fim.
 pt-PT|T|ScriptPreview.Running|A executar o script numa amostra de %d linhas para a pré-visualização...
 pt-PT|T|ScriptPreview.SampleDone|Amostra da pré-visualização: %d linhas - %d OK, %d ignoradas, %d erros.
@@ -32877,7 +32877,7 @@ ro|T|ScriptPreview.ColResult|Rezultat
 ro|T|ScriptPreview.ColStatus|Stare
 ro|T|ScriptPreview.Generate|Generează ieșirea
 ro|T|ScriptPreview.NoteFile|Rezultatul complet va fi scris într-un fișier nou. Alegeți numele și folderul la pasul următor.
-ro|T|ScriptPreview.NoteMemo|Rezultatul complet va fi afișat în panoul de ieșire al scriptului.
+ro|T|ScriptPreview.NoteMemo|Rezultatul complet va fi afișat în panoul de ieșire al scriptului. Apoi îl puteți salva într-un fișier.
 ro|T|ScriptPreview.NoteSpread|Eșantionul ia linii de la început, mijloc și sfârșit. Un macro care adună valori de la o linie la alta poate arăta alte numere la mijloc și la sfârșit.
 ro|T|ScriptPreview.Running|Se rulează scriptul pe un eșantion de %d linii pentru previzualizare...
 ro|T|ScriptPreview.SampleDone|Eșantion previzualizare: %d linii - %d OK, %d omise, %d erori.
@@ -36635,7 +36635,7 @@ hu|T|ScriptPreview.ColResult|Eredmény
 hu|T|ScriptPreview.ColStatus|Állapot
 hu|T|ScriptPreview.Generate|Kimenet létrehozása
 hu|T|ScriptPreview.NoteFile|A teljes eredmény új fájlba kerül. A nevet és a mappát a következő lépésben választhatja ki.
-hu|T|ScriptPreview.NoteMemo|A teljes eredmény a szkript kimeneti paneljén jelenik meg.
+hu|T|ScriptPreview.NoteMemo|A teljes eredmény a szkript kimeneti paneljén jelenik meg. Ezután fájlba mentheti.
 hu|T|ScriptPreview.NoteSpread|A minta az elejéről, közepéről és végéről vesz sorokat. Az értékeket sorról sorra összegző makró a közepén és a végén más számokat mutathat.
 hu|T|ScriptPreview.Running|A szkript futtatása %d soros mintán az előnézethez...
 hu|T|ScriptPreview.SampleDone|Előnézeti minta: %d sor - %d OK, %d kihagyva, %d hiba.
@@ -40393,7 +40393,7 @@ cs|T|ScriptPreview.ColResult|Výsledek
 cs|T|ScriptPreview.ColStatus|Stav
 cs|T|ScriptPreview.Generate|Vytvořit výstup
 cs|T|ScriptPreview.NoteFile|Úplný výsledek se zapíše do nového souboru. Název a složku zvolíte v dalším kroku.
-cs|T|ScriptPreview.NoteMemo|Úplný výsledek se zobrazí v panelu výstupu skriptu.
+cs|T|ScriptPreview.NoteMemo|Úplný výsledek se zobrazí v panelu výstupu skriptu. Poté jej můžete uložit do souboru.
 cs|T|ScriptPreview.NoteSpread|Vzorek obsahuje řádky ze začátku, prostředku a konce. Makro, které sčítá hodnoty řádek po řádku, může uprostřed a na konci ukázat jiná čísla.
 cs|T|ScriptPreview.Running|Spouštění skriptu na vzorku %d řádků pro náhled...
 cs|T|ScriptPreview.SampleDone|Vzorek náhledu: %d řádků - %d OK, %d přeskočeno, %d chyb.
@@ -44112,7 +44112,7 @@ ja|T|ScriptPreview.ColResult|結果
 ja|T|ScriptPreview.ColStatus|状態
 ja|T|ScriptPreview.Generate|出力を生成
 ja|T|ScriptPreview.NoteFile|完全な結果は新しいファイルに書き込まれます。名前とフォルダーは次の手順で選択します。
-ja|T|ScriptPreview.NoteMemo|完全な結果はスクリプト出力パネルに表示されます。
+ja|T|ScriptPreview.NoteMemo|完全な結果はスクリプト出力パネルに表示されます。その後、ファイルに保存できます。
 ja|T|ScriptPreview.NoteSpread|サンプルは先頭、中央、末尾の行から取ります。行ごとに値を累計するマクロでは、中央と末尾の数値が異なる場合があります。
 ja|T|ScriptPreview.Running|プレビュー用に %d 行のサンプルでスクリプトを実行しています...
 ja|T|ScriptPreview.SampleDone|プレビューサンプル：%d 行 - OK %d、スキップ %d、エラー %d。
@@ -47890,7 +47890,7 @@ zh-CN|T|ScriptPreview.ColResult|结果
 zh-CN|T|ScriptPreview.ColStatus|状态
 zh-CN|T|ScriptPreview.Generate|生成输出
 zh-CN|T|ScriptPreview.NoteFile|完整结果将写入新文件。下一步可选择名称和文件夹。
-zh-CN|T|ScriptPreview.NoteMemo|完整结果将显示在脚本输出面板中。
+zh-CN|T|ScriptPreview.NoteMemo|完整结果将显示在脚本输出面板中。随后可将其保存到文件。
 zh-CN|T|ScriptPreview.NoteSpread|样本取自开头、中间和结尾的行。逐行累加数值的宏在中间和结尾可能显示不同的数字。
 zh-CN|T|ScriptPreview.Running|正在对 %d 行样本运行脚本以生成预览...
 zh-CN|T|ScriptPreview.SampleDone|预览样本：%d 行 - 成功 %d，跳过 %d，错误 %d。
@@ -51673,7 +51673,7 @@ zh-TW|T|ScriptPreview.ColResult|結果
 zh-TW|T|ScriptPreview.ColStatus|狀態
 zh-TW|T|ScriptPreview.Generate|產生輸出
 zh-TW|T|ScriptPreview.NoteFile|完整結果將寫入新檔案。下一步可選擇名稱和資料夾。
-zh-TW|T|ScriptPreview.NoteMemo|完整結果將顯示在指令碼輸出面板中。
+zh-TW|T|ScriptPreview.NoteMemo|完整結果將顯示在指令碼輸出面板中。隨後可將其儲存到檔案。
 zh-TW|T|ScriptPreview.NoteSpread|樣本取自開頭、中間和結尾的行。逐行累加數值的巨集在中間和結尾可能顯示不同的數字。
 zh-TW|T|ScriptPreview.Running|正在對 %d 行樣本執行指令碼以產生預覽...
 zh-TW|T|ScriptPreview.SampleDone|預覽樣本：%d 行 - 成功 %d，略過 %d，錯誤 %d。
@@ -55454,7 +55454,7 @@ ar|T|ScriptPreview.ColResult|نتيجة
 ar|T|ScriptPreview.ColStatus|حالة
 ar|T|ScriptPreview.Generate|توليد الإخراج
 ar|T|ScriptPreview.NoteFile|ستُكتب النتيجة الكاملة في ملف جديد. تختار الاسم والمجلد في الخطوة التالية.
-ar|T|ScriptPreview.NoteMemo|سيتم عرض النتيجة الكاملة في لوحة إخراج البرنامج النصي.
+ar|T|ScriptPreview.NoteMemo|سيتم عرض النتيجة الكاملة في لوحة إخراج البرنامج النصي. بعد ذلك يمكنك حفظها في ملف.
 ar|T|ScriptPreview.NoteSpread|تأخذ العينة أسطرًا من البداية والوسط والنهاية. قد يعرض الماكرو الذي يجمع القيم من سطر إلى آخر أرقامًا مختلفة في الوسط والنهاية.
 ar|T|ScriptPreview.Running|تشغيل البرنامج النصي على عينة من %d سطر للمعاينة...
 ar|T|ScriptPreview.SampleDone|معاينة العينة: %d سطر - %d موافق، %d تم تخطيه، %d أخطاء.
@@ -59236,7 +59236,7 @@ he|T|ScriptPreview.ColResult|תוצאה
 he|T|ScriptPreview.ColStatus|סטטוס
 he|T|ScriptPreview.Generate|צור פלט
 he|T|ScriptPreview.NoteFile|התוצאה המלאה תיכתב לקובץ חדש. את השם והתיקייה בוחרים בשלב הבא.
-he|T|ScriptPreview.NoteMemo|התוצאה המלאה תוצג בפאנל הפלט של הסקריפט.
+he|T|ScriptPreview.NoteMemo|התוצאה המלאה תוצג בפאנל הפלט של הסקריפט. לאחר מכן תוכל לשמור אותה בקובץ.
 he|T|ScriptPreview.NoteSpread|הדגימה לוקחת שורות מההתחלה, מהאמצע ומהסוף. מאקרו שצובר ערכים משורה לשורה עשוי להציג מספרים אחרים באמצע ובסוף.
 he|T|ScriptPreview.Running|מריצים את הסקריפט על דוגמה של %d שורות לתצוגה מוקדמת...
 he|T|ScriptPreview.SampleDone|תצוגת דוגמה: %d שורות - %d בסדר, %d דלגו, %d שגיאות.
@@ -63027,7 +63027,7 @@ hi|T|ScriptPreview.ColResult|परिणाम
 hi|T|ScriptPreview.ColStatus|स्थिति
 hi|T|ScriptPreview.Generate|आउटपुट बनाएँ
 hi|T|ScriptPreview.NoteFile|पूरा परिणाम एक नई फ़ाइल में लिखा जाएगा। नाम और फ़ोल्डर अगले चरण में चुनें।
-hi|T|ScriptPreview.NoteMemo|पूरा परिणाम स्क्रिप्ट आउटपुट पैनल में दिखाया जाएगा।
+hi|T|ScriptPreview.NoteMemo|पूरा परिणाम स्क्रिप्ट आउटपुट पैनल में दिखाया जाएगा। इसके बाद आप इसे फ़ाइल में सहेज सकते हैं।
 hi|T|ScriptPreview.NoteSpread|नमूना शुरुआत, बीच और अंत की पंक्तियाँ लेता है। पंक्ति-दर-पंक्ति मान जोड़ने वाला मैक्रो बीच और अंत में अलग संख्याएँ दिखा सकता है।
 hi|T|ScriptPreview.Running|पूर्वावलोकन के लिए %d पंक्तियों के नमूने पर स्क्रिप्ट चल रही है...
 hi|T|ScriptPreview.SampleDone|पूर्वावलोकन नमूना: %d पंक्तियाँ - %d ठीक, %d छोड़ी गईं, %d त्रुटियाँ।
@@ -66820,7 +66820,7 @@ ru|T|ScriptPreview.ColResult|Результат
 ru|T|ScriptPreview.ColStatus|Состояние
 ru|T|ScriptPreview.Generate|Создать результат
 ru|T|ScriptPreview.NoteFile|Полный результат будет записан в новый файл. Имя и папку вы выберете на следующем шаге.
-ru|T|ScriptPreview.NoteMemo|Полный результат будет показан на панели вывода скрипта.
+ru|T|ScriptPreview.NoteMemo|Полный результат будет показан на панели вывода скрипта. Затем его можно будет сохранить в файл.
 ru|T|ScriptPreview.NoteSpread|Выборка берёт строки из начала, середины и конца. Макрос, накапливающий значения от строки к строке, может показать в середине и в конце другие числа.
 ru|T|ScriptPreview.Running|Запуск скрипта для предварительного просмотра выборки из %d строк...
 ru|T|ScriptPreview.SampleDone|Выборка для предварительного просмотра: строк — %d; успешно — %d, пропущено — %d, ошибок — %d.
@@ -70613,7 +70613,7 @@ ko|T|ScriptPreview.ColResult|결과
 ko|T|ScriptPreview.ColStatus|상태
 ko|T|ScriptPreview.Generate|출력 생성
 ko|T|ScriptPreview.NoteFile|전체 결과는 새 파일에 기록됩니다. 다음 단계에서 이름과 폴더를 선택합니다.
-ko|T|ScriptPreview.NoteMemo|전체 결과는 스크립트 출력 패널에 표시됩니다.
+ko|T|ScriptPreview.NoteMemo|전체 결과는 스크립트 출력 패널에 표시됩니다. 그런 다음 파일로 저장할 수 있습니다.
 ko|T|ScriptPreview.NoteSpread|샘플은 처음, 중간, 끝의 줄에서 가져옵니다. 줄마다 값을 누적하는 매크로는 중간과 끝에서 다른 숫자를 표시할 수 있습니다.
 ko|T|ScriptPreview.Running|미리 보기를 위해 %d개 줄 샘플에서 스크립트 실행 중...
 ko|T|ScriptPreview.SampleDone|미리 보기 샘플: %d개 줄 - 정상 %d개, 건너뜀 %d개, 오류 %d개.
@@ -74406,7 +74406,7 @@ nl|T|ScriptPreview.ColResult|Resultaat
 nl|T|ScriptPreview.ColStatus|Status
 nl|T|ScriptPreview.Generate|Uitvoer genereren
 nl|T|ScriptPreview.NoteFile|Het volledige resultaat wordt naar een nieuw bestand geschreven. In de volgende stap kiest u de naam en de map.
-nl|T|ScriptPreview.NoteMemo|Het volledige resultaat wordt in het scriptuitvoerpaneel getoond.
+nl|T|ScriptPreview.NoteMemo|Het volledige resultaat wordt in het scriptuitvoerpaneel getoond. Daarna kunt u het in een bestand opslaan.
 nl|T|ScriptPreview.NoteSpread|De steekproef neemt regels van het begin, het midden en het einde. Een macro die waarden van regel tot regel optelt, kan in het midden en aan het einde andere getallen tonen.
 nl|T|ScriptPreview.Running|Script uitvoeren op een steekproef van %d regels voor het voorbeeld...
 nl|T|ScriptPreview.SampleDone|Voorbeeldsteekproef: %d regels - %d OK, %d overgeslagen, %d fouten.
@@ -78199,7 +78199,7 @@ tr|T|ScriptPreview.ColResult|Sonuç
 tr|T|ScriptPreview.ColStatus|Durum
 tr|T|ScriptPreview.Generate|Çıktı oluştur
 tr|T|ScriptPreview.NoteFile|Sonucun tamamı yeni bir dosyaya yazılacak. Adı ve klasörü sonraki adımda seçersiniz.
-tr|T|ScriptPreview.NoteMemo|Tam sonuç betik çıktı panelinde gösterilir.
+tr|T|ScriptPreview.NoteMemo|Tam sonuç betik çıktı panelinde gösterilir. Ardından bir dosyaya kaydedebilirsiniz.
 tr|T|ScriptPreview.NoteSpread|Örnek; baştan, ortadan ve sondan satırlar alır. Değerleri satırdan satıra toplayan bir makro ortada ve sonda farklı sayılar gösterebilir.
 tr|T|ScriptPreview.Running|Önizleme için %d satırlık bir örnekte betik çalıştırılıyor...
 tr|T|ScriptPreview.SampleDone|Önizleme örneği: %d satır - %d başarılı, %d atlandı, %d hata.
@@ -81992,7 +81992,7 @@ uk|T|ScriptPreview.ColResult|Результат
 uk|T|ScriptPreview.ColStatus|Стан
 uk|T|ScriptPreview.Generate|Згенерувати результат
 uk|T|ScriptPreview.NoteFile|Повний результат буде записано в новий файл. Назву й папку ви виберете на наступному кроці.
-uk|T|ScriptPreview.NoteMemo|Повний результат буде показано на панелі результату скрипту.
+uk|T|ScriptPreview.NoteMemo|Повний результат буде показано на панелі результату скрипту. Потім його можна буде зберегти у файл.
 uk|T|ScriptPreview.NoteSpread|Вибірка бере рядки з початку, середини та кінця. Макрос, що накопичує значення від рядка до рядка, може показати всередині та в кінці інші числа.
 uk|T|ScriptPreview.Running|Виконання скрипту на вибірці %d рядків для перегляду...
 uk|T|ScriptPreview.SampleDone|Вибірка перегляду: %d рядків — %d успішних, %d пропущених, %d помилок.
@@ -85785,7 +85785,7 @@ th|T|ScriptPreview.ColResult|ผลลัพธ์
 th|T|ScriptPreview.ColStatus|สถานะ
 th|T|ScriptPreview.Generate|สร้างผลลัพธ์
 th|T|ScriptPreview.NoteFile|ผลลัพธ์ทั้งหมดจะถูกเขียนลงไฟล์ใหม่ คุณเลือกชื่อและโฟลเดอร์ได้ในขั้นตอนถัดไป
-th|T|ScriptPreview.NoteMemo|ผลลัพธ์เต็มจะแสดงในแผงผลลัพธ์ของสคริปต์.
+th|T|ScriptPreview.NoteMemo|ผลลัพธ์เต็มจะแสดงในแผงผลลัพธ์ของสคริปต์. จากนั้นคุณสามารถบันทึกลงไฟล์ได้
 th|T|ScriptPreview.NoteSpread|ตัวอย่างใช้บรรทัดจากต้น กลาง และท้ายไฟล์ มาโครที่สะสมค่าจากบรรทัดหนึ่งไปอีกบรรทัดอาจแสดงตัวเลขต่างออกไปในช่วงกลางและท้าย
 th|T|ScriptPreview.Running|กำลังเรียกใช้สคริปต์กับตัวอย่าง %d บรรทัดเพื่อแสดงตัวอย่าง...
 th|T|ScriptPreview.SampleDone|ตัวอย่าง: %d บรรทัด - OK %d ข้าม %d ข้อผิดพลาด %d.
@@ -89578,7 +89578,7 @@ el|T|ScriptPreview.ColResult|Αποτέλεσμα
 el|T|ScriptPreview.ColStatus|Κατάσταση
 el|T|ScriptPreview.Generate|Δημιουργία εξόδου
 el|T|ScriptPreview.NoteFile|Το πλήρες αποτέλεσμα θα γραφτεί σε νέο αρχείο. Επιλέγετε το όνομα και τον φάκελο στο επόμενο βήμα.
-el|T|ScriptPreview.NoteMemo|Το πλήρες αποτέλεσμα θα εμφανιστεί στον πίνακα εξόδου του σεναρίου.
+el|T|ScriptPreview.NoteMemo|Το πλήρες αποτέλεσμα θα εμφανιστεί στον πίνακα εξόδου του σεναρίου. Στη συνέχεια μπορείτε να το αποθηκεύσετε σε αρχείο.
 el|T|ScriptPreview.NoteSpread|Το δείγμα παίρνει γραμμές από την αρχή, τη μέση και το τέλος. Μια μακροεντολή που αθροίζει τιμές από γραμμή σε γραμμή μπορεί να δείξει άλλους αριθμούς στη μέση και στο τέλος.
 el|T|ScriptPreview.Running|Εκτέλεση του σεναρίου σε δείγμα %d γραμμών για προεπισκόπηση...
 el|T|ScriptPreview.SampleDone|Δείγμα προεπισκόπησης: %d γραμμές - %d εντάξει, %d παραλείφθηκαν, %d σφάλματα.
@@ -93371,7 +93371,7 @@ nb|T|ScriptPreview.ColResult|Resultat
 nb|T|ScriptPreview.ColStatus|Status
 nb|T|ScriptPreview.Generate|Generer utdata
 nb|T|ScriptPreview.NoteFile|Hele resultatet skrives til en ny fil. Du velger navn og mappe i neste trinn.
-nb|T|ScriptPreview.NoteMemo|Hele resultatet vises i panelet for skriptutdata.
+nb|T|ScriptPreview.NoteMemo|Hele resultatet vises i panelet for skriptutdata. Deretter kan du lagre det i en fil.
 nb|T|ScriptPreview.NoteSpread|Utvalget tar linjer fra begynnelsen, midten og slutten. En makro som summerer verdier fra linje til linje, kan vise andre tall i midten og på slutten.
 nb|T|ScriptPreview.Running|Kjører skriptet på et utvalg av %d linjer for forhåndsvisning...
 nb|T|ScriptPreview.SampleDone|Forhåndsvisningsutvalg: %d linjer – %d OK, %d hoppet over, %d feil.
@@ -97164,7 +97164,7 @@ sv|T|ScriptPreview.ColResult|Resultat
 sv|T|ScriptPreview.ColStatus|Status
 sv|T|ScriptPreview.Generate|Skapa utdata
 sv|T|ScriptPreview.NoteFile|Hela resultatet skrivs till en ny fil. Du väljer namn och mapp i nästa steg.
-sv|T|ScriptPreview.NoteMemo|Hela resultatet visas i panelen för skriptutdata.
+sv|T|ScriptPreview.NoteMemo|Hela resultatet visas i panelen för skriptutdata. Sedan kan du spara det i en fil.
 sv|T|ScriptPreview.NoteSpread|Urvalet tar rader från början, mitten och slutet. Ett makro som summerar värden från rad till rad kan visa andra tal i mitten och i slutet.
 sv|T|ScriptPreview.Running|Kör skriptet på ett urval av %d rader för förhandsgranskning...
 sv|T|ScriptPreview.SampleDone|Förhandsgranskningsurval: %d rader - %d OK, %d överhoppade, %d fel.
@@ -100957,7 +100957,7 @@ da|T|ScriptPreview.ColResult|Resultat
 da|T|ScriptPreview.ColStatus|Status
 da|T|ScriptPreview.Generate|Opret resultat
 da|T|ScriptPreview.NoteFile|Hele resultatet skrives til en ny fil. Du vælger navn og mappe i næste trin.
-da|T|ScriptPreview.NoteMemo|Det fulde resultat vises i panelet med scriptresultatet.
+da|T|ScriptPreview.NoteMemo|Det fulde resultat vises i panelet med scriptresultatet. Derefter kan du gemme det i en fil.
 da|T|ScriptPreview.NoteSpread|Stikprøven tager linjer fra begyndelsen, midten og slutningen. En makro, der lægger værdier sammen fra linje til linje, kan vise andre tal i midten og til sidst.
 da|T|ScriptPreview.Running|Kører scriptet på en stikprøve på %d linjer til forhåndsvisning...
 da|T|ScriptPreview.SampleDone|Forhåndsvisning af stikprøve: %d linjer - %d OK, %d sprunget over, %d fejl.
@@ -104750,7 +104750,7 @@ is|T|ScriptPreview.ColResult|Niðurstaða
 is|T|ScriptPreview.ColStatus|Staða
 is|T|ScriptPreview.Generate|Búa til úttak
 is|T|ScriptPreview.NoteFile|Heildarniðurstaðan verður skrifuð í nýja skrá. Þú velur heiti og möppu í næsta skrefi.
-is|T|ScriptPreview.NoteMemo|Öll niðurstaðan birtist á úttaksspjaldi skriftunnar.
+is|T|ScriptPreview.NoteMemo|Öll niðurstaðan birtist á úttaksspjaldi skriftunnar. Síðan er hægt að vista hana í skrá.
 is|T|ScriptPreview.NoteSpread|Úrtakið tekur línur frá upphafi, miðju og enda. Fjölvi sem leggur saman gildi línu fyrir línu getur sýnt aðrar tölur í miðjunni og í lokin.
 is|T|ScriptPreview.Running|Keyri skriftuna á sýni af %d línum fyrir forskoðun...
 is|T|ScriptPreview.SampleDone|Forskoðunarsýni: %d línur - %d OK, %d sleppt, %d villur.
@@ -108543,7 +108543,7 @@ fi|T|ScriptPreview.ColResult|Tulos
 fi|T|ScriptPreview.ColStatus|Tila
 fi|T|ScriptPreview.Generate|Luo tuloste
 fi|T|ScriptPreview.NoteFile|Koko tulos kirjoitetaan uuteen tiedostoon. Valitset nimen ja kansion seuraavassa vaiheessa.
-fi|T|ScriptPreview.NoteMemo|Koko tulos näytetään skriptin tulostepaneelissa.
+fi|T|ScriptPreview.NoteMemo|Koko tulos näytetään skriptin tulostepaneelissa. Sen jälkeen voit tallentaa sen tiedostoon.
 fi|T|ScriptPreview.NoteSpread|Otos ottaa rivejä alusta, keskeltä ja lopusta. Makro, joka laskee arvoja yhteen riviltä riville, voi näyttää keskellä ja lopussa eri lukuja.
 fi|T|ScriptPreview.Running|Suoritetaan skriptiä %d rivin otoksella esikatselua varten...
 fi|T|ScriptPreview.SampleDone|Esikatseluotos: %d riviä - %d OK, %d ohitettu, %d virhettä.
@@ -112336,7 +112336,7 @@ vi|T|ScriptPreview.ColResult|Kết quả
 vi|T|ScriptPreview.ColStatus|Trạng thái
 vi|T|ScriptPreview.Generate|Tạo đầu ra
 vi|T|ScriptPreview.NoteFile|Toàn bộ kết quả sẽ được ghi vào tệp mới. Bạn chọn tên và thư mục ở bước tiếp theo.
-vi|T|ScriptPreview.NoteMemo|Kết quả đầy đủ sẽ hiện trong bảng đầu ra script.
+vi|T|ScriptPreview.NoteMemo|Kết quả đầy đủ sẽ hiện trong bảng đầu ra script. Sau đó bạn có thể lưu vào tệp.
 vi|T|ScriptPreview.NoteSpread|Mẫu lấy các dòng ở đầu, giữa và cuối. Macro cộng dồn giá trị từ dòng này sang dòng khác có thể hiển thị số khác ở giữa và cuối.
 vi|T|ScriptPreview.Running|Đang chạy script trên mẫu %d dòng để xem trước...
 vi|T|ScriptPreview.SampleDone|Mẫu xem trước: %d dòng - %d OK, %d bỏ qua, %d lỗi.

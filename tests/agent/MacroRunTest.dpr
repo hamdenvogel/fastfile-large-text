@@ -5,7 +5,7 @@
 {$APPTYPE CONSOLE}
 
 uses
-  Windows, SysUtils, Classes, System.IOUtils, uMacroRun;
+  Windows, SysUtils, Classes, System.IOUtils, uMacroRun, uTextEncoding;
 
 var
   Checks, Fails: Integer;
@@ -170,6 +170,53 @@ begin
   Check('empty', not MacroSameFile('', ''));
 end;
 
+{ The result of the panel saved to a file: only the lines, as in the source. }
+procedure TestSaveLines;
+var
+  L: TStringList;
+  Src, Dst: string;
+
+  function Saved(const ASrc: TBytes; const AEnc: string; AWant: TBytes; ALossy: Integer = 0): Boolean;
+  var
+    Got: TBytes;
+  begin
+    TFile.WriteAllBytes(Src, ASrc);
+    TFile.WriteAllText(Dst, 'old and longer content, to be replaced');
+    Result := MacroSaveLines(Dst, Src, AEnc, L) = ALossy;
+    Got := TFile.ReadAllBytes(Dst);
+    Result := Result and (Length(Got) = Length(AWant)) and
+      ((AWant = nil) or CompareMem(@Got[0], @AWant[0], Length(AWant)));
+    Result := Result and not FileExists(Dst + MACRO_PART_EXT);
+  end;
+
+begin
+  Src := Root + 'src.txt';
+  Dst := Root + 'saved.txt';
+  L := TStringList.Create;
+  try
+    L.Add('linha: 1 a'#$00E7#$00E3'o');
+    L.Add('');
+    L.Add('[INFO] text of the user');
+    Check('UTF-8 LF', Saved(BytesOf('x'#10'y'#10), 'UTF-8',
+      TEncoding.UTF8.GetBytes(L[0] + #10#10 + L[2] + #10)));
+    Check('UTF-8 CRLF', Saved(BytesOf('x'#13#10'y'#13#10), 'UTF-8',
+      TEncoding.UTF8.GetBytes(L[0] + #13#10#13#10 + L[2] + #13#10)));
+    Check('UTF-8 with mark', Saved(TEncoding.UTF8.GetPreamble + BytesOf('x'#10), 'UTF-8',
+      TEncoding.UTF8.GetPreamble + TEncoding.UTF8.GetBytes(L[0] + #10#10 + L[2] + #10)));
+    Check('Windows-1252', Saved(BytesOf('x'#13#10), 'Windows-1252',
+      TEncoding.GetEncoding(1252).GetBytes(L[0] + #13#10#13#10 + L[2] + #13#10)));
+    Check('UTF-16 LE', Saved(TEncoding.Unicode.GetPreamble + TEncoding.Unicode.GetBytes('x'#13#10), 'UTF-16 LE',
+      TEncoding.Unicode.GetPreamble + TEncoding.Unicode.GetBytes(L[0] + #13#10#13#10 + L[2] + #13#10)));
+    Check('UTF-16 BE', Saved(TEncoding.BigEndianUnicode.GetPreamble +
+      TEncoding.BigEndianUnicode.GetBytes('x'#13#10), 'UTF-16 BE', TEncoding.BigEndianUnicode.GetPreamble +
+      TEncoding.BigEndianUnicode.GetBytes(L[0] + #13#10#13#10 + L[2] + #13#10)));
+    L.Text := #$65E5#$672C;
+    Check('does not fit', Saved(BytesOf('x'#13#10), 'Windows-1252', BytesOf('??'#13#10), 1));
+  finally
+    L.Free;
+  end;
+end;
+
 begin
   Root := IncludeTrailingPathDelimiter(TPath.GetTempPath) + 'ff_macrorun_' + IntToStr(GetCurrentProcessId) + '\';
   ForceDirectories(Root);
@@ -178,6 +225,7 @@ begin
       TestSample;
       TestParams;
       TestResult;
+      TestSaveLines;
     except
       on E: Exception do
         Check('exception ' + E.ClassName + ': ' + E.Message, False);

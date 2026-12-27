@@ -1413,6 +1413,16 @@ _HE.update({
         "RECENT FEATURES (v3.0.5.250 – v3.0.5.254)",
 })
 
+_AR.update({
+    "The full result will be shown in the script output panel. You can then save it to a file.":
+        "سيتم عرض النتيجة الكاملة في لوحة إخراج البرنامج النصي. بعد ذلك يمكنك حفظها في ملف.",
+})
+
+_HE.update({
+    "The full result will be shown in the script output panel. You can then save it to a file.":
+        "התוצאה המלאה תוצג בפאנל הפלט של הסקריפט. לאחר מכן תוכל לשמור אותה בקובץ.",
+})
+
 # Keys that differ only in letter case share one runtime entry: keep them equal.
 _AR.update({
     "OK": "موافق",

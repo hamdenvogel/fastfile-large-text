@@ -1,5 +1,5 @@
 {
-  "sha256": "df3554afd255e8686132fb3e983517efdbc3959655be1399026bb6efd7cb5abc",
+  "sha256": "491ae2e48dd100fad712811ef39c56132b2e8054942da7b1322d2222495ae18b",
   "unchanged": {
     "28": "Symbol/punctuation-only source kept as-is.",
     "81": "Menu accelerator keeps AI (Consumer) product label.",
@@ -2825,7 +2825,7 @@
     "2776": "Tila",
     "2777": "Luo tuloste",
     "2778": "Koko tulos kirjoitetaan uuteen tiedostoon. Valitset nimen ja kansion seuraavassa vaiheessa.",
-    "2779": "Koko tulos näytetään skriptin tulostepaneelissa.",
+    "2779": "Koko tulos näytetään skriptin tulostepaneelissa. Sen jälkeen voit tallentaa sen tiedostoon.",
     "2780": "Suoritetaan skriptiä %d rivin otoksella esikatselua varten...",
     "2781": "Esikatseluotos: %d riviä - %d OK, %d ohitettu, %d virhettä.",
     "2782": "(transform palautti None: tämä rivi ei näy tulosteessa)",

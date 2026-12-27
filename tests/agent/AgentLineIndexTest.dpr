@@ -12,7 +12,7 @@ program AgentLineIndexTest;
 
 uses
   Windows, SysUtils, Classes, Math, ActiveX, Forms, Messages,
-  UnConsts, UnUtils, uFastFilePaths, uTextEncoding, uLineLocator, uSmoothLoading,
+  UnConsts, UnUtils, uFastFilePaths, uTextEncoding, uLineLocator, uProgressiveLineIndex, uSmoothLoading,
   uExportDialog, MainUnit;
 
 type
@@ -385,6 +385,128 @@ begin
   Compose(6000, 2, fLF, True, St2, Tx2);
   SaveBytes(FastFileExeDirPath(TEMPFILE), Records(St2, 1));
   Refused('indexes disagree', St, Tx);
+end;
+
+{ Instant Open (Zero Scan): no index on disk, only the progressive one. The Python macro takes
+  the line starts from it. }
+procedure InstantOpen;
+var
+  F: TForm8;
+  Fin: Boolean;
+  St: TStarts;
+  Tx: TArray<AnsiString>;
+  P: TProgressiveLineIndex;
+  L: TLineLocator;
+  H: TArray<TLineHint>;
+  Name, Idx, Ck, Px: string;
+  I, N: Integer;
+  Ofs, E, Sz: Int64;
+  T: AnsiString;
+  Wt: TFileTime;
+  G: TLineIndexGrowth;
+  Sparse: Boolean;
+begin
+  Idx := Dir + 'progressive.tmp';
+  Ck := Dir + 'macro.ckpt';
+  for F := Low(TForm8) to High(TForm8) do
+    for Fin := False to True do
+    begin
+      Name := Format('instant open %s final=%d', [FORM_NAMES[F], Ord(Fin)]);
+      SaveBytes(Path, Compose(5200, 40 + Ord(F), F, Fin, St, Tx));
+      DropIndex;
+      SysUtils.DeleteFile(Idx);
+      P := TProgressiveLineIndex.Create(Path, Idx, EncodedLineScanKindOf(DetectTextFileEncoding(Path)));
+      try
+        while P.Snapshot.Status = pisRunning do Sleep(5);
+        Check(Name + ': complete', P.Snapshot.Status = pisComplete, P.Snapshot.ErrorText);
+        P.SaveCheckpoints(Ck, CKPT_INTERVAL);
+        Check(Name + ': checkpoints', LoadBytes(Ck) = Records(St, CKPT_INTERVAL));
+        { Tail on an Instant Open: the index goes to disk and grows with the file. }
+        SaveBytes(FastFileExeDirPath(TEMPFILE), 'index of another file');
+        GetFileSizeAndWriteTime(Path, Sz, Wt);
+        Check(Name + ': tail count', P.SaveAsWorkingIndex(Wt) = Length(St));
+        Check(Name + ': tail sparse', LoadBytes(FastFileExeDirPath(TEMP_CKPT_FILE)) = Records(St, CKPT_INTERVAL));
+        if F in [f16LE, f16BE] then
+          Check(Name + ': tail dense', LoadBytes(FastFileExeDirPath(TEMPFILE)) = Records(St, 1))
+        else
+          Check(Name + ': old dense removed', not FileExists(FastFileExeDirPath(TEMPFILE)));
+        ReadAll(Name + ' tail', St, Tx, F, True);
+        SetLength(H, 5);
+        for I := 0 to 4 do
+        begin
+          H[I].Line := I * CKPT_INTERVAL + 1;
+          Check(Name + ': start', P.TryGetLineBounds(I * CKPT_INTERVAL, H[I].Ofs, E));
+        end;
+      finally
+        P.Free;
+      end;
+      DropIndex;
+      L := TLineLocator.Create(Path);
+      try
+        L.Hints := H;
+        for I in TArray<Integer>.Create(5100, 15, 16, 17, 18, 1024, 1025, 4097, 4096, 5200, 1, 2049) do
+          Check(Format('%s: line %d', [Name, I]), Got(L, I, F, T) and (T = Encode(Tx[I - 1], F)));
+        Check(Name + ': past the end', not Got(L, Length(St) + 1, F, T));
+      finally
+        L.Free;
+      end;
+      { A start that is not one is ignored. }
+      for I := 0 to High(H) do Inc(H[I].Ofs, 2);
+      L := TLineLocator.Create(Path);
+      try
+        L.Hints := H;
+        for I in TArray<Integer>.Create(5000, 3000, 18) do
+          Check(Format('%s: wrong hint, line %d', [Name, I]), Got(L, I, F, T) and (T = Encode(Tx[I - 1], F)));
+      finally
+        L.Free;
+      end;
+    end;
+  { Counts around a checkpoint, then growth: number and text of the new lines. }
+  for N := 1022 to 1026 do
+    for Fin := False to True do
+    begin
+      Name := Format('tail after instant open, %d lines final=%d', [N, Ord(Fin)]);
+      DropIndex;
+      SysUtils.DeleteFile(Idx);
+      SaveBytes(Path, Compose(N, 9, fLF, Fin, St, Tx));
+      P := TProgressiveLineIndex.Create(Path, Idx, elskByte);
+      try
+        while P.Snapshot.Status = pisRunning do Sleep(1);
+        GetFileSizeAndWriteTime(Path, Sz, Wt);
+        Ofs := P.SaveAsWorkingIndex(Wt);
+      finally
+        P.Free;
+      end;
+      Check(Name + ': count', Ofs = N + Ord(Fin));
+      Check(Name + ': records', LoadBytes(FastFileExeDirPath(TEMP_CKPT_FILE)) = Records(St, CKPT_INTERVAL));
+      if Fin then T := '' else T := #10;
+      SaveBytes(Path, T + 'new 1'#10'new 2'#10, True);
+      Check(Name + ': grew', GrowLineIndex(Path, Sz, Ofs, G) and G.Indexed and
+        (G.FirstNew = N + 1) and (G.LastNew = N + 2));
+      Check(Name + ': index for the tail macro',
+        ValidLineIndexFor(Path, G.NewSize, G.FirstNew, Px, Sparse) and Sparse);
+      L := TLineLocator.Create(Path, G.NewSize);
+      try
+        L.IndexOnly := True;
+        Check(Name + ': new lines', Got(L, N + 1, fLF, T) and (T = 'new 1') and
+          Got(L, N + 2, fLF, T) and (T = 'new 2') and Got(L, N, fLF, T) and (T = Tx[N - 1]));
+      finally
+        L.Free;
+      end;
+    end;
+  DropIndex;
+  SaveBytes(Path, Compose(5200, 44, fLF, True, St, Tx));
+  L := TLineLocator.Create(Path);
+  try
+    SetLength(H, 1);
+    H[0].Line := 1000001;
+    H[0].Ofs := St[2048];
+    L.Hints := H;
+    Check('hint used', L.Locate(1000003, Ofs) and (Ofs = St[2050]));
+  finally
+    L.Free;
+  end;
+  SysUtils.DeleteFile(Ck);
 end;
 
 { --- a log that grows -------------------------------------------------------- }
@@ -875,6 +997,7 @@ begin
     else
     begin
       SmallCases;
+      InstantOpen;
       Growth;
       ExportFormats;
       BigFile(2100);
