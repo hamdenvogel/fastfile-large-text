@@ -7250,7 +7250,7 @@ var
   DispSL: TStringList;
   saveJC: TNotifyEvent;
   saveMU: TMouseEvent;
-  any: Boolean;
+  any, HeadPass: Boolean;
   Buf: TStringList;
 
   function CacheRaw(AIdx: Integer): string;
@@ -7259,6 +7259,19 @@ var
       Result := FJournalCacheRaws[AIdx]
     else
       Result := '';
+  end;
+
+  { Only the head row of a cached event carries the raw record (and its date).
+    Detail rows (before/after) have raw = '' and must follow their head row,
+    otherwise an active date filter would drop the diff. }
+  function CacheRowPassesDate(AIdx: Integer; var AHeadPass: Boolean): Boolean;
+  var
+    Raw: string;
+  begin
+    Raw := CacheRaw(AIdx);
+    if Raw <> '' then
+      AHeadPass := HistEventPassesDateFilters(Raw);
+    Result := AHeadPass;
   end;
 
   procedure AddEventLine(const S: string; ALn0, ALn1, ATag: Integer;
@@ -7309,9 +7322,10 @@ begin
       Buf.Add('');
       JournalMetaAdd(0, 0, '');
       nEvents := 0;
+      HeadPass := True;
       for i := 0 to FJournalCacheLines.Count - 1 do
       begin
-        if not HistEventPassesDateFilters(CacheRaw(i)) then Continue;
+        if not CacheRowPassesDate(i, HeadPass) then Continue;
         Ln0 := Integer(FJournalCacheLineNums[i]);
         Ln1 := Integer(FJournalCacheLineEnds[i]);
         Tg := Integer(FJournalCacheTags[i]);
@@ -7369,13 +7383,16 @@ begin
       else
       begin
         nExact := 0;
+        HeadPass := True;
         for i := 0 to FJournalCacheLines.Count - 1 do
         begin
+          { Evaluate for every row, before any Continue, to keep HeadPass in step. }
+          CacheRowPassesDate(i, HeadPass);
           Ln0 := Integer(FJournalCacheLineNums[i]);
           Ln1 := Integer(FJournalCacheLineEnds[i]);
           if Ln0 <= 0 then Continue;
           if (wantLine < Ln0) or (wantLine > Ln1) then Continue;
-          if not HistEventPassesDateFilters(CacheRaw(i)) then Continue;
+          if not HeadPass then Continue;
           Tg := Integer(FJournalCacheTags[i]);
           Ex := FJournalCacheExcerpts[i];
           if (Ln0 = wantLine) and (Copy(FJournalCacheLines[i], 1, 1) <> ' ') then
