@@ -10,7 +10,7 @@ const
   APPLICATION_NAME = 'FastFile';
   APPLICATION_EDITION = 'Professional';
   APPLICATION_DISPLAY_NAME = APPLICATION_NAME + ' ' + APPLICATION_EDITION;
-  APPLICATION_VERSION = '3.0.5.290';
+  APPLICATION_VERSION = '3.0.5.291';
   APPLICATION_FULLNAME = 'Professional editor for huge text files';
   APPLICATION_DEVELOPER = 'Copyright (c) 2025 - 2026, Hamden Vogel.' + #13#10 + 'All rights reserved.';
   ASKIN_INI = 'ASkin.ini';
@@ -465,7 +465,31 @@ const
     '*******************************************************'#13#10 +
     ''#13#10 +
     '-------------------------------------------------------'#13#10 +
-    '  v3.0.5.290  (2026-12-26)  (current)'#13#10 +
+    '  v3.0.5.291  (2026-12-27)  (current)'#13#10 +
+    '-------------------------------------------------------'#13#10 +
+    '  Two-file diff: compare and merge files of any size:'#13#10 +
+    '    Side-by-side view with limited memory use; the first difference'#13#10 +
+    '      shows before the end of the file is read.'#13#10 +
+    '    Opens with the current file and its known versions.'#13#10 +
+    '    Copy blocks, selected lines or all differences; edit a line;'#13#10 +
+    '      undo and redo. Nothing is written until Save.'#13#10 +
+    '    Save writes in one pass. On failure or cancel the original file'#13#10 +
+    '      stays; a file changed on disk since the compare is refused.'#13#10 +
+    '    Report as HTML or patch; options for blanks, case, line breaks,'#13#10 +
+    '      numbers and a line filter.'#13#10 +
+    '    Save, report and find show percentage and Cancel; comparing keeps'#13#10 +
+    '      the screen free, with a progress bar and a Stop button.'#13#10 +
+    '    Find scans blocks: about ten times faster in memory, close to disk'#13#10 +
+    '      speed otherwise.'#13#10 +
+    '  Also:'#13#10 +
+    '    Instant Open: Python macros and Tail use the lines counted in the'#13#10 +
+    '      background; a result in the panel can be saved to a file.'#13#10 +
+    '    Session history keeps the before/after view with a date filter.'#13#10 +
+    '    Arabic and Hebrew: 18 damaged texts restored.'#13#10 +
+    '    F1 and all 30 UI languages updated.'#13#10 +
+    ''#13#10 +
+    '-------------------------------------------------------'#13#10 +
+    '  v3.0.5.290  (2026-12-26)'#13#10 +
     '-------------------------------------------------------'#13#10 +
     '  Python macro recipes and safer full runs:'#13#10 +
     '    Keep a macro as a recipe: description, search, duplicate, export'#13#10 +

@@ -1,13 +1,25 @@
 ﻿# FastFile — Relatório de Implementações
 
-**Data:** 26 de dezembro de 2026  
+**Data:** 27 de dezembro de 2026  
 **Projeto:** FastFile (Delphi 7 / Delphi 10.4.2 Win64)  
 **Pasta:** `FileReadThread-2\Src` (host D10: `delphi10_4_2\FastFile\src`)  
-**Versão publicada actual:** **`3.0.5.290`** — receitas de macro Python, histórico das execuções de IA, Desenvolvedor IA, SQL com join, varreduras paralelas e proteção de arquivos gigantes. As entregas **3.0.5.275–280** (UTF-16, ribbon, Recent Files, seleção suave) e anteriores permanecem no histórico, sem repetição.
+**Versão publicada actual:** **`3.0.5.291`** — diff de dois arquivos com mesclagem para qualquer tamanho. As entregas **3.0.5.281–290** (receitas de macro Python, IA, SQL com join, varreduras paralelas, proteção de arquivos gigantes), **3.0.5.275–280** (UTF-16, ribbon, Recent Files, seleção suave) e anteriores permanecem no histórico, sem repetição.
 
 ---
 
-## ★ FastFile 3.0.5.290 (atual) — Receitas de macro Python e execução completa mais segura (26/12/2026)
+## ★ FastFile 3.0.5.291 (atual) — Diff de dois arquivos de qualquer tamanho (27/12/2026)
+
+- **Motor (`uHugeDiff`):** compara, mescla e grava com memória limitada. Alinha as linhas por janelas e guarda pontos conhecidos a cada ~1 MB. Medido: par real de 4,6 GB em 17 s; pares **esparsos** de 50 GB (61 a 103 s) e de 400 GB (592 s, pico de 422 MB), só no motor. Arquivos reais e cheios acima de 4,6 GB não foram medidos.
+- **Painel (`uDiffMergePanel`, `uDiffMergeView`, `uDiffVersions`):** abre com o arquivo atual e as versões conhecidas dele. Copia bloco, linhas selecionadas ou todas as diferenças; edita linha; desfaz e refaz; relatório em HTML ou patch.
+- **Gravação:** nada é gravado até **Salvar**. Uma única passada, no próprio lugar quando o tamanho não muda. Falha ou cancelamento mantém o original; arquivo alterado em disco depois da comparação é recusado. Fechar a aba ou o programa com alterações pendentes pede confirmação.
+- **Operações demoradas:** salvar, salvar cópia, relatório e localizar mostram o aviso de espera com porcentagem e **Cancelar**. Comparar mantém a tela livre, com barra de progresso e botão **Parar**.
+- **Localizar:** varredura em blocos com SSE2; a linha só é contada depois do achado. Em 1 GB: cerca de 200 → 2.200 MB/s com o arquivo em memória; cerca de 1.300 MB/s lendo do disco (NVMe), para baixo.
+- **Abertura instantânea:** macros Python e Tail usam o índice progressivo; o resultado do painel pode ser salvo em arquivo, com a codificação e as quebras de linha da origem.
+- **Histórico de sessão:** o antes/depois continua visível com filtro de data.
+- **Árabe e hebraico:** 18 textos danificados foram refeitos; os painéis do diff mantêm o lado esquerdo e o direito.
+- **Sync:** `APPLICATION_VERSION` **3.0.5.291**, `HISTORY`, F1 (`FF_HELP.RecentFeaturesBlock12`) nos **30 idiomas** e metadados do executável.
+
+## ★ FastFile 3.0.5.290 — Receitas de macro Python e execução completa mais segura (26/12/2026)
 
 - **Receitas:** guardar a macro aceita com nome e descrição; buscar, duplicar, renomear, exportar e importar. Abrir uma receita só põe o código no painel; a prévia continua obrigatória (`uMacroRecipes`, `uMacroRecipesDlg`).
 - **Parâmetros:** constantes marcadas com `# @param` são pedidas antes do uso; o valor entra como literal, nunca como código (`uMacroRun`).

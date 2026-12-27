@@ -29639,69 +29639,69 @@ procedure AddCommonTranslationsHelpAssistantBlock;
 
 begin
   Set14('FF_HELP.AssistantBlock',
-    '  Ctrl+Alt+A toggles the FastFile AI Assistant (v3.0.5.290). Natural-language ops + compose: generate Word/RTF/DOCX/ODT/PDF summaries and source (.py/' +
+    '  Ctrl+Alt+A toggles the FastFile AI Assistant (v3.0.5.291). Natural-language ops + compose: generate Word/RTF/DOCX/ODT/PDF summaries and source (.py/' +
       '.js/.ts/.go/.java/...). Files go to fastfile_assistant\ (not fastfile_temp). Clear/Copy reply buttons. Safety lock blocks malware, disk format, OS she' +
       'll, and dangerous extensions. count_matching_lines counts contains/partial matches locally (AI-first). Ask to open the Nth Recent Files entry. Local t' +
       'ools when possible (filter+export, replace, split). Ctrl+L opens the docked FilterBar (MRU 20). Status bar Mode/Wrap/Tail/Filter click toggles. SQL an' +
       'd file-content questions stay in the Assistant (Ctrl+Alt+A); Python engines run in the background. With focus in the panel: Ctrl+H/L/F, Ctrl+Shift+L/Q' +
       ', Ctrl+Z/Y, Ctrl+C/V. UI languages: 30 (incl. Japanese, Chinese Simplified/Traditional). Optional startup (ASkin.ini: AssistantShowOnStartup). Assista' +
       'ntLog=1 appends Assistant.log.',
-    '  Ctrl+Alt+A abre/fecha o Assistente IA (v3.0.5.290). Operações + compose: gerar resumos Word/RTF/DOCX/ODT/PDF e código (.py/.js/.ts/.go/.java/...)' +
+    '  Ctrl+Alt+A abre/fecha o Assistente IA (v3.0.5.291). Operações + compose: gerar resumos Word/RTF/DOCX/ODT/PDF e código (.py/.js/.ts/.go/.java/...)' +
       '. Arquivos em fastfile_assistant\ (não em fastfile_temp). Botões Limpar/Copiar. Trava: sem vírus/malware, formatar disco, shell do SO nem .exe/.bat' +
       '/.vbs. count_matching_lines conta ocorrências contains/parcial localmente (AI-first). Abrir o N.º arquivo dos recentes. Comandos locais (filtrar+exp' +
       'ortar, substituir, dividir). Ctrl+L abre a FilterBar encaixada (MRU 20). Status Mode/Wrap/Tail/Filter: clique para alternar. Perguntas SQL e sobre o a' +
       'rquivo ficam no Assistente (Ctrl+Alt+A); os motores Python rodam em segundo plano. Foco no painel: Ctrl+H/L/F, Ctrl+Shift+L/Q, Ctrl+Z/Y, Ctrl+C/V. Int' +
       'erface em 30 idiomas (incl. japonês e chinês simplificado/tradicional). Início opcional (ASkin.ini: AssistantShowOnStartup). AssistantLog=1 grava e' +
       'm Assistant.log.',
-    '  Ctrl+Alt+A muestra/oculta el Asistente IA (v3.0.5.290). Operaciones + compose: resúmenes Word/RTF/DOCX/ODT/PDF y código (.py/.js/.ts/.go/.java/...' +
+    '  Ctrl+Alt+A muestra/oculta el Asistente IA (v3.0.5.291). Operaciones + compose: resúmenes Word/RTF/DOCX/ODT/PDF y código (.py/.js/.ts/.go/.java/...' +
       '). Archivos en fastfile_assistant\ (no en fastfile_temp). Botones Limpiar/Copiar. Bloqueo: sin malware, formatear disco, shell ni .exe/.bat/.vbs. coun' +
       't_matching_lines cuenta coincidencias contains/parcial en local (AI-first). Ctrl+L abre la FilterBar acoplada (MRU 20). Barra de estado Mode/Wrap/Tail' +
       '/Filter: clic para alternar. Las preguntas SQL y de contenido quedan en el Asistente (Ctrl+Alt+A); los motores Python se ejecutan en segundo plano. Fo' +
       'co en el panel: Ctrl+H/L/F, Ctrl+Shift+L/Q, Ctrl+Z/Y, Ctrl+C/V. Idiomas de la interfaz: 30 (incl. japonés y chino simplificado/tradicional). Inicio o' +
       'pcional (ASkin.ini).',
-    '  Ctrl+Alt+A affiche/masque l''Assistant IA (v3.0.5.290). Opérations + compose : résumés Word/RTF/DOCX/ODT/PDF et code (.py/.js/.ts/.go/.java/...). ' +
+    '  Ctrl+Alt+A affiche/masque l''Assistant IA (v3.0.5.291). Opérations + compose : résumés Word/RTF/DOCX/ODT/PDF et code (.py/.js/.ts/.go/.java/...). ' +
       'Fichiers dans fastfile_assistant\ (pas fastfile_temp). Boutons Effacer/Copier. Verrou : pas de malware, formatage disque, shell ni .exe/.bat/.vbs. cou' +
       'nt_matching_lines compte contains/partiel en local (AI-first). Ctrl+L ouvre la FilterBar ancrée (MRU 20). Barre d''état Mode/Wrap/Tail/Filter : clic ' +
       '= bascule. Les questions SQL et contenu restent dans l''Assistant (Ctrl+Alt+A) ; les moteurs Python tournent en arrière-plan. Focus panneau : Ctrl+H/L' +
       '/F, Ctrl+Shift+L/Q, Ctrl+Z/Y, Ctrl+C/V. 30 langues d''interface (dont japonais et chinois simplifié/traditionnel). Démarrage optionnel (ASkin.ini).',
-    '  Ctrl+Alt+A schaltet den KI-Assistenten ein/aus (v3.0.5.290). Betrieb + Compose: Word/RTF/DOCX/ODT/PDF und Quellcode (.py/.js/.ts/.go/.java/...). Dat' +
+    '  Ctrl+Alt+A schaltet den KI-Assistenten ein/aus (v3.0.5.291). Betrieb + Compose: Word/RTF/DOCX/ODT/PDF und Quellcode (.py/.js/.ts/.go/.java/...). Dat' +
       'eien in fastfile_assistant\ (nicht fastfile_temp). Leeren/Kopieren. Sperre: keine Malware, kein Formatieren, keine OS-Shell, keine .exe/.bat/.vbs. cou' +
       'nt_matching_lines zählt contains/teilweise lokal (AI-first). Ctrl+L öffnet die angedockte FilterBar (MRU 20). Status Mode/Wrap/Tail/Filter: Klick = ' +
       'Umschalten. SQL- und Dateiinhalt-Fragen bleiben im Assistenten (Ctrl+Alt+A); Python-Engines laufen im Hintergrund. Fokus Panel: Ctrl+H/L/F, Ctrl+Shift' +
       '+L/Q, Ctrl+Z/Y, Ctrl+C/V. 30 UI-Sprachen (inkl. Japanisch, Chinesisch vereinfacht/traditionell). Start optional (ASkin.ini).',
-    '  Ctrl+Alt+A apre/chiude l''Assistente IA (v3.0.5.290). Operazioni + compose: riepiloghi Word/RTF/DOCX/ODT/PDF e codice (.py/.js/.ts/.go/.java/...). Fi' +
+    '  Ctrl+Alt+A apre/chiude l''Assistente IA (v3.0.5.291). Operazioni + compose: riepiloghi Word/RTF/DOCX/ODT/PDF e codice (.py/.js/.ts/.go/.java/...). Fi' +
       'le in fastfile_assistant\ (non fastfile_temp). Pulsanti Pulisci/Copia. Blocco: niente malware, formattazione del disco, shell né .exe/.bat/.vbs. coun' +
       't_matching_lines conta contains/parziale in locale (AI-first). Ctrl+L apre la FilterBar ancorata (MRU 20). Stato Mode/Wrap/Tail/Filter: clic per alter' +
       'nare. Le domande SQL e sul file restano nell''Assistente (Ctrl+Alt+A); i motori Python restano in background. Focus pannello: Ctrl+H/L/F, Ctrl+Shift+L/' +
       'Q, Ctrl+Z/Y, Ctrl+C/V. 30 lingue dell''interfaccia (incl. giapponese e cinese semplificato/tradizionale). Avvio opzionale (ASkin.ini).',
-    '  Ctrl+Alt+A przełącza Asystenta AI (v3.0.5.290). Operacje + compose: podsumowania Word/RTF/DOCX/ODT/PDF i kod (.py/.js/.ts/.go/.java/...). Pliki w ' +
+    '  Ctrl+Alt+A przełącza Asystenta AI (v3.0.5.291). Operacje + compose: podsumowania Word/RTF/DOCX/ODT/PDF i kod (.py/.js/.ts/.go/.java/...). Pliki w ' +
       'fastfile_assistant\ (nie fastfile_temp). Przyciski Wyczyść/Kopiuj. Blokada: bez malware, formatowania, shell ani .exe/.bat/.vbs. count_matching_line' +
       's liczy contains/częściowe lokalnie (AI-first). Ctrl+L otwiera dokowaną FilterBar (MRU 20). Pasek Mode/Wrap/Tail/Filter: klik = przełącz. Pytania' +
       ' SQL i o treść pliku zostają w Asystencie (Ctrl+Alt+A); silniki Python działają w tle. Fokus panelu: Ctrl+H/L/F, Ctrl+Shift+L/Q, Ctrl+Z/Y, Ctrl+C' +
       '/V. 30 języków interfejsu (w tym japoński oraz chiński uproszczony/tradycyjny). Start opcjonalny (ASkin.ini).',
-    '  Ctrl+Alt+A abre/fecha o Assistente IA (v3.0.5.290). Operações + compose: resumos Word/RTF/DOCX/ODT/PDF e código (.py/.js/.ts/.go/.java/...). Fich' +
+    '  Ctrl+Alt+A abre/fecha o Assistente IA (v3.0.5.291). Operações + compose: resumos Word/RTF/DOCX/ODT/PDF e código (.py/.js/.ts/.go/.java/...). Fich' +
       'eiros em fastfile_assistant\ (não em fastfile_temp). Botões Limpar/Copiar. Bloqueio: sem vírus/malware, formatar disco, shell nem .exe/.bat/.vbs. c' +
       'ount_matching_lines conta ocorrências contains/parcial localmente (AI-first). Ctrl+L abre a FilterBar acoplada (MRU 20). Estado Mode/Wrap/Tail/Filter' +
       ': clique para alternar. Perguntas SQL e sobre o ficheiro ficam no Assistente (Ctrl+Alt+A); os motores Python correm em segundo plano. Foco no painel: ' +
       'Ctrl+H/L/F, Ctrl+Shift+L/Q, Ctrl+Z/Y, Ctrl+C/V. Interface em 30 idiomas (incl. japonês e chinês simplificado/tradicional). Arranque opcional (ASkin.' +
       'ini).',
-    '  Ctrl+Alt+A comută Asistentul IA (v3.0.5.290). Operații + compose: rezumate Word/RTF/DOCX/ODT/PDF și cod (.py/.js/.ts/.go/.java/...). Fișiere în' +
+    '  Ctrl+Alt+A comută Asistentul IA (v3.0.5.291). Operații + compose: rezumate Word/RTF/DOCX/ODT/PDF și cod (.py/.js/.ts/.go/.java/...). Fișiere în' +
       ' fastfile_assistant\ (nu fastfile_temp). Butoane Curăță/Copiază. Blocaj: fără malware, formatare disc, shell sau .exe/.bat/.vbs. count_matching_' +
       'lines numără contains/parțial local (AI-first). Ctrl+L deschide FilterBar andocată (MRU 20). Stare Mode/Wrap/Tail/Filter: clic = comutare. Întreb' +
       'ările SQL și despre fișier rămân în Asistent (Ctrl+Alt+A); motoarele Python rulează în fundal. Focus panou: Ctrl+H/L/F, Ctrl+Shift+L/Q, Ctrl+Z' +
       '/Y, Ctrl+C/V. 30 de limbi ale interfeței (incl. japoneză și chineză simplificată/tradițională). Pornire opțională (ASkin.ini).',
-    '  Ctrl+Alt+A ki/be kapcsolja az MI-asszisztenst (v3.0.5.290). Műveletek + compose: Word/RTF/DOCX/ODT/PDF és forráskód (.py/.js/.ts/.go/.java/...).' +
+    '  Ctrl+Alt+A ki/be kapcsolja az MI-asszisztenst (v3.0.5.291). Műveletek + compose: Word/RTF/DOCX/ODT/PDF és forráskód (.py/.js/.ts/.go/.java/...).' +
       ' Fájlok: fastfile_assistant\ (nem fastfile_temp). Töröl/Másol gombok. Zár: nincs malware, formázás, shell, .exe/.bat/.vbs. A count_matching_lin' +
       'es helyben számol contains/részleges egyezést (AI-first). Ctrl+L megnyitja a dokkolt FilterBart (MRU 20). Állapotsor Mode/Wrap/Tail/Filter: kattin' +
       'tás = váltás. Az SQL- és fájltartalom-kérdések az asszisztensben maradnak (Ctrl+Alt+A); a Python-motorok a háttérben futnak. Fókusz a panele' +
       'n: Ctrl+H/L/F, Ctrl+Shift+L/Q, Ctrl+Z/Y, Ctrl+C/V. 30 felületi nyelv (köztük japán és egyszerűsített/hagyományos kínai). Az indítás opcion' +
       'ális (ASkin.ini).',
-    '  Ctrl+Alt+A přepne Asistenta AI (v3.0.5.290). Operace + compose: souhrny Word/RTF/DOCX/ODT/PDF a kód (.py/.js/.ts/.go/.java/...). Soubory ve fastfi' +
+    '  Ctrl+Alt+A přepne Asistenta AI (v3.0.5.291). Operace + compose: souhrny Word/RTF/DOCX/ODT/PDF a kód (.py/.js/.ts/.go/.java/...). Soubory ve fastfi' +
       'le_assistant\ (ne fastfile_temp). Tlačítka Vymazat/Kopírovat. Zámek: bez malwaru, formátování, shellu a .exe/.bat/.vbs. count_matching_lines po' +
       'čítá contains/částečné shody lokálně (AI-first). Ctrl+L otevře dokovanou FilterBar (MRU 20). Stav Mode/Wrap/Tail/Filter: klik = přepnout. D' +
       'otazy SQL a na obsah souboru zůstávají v Asistentovi (Ctrl+Alt+A); moduly Python běží na pozadí. Fokus panelu: Ctrl+H/L/F, Ctrl+Shift+L/Q, Ctrl' +
       '+Z/Y, Ctrl+C/V. 30 jazyků rozhraní (vč. japonštiny a zjednodušené/tradiční čínštiny). Volitelné při startu (ASkin.ini).',
-    '  Ctrl+Alt+A で FastFile AI アシスタント (v3.0.5.290) を切り替えます。自然言語での操作と作成：Word/RTF/DOCX/ODT/PDF の要' +
+    '  Ctrl+Alt+A で FastFile AI アシスタント (v3.0.5.291) を切り替えます。自然言語での操作と作成：Word/RTF/DOCX/ODT/PDF の要' +
       '約とソース (.py/.js/.ts/.go/.java/...) を生成。ファイルは fastfile_assistant\ に保存（fastfile_temp ではありません）。返' +
       '信のクリア/コピー ボタン。安全ロックはマルウェア、ディスクのフォーマット、OS シェル、危険な拡張子をブ' +
       'ロックします。count_matching_lines は contains/部分一致をローカルで数えます（AI 優先）。N 番目の最近使ったファイ' +
@@ -29710,14 +29710,14 @@ begin
       '。SQL とファイル内容の質問はアシスタント内に留まり (Ctrl+Alt+A)、Python エンジンはバックグラウンドで動作しま' +
       'す。パネルにフォーカスがあるとき：Ctrl+H/L/F、Ctrl+Shift+L/Q、Ctrl+Z/Y、Ctrl+C/V。UI 言語は 30（日本語、簡体字/繁体' +
       '字中国語を含む）。起動時の表示は任意 (ASkin.ini: AssistantShowOnStartup)。AssistantLog=1 で Assistant.log に追記します。',
-    '  Ctrl+Alt+A 切换 FastFile AI 助手 (v3.0.5.290)。自然语言操作与撰写：生成 Word/RTF/DOCX/ODT/PDF 摘要以及源代码 (.py/.js/.ts/.g' +
+    '  Ctrl+Alt+A 切换 FastFile AI 助手 (v3.0.5.291)。自然语言操作与撰写：生成 Word/RTF/DOCX/ODT/PDF 摘要以及源代码 (.py/.js/.ts/.g' +
       'o/.java/...)。文件保存到 fastfile_assistant\（而不是 fastfile_temp）。清除/复制回复按钮。安全锁阻止恶意软件、磁盘格' +
       '式化、操作系统命令行和危险扩展名。count_matching_lines 在本地统计包含/部分匹配的行（AI 优先）。可要求打开第 N' +
       ' 个最近文件。尽可能使用本地工具（筛选+导出、替换、拆分）。Ctrl+L 打开停靠的 FilterBar（MRU 20）。单击状态栏' +
       '的 Mode/Wrap/Tail/Filter 可切换。SQL 和文件内容问题保留在助手中 (Ctrl+Alt+A)；Python 引擎在后台运行。焦点在面板中时' +
       '：Ctrl+H/L/F、Ctrl+Shift+L/Q、Ctrl+Z/Y、Ctrl+C/V。界面语言共 30 种（含日语、简体/繁体中文）。可选随启动显示 (ASkin.ini:' +
       ' AssistantShowOnStartup)。AssistantLog=1 会追加到 Assistant.log。',
-    '  Ctrl+Alt+A 切換 FastFile AI 助手 (v3.0.5.290)。自然語言操作與撰寫：產生 Word/RTF/DOCX/ODT/PDF 摘要以及原始碼 (.py/.js/.ts/.g' +
+    '  Ctrl+Alt+A 切換 FastFile AI 助手 (v3.0.5.291)。自然語言操作與撰寫：產生 Word/RTF/DOCX/ODT/PDF 摘要以及原始碼 (.py/.js/.ts/.g' +
       'o/.java/...)。檔案儲存到 fastfile_assistant\（而非 fastfile_temp）。清除/複製回覆按鈕。安全鎖阻止惡意軟體、磁碟格式' +
       '化、作業系統命令列和危險副檔名。count_matching_lines 在本機計算包含/部分符合的行（AI 優先）。可要求開啟第 N ' +
       '個最近檔案。盡可能使用本機工具（篩選+匯出、取代、分割）。Ctrl+L 開啟停駐的 FilterBar（MRU 20）。按一下狀態列' +
@@ -55738,6 +55738,133 @@ begin
       #13#10'  比較：F7 和 F8 移至上一處和下一處差異；' +
       #13#10'    工作階段歷程可還原某一行先前的狀態。' +
       #13#10'  偏好設定：自有 AI 伺服器、區域格式和日誌嚴重程度顏色。' +
+      #13#10);
+  Set14('FF_HELP.RecentFeaturesBlock12',
+    'RECENT UPDATES (v3.0.5.291)' +
+      #13#10'---------------------------------------------------------------' +
+      #13#10'  Two-file diff: compares and merges two files of any size side by side, without loading them whole.' +
+      #13#10'    It opens with the current file and its known versions. Copy blocks, selected lines or all differences.' +
+      #13#10'    Nothing is written until you save. A failed or cancelled save keeps the original file.' +
+      #13#10'    Save, report and find show the percentage and Cancel. Find is much faster on giant files.' +
+      #13#10'  Instant Open: Python macros and Tail use the lines already counted in the background.' +
+      #13#10'  Session history: the before/after view also works with a date filter.' +
+      #13#10,
+    'ATUALIZAÇÕES RECENTES (v3.0.5.291)' +
+      #13#10'---------------------------------------------------------------' +
+      #13#10'  Diff de dois arquivos: compara e mescla lado a lado dois arquivos de qualquer tamanho, sem carregá-los inteiros.' +
+      #13#10'    Abre com o arquivo atual e as versões conhecidas dele. Copie blocos, linhas selecionadas ou todas as diferenças.' +
+      #13#10'    Nada é gravado até você salvar. Se a gravação falhar ou for cancelada, o arquivo original permanece.' +
+      #13#10'    Salvar, relatório e localizar mostram a porcentagem e Cancelar. Localizar ficou muito mais rápido em arquivos gigantes.' +
+      #13#10'  Abertura instantânea: macros Python e Tail usam as linhas já contadas em segundo plano.' +
+      #13#10'  Histórico de sessão: a visão antes/depois também funciona com filtro de data.' +
+      #13#10,
+    'ACTUALIZACIONES RECIENTES (v3.0.5.291)' +
+      #13#10'---------------------------------------------------------------' +
+      #13#10'  Diff de dos archivos: compara y combina lado a lado dos archivos de cualquier tamaño, sin cargarlos enteros.' +
+      #13#10'    Se abre con el archivo actual y sus versiones conocidas. Copie bloques, líneas seleccionadas o todas las diferencias.' +
+      #13#10'    No se escribe nada hasta que guarde. Si el guardado falla o se cancela, se conserva el archivo original.' +
+      #13#10'    Guardar, informe y buscar muestran el porcentaje y Cancelar. Buscar es mucho más rápido en archivos gigantes.' +
+      #13#10'  Apertura instantánea: las macros de Python y Tail usan las líneas ya contadas en segundo plano.' +
+      #13#10'  Historial de sesión: la vista antes/después también funciona con un filtro de fecha.' +
+      #13#10,
+    'MISES À JOUR RÉCENTES (v3.0.5.291)' +
+      #13#10'---------------------------------------------------------------' +
+      #13#10'  Diff de deux fichiers : compare et fusionne côte à côte deux fichiers de toute taille, sans les charger en entier.' +
+      #13#10'    S''ouvre avec le fichier actuel et ses versions connues. Copiez des blocs, les lignes sélectionnées ou toutes les différences.' +
+      #13#10'    Rien n''est écrit avant l''enregistrement. En cas d''échec ou d''annulation, le fichier d''origine est conservé.' +
+      #13#10'    Enregistrement, rapport et recherche affichent le pourcentage et Annuler. La recherche est bien plus rapide sur les fichiers géants.' +
+      #13#10'  Ouverture instantanée : les macros Python et Tail utilisent les lignes déjà comptées en arrière-plan.' +
+      #13#10'  Historique de session : la vue avant/après fonctionne aussi avec un filtre de date.' +
+      #13#10,
+    'AKTUELLE UPDATES (v3.0.5.291)' +
+      #13#10'---------------------------------------------------------------' +
+      #13#10'  Zwei-Dateien-Diff: vergleicht und mischt zwei Dateien beliebiger Größe nebeneinander, ohne sie ganz zu laden.' +
+      #13#10'    Öffnet mit der aktuellen Datei und ihren bekannten Versionen. Blöcke, ausgewählte Zeilen oder alle Unterschiede kopieren.' +
+      #13#10'    Bis zum Speichern wird nichts geschrieben. Schlägt das Speichern fehl oder wird es abgebrochen, bleibt die Originaldatei erhalten.' +
+      #13#10'    Speichern, Bericht und Suche zeigen den Prozentsatz und Abbrechen. Die Suche ist in riesigen Dateien viel schneller.' +
+      #13#10'  Sofortiges Öffnen: Python-Makros und Tail nutzen die im Hintergrund bereits gezählten Zeilen.' +
+      #13#10'  Sitzungsverlauf: Die Vorher/Nachher-Ansicht funktioniert auch mit einem Datumsfilter.' +
+      #13#10,
+    'AGGIORNAMENTI RECENTI (v3.0.5.291)' +
+      #13#10'---------------------------------------------------------------' +
+      #13#10'  Diff di due file: confronta e unisce fianco a fianco due file di qualsiasi dimensione, senza caricarli per intero.' +
+      #13#10'    Si apre con il file corrente e le sue versioni note. Copi blocchi, righe selezionate o tutte le differenze.' +
+      #13#10'    Non viene scritto nulla finché non si salva. Se il salvataggio fallisce o viene annullato, il file originale resta intatto.' +
+      #13#10'    Salvataggio, report e ricerca mostrano la percentuale e Annulla. La ricerca è molto più veloce nei file giganti.' +
+      #13#10'  Apertura istantanea: le macro Python e Tail usano le righe già contate in background.' +
+      #13#10'  Cronologia della sessione: la vista prima/dopo funziona anche con un filtro per data.' +
+      #13#10,
+    'OSTATNIE AKTUALIZACJE (v3.0.5.291)' +
+      #13#10'---------------------------------------------------------------' +
+      #13#10'  Porównanie dwóch plików: porównuje i scala obok siebie dwa pliki dowolnej wielkości, bez wczytywania ich w całości.' +
+      #13#10'    Otwiera się z bieżącym plikiem i jego znanymi wersjami. Kopiuj bloki, zaznaczone wiersze lub wszystkie różnice.' +
+      #13#10'    Nic nie jest zapisywane, dopóki nie wybierzesz zapisu. Po błędzie lub anulowaniu zapisu oryginalny plik pozostaje bez zmian.' +
+      #13#10'    Zapis, raport i wyszukiwanie pokazują procent i przycisk Anuluj. Wyszukiwanie w ogromnych plikach jest znacznie szybsze.' +
+      #13#10'  Natychmiastowe otwieranie: makra Python i Tail używają wierszy już policzonych w tle.' +
+      #13#10'  Historia sesji: widok przed/po działa także z filtrem daty.' +
+      #13#10,
+    'ATUALIZAÇÕES RECENTES (v3.0.5.291)' +
+      #13#10'---------------------------------------------------------------' +
+      #13#10'  Diff de dois ficheiros: compara e une lado a lado dois ficheiros de qualquer tamanho, sem os carregar por inteiro.' +
+      #13#10'    Abre com o ficheiro atual e as suas versões conhecidas. Copie blocos, linhas selecionadas ou todas as diferenças.' +
+      #13#10'    Nada é gravado até guardar. Se a gravação falhar ou for cancelada, o ficheiro original mantém-se.' +
+      #13#10'    Guardar, relatório e localizar mostram a percentagem e Cancelar. Localizar ficou muito mais rápido em ficheiros gigantes.' +
+      #13#10'  Abertura instantânea: as macros Python e o Tail usam as linhas já contadas em segundo plano.' +
+      #13#10'  Histórico de sessão: a vista antes/depois também funciona com filtro de data.' +
+      #13#10,
+    'ACTUALIZĂRI RECENTE (v3.0.5.291)' +
+      #13#10'---------------------------------------------------------------' +
+      #13#10'  Diff între două fișiere: compară și îmbină alăturat două fișiere de orice dimensiune, fără a le încărca integral.' +
+      #13#10'    Se deschide cu fișierul curent și versiunile lui cunoscute. Copiați blocuri, linii selectate sau toate diferențele.' +
+      #13#10'    Nu se scrie nimic până la salvare. Dacă salvarea eșuează sau este anulată, fișierul original se păstrează.' +
+      #13#10'    Salvarea, raportul și căutarea arată procentul și Anulare. Căutarea este mult mai rapidă în fișierele uriașe.' +
+      #13#10'  Deschidere instantanee: macrocomenzile Python și Tail folosesc liniile deja numărate în fundal.' +
+      #13#10'  Istoricul sesiunii: vizualizarea înainte/după funcționează și cu un filtru de dată.' +
+      #13#10,
+    'FRISSÍTÉSEK (v3.0.5.291)' +
+      #13#10'---------------------------------------------------------------' +
+      #13#10'  Két fájl összehasonlítása: két tetszőleges méretű fájlt hasonlít össze és egyesít egymás mellett, teljes betöltés nélkül.' +
+      #13#10'    Az aktuális fájllal és annak ismert változataival nyílik meg. Blokkok, kijelölt sorok vagy az összes eltérés másolható.' +
+      #13#10'    Mentésig semmi sem íródik ki. Ha a mentés meghiúsul vagy megszakítják, az eredeti fájl megmarad.' +
+      #13#10'    A mentés, a jelentés és a keresés mutatja a százalékot és a Mégse gombot. A keresés óriási fájlokban sokkal gyorsabb.' +
+      #13#10'  Azonnali megnyitás: a Python-makrók és a Tail a háttérben már megszámolt sorokat használják.' +
+      #13#10'  Munkamenet-előzmények: az előtte/utána nézet dátumszűrővel is működik.' +
+      #13#10,
+    'NOVÉ AKTUALIZACE (v3.0.5.291)' +
+      #13#10'---------------------------------------------------------------' +
+      #13#10'  Porovnání dvou souborů: porovná a sloučí vedle sebe dva soubory libovolné velikosti, aniž by je načítalo celé.' +
+      #13#10'    Otevře se s aktuálním souborem a jeho známými verzemi. Kopírujte bloky, vybrané řádky nebo všechny rozdíly.' +
+      #13#10'    Do uložení se nic nezapisuje. Pokud uložení selže nebo je zrušeno, původní soubor zůstane zachován.' +
+      #13#10'    Ukládání, zpráva a hledání ukazují procenta a tlačítko Zrušit. Hledání v obřích souborech je mnohem rychlejší.' +
+      #13#10'  Okamžité otevření: makra Python a Tail používají řádky již spočítané na pozadí.' +
+      #13#10'  Historie relace: zobrazení před/po funguje i s filtrem data.' +
+      #13#10,
+    '最近の更新 (v3.0.5.291)' +
+      #13#10'---------------------------------------------------------------' +
+      #13#10'  2 ファイルの差分：任意のサイズの 2 つのファイルを、全体を読み込まずに左右に並べて比較・マージします。' +
+      #13#10'    現在のファイルと既知のバージョンが入った状態で開きます。ブロック、選択行、またはすべての差分をコピーできます。' +
+      #13#10'    保存するまで何も書き込まれません。保存に失敗またはキャンセルした場合、元のファイルはそのまま残ります。' +
+      #13#10'    保存、レポート、検索では進捗率とキャンセルを表示します。巨大ファイルの検索が大幅に速くなりました。' +
+      #13#10'  インスタントオープン：Python マクロと Tail は、バックグラウンドで計数済みの行を使用します。' +
+      #13#10'  セッション履歴：変更前/変更後の表示が日付フィルターとも併用できます。' +
+      #13#10,
+    '近期更新 (v3.0.5.291)' +
+      #13#10'---------------------------------------------------------------' +
+      #13#10'  双文件差异：并排比较和合并任意大小的两个文件，无需将其完整载入。' +
+      #13#10'    打开时已填入当前文件及其已知版本。可复制差异块、选中的行或全部差异。' +
+      #13#10'    保存之前不会写入任何内容。如果保存失败或被取消，原文件保持不变。' +
+      #13#10'    保存、报告和查找会显示百分比和取消按钮。在超大文件中查找的速度大幅提升。' +
+      #13#10'  即时打开：Python 宏和 Tail 使用后台已统计的行。' +
+      #13#10'  会话历史：修改前/修改后视图也可与日期筛选一起使用。' +
+      #13#10,
+    '近期更新 (v3.0.5.291)' +
+      #13#10'---------------------------------------------------------------' +
+      #13#10'  雙檔案差異：並排比較及合併任意大小的兩個檔案，無需完整載入。' +
+      #13#10'    開啟時已填入目前的檔案及其已知版本。可複製差異區塊、選取的行或全部差異。' +
+      #13#10'    儲存之前不會寫入任何內容。如果儲存失敗或被取消，原始檔案保持不變。' +
+      #13#10'    儲存、報告和尋找會顯示百分比和取消按鈕。在超大檔案中尋找的速度大幅提升。' +
+      #13#10'  即時開啟：Python 巨集和 Tail 使用背景已統計的行。' +
+      #13#10'  工作階段歷史：修改前/修改後檢視也可與日期篩選一起使用。' +
       #13#10);
 end;
 

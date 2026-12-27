@@ -4,12 +4,20 @@
 
 > **Guia Cursor (limpeza AppData):** `GuiaLimpezaCursorAppData.md` nesta pasta, ou `Documentos\GuiaLimpezaCursorAppData.md`. Use `Ctrl+P` e digite `GuiaLimpeza`. Evite abrir `CURSOR_APPDATA_LIMPEZA.md` por link do chat (erro "Unable to resolve resource").
 
-**Data:** 26 de dezembro de 2026  
+**Data:** 27 de dezembro de 2026  
 **Projeto:** FastFile (Delphi 7 / Delphi 10.4.2 Win64) — editor de arquivos de texto enormes (GB+)  
-**Versão atual:** **3.0.5.290** — receitas de macro Python, histórico das execuções de IA, Desenvolvedor IA, SQL com join, varreduras paralelas e proteção de arquivos gigantes; interface em **30 idiomas**.  
+**Versão atual:** **3.0.5.291** — diff de dois arquivos com mesclagem para qualquer tamanho; receitas de macro Python, histórico das execuções de IA, Desenvolvedor IA, SQL com join, varreduras paralelas e proteção de arquivos gigantes; interface em **30 idiomas**.  
 **Objetivo deste documento:** consolidar sugestões técnicas, de UX e de negócio para tornar o FastFile um produto comercialmente competitivo.
 
 ---
+
+## ★ Actualização 3.0.5.291 (27/12/2026)
+
+| Versão | Entrega |
+|---|---|
+| **3.0.5.291** | Diff de dois arquivos com mesclagem, para qualquer tamanho; Localizar em blocos; macros Python e Tail na abertura instantânea; F1 (`FF_HELP.RecentFeaturesBlock12`) nos 30 idiomas. |
+
+Medido em par real de 4,6 GB e, só no motor, em pares esparsos de 50 e 400 GB.
 
 ## ★ Actualização 3.0.5.290 (26/12/2026)
 

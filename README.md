@@ -32,6 +32,7 @@ scrolls as smoothly as a 10 KB one.
 - **Fast line edit** – insert, replace and delete on large files through the existing line index, with a recovery log that restores the file if the app stops mid-edit, and a before/after preview of the lines that change.
   Fast-path indexed byte-encoded replacements update the original file directly. Same-size batches save only the edited spans in the recovery file; changing a line's byte length requires moving and saving the following bytes for recovery, which can require substantial time and free space. Small files, other encodings and paths without a valid index may still use the full-file fallback.
 - **Anonymize data** (Ctrl+Alt+D) – replace private values with fake ones of the same type and length, with preview and undo.
+- **Two-file diff and merge** – compare two files of any size side by side with limited memory, copy blocks, lines or all differences, and save in one pass; a failed or cancelled save keeps the original.
 - **Session history details** – before/after of every change, field-by-field compare, restore the previous state of a line, export to TXT/CSV/JSON.
 - **Source check** – JSON, HTML and SQL inside FastFile; Java, Go and C# with the compiler already on this PC.
 - **Regex examples** – Filter and the line editor show a few patterns and can ask the AI for one. The proposal is not run until you use it.
@@ -42,7 +43,7 @@ scrolls as smoothly as a 10 KB one.
 - **Unicode localization** – Hindi, Russian, Korean, Dutch, Turkish, Ukrainian, Thai, Greek, Norwegian, Swedish, Danish and Icelandic use left-to-right layouts. Translation catalogs are generated offline with checks for missing entries, format parameters and separators.
 - **Skinnable UI** – AlphaSkins themes and adjustable UI scaling (PPI) for high-DPI monitors.
 
-Current version: **FastFile Professional 3.0.5.290** (2026-12-26) — see [src/CHANGELOG_IMPLEMENTACOES.md](src/CHANGELOG_IMPLEMENTACOES.md).
+Current version: **FastFile Professional 3.0.5.291** (2026-12-27) — see [src/CHANGELOG_IMPLEMENTACOES.md](src/CHANGELOG_IMPLEMENTACOES.md).
 
 ## glob / grep quick start
 
@@ -85,6 +86,7 @@ Ctrl+wheel zoom and Shift+click range selection. Entries **.281–.290** cover
 the exact line count in Instant Open, AI Developer, AI run history, local log
 and privacy counts, SQL joins, checked line indexes and recoverable edits on
 giant files, parallel scans, F7/F8 in Compare and Python macro recipes.
+Entry **.291** adds the two-file diff and merge for files of any size.
 
 ## Requirements
 

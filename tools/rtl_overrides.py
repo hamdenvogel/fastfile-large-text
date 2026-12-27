@@ -1170,8 +1170,8 @@ _AR.update({
         "ويمكن لسجل الجلسة استعادة الحالة السابقة لسطر.",
     "Preferences: your own AI server, regional formats and log severity colors.":
         "التفضيلات: خادم ذكاء اصطناعي خاص بك، والتنسيقات الإقليمية، وألوان خطورة السجل.",
-    "Ctrl+Alt+A toggles the FastFile AI Assistant (v3.0.5.290). Natural-language ops + compose: generate Word/RTF/DOCX/ODT/PDF summaries and source (.py/.js/.ts/.go/.java/...). Files go to fastfile_assistant\\ (not fastfile_temp). Clear/Copy reply buttons. Safety lock blocks malware, disk format, OS shell, and dangerous extensions. count_matching_lines counts contains/partial matches locally (AI-first). Ask to open the Nth Recent Files entry. Local tools when possible (filter+export, replace, split). Ctrl+L opens the docked FilterBar (MRU 20). Status bar Mode/Wrap/Tail/Filter click toggles. SQL and file-content questions stay in the Assistant (Ctrl+Alt+A); Python engines run in the background. With focus in the panel: Ctrl+H/L/F, Ctrl+Shift+L/Q, Ctrl+Z/Y, Ctrl+C/V. UI languages: 30 (incl. Japanese, Chinese Simplified/Traditional). Optional startup (ASkin.ini: AssistantShowOnStartup). AssistantLog=1 appends Assistant.log.":
-        "Ctrl+Alt+A يُظهر مساعد FastFile للذكاء الاصطناعي أو يخفيه (v3.0.5.290). عمليات باللغة الطبيعية وإنشاء: ملخصات Word/RTF/DOCX/ODT/PDF وشيفرة مصدرية (.py/.js/.ts/.go/.java/...). تُحفظ الملفات في fastfile_assistant\\ (وليس fastfile_temp). زرّا مسح الرد ونسخه. يمنع قفل الأمان البرمجيات الخبيثة وتهيئة القرص وأوامر النظام والامتدادات الخطرة. يحصي count_matching_lines التطابقات الجزئية محليًا (AI-first). يمكنك طلب فتح الملف رقم N من الملفات الأخيرة. تُستخدم الأدوات المحلية عند الإمكان (تصفية+تصدير، استبدال، تقسيم). Ctrl+L يفتح FilterBar المثبت (MRU 20). انقر Mode/Wrap/Tail/Filter في شريط الحالة للتبديل. تبقى أسئلة SQL ومحتوى الملف في المساعد (Ctrl+Alt+A)، وتعمل محركات Python في الخلفية. عند التركيز على اللوحة: Ctrl+H/L/F، Ctrl+Shift+L/Q، Ctrl+Z/Y، Ctrl+C/V. لغات الواجهة: 30 (منها اليابانية والصينية المبسطة/التقليدية). الظهور عند بدء التشغيل اختياري (ASkin.ini: AssistantShowOnStartup). AssistantLog=1 يضيف إلى Assistant.log.",
+    "Ctrl+Alt+A toggles the FastFile AI Assistant (v3.0.5.291). Natural-language ops + compose: generate Word/RTF/DOCX/ODT/PDF summaries and source (.py/.js/.ts/.go/.java/...). Files go to fastfile_assistant\\ (not fastfile_temp). Clear/Copy reply buttons. Safety lock blocks malware, disk format, OS shell, and dangerous extensions. count_matching_lines counts contains/partial matches locally (AI-first). Ask to open the Nth Recent Files entry. Local tools when possible (filter+export, replace, split). Ctrl+L opens the docked FilterBar (MRU 20). Status bar Mode/Wrap/Tail/Filter click toggles. SQL and file-content questions stay in the Assistant (Ctrl+Alt+A); Python engines run in the background. With focus in the panel: Ctrl+H/L/F, Ctrl+Shift+L/Q, Ctrl+Z/Y, Ctrl+C/V. UI languages: 30 (incl. Japanese, Chinese Simplified/Traditional). Optional startup (ASkin.ini: AssistantShowOnStartup). AssistantLog=1 appends Assistant.log.":
+        "Ctrl+Alt+A يُظهر مساعد FastFile للذكاء الاصطناعي أو يخفيه (v3.0.5.291). عمليات باللغة الطبيعية وإنشاء: ملخصات Word/RTF/DOCX/ODT/PDF وشيفرة مصدرية (.py/.js/.ts/.go/.java/...). تُحفظ الملفات في fastfile_assistant\\ (وليس fastfile_temp). زرّا مسح الرد ونسخه. يمنع قفل الأمان البرمجيات الخبيثة وتهيئة القرص وأوامر النظام والامتدادات الخطرة. يحصي count_matching_lines التطابقات الجزئية محليًا (AI-first). يمكنك طلب فتح الملف رقم N من الملفات الأخيرة. تُستخدم الأدوات المحلية عند الإمكان (تصفية+تصدير، استبدال، تقسيم). Ctrl+L يفتح FilterBar المثبت (MRU 20). انقر Mode/Wrap/Tail/Filter في شريط الحالة للتبديل. تبقى أسئلة SQL ومحتوى الملف في المساعد (Ctrl+Alt+A)، وتعمل محركات Python في الخلفية. عند التركيز على اللوحة: Ctrl+H/L/F، Ctrl+Shift+L/Q، Ctrl+Z/Y، Ctrl+C/V. لغات الواجهة: 30 (منها اليابانية والصينية المبسطة/التقليدية). الظهور عند بدء التشغيل اختياري (ASkin.ini: AssistantShowOnStartup). AssistantLog=1 يضيف إلى Assistant.log.",
     "Representative sample: %d of %d source-file lines":
         "عينة ممثلة: %d من %d من أسطر الملف المصدر",
     "Representative sample: %d of %d selected rows":
@@ -1305,8 +1305,8 @@ _HE.update({
         "היסטוריית ההפעלה יכולה לשחזר את המצב הקודם של שורה.",
     "Preferences: your own AI server, regional formats and log severity colors.":
         "העדפות: שרת AI משלך, תבניות אזוריות וצבעים לחומרת היומן.",
-    "Ctrl+Alt+A toggles the FastFile AI Assistant (v3.0.5.290). Natural-language ops + compose: generate Word/RTF/DOCX/ODT/PDF summaries and source (.py/.js/.ts/.go/.java/...). Files go to fastfile_assistant\\ (not fastfile_temp). Clear/Copy reply buttons. Safety lock blocks malware, disk format, OS shell, and dangerous extensions. count_matching_lines counts contains/partial matches locally (AI-first). Ask to open the Nth Recent Files entry. Local tools when possible (filter+export, replace, split). Ctrl+L opens the docked FilterBar (MRU 20). Status bar Mode/Wrap/Tail/Filter click toggles. SQL and file-content questions stay in the Assistant (Ctrl+Alt+A); Python engines run in the background. With focus in the panel: Ctrl+H/L/F, Ctrl+Shift+L/Q, Ctrl+Z/Y, Ctrl+C/V. UI languages: 30 (incl. Japanese, Chinese Simplified/Traditional). Optional startup (ASkin.ini: AssistantShowOnStartup). AssistantLog=1 appends Assistant.log.":
-        "Ctrl+Alt+A מציג או מסתיר את עוזר ה-AI של FastFile (v3.0.5.290). פעולות בשפה טבעית ויצירה: סיכומי Word/RTF/DOCX/ODT/PDF וקוד מקור (.py/.js/.ts/.go/.java/...). הקבצים נשמרים ב-fastfile_assistant\\ (לא ב-fastfile_temp). לחצני ניקוי והעתקה של התשובה. נעילת הבטיחות חוסמת תוכנות זדוניות, אתחול דיסק, מעטפת מערכת הפעלה וסיומות מסוכנות. count_matching_lines סופר התאמות חלקיות באופן מקומי (AI-first). אפשר לבקש לפתוח את הקובץ ה-N ברשימת הקבצים האחרונים. כלים מקומיים כשאפשר (סינון+ייצוא, החלפה, פיצול). Ctrl+L פותח את FilterBar המעוגן (MRU 20). לחיצה על Mode/Wrap/Tail/Filter בשורת המצב מחליפה מצב. שאלות SQL ושאלות על תוכן הקובץ נשארות בעוזר (Ctrl+Alt+A); מנועי Python פועלים ברקע. כשהמיקוד בלוח: Ctrl+H/L/F, Ctrl+Shift+L/Q, Ctrl+Z/Y, Ctrl+C/V. שפות ממשק: 30 (כולל יפנית וסינית מפושטת/מסורתית). הצגה בהפעלה היא אופציונלית (ASkin.ini: AssistantShowOnStartup). AssistantLog=1 מוסיף ל-Assistant.log.",
+    "Ctrl+Alt+A toggles the FastFile AI Assistant (v3.0.5.291). Natural-language ops + compose: generate Word/RTF/DOCX/ODT/PDF summaries and source (.py/.js/.ts/.go/.java/...). Files go to fastfile_assistant\\ (not fastfile_temp). Clear/Copy reply buttons. Safety lock blocks malware, disk format, OS shell, and dangerous extensions. count_matching_lines counts contains/partial matches locally (AI-first). Ask to open the Nth Recent Files entry. Local tools when possible (filter+export, replace, split). Ctrl+L opens the docked FilterBar (MRU 20). Status bar Mode/Wrap/Tail/Filter click toggles. SQL and file-content questions stay in the Assistant (Ctrl+Alt+A); Python engines run in the background. With focus in the panel: Ctrl+H/L/F, Ctrl+Shift+L/Q, Ctrl+Z/Y, Ctrl+C/V. UI languages: 30 (incl. Japanese, Chinese Simplified/Traditional). Optional startup (ASkin.ini: AssistantShowOnStartup). AssistantLog=1 appends Assistant.log.":
+        "Ctrl+Alt+A מציג או מסתיר את עוזר ה-AI של FastFile (v3.0.5.291). פעולות בשפה טבעית ויצירה: סיכומי Word/RTF/DOCX/ODT/PDF וקוד מקור (.py/.js/.ts/.go/.java/...). הקבצים נשמרים ב-fastfile_assistant\\ (לא ב-fastfile_temp). לחצני ניקוי והעתקה של התשובה. נעילת הבטיחות חוסמת תוכנות זדוניות, אתחול דיסק, מעטפת מערכת הפעלה וסיומות מסוכנות. count_matching_lines סופר התאמות חלקיות באופן מקומי (AI-first). אפשר לבקש לפתוח את הקובץ ה-N ברשימת הקבצים האחרונים. כלים מקומיים כשאפשר (סינון+ייצוא, החלפה, פיצול). Ctrl+L פותח את FilterBar המעוגן (MRU 20). לחיצה על Mode/Wrap/Tail/Filter בשורת המצב מחליפה מצב. שאלות SQL ושאלות על תוכן הקובץ נשארות בעוזר (Ctrl+Alt+A); מנועי Python פועלים ברקע. כשהמיקוד בלוח: Ctrl+H/L/F, Ctrl+Shift+L/Q, Ctrl+Z/Y, Ctrl+C/V. שפות ממשק: 30 (כולל יפנית וסינית מפושטת/מסורתית). הצגה בהפעלה היא אופציונלית (ASkin.ini: AssistantShowOnStartup). AssistantLog=1 מוסיף ל-Assistant.log.",
     "Representative sample: %d of %d source-file lines":
         "דגימה מייצגת: %d מתוך %d שורות של קובץ המקור",
     "Representative sample: %d of %d selected rows":
@@ -1653,6 +1653,40 @@ _HE.update({
         "יש שורה ארוכה מ-512 מ\"ב. לא ניתן להשוות אותה.",
     "This line cannot be edited here without losing data.":
         "לא ניתן לערוך כאן את השורה בלי לאבד נתונים.",
+})
+
+_AR.update({
+    "RECENT UPDATES (v3.0.5.291)":
+        "التحديثات الأخيرة (v3.0.5.291)",
+    "Two-file diff: compares and merges two files of any size side by side, without loading them whole.":
+        "مقارنة ملفين: تقارن وتدمج ملفين بأي حجم جنبًا إلى جنب دون تحميلهما بالكامل.",
+    "It opens with the current file and its known versions. Copy blocks, selected lines or all differences.":
+        "تُفتح مع الملف الحالي وإصداراته المعروفة. انسخ الكتل أو الأسطر المحددة أو كل الاختلافات.",
+    "Nothing is written until you save. A failed or cancelled save keeps the original file.":
+        "لا يُكتب أي شيء حتى تقوم بالحفظ. إذا فشل الحفظ أو أُلغي، يبقى الملف الأصلي كما هو.",
+    "Save, report and find show the percentage and Cancel. Find is much faster on giant files.":
+        "يعرض الحفظ والتقرير والبحث النسبة المئوية وزر الإلغاء. أصبح البحث أسرع بكثير في الملفات العملاقة.",
+    "Instant Open: Python macros and Tail use the lines already counted in the background.":
+        "الفتح الفوري: تستخدم وحدات ماكرو Python وميزة Tail الأسطر التي عُدّت بالفعل في الخلفية.",
+    "Session history: the before/after view also works with a date filter.":
+        "سجل الجلسة: يعمل عرض ما قبل التغيير وما بعده أيضًا مع عامل تصفية التاريخ.",
+})
+
+_HE.update({
+    "RECENT UPDATES (v3.0.5.291)":
+        "עדכונים אחרונים (v3.0.5.291)",
+    "Two-file diff: compares and merges two files of any size side by side, without loading them whole.":
+        "השוואת שני קבצים: משווה וממזגת זה לצד זה שני קבצים בכל גודל, בלי לטעון אותם במלואם.",
+    "It opens with the current file and its known versions. Copy blocks, selected lines or all differences.":
+        "נפתחת עם הקובץ הנוכחי והגרסאות הידועות שלו. אפשר להעתיק גושים, שורות נבחרות או את כל ההבדלים.",
+    "Nothing is written until you save. A failed or cancelled save keeps the original file.":
+        "דבר אינו נכתב עד לשמירה. אם השמירה נכשלת או מבוטלת, הקובץ המקורי נשאר כפי שהיה.",
+    "Save, report and find show the percentage and Cancel. Find is much faster on giant files.":
+        "השמירה, הדוח והחיפוש מציגים את האחוזים ואת לחצן הביטול. החיפוש בקבצים ענקיים מהיר הרבה יותר.",
+    "Instant Open: Python macros and Tail use the lines already counted in the background.":
+        "פתיחה מיידית: פקודות מאקרו של Python ו-Tail משתמשים בשורות שכבר נספרו ברקע.",
+    "Session history: the before/after view also works with a date filter.":
+        "היסטוריית ההפעלה: תצוגת לפני/אחרי פועלת גם עם מסנן תאריכים.",
 })
 
 OVERRIDES = {
