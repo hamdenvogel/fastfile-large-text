@@ -2,7 +2,7 @@
 
 Este documento descreve, em sequência, como funcionam o diff entre dois ficheiros, a colorização nas listas, a aplicação da **mesclagem** em disco e a pré-visualização do registro da sessão na primeira aba.
 
-**Unidades principais:** `uLineDiffCore.pas`, `uCompareMergeUI.pas`, `uFileSessionHistory.pas`, `uSmoothLoading.pas` (threads de edição).
+**Unidades principais:** `uHugeDiff.pas` (motor do diff), `uDiffMergeView.pas` (os dois painéis), `uDiffMergePanel.pas` (barra, menus, gravação), `uDiffVersions.pas` (outras versões do arquivo), `uCompareMergeUI.pas` (abas e histórico), `uFileSessionHistory.pas`.
 
 ---
 
@@ -12,92 +12,52 @@ Este documento descreve, em sequência, como funcionam o diff entre dois ficheir
 
 No menu **Opções**, escolhe-se **Comparar / mesclar + histórico…**. O formulário `TfrmCompareMerge` (`uCompareMergeUI`) abre em modo modal.
 
-### Passo 2 — Caminhos predefinidos
+### Passo 2 — Arquivos preenchidos
 
-O ficheiro **esquerdo** (`edtLeftFile`) pode vir preenchido com o mesmo caminho que o ficheiro aberto na janela principal (parâmetro passado em `ExecuteModal`).
+O lado **esquerdo** recebe o arquivo aberto na janela principal (`edtFileName`). O **direito** recebe o último arquivo comparado com ele, se ainda existir. Se os dois somarem até 256 MB, a comparação começa sozinha ao abrir a aba.
+
+Qualquer outro par pode ser escolhido: digitar o caminho e Enter, **Procurar...**, ou arrastar um ou dois arquivos sobre os painéis.
+
+O botão **▼** de cada lado mostra: arquivos já comparados, arquivos parecidos na mesma pasta (`.bak`, cópias, datas, "v2") e arquivos com histórico da sessão. A lista de comparados fica só no computador (`fastfile_temp\DiffPairs.txt`) e pode ser limpa no mesmo menu.
 
 ### Passo 3 — Duas abas
 
-- **Primeira aba — Histórico da sessão:** texto do registro da sessão (memo) + lista de pré-visualização do ficheiro com cores (ver Parte D).
-- **Segunda aba — Diff entre dois ficheiros:** campos de ficheiro esquerdo/direito, intervalo de linhas, botão para gerar o diff e duas `TListView` lado a lado.
+- **Histórico da sessão:** registro da sessão e pré-visualização do arquivo com cores (Parte D).
+- **Diff entre dois arquivos:** comparação e mesclagem no estilo do WinMerge (Partes B, C e E).
 
 ---
 
-## Parte B — Gerar o diff (comparação linha a linha)
+## Parte B — Comparar arquivos de qualquer tamanho
 
-### Passo 1 — Escolher ficheiros e janela
+1. `THugeDiff.Start` lê os dois arquivos em blocos, em uma thread, sem carregá-los inteiros na memória.
+2. Trechos iguais são comparados por bytes. Nas diferenças entram Myers e âncoras de linhas únicas, em janelas que crescem conforme a necessidade.
+3. Ficam na memória só os **blocos diferentes** e uma marca (linha, posição) a cada ~1 MB. A tela lê do disco apenas as linhas visíveis.
+4. As diferenças já encontradas podem ser vistas durante a comparação. **Parar** mantém a parte comparada.
+5. Acima de 4 milhões de blocos, os vizinhos são agrupados, e a linha de estado avisa.
 
-Na segunda aba, indicam-se:
-
-- caminho do **ficheiro esquerdo** e do **ficheiro direito** (ambos devem existir em disco);
-- **primeira** e **última** linha do intervalo a comparar (limitado internamente, por exemplo até `FF_DIFF_MAX_LINES` linhas no total).
-
-### Passo 2 — Ler trechos do disco
-
-A função **`ReadTextFileLineSlice`** (em `uCompareMergeUI.pas`):
-
-- abre o ficheiro em streaming;
-- lê por blocos (buffer);
-- constrói duas `TStringList` só com as linhas do intervalo pedido.
-
-Assim não carrega ficheiros enormes inteiros em memória para o diff.
-
-### Passo 3 — Chamar o núcleo do diff
-
-Chama-se **`FFBuildLineDiffRows(Left, Right, AMaxDim, ADiff)`** em **`uLineDiffCore.pas`**.
-
-### Passo 4 — O que o algoritmo faz (resumo)
-
-1. Trunca `n` e `m` ao máximo permitido (`AMaxDim`) se preciso.
-2. Reserva uma matriz plana de inteiros `(n+1)×(m+1)` (programação dinâmica estilo **LCS** — maior subsequência comum de linhas **iguais**).
-3. Preenche a matriz: se `Left[i-1] = Right[j-1]` incrementa a diagonal; senão toma o máximo da célula “acima” ou “à esquerda”.
-4. **Percorre para trás** a partir de `(n, m)` até esvaziar os índices, emitindo registos **`TFFDiffRow`** com:
-   - **`Kind`:** `ffdkEqual`, `ffdkDelete`, `ffdkInsert`, ou (depois) `ffdkChange`;
-   - **`LNum` / `RNum`:** número de linha 1-based no ficheiro esquerdo/direito (0 quando não aplicável);
-   - **`LText` / `RText`:** texto desse lado.
-5. No fim, **agrupa** pares consecutivos **delete + insert** num único **`ffdkChange`** quando faz sentido para a UI.
-
-O resultado fica numa **`TList`** de ponteiros **`PFFDiffRow`** (lista `ADiff`).
-
-### Passo 5 — Preencher as duas ListViews
-
-Para cada entrada em `FDiffRows`:
-
-1. Cria-se um item em **`lvLeft`** e outro em **`lvRight`**.
-2. **Os dois** partilham o **mesmo** `Item.Data := Rr` (mesmo `PFFDiffRow`).
-3. **`Caption`** da primeira coluna: número de linha (`LNum` ou `RNum`) ou vazio onde não há linha desse lado.
-4. **Primeiro subitem:** texto da linha (`LText` ou `RText`).
-
-Assim cada **linha do diff** é uma linha visual alinhada; não há mesclagem **entre** listas na memória — há **duas vistas** do mesmo registo lógico.
+**Opções:** espaços (comparar, ignorar quantidade, ignorar todos), linhas em branco, maiúsculas, tipo de quebra de linha, números e linhas que casam com uma expressão regular. A expressão não é guardada entre sessões, para não esconder diferenças sem querer.
 
 ---
 
-## Parte C — Colorir o diff (CustomDraw)
+## Parte C — A tela
 
-### Passo 1 — Evento de desenho
+- Mapa de posição à esquerda: clicar leva ao ponto do arquivo.
+- Dois painéis com números de linha e divisória móvel. Embaixo, a linha atual dos dois lados.
+- Cores: amarelo = diferença, vermelho = diferença atual, cinza = linha inexistente deste lado, claro = palavras alteradas, verde = cópia ainda não gravada.
+- **Mostrar só as diferenças** esconde as linhas iguais e deixa 3 de contexto.
 
-Ambas as listas usam **`OnCustomDrawItem`** (por exemplo `lvLeftCustomDrawItem`; a direita pode chamar a mesma rotina).
-
-### Passo 2 — Ler o tipo de linha
-
-- Se `Item.Data` é `nil`, trata-se como linha “igual” (cor neutra / igual).
-- Senão, lê-se **`PFFDiffRow(Item.Data)^.Kind`**.
-
-### Passo 3 — Cor de fundo
-
-A função **`BrushForKind`** devolve uma `TColor` por `TFFDiffKind`:
-
-- **Igual** — verde claro;
-- **Alteração** — azul claro;
-- **Removido no diff (só esquerda)** — lilás;
-- **Inserido no diff (só direita)** — amarelo claro.
-
-### Passo 4 — Desenho manual
-
-- **`DefaultDraw := False`** para o controlo não pintar o item por defeito.
-- Preenche-se o retângulo com a cor da escova e desenha-se o número e o texto com **`Canvas.TextRect`**.
-
-A **legenda** no formulário explica o esquema (igual / inserido / removido / alterado).
+| Tecla | Ação |
+|-------|------|
+| F5 | Comparar |
+| F7 / F8 ou Alt+↑ / Alt+↓ | Diferença anterior / seguinte |
+| Alt+Home / Alt+End | Primeira / última diferença |
+| Alt+← / Alt+→ | Copiar para a esquerda / direita |
+| Ctrl+Alt+← / Ctrl+Alt+→ | Copiar e ir para a próxima |
+| Ctrl+Z / Ctrl+Y | Desfazer / refazer |
+| Ctrl+S | Salvar os lados alterados |
+| Ctrl+F, F3, Shift+F3 | Localizar no lado atual |
+| Ctrl+G | Ir para linha |
+| Enter ou duplo clique | Editar a linha |
 
 ---
 
@@ -125,33 +85,20 @@ Cada item guarda o tag em **`Item.Data`** e **`lvHistFileCustomDrawItem`** usa *
 
 ---
 
-## Parte E — Aplicar mesclagem no disco (botões e menu de contexto)
+## Parte E — Mesclar e salvar
 
-### Passo 1 — Selecionar linhas
+1. Copiar um bloco, só as linhas selecionadas ou todas as diferenças apenas **marca** a decisão. Nada é gravado até **Salvar**.
+2. Ao salvar, o arquivo é gravado em uma única passada: no próprio lugar quando o tamanho não muda, ou com troca de arquivo. Se falhar ou for cancelado antes da troca, o original permanece.
+3. Se um arquivo mudou em disco depois da comparação, a gravação é recusada.
+4. A codificação e a quebra de linha do destino são mantidas. Se algum caractere não existir nessa codificação, um aviso informa quantas linhas foram afetadas.
+5. A gravação entra no histórico da sessão, e a janela principal reabre o arquivo se for o mesmo.
+6. Fechar a aba ou o programa com alterações por salvar pede confirmação.
 
-O utilizador escolhe uma ou mais linhas na lista esquerda **ou** direita (desde que exista seleção). O código percorre os itens selecionados com `Item.Data <> nil` e obtém o **`PFFDiffRow`**.
+**Durante operações demoradas:** ao comparar, a tela continua livre e uma barra de progresso aparece no rodapé do painel. Ao salvar, salvar cópia, exportar relatório ou localizar, se a operação passar de 0,4 s, aparece o aviso de espera com porcentagem e **Cancelar**. Nos dois casos o botão **Comparar** passa a ser **Parar**.
 
-### Passo 2 — Classificar operações
+**Também:** guardar uma cópia `.bak`, salvar o resultado em outro arquivo e exportar as diferenças em HTML ou patch.
 
-Consoante `Kind`, os ponteiros são colocados em listas auxiliares (por exemplo delete / change / insert), com **significados diferentes** conforme o sentido da mesclagem (esquerda→direita vs direita→esquerda). A implementação mapeia cada `Kind` para **`otDelete`**, **`otEdit`**, **`otInsert`** no ficheiro **alvo**.
-
-### Passo 3 — Ordenar antes de aplicar
-
-As operações são ordenadas com **`SortDiffPtrList`** e comparadores por número de linha (ascendente ou descendente) para que **apagar antes de inserir/editar** não corrompa os números de linha seguintes.
-
-### Passo 4 — Escrita em disco
-
-Para cada operação chama-se **`TEditFileThread.RunEditWait`**, que reutiliza o mesmo pipeline de edição do editor (sem deadlock com `Application.ProcessMessages`, etc.).
-
-### Passo 5 — Sentidos
-
-- **Aplicar esquerda → direita:** ficheiro alvo = **direito** (`edtRightFile`).
-- **Aplicar direita → esquerda:** ficheiro alvo = **esquerdo** (`edtLeftFile`).
-
-### Passo 6 — Depois do sucesso
-
-- Se o ficheiro gravado for o **mesmo** que o aberto na janela principal, o modal pode sinalizar **recarregar** (`RefreshFile`).
-- Se o caminho gravado for o da **sessão** (`FDefaultLeft`), pode atualizar-se memo + pré-visualização do histórico.
+**Limite:** uma linha *diferente* com mais de 512 MB interrompe a comparação com um aviso.
 
 ---
 
@@ -159,12 +106,15 @@ Para cada operação chama-se **`TEditFileThread.RunEditWait`**, que reutiliza o
 
 | Ficheiro | Papel |
 |----------|--------|
-| `uLineDiffCore.pas` | Tipos `TFFDiffKind`, `FFBuildLineDiffRows` |
-| `uCompareMergeUI.pas` | UI, `ReadTextFileLineSlice`, listas, mesclagem em disco, pré-visualização do registro da sessão |
+| `uHugeDiff.pas` | Motor: comparação, decisões, desfazer, gravação, relatório |
+| `uDiffMergeView.pas` | Desenho dos painéis, rolagem, seleção |
+| `uDiffMergePanel.pas` | Comandos, menus, trabalhos em thread |
+| `uDiffVersions.pas` | Pares comparados e arquivos parecidos |
+| `uCompareMergeUI.pas` | Abas e histórico (ainda contém, escondida, a comparação antiga por faixa de linhas) |
 | `uFileSessionHistory.pas` | Caminho e gravação do registro da sessão |
 | `uSmoothLoading.pas` | `TEditFileThread.RunEditWait` e histórico de operações de linha |
 
-Constantes típicas: `FF_DIFF_MAX_LINES`, limite de linhas na pré-visualização do histórico no código (`cHistPreviewMaxLines` ou nome semelhante).
+Constantes típicas: limite de linhas na pré-visualização do histórico no código (`cHistPreviewMaxLines` ou nome semelhante).
 
 ---
 
@@ -172,8 +122,8 @@ Constantes típicas: `FF_DIFF_MAX_LINES`, limite de linhas na pré-visualizaçã
 
 | Termo | Significado |
 |--------|-------------|
-| **LCS (neste contexto)** | Maior cadeia de linhas **iguais** entre os dois lados; base do preenchimento da matriz. |
-| **`PFFDiffRow`** | Uma linha lógica do diff (tipo + números + textos). |
+| **Bloco** | Trecho seguido de linhas diferentes, com posição e quantidade em cada lado. |
+| **Decisão pendente** | Cópia ou edição marcada na tela e ainda não gravada. |
 | **CustomDraw** | Desenho manual da linha da lista com cores por `Kind` ou por tag de histórico. |
 | **Mesclagem aplicada** | Alterações gravadas no ficheiro escolhido com as mesmas operações que o editor usa. |
 

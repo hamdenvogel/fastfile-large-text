@@ -7,7 +7,7 @@ uses
   Windows, Messages, SysUtils, Classes, Graphics, Controls, Forms, Dialogs,
   StdCtrls, ExtCtrls, ComCtrls, Menus, Grids,
   uLineDiffCore, uHistPagedPreview, sSpeedButton, sPanel, uFastFileFloatHost,
-  uHistChangedIndex, uMergeApply, uHistLineDetailDlg,
+  uHistChangedIndex, uMergeApply, uHistLineDetailDlg, uDiffMergePanel,
   System.Generics.Collections, System.Generics.Defaults,
   sToolEdit;
 
@@ -253,6 +253,8 @@ type
     FlblDiffNav: TLabel;
     FpbDiffMap: TPaintBox;
     FDiffNavIdx: Integer;
+    FDiffPanel: TDiffMergePanel;
+    FDiffWaitOurs: Boolean;
     { Pesquisa por data: lista "Linhas alteradas" e eventos da sessao. }
     FdeChgFrom, FdeChgTo, FdeJrnFrom, FdeJrnTo: TsDateEdit;
     FlblChgFrom, FlblChgTo, FlblJrnFrom, FlblJrnTo: TLabel;
@@ -479,6 +481,12 @@ type
     procedure WMFfLanguageChanged(var Msg: TMessage); message $8000 + $3A1;
     procedure ApplyUiLanguage;
     procedure FreeDiffRows;
+    procedure EnsureDiffPanel;
+    procedure DiffPanelFile(const APath: string; AStage: Integer);
+    procedure DiffPanelSaved(const APath: string);
+    procedure DiffPanelWait(AShow: Boolean; const ATitle, ADetail: string; APercent: Integer;
+      var ACancel: Boolean);
+    procedure TabSheetDiffShow(Sender: TObject);
     procedure LayoutDiffListViews;
     procedure LayoutDiffHeaderControls;
     procedure EnsureDiffNavControls;
@@ -639,6 +647,8 @@ type
     procedure ResetContext(const ADefaultLeftPath, AMainOpenPath: string);
     procedure NotifyExternalHistoryTouch(const PathTouched: string);
     { Roda (incl. Ctrl+roda) sobre o preview / journal / diff: desloca essa lista. }
+    { False: ha' alteracoes do diff por salvar e o usuario quis ficar. }
+    function ConfirmDiffDiscard: Boolean;
     function TryScrollWheelAt(const ScreenPt: TPoint; WheelDelta: Integer): Boolean;
   end;
 
@@ -10018,6 +10028,7 @@ end;
 
 procedure TfrmCompareMerge.EnsureDiffNavControls;
 begin
+  if Assigned(FDiffPanel) then Exit;
   if not Assigned(TabSheetDiff) then Exit;
   if not Assigned(FbtnDiffPrev) then
   begin
@@ -10219,12 +10230,82 @@ begin
     lvRight.Top := LvTop;
 end;
 
+{ O diff de arquivos de qualquer tamanho (uDiffMergePanel) ocupa a aba; os controles da
+  comparacao por faixa de linhas ficam escondidos. }
+procedure TfrmCompareMerge.EnsureDiffPanel;
+var
+  I: Integer;
+begin
+  if Assigned(FDiffPanel) or not Assigned(TabSheetDiff) then Exit;
+  for I := 0 to TabSheetDiff.ControlCount - 1 do
+    TabSheetDiff.Controls[I].Visible := False;
+  tmrSync.Enabled := False;
+  FDiffPanel := TDiffMergePanel.Create(Self);
+  FDiffPanel.OnFile := DiffPanelFile;
+  FDiffPanel.OnSaved := DiffPanelSaved;
+  FDiffPanel.OnWait := DiffPanelWait;
+  FDiffPanel.OnHistoryFiles := CollectHistorySourceFiles;
+  FDiffPanel.Parent := TabSheetDiff;
+  FDiffPanel.Align := alClient;
+  FDiffPanel.ApplyLanguage;
+  TabSheetDiff.OnShow := TabSheetDiffShow;
+end;
+
+procedure TfrmCompareMerge.TabSheetDiffShow(Sender: TObject);
+begin
+  if not FClosing and Assigned(FDiffPanel) and Visible then FDiffPanel.AutoStart;
+end;
+
+procedure TfrmCompareMerge.DiffPanelFile(const APath: string; AStage: Integer);
+begin
+  if Assigned(GFFCompareMergeFileHook) then GFFCompareMergeFileHook(APath, AStage);
+end;
+
+procedure TfrmCompareMerge.DiffPanelSaved(const APath: string);
+begin
+  if FClosing then Exit;
+  NoteMergeWroteDisk(APath);
+  TouchHistoryIfSameFile(APath);
+end;
+
+{ Gravar, exportar e procurar no diff usam o mesmo aviso de espera do resto do programa. }
+procedure TfrmCompareMerge.DiffPanelWait(AShow: Boolean; const ATitle, ADetail: string;
+  APercent: Integer; var ACancel: Boolean);
+begin
+  if AShow and (ATitle <> '') and not TfrmSmoothLoading.IsShowing then
+  begin
+    TfrmSmoothLoading.ShowLoading(ATitle, False);
+    TfrmSmoothLoading.SetCancelVisible(True);
+    { A primeira chamada poe o texto; a segunda reserva a altura da linha de detalhe. }
+    TfrmSmoothLoading.SetWaitTexts(ATitle, ADetail);
+    TfrmSmoothLoading.SetWaitTexts(ATitle, ADetail);
+    FDiffWaitOurs := True;
+  end;
+  { O aviso e' unico no programa: nao mexer no de outra operacao. }
+  if not FDiffWaitOurs then Exit;
+  if AShow then
+  begin
+    ACancel := TfrmSmoothLoading.CancelRequested;
+    if TfrmSmoothLoading.IsShowing then
+      TfrmSmoothLoading.UpdateProgressWithDetail(APercent, ADetail);
+    Exit;
+  end;
+  FDiffWaitOurs := False;
+  TfrmSmoothLoading.HideLoading;
+  TfrmSmoothLoading.ResetCancel;
+end;
+
+function TfrmCompareMerge.ConfirmDiffDiscard: Boolean;
+begin
+  Result := not Assigned(FDiffPanel) or FDiffPanel.ConfirmDiscard;
+end;
+
 procedure TfrmCompareMerge.LayoutDiffListViews;
 var
   W, H, Lw, tw, MapW, LeftX: Integer;
   BL: IInterface;
 begin
-  if not Assigned(TabSheetDiff) then Exit;
+  if not Assigned(TabSheetDiff) or Assigned(FDiffPanel) then Exit;
   BL := BidiLayoutScope([TabSheetDiff]);
   LayoutDiffHeaderControls;
   EnsureDiffNavControls;
@@ -10416,6 +10497,7 @@ begin
   lvLeft.MultiSelect := False;
   lvRight.MultiSelect := False;
   chkDiffByLinesClick(nil);
+  EnsureDiffPanel;
 end;
 
 procedure TfrmCompareMerge.tmrHistReloadUITimer(Sender: TObject);
@@ -10500,7 +10582,9 @@ begin
   if (GetKeyState(VK_CONTROL) and $8000) <> 0 then Exit;
   if not Assigned(PageControl1) then Exit;
 
-  if PageControl1.ActivePage = TabSheetDiff then
+  if (PageControl1.ActivePage = TabSheetDiff) and Assigned(FDiffPanel) then
+    Result := FDiffPanel.ScrollAt(ScreenPt, WheelDelta)
+  else if PageControl1.ActivePage = TabSheetDiff then
   begin
     if WheelOverControl(lvLeft, ScreenPt) then
     begin
@@ -10566,13 +10650,13 @@ begin
     if Key = VK_F7 then
     begin
       Key := 0;
-      NavigateDiff(-1);
+      if Assigned(FDiffPanel) then FDiffPanel.View.GotoDiff(-1) else NavigateDiff(-1);
       Exit;
     end;
     if Key = VK_F8 then
     begin
       Key := 0;
-      NavigateDiff(1);
+      if Assigned(FDiffPanel) then FDiffPanel.View.GotoDiff(1) else NavigateDiff(1);
       Exit;
     end;
   end;
@@ -10597,6 +10681,9 @@ begin
   FitToMonitorWorkArea;
   if Assigned(btnClose) then
     btnClose.Visible := not FEmbeddedMode;
+  { O rodape so' tinha a dica da comparacao antiga e o botao Fechar. }
+  Panel1.Visible := not FEmbeddedMode;
+  lblNote.Visible := False;
   { One-shot: após ~1 ciclo da fila a janela pinta; só então lemos journal/preview (evita UI "morta"). }
   SetTimer(Handle, cDeferHistTimerId, cDeferHistTimerMs, nil);
 end;
@@ -10694,7 +10781,7 @@ begin
   SetMenu(mnuHistGotoLine, '&Go to line...');
   SetMenu(mnuHistCopyLine, 'Copy preview line');
   SetMenu(mnuHistCopyText, 'Copy preview text only');
-  BuildLegendLabels;
+  if not Assigned(FDiffPanel) then BuildLegendLabels;
   chkDiffByLines.Caption := TrText('Diff by lines (range)');
   UpdateFastLargeFilesCaption;
   UpdateDiffNavCaptions;
@@ -10721,6 +10808,7 @@ begin
   EnsureHistDockControls;
   UpdateHistDockCaptions;
   BuildHistoryJournalLegend;
+  if Assigned(FDiffPanel) then FDiffPanel.ApplyLanguage;
   LayoutDiffListViews;
   LayoutHistoryTab;
   ApplyMergeListViewColumnCaptions;
@@ -10741,6 +10829,12 @@ var
   Th: TThread;
   tlim: Cardinal;
 begin
+  if not FEmbeddedMode and not ConfirmDiffDiscard then
+  begin
+    CanClose := False;
+    FClosePosted := False;
+    Exit;
+  end;
   { Antes do teardown: aborta cargas e evita LVM_* no timer durante destruição. }
   FClosing := True;
   UnhookAllSubclassedWndProcs;
@@ -10802,6 +10896,7 @@ begin
   StopHistPagedPreview;
   StopChgThreads;
   StopMergeThread;
+  if Assigned(FDiffPanel) then FDiffPanel.StopAll;
   FHistReloadUITimer.Enabled := False;
   tmrSync.Enabled := False;
   { Bloqueia repaints dos filhos durante Clear (reduz reentrancia no skin ao fechar). }
@@ -10859,6 +10954,7 @@ begin
   StopHistPagedPreview;
   StopChgThreads;
   StopMergeThread;
+  if Assigned(FDiffPanel) then FDiffPanel.StopAll;
   if FChgWnd <> 0 then
   begin
     DeallocateHWnd(FChgWnd);
@@ -11862,6 +11958,7 @@ begin
       F.edtLeftFile.Text := ADefaultLeftPath;
       F.edtRightFile.Text := '';
     end;
+    F.FDiffPanel.SetFiles(ADefaultLeftPath, '');
     F.ShowModal;
     Result := F.FNeedMainReload;
   finally
@@ -11883,6 +11980,7 @@ begin
     edtLeftFile.Text := FDefaultLeft;
     edtRightFile.Text := '';
   end;
+  if Assigned(FDiffPanel) then FDiffPanel.SetFiles(FDefaultLeft, '');
 
   if HandleAllocated and Visible and (not FClosing) then
   begin

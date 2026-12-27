@@ -2176,6 +2176,7 @@ type
     procedure PushClosedTab(const ATabName: string);
     function VisibleMainTabCount: Integer;
     procedure HideMainTabPage(APage: TTabSheet);
+    function ConfirmCloseCompareMerge(APage: TTabSheet): Boolean;
     procedure CloseMainTabPage(APage: TTabSheet);
     { PageIndex whose tab-header X contains AClientPt, or -1. }
     function FindTabCloseBtnAt(const AClientPt: TPoint): Integer;
@@ -23653,6 +23654,8 @@ begin
   if TryToggleCloseMainTab(tabMerge) then Exit;
   CurPath := Trim(edtFileName.Text);
   ShowTab(tabMerge);
+  { Diff por salvar em uma aba escondida sem perguntar: decidir antes de recriar. }
+  if not ConfirmCloseCompareMerge(tabMerge) then Exit;
 
   { Recreate each open: avoids stale FClosing / WindowProc state after prior AVs. }
   if Assigned(FCompareMergeHosted) then
@@ -32136,6 +32139,7 @@ begin
   if (pgMain.PageCount <= 0) or (pgMain.ActivePageIndex < 0) then Exit;
   if pgMain.ActivePage = tabReadFile then
     if not ConfirmCloseReadFileIfIndexing then Exit;
+  if not ConfirmCloseCompareMerge(pgMain.ActivePage) then Exit;
   PushClosedTab(pgMain.ActivePage.Name);
   HideTabs(showOtherTabs);
 end;
@@ -32187,6 +32191,13 @@ begin
   APage.TabVisible := False;
 end;
 
+{ False: o diff tem alteracoes por salvar e o usuario preferiu ficar. }
+function TfrmMain.ConfirmCloseCompareMerge(APage: TTabSheet): Boolean;
+begin
+  Result := (APage <> tabMerge) or not (FCompareMergeHosted is TfrmCompareMerge) or
+    TfrmCompareMerge(FCompareMergeHosted).ConfirmDiffDiscard;
+end;
+
 procedure TfrmMain.CloseMainTabPage(APage: TTabSheet);
 var
   i: Integer;
@@ -32198,6 +32209,7 @@ begin
   if FClosingMainTab then Exit;
   if not Assigned(APage) or not Assigned(pgMain) or not pgMain.Visible or
      not APage.TabVisible then Exit;
+  if not ConfirmCloseCompareMerge(APage) then Exit;
 
   ClosingRead := APage = tabReadFile;
   if ClosingRead then
@@ -44542,6 +44554,11 @@ begin
   begin
     CanClose := False;
     MessageBoxTrInfo(TrText('Another edit or undo is still in progress. Please wait.'), TrText('AI agent'));
+    Exit;
+  end;
+  if not ConfirmCloseCompareMerge(tabMerge) then
+  begin
+    CanClose := False;
     Exit;
   end;
   if FindFile.Busy then FindFile.Abort;

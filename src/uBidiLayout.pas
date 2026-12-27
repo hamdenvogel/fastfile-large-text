@@ -39,6 +39,7 @@ type
     Geo: Boolean;    { geometry of this control is mirrored inside its parent }
     Inner: Boolean;  { padding / inner structure of this container is mirrored }
     Keep: Boolean;   { content control: text direction forced to left-to-right }
+    Fixed: Boolean;  { left/right are physical sides: nothing inside is mirrored }
     Scope: Integer;  { nesting depth of BidiBeginLayout (children shown left-to-right) }
   end;
 
@@ -68,6 +69,9 @@ procedure BidiApplyAllForms;
 { The control and its descendants keep a left-to-right text direction (file
   content, code editors); its position inside the parent is still mirrored. }
 procedure BidiKeepLtr(AControl: TControl);
+{ Container whose left and right are physical sides (two-file diff): text direction and
+  positions of everything inside stay left-to-right. }
+procedure BidiKeepLayout(AContainer: TWinControl);
 
 procedure BidiBeginLayout(AContainer: TWinControl);
 procedure BidiEndLayout(AContainer: TWinControl);
@@ -308,6 +312,7 @@ begin
 
   { Marks are only created when something is mirrored (nothing to remember in LTR). }
   M := FindMark(C, ARtl);
+  if (M <> nil) and M.Fixed then Exit;
   if (M <> nil) and (M.Inner <> ARtl) then
   begin
     FlipInner(C);
@@ -346,6 +351,15 @@ begin
   if M <> nil then
     M.Keep := True;
   ApplyKeepLtr(AControl);
+end;
+
+procedure BidiKeepLayout(AContainer: TWinControl);
+var
+  M: TBidiMark;
+begin
+  BidiKeepLtr(AContainer);
+  M := FindMark(AContainer, True);
+  if M <> nil then M.Fixed := True;
 end;
 
 procedure ReapplyKeepLtr(C: TWinControl);

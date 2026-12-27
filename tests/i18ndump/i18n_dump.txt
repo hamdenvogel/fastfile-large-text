@@ -1123,6 +1123,58 @@ en|T|Diff.NextChangeHint|Go to the next difference in the current range (F8).
 en|T|Diff.PrevChange|Previous difference (F7)
 en|T|Diff.PrevChangeHint|Go to the previous difference in the current range (F7).
 en|T|Different-text mode requires at least %d lines in the text box.|Different-text mode requires at least %d lines in the text box.
+en|T|DiffX.AllLeft|Copy all differences to the left
+en|T|DiffX.AllRight|Copy all differences to the right
+en|T|DiffX.Backup|Keep a .bak copy when saving
+en|T|DiffX.Compare|Compare
+en|T|DiffX.CopyLimit: %d|Only the first %d lines were copied.
+en|T|DiffX.Discard|The comparison has unsaved changes. Discard them?
+en|T|DiffX.Done: %s %s|%s differences in %s lines
+en|T|DiffX.EditNo|This line cannot be edited here without losing data.
+en|T|DiffX.Equal|The files are equal with the current options.
+en|T|DiffX.Filter|Ignore lines that match a regular expression...
+en|T|DiffX.FilterBad: %s|Invalid regular expression: %s
+en|T|DiffX.FilterPrompt|Regular expression (empty = off):
+en|T|DiffX.First|First difference
+en|T|DiffX.Grouped|Too many differences: neighboring ones were grouped.
+en|T|DiffX.Hidden: %s|%s equal lines hidden
+en|T|DiffX.IgnoreBlank|Ignore blank lines
+en|T|DiffX.IgnoreCase|Ignore case
+en|T|DiffX.IgnoreEol|Ignore the line break type (CR LF / LF)
+en|T|DiffX.IgnoreNumbers|Ignore numbers
+en|T|DiffX.Last|Last difference
+en|T|DiffX.LinesLeft|Copy only the selected lines to the left
+en|T|DiffX.LinesRight|Copy only the selected lines to the right
+en|T|DiffX.LongLine|There is a line longer than 512 MB. It cannot be compared.
+en|T|DiffX.NotFound: %s|Not found: %s
+en|T|DiffX.Pending: %d %d|Unsaved: left %d, right %d
+en|T|DiffX.Position: %s %s|Difference %s of %s
+en|T|DiffX.Report|Save report...
+en|T|DiffX.Running: %s %s %s %s|Comparing: %s%% (%s of %s), %s differences
+en|T|DiffX.SameFile|Choose two different files.
+en|T|DiffX.SaveCopy|Save a copy...
+en|T|DiffX.Saved: %s|Saved: %s
+en|T|DiffX.SavedBak: %s|Saved. Previous version: %s
+en|T|DiffX.SaveLeft|Save left
+en|T|DiffX.SaveRight|Save right
+en|T|DiffX.ShowAll|Show all lines
+en|T|DiffX.ShowDiffs|Show only differences
+en|T|DiffX.Stopped: %s|Stopped at %s%%. Only the part already compared is shown.
+en|T|DiffX.Swap|Swap sides
+en|T|DiffX.ToLeft|Copy to the left
+en|T|DiffX.ToLeftNext|Copy to the left and go to the next
+en|T|DiffX.ToRight|Copy to the right
+en|T|DiffX.ToRightNext|Copy to the right and go to the next
+en|T|DiffX.VerBefore|Compared before (list kept only on this computer)
+en|T|DiffX.VerClear|Clear the list of compared files
+en|T|DiffX.VerHistory|Files with session history
+en|T|DiffX.VerNone|No other version found
+en|T|DiffX.VerSimilar|Similar files in the same folder
+en|T|DiffX.VersionsHint|Files compared before, similar files and files with history
+en|T|DiffX.White0|Compare whitespace
+en|T|DiffX.White1|Ignore changes in the amount of whitespace
+en|T|DiffX.White2|Ignore all whitespace
+en|T|DiffX.Writing: %s|Writing: %s%%
 en|T|Digite o texto para procurar:|Type the text to search:
 en|T|Discard this edit?|Discard this edit?
 en|T|Disconnected|Disconnected
@@ -4655,6 +4707,58 @@ pt-BR|T|Diff.NextChangeHint|Ir para a próxima diferença na faixa atual (F8).
 pt-BR|T|Diff.PrevChange|Diferença anterior (F7)
 pt-BR|T|Diff.PrevChangeHint|Ir para a diferença anterior na faixa atual (F7).
 pt-BR|T|Different-text mode requires at least %d lines in the text box.|O modo de texto diferente exige pelo menos %d linhas na caixa de texto.
+pt-BR|T|DiffX.AllLeft|Copiar todas as diferenças para a esquerda
+pt-BR|T|DiffX.AllRight|Copiar todas as diferenças para a direita
+pt-BR|T|DiffX.Backup|Guardar uma cópia .bak ao salvar
+pt-BR|T|DiffX.Compare|Comparar
+pt-BR|T|DiffX.CopyLimit: %d|Só as primeiras %d linhas foram copiadas.
+pt-BR|T|DiffX.Discard|A comparação tem alterações não salvas. Descartar?
+pt-BR|T|DiffX.Done: %s %s|%s diferenças em %s linhas
+pt-BR|T|DiffX.EditNo|Esta linha não pode ser editada aqui sem perder dados.
+pt-BR|T|DiffX.Equal|Os arquivos são iguais com as opções atuais.
+pt-BR|T|DiffX.Filter|Ignorar linhas que casam com uma expressão regular...
+pt-BR|T|DiffX.FilterBad: %s|Expressão regular inválida: %s
+pt-BR|T|DiffX.FilterPrompt|Expressão regular (vazio = desligado):
+pt-BR|T|DiffX.First|Primeira diferença
+pt-BR|T|DiffX.Grouped|Diferenças demais: as vizinhas foram agrupadas.
+pt-BR|T|DiffX.Hidden: %s|%s linhas iguais ocultas
+pt-BR|T|DiffX.IgnoreBlank|Ignorar linhas em branco
+pt-BR|T|DiffX.IgnoreCase|Ignorar maiúsculas e minúsculas
+pt-BR|T|DiffX.IgnoreEol|Ignorar o tipo de quebra de linha (CR LF / LF)
+pt-BR|T|DiffX.IgnoreNumbers|Ignorar números
+pt-BR|T|DiffX.Last|Última diferença
+pt-BR|T|DiffX.LinesLeft|Copiar só as linhas selecionadas para a esquerda
+pt-BR|T|DiffX.LinesRight|Copiar só as linhas selecionadas para a direita
+pt-BR|T|DiffX.LongLine|Há uma linha com mais de 512 MB. Ela não pode ser comparada.
+pt-BR|T|DiffX.NotFound: %s|Não encontrado: %s
+pt-BR|T|DiffX.Pending: %d %d|Não salvo: esquerda %d, direita %d
+pt-BR|T|DiffX.Position: %s %s|Diferença %s de %s
+pt-BR|T|DiffX.Report|Salvar relatório...
+pt-BR|T|DiffX.Running: %s %s %s %s|Comparando: %s%% (%s de %s), %s diferenças
+pt-BR|T|DiffX.SameFile|Escolha dois arquivos diferentes.
+pt-BR|T|DiffX.SaveCopy|Salvar uma cópia...
+pt-BR|T|DiffX.Saved: %s|Salvo: %s
+pt-BR|T|DiffX.SavedBak: %s|Salvo. Versão anterior: %s
+pt-BR|T|DiffX.SaveLeft|Salvar esquerda
+pt-BR|T|DiffX.SaveRight|Salvar direita
+pt-BR|T|DiffX.ShowAll|Mostrar todas as linhas
+pt-BR|T|DiffX.ShowDiffs|Mostrar só as diferenças
+pt-BR|T|DiffX.Stopped: %s|Parado em %s%%. Só aparece a parte já comparada.
+pt-BR|T|DiffX.Swap|Trocar os lados
+pt-BR|T|DiffX.ToLeft|Copiar para a esquerda
+pt-BR|T|DiffX.ToLeftNext|Copiar para a esquerda e ir para a próxima
+pt-BR|T|DiffX.ToRight|Copiar para a direita
+pt-BR|T|DiffX.ToRightNext|Copiar para a direita e ir para a próxima
+pt-BR|T|DiffX.VerBefore|Comparados antes (lista guardada só neste computador)
+pt-BR|T|DiffX.VerClear|Limpar a lista de arquivos comparados
+pt-BR|T|DiffX.VerHistory|Arquivos com histórico da sessão
+pt-BR|T|DiffX.VerNone|Nenhuma outra versão encontrada
+pt-BR|T|DiffX.VerSimilar|Arquivos parecidos na mesma pasta
+pt-BR|T|DiffX.VersionsHint|Arquivos já comparados, arquivos parecidos e arquivos com histórico
+pt-BR|T|DiffX.White0|Comparar espaços em branco
+pt-BR|T|DiffX.White1|Ignorar mudanças na quantidade de espaços
+pt-BR|T|DiffX.White2|Ignorar todos os espaços
+pt-BR|T|DiffX.Writing: %s|Gravando: %s%%
 pt-BR|T|Digite o texto para procurar:|Digite o texto para procurar:
 pt-BR|T|Directory|Diretório
 pt-BR|T|Disabled|Desativado
@@ -8436,6 +8540,58 @@ es|T|Diff.NextChangeHint|Ir a la siguiente diferencia en el rango actual (F8).
 es|T|Diff.PrevChange|Diferencia anterior (F7)
 es|T|Diff.PrevChangeHint|Ir a la diferencia anterior en el rango actual (F7).
 es|T|Different-text mode requires at least %d lines in the text box.|El modo de texto diferente requiere al menos %d líneas en el cuadro de texto.
+es|T|DiffX.AllLeft|Copiar todas las diferencias a la izquierda
+es|T|DiffX.AllRight|Copiar todas las diferencias a la derecha
+es|T|DiffX.Backup|Conservar una copia .bak al guardar
+es|T|DiffX.Compare|Comparar
+es|T|DiffX.CopyLimit: %d|Solo se copiaron las primeras %d líneas.
+es|T|DiffX.Discard|La comparación tiene cambios sin guardar. ¿Descartarlos?
+es|T|DiffX.Done: %s %s|%s diferencias en %s líneas
+es|T|DiffX.EditNo|Esta línea no se puede editar aquí sin perder datos.
+es|T|DiffX.Equal|Los archivos son iguales con las opciones actuales.
+es|T|DiffX.Filter|Ignorar líneas que coincidan con una expresión regular...
+es|T|DiffX.FilterBad: %s|Expresión regular no válida: %s
+es|T|DiffX.FilterPrompt|Expresión regular (vacío = desactivado):
+es|T|DiffX.First|Primera diferencia
+es|T|DiffX.Grouped|Demasiadas diferencias: se agruparon las vecinas.
+es|T|DiffX.Hidden: %s|%s líneas iguales ocultas
+es|T|DiffX.IgnoreBlank|Ignorar líneas en blanco
+es|T|DiffX.IgnoreCase|Ignorar mayúsculas y minúsculas
+es|T|DiffX.IgnoreEol|Ignorar el tipo de salto de línea (CR LF / LF)
+es|T|DiffX.IgnoreNumbers|Ignorar números
+es|T|DiffX.Last|Última diferencia
+es|T|DiffX.LinesLeft|Copiar solo las líneas seleccionadas a la izquierda
+es|T|DiffX.LinesRight|Copiar solo las líneas seleccionadas a la derecha
+es|T|DiffX.LongLine|Hay una línea de más de 512 MB. No se puede comparar.
+es|T|DiffX.NotFound: %s|No encontrado: %s
+es|T|DiffX.Pending: %d %d|Sin guardar: izquierda %d, derecha %d
+es|T|DiffX.Position: %s %s|Diferencia %s de %s
+es|T|DiffX.Report|Guardar informe...
+es|T|DiffX.Running: %s %s %s %s|Comparando: %s%% (%s de %s), %s diferencias
+es|T|DiffX.SameFile|Elija dos archivos diferentes.
+es|T|DiffX.SaveCopy|Guardar una copia...
+es|T|DiffX.Saved: %s|Guardado: %s
+es|T|DiffX.SavedBak: %s|Guardado. Versión anterior: %s
+es|T|DiffX.SaveLeft|Guardar izquierda
+es|T|DiffX.SaveRight|Guardar derecha
+es|T|DiffX.ShowAll|Mostrar todas las líneas
+es|T|DiffX.ShowDiffs|Mostrar solo las diferencias
+es|T|DiffX.Stopped: %s|Detenido en %s%%. Solo se muestra la parte ya comparada.
+es|T|DiffX.Swap|Intercambiar lados
+es|T|DiffX.ToLeft|Copiar a la izquierda
+es|T|DiffX.ToLeftNext|Copiar a la izquierda e ir a la siguiente
+es|T|DiffX.ToRight|Copiar a la derecha
+es|T|DiffX.ToRightNext|Copiar a la derecha e ir a la siguiente
+es|T|DiffX.VerBefore|Comparados antes (lista guardada solo en este equipo)
+es|T|DiffX.VerClear|Borrar la lista de archivos comparados
+es|T|DiffX.VerHistory|Archivos con historial de sesión
+es|T|DiffX.VerNone|No se encontró otra versión
+es|T|DiffX.VerSimilar|Archivos similares en la misma carpeta
+es|T|DiffX.VersionsHint|Archivos ya comparados, archivos similares y archivos con historial
+es|T|DiffX.White0|Comparar espacios en blanco
+es|T|DiffX.White1|Ignorar cambios en la cantidad de espacios
+es|T|DiffX.White2|Ignorar todos los espacios
+es|T|DiffX.Writing: %s|Escribiendo: %s%%
 es|T|Digite o texto para procurar:|Ingrese el texto a buscar:
 es|T|Directory|Directorio
 es|T|Disabled|Desactivado
@@ -12214,6 +12370,58 @@ fr|T|Diff.NextChangeHint|Aller à la différence suivante dans la plage actuelle
 fr|T|Diff.PrevChange|Différence précédente (F7)
 fr|T|Diff.PrevChangeHint|Aller à la différence précédente dans la plage actuelle (F7).
 fr|T|Different-text mode requires at least %d lines in the text box.|Le mode texte différent exige au moins %d lignes dans la zone de texte.
+fr|T|DiffX.AllLeft|Copier toutes les différences à gauche
+fr|T|DiffX.AllRight|Copier toutes les différences à droite
+fr|T|DiffX.Backup|Conserver une copie .bak lors de l'enregistrement
+fr|T|DiffX.Compare|Comparer
+fr|T|DiffX.CopyLimit: %d|Seules les %d premières lignes ont été copiées.
+fr|T|DiffX.Discard|La comparaison contient des modifications non enregistrées. Les abandonner ?
+fr|T|DiffX.Done: %s %s|%s différences dans %s lignes
+fr|T|DiffX.EditNo|Cette ligne ne peut pas être modifiée ici sans perte de données.
+fr|T|DiffX.Equal|Les fichiers sont identiques avec les options actuelles.
+fr|T|DiffX.Filter|Ignorer les lignes correspondant à une expression régulière...
+fr|T|DiffX.FilterBad: %s|Expression régulière non valide : %s
+fr|T|DiffX.FilterPrompt|Expression régulière (vide = désactivé) :
+fr|T|DiffX.First|Première différence
+fr|T|DiffX.Grouped|Trop de différences : les voisines ont été regroupées.
+fr|T|DiffX.Hidden: %s|%s lignes identiques masquées
+fr|T|DiffX.IgnoreBlank|Ignorer les lignes vides
+fr|T|DiffX.IgnoreCase|Ignorer la casse
+fr|T|DiffX.IgnoreEol|Ignorer le type de saut de ligne (CR LF / LF)
+fr|T|DiffX.IgnoreNumbers|Ignorer les nombres
+fr|T|DiffX.Last|Dernière différence
+fr|T|DiffX.LinesLeft|Copier seulement les lignes sélectionnées à gauche
+fr|T|DiffX.LinesRight|Copier seulement les lignes sélectionnées à droite
+fr|T|DiffX.LongLine|Une ligne dépasse 512 Mo. Elle ne peut pas être comparée.
+fr|T|DiffX.NotFound: %s|Introuvable : %s
+fr|T|DiffX.Pending: %d %d|Non enregistré : gauche %d, droite %d
+fr|T|DiffX.Position: %s %s|Différence %s sur %s
+fr|T|DiffX.Report|Enregistrer le rapport...
+fr|T|DiffX.Running: %s %s %s %s|Comparaison : %s%% (%s sur %s), %s différences
+fr|T|DiffX.SameFile|Choisissez deux fichiers différents.
+fr|T|DiffX.SaveCopy|Enregistrer une copie...
+fr|T|DiffX.Saved: %s|Enregistré : %s
+fr|T|DiffX.SavedBak: %s|Enregistré. Version précédente : %s
+fr|T|DiffX.SaveLeft|Enregistrer à gauche
+fr|T|DiffX.SaveRight|Enregistrer à droite
+fr|T|DiffX.ShowAll|Afficher toutes les lignes
+fr|T|DiffX.ShowDiffs|Afficher seulement les différences
+fr|T|DiffX.Stopped: %s|Arrêté à %s%%. Seule la partie déjà comparée est affichée.
+fr|T|DiffX.Swap|Inverser les côtés
+fr|T|DiffX.ToLeft|Copier à gauche
+fr|T|DiffX.ToLeftNext|Copier à gauche et aller à la suivante
+fr|T|DiffX.ToRight|Copier à droite
+fr|T|DiffX.ToRightNext|Copier à droite et aller à la suivante
+fr|T|DiffX.VerBefore|Déjà comparés (liste conservée uniquement sur cet ordinateur)
+fr|T|DiffX.VerClear|Effacer la liste des fichiers comparés
+fr|T|DiffX.VerHistory|Fichiers avec historique de session
+fr|T|DiffX.VerNone|Aucune autre version trouvée
+fr|T|DiffX.VerSimilar|Fichiers similaires dans le même dossier
+fr|T|DiffX.VersionsHint|Fichiers déjà comparés, fichiers similaires et fichiers avec historique
+fr|T|DiffX.White0|Comparer les espaces
+fr|T|DiffX.White1|Ignorer les changements du nombre d'espaces
+fr|T|DiffX.White2|Ignorer tous les espaces
+fr|T|DiffX.Writing: %s|Écriture : %s%%
 fr|T|Digite o texto para procurar:|Saisissez le texte à rechercher:
 fr|T|Directory|Répertoire
 fr|T|Disabled|Désactivé
@@ -15992,6 +16200,58 @@ de|T|Diff.NextChangeHint|Zur nächsten Differenz im aktuellen Bereich wechseln (
 de|T|Diff.PrevChange|Vorherige Differenz (F7)
 de|T|Diff.PrevChangeHint|Zur vorherigen Differenz im aktuellen Bereich wechseln (F7).
 de|T|Different-text mode requires at least %d lines in the text box.|Der Modus mit unterschiedlichem Text erfordert mindestens %d Zeilen im Textfeld.
+de|T|DiffX.AllLeft|Alle Unterschiede nach links kopieren
+de|T|DiffX.AllRight|Alle Unterschiede nach rechts kopieren
+de|T|DiffX.Backup|Beim Speichern eine .bak-Kopie behalten
+de|T|DiffX.Compare|Vergleichen
+de|T|DiffX.CopyLimit: %d|Nur die ersten %d Zeilen wurden kopiert.
+de|T|DiffX.Discard|Der Vergleich enthält nicht gespeicherte Änderungen. Verwerfen?
+de|T|DiffX.Done: %s %s|%s Unterschiede in %s Zeilen
+de|T|DiffX.EditNo|Diese Zeile kann hier nicht ohne Datenverlust bearbeitet werden.
+de|T|DiffX.Equal|Die Dateien sind mit den aktuellen Optionen gleich.
+de|T|DiffX.Filter|Zeilen ignorieren, die einem regulären Ausdruck entsprechen...
+de|T|DiffX.FilterBad: %s|Ungültiger regulärer Ausdruck: %s
+de|T|DiffX.FilterPrompt|Regulärer Ausdruck (leer = aus):
+de|T|DiffX.First|Erster Unterschied
+de|T|DiffX.Grouped|Zu viele Unterschiede: Benachbarte wurden zusammengefasst.
+de|T|DiffX.Hidden: %s|%s gleiche Zeilen ausgeblendet
+de|T|DiffX.IgnoreBlank|Leere Zeilen ignorieren
+de|T|DiffX.IgnoreCase|Groß-/Kleinschreibung ignorieren
+de|T|DiffX.IgnoreEol|Art des Zeilenumbruchs ignorieren (CR LF / LF)
+de|T|DiffX.IgnoreNumbers|Zahlen ignorieren
+de|T|DiffX.Last|Letzter Unterschied
+de|T|DiffX.LinesLeft|Nur die ausgewählten Zeilen nach links kopieren
+de|T|DiffX.LinesRight|Nur die ausgewählten Zeilen nach rechts kopieren
+de|T|DiffX.LongLine|Eine Zeile ist länger als 512 MB. Sie kann nicht verglichen werden.
+de|T|DiffX.NotFound: %s|Nicht gefunden: %s
+de|T|DiffX.Pending: %d %d|Nicht gespeichert: links %d, rechts %d
+de|T|DiffX.Position: %s %s|Unterschied %s von %s
+de|T|DiffX.Report|Bericht speichern...
+de|T|DiffX.Running: %s %s %s %s|Vergleich: %s%% (%s von %s), %s Unterschiede
+de|T|DiffX.SameFile|Wählen Sie zwei verschiedene Dateien.
+de|T|DiffX.SaveCopy|Kopie speichern...
+de|T|DiffX.Saved: %s|Gespeichert: %s
+de|T|DiffX.SavedBak: %s|Gespeichert. Vorherige Version: %s
+de|T|DiffX.SaveLeft|Links speichern
+de|T|DiffX.SaveRight|Rechts speichern
+de|T|DiffX.ShowAll|Alle Zeilen anzeigen
+de|T|DiffX.ShowDiffs|Nur Unterschiede anzeigen
+de|T|DiffX.Stopped: %s|Bei %s%% angehalten. Nur der bereits verglichene Teil wird angezeigt.
+de|T|DiffX.Swap|Seiten tauschen
+de|T|DiffX.ToLeft|Nach links kopieren
+de|T|DiffX.ToLeftNext|Nach links kopieren und zum nächsten gehen
+de|T|DiffX.ToRight|Nach rechts kopieren
+de|T|DiffX.ToRightNext|Nach rechts kopieren und zum nächsten gehen
+de|T|DiffX.VerBefore|Bereits verglichen (Liste nur auf diesem Computer gespeichert)
+de|T|DiffX.VerClear|Liste der verglichenen Dateien löschen
+de|T|DiffX.VerHistory|Dateien mit Sitzungsverlauf
+de|T|DiffX.VerNone|Keine andere Version gefunden
+de|T|DiffX.VerSimilar|Ähnliche Dateien im selben Ordner
+de|T|DiffX.VersionsHint|Bereits verglichene, ähnliche und Dateien mit Verlauf
+de|T|DiffX.White0|Leerraum vergleichen
+de|T|DiffX.White1|Änderungen der Leerraummenge ignorieren
+de|T|DiffX.White2|Gesamten Leerraum ignorieren
+de|T|DiffX.Writing: %s|Schreiben: %s%%
 de|T|Digite o texto para procurar:|Suchtext eingeben:
 de|T|Directory|Verzeichnis
 de|T|Disabled|Deaktiviert
@@ -19770,6 +20030,58 @@ it|T|Diff.NextChangeHint|Vai alla differenza successiva nell'intervallo attuale 
 it|T|Diff.PrevChange|Differenza precedente (F7)
 it|T|Diff.PrevChangeHint|Vai alla differenza precedente nell'intervallo attuale (F7).
 it|T|Different-text mode requires at least %d lines in the text box.|La modalità testo diverso richiede almeno %d righe nella casella di testo.
+it|T|DiffX.AllLeft|Copia tutte le differenze a sinistra
+it|T|DiffX.AllRight|Copia tutte le differenze a destra
+it|T|DiffX.Backup|Conserva una copia .bak al salvataggio
+it|T|DiffX.Compare|Confronta
+it|T|DiffX.CopyLimit: %d|Sono state copiate solo le prime %d righe.
+it|T|DiffX.Discard|Il confronto contiene modifiche non salvate. Eliminarle?
+it|T|DiffX.Done: %s %s|%s differenze in %s righe
+it|T|DiffX.EditNo|Questa riga non può essere modificata qui senza perdere dati.
+it|T|DiffX.Equal|I file sono uguali con le opzioni attuali.
+it|T|DiffX.Filter|Ignora le righe che corrispondono a un'espressione regolare...
+it|T|DiffX.FilterBad: %s|Espressione regolare non valida: %s
+it|T|DiffX.FilterPrompt|Espressione regolare (vuoto = disattivato):
+it|T|DiffX.First|Prima differenza
+it|T|DiffX.Grouped|Troppe differenze: quelle vicine sono state raggruppate.
+it|T|DiffX.Hidden: %s|%s righe uguali nascoste
+it|T|DiffX.IgnoreBlank|Ignora le righe vuote
+it|T|DiffX.IgnoreCase|Ignora maiuscole/minuscole
+it|T|DiffX.IgnoreEol|Ignora il tipo di interruzione di riga (CR LF / LF)
+it|T|DiffX.IgnoreNumbers|Ignora i numeri
+it|T|DiffX.Last|Ultima differenza
+it|T|DiffX.LinesLeft|Copia solo le righe selezionate a sinistra
+it|T|DiffX.LinesRight|Copia solo le righe selezionate a destra
+it|T|DiffX.LongLine|Una riga supera i 512 MB. Non può essere confrontata.
+it|T|DiffX.NotFound: %s|Non trovato: %s
+it|T|DiffX.Pending: %d %d|Non salvato: sinistra %d, destra %d
+it|T|DiffX.Position: %s %s|Differenza %s di %s
+it|T|DiffX.Report|Salva rapporto...
+it|T|DiffX.Running: %s %s %s %s|Confronto: %s%% (%s di %s), %s differenze
+it|T|DiffX.SameFile|Scegliere due file diversi.
+it|T|DiffX.SaveCopy|Salva una copia...
+it|T|DiffX.Saved: %s|Salvato: %s
+it|T|DiffX.SavedBak: %s|Salvato. Versione precedente: %s
+it|T|DiffX.SaveLeft|Salva sinistra
+it|T|DiffX.SaveRight|Salva destra
+it|T|DiffX.ShowAll|Mostra tutte le righe
+it|T|DiffX.ShowDiffs|Mostra solo le differenze
+it|T|DiffX.Stopped: %s|Interrotto al %s%%. È mostrata solo la parte già confrontata.
+it|T|DiffX.Swap|Scambia i lati
+it|T|DiffX.ToLeft|Copia a sinistra
+it|T|DiffX.ToLeftNext|Copia a sinistra e vai alla successiva
+it|T|DiffX.ToRight|Copia a destra
+it|T|DiffX.ToRightNext|Copia a destra e vai alla successiva
+it|T|DiffX.VerBefore|Confrontati in precedenza (elenco salvato solo su questo computer)
+it|T|DiffX.VerClear|Cancella l'elenco dei file confrontati
+it|T|DiffX.VerHistory|File con cronologia della sessione
+it|T|DiffX.VerNone|Nessun'altra versione trovata
+it|T|DiffX.VerSimilar|File simili nella stessa cartella
+it|T|DiffX.VersionsHint|File già confrontati, file simili e file con cronologia
+it|T|DiffX.White0|Confronta gli spazi
+it|T|DiffX.White1|Ignora le modifiche nella quantità di spazi
+it|T|DiffX.White2|Ignora tutti gli spazi
+it|T|DiffX.Writing: %s|Scrittura: %s%%
 it|T|Digite o texto para procurar:|Digitare il testo da cercare:
 it|T|Directory|Directory
 it|T|Disabled|Disattivato
@@ -23529,6 +23841,58 @@ pl|T|Diff.NextChangeHint|Przejdź do następnej różnicy w bieżącym zakresie 
 pl|T|Diff.PrevChange|Poprzednia różnica (F7)
 pl|T|Diff.PrevChangeHint|Przejdź do poprzedniej różnicy w bieżącym zakresie (F7).
 pl|T|Different-text mode requires at least %d lines in the text box.|Tryb różnego tekstu wymaga co najmniej %d wierszy w polu tekstowym.
+pl|T|DiffX.AllLeft|Kopiuj wszystkie różnice na lewo
+pl|T|DiffX.AllRight|Kopiuj wszystkie różnice na prawo
+pl|T|DiffX.Backup|Zachowaj kopię .bak przy zapisie
+pl|T|DiffX.Compare|Porównaj
+pl|T|DiffX.CopyLimit: %d|Skopiowano tylko pierwsze wiersze: %d.
+pl|T|DiffX.Discard|Porównanie zawiera niezapisane zmiany. Odrzucić je?
+pl|T|DiffX.Done: %s %s|Różnice: %s, wiersze: %s
+pl|T|DiffX.EditNo|Tego wiersza nie można tu edytować bez utraty danych.
+pl|T|DiffX.Equal|Pliki są jednakowe przy bieżących opcjach.
+pl|T|DiffX.Filter|Ignoruj wiersze pasujące do wyrażenia regularnego...
+pl|T|DiffX.FilterBad: %s|Nieprawidłowe wyrażenie regularne: %s
+pl|T|DiffX.FilterPrompt|Wyrażenie regularne (puste = wyłączone):
+pl|T|DiffX.First|Pierwsza różnica
+pl|T|DiffX.Grouped|Zbyt wiele różnic: sąsiednie zostały zgrupowane.
+pl|T|DiffX.Hidden: %s|Ukryte jednakowe wiersze: %s
+pl|T|DiffX.IgnoreBlank|Ignoruj puste wiersze
+pl|T|DiffX.IgnoreCase|Ignoruj wielkość liter
+pl|T|DiffX.IgnoreEol|Ignoruj rodzaj końca wiersza (CR LF / LF)
+pl|T|DiffX.IgnoreNumbers|Ignoruj liczby
+pl|T|DiffX.Last|Ostatnia różnica
+pl|T|DiffX.LinesLeft|Kopiuj tylko zaznaczone wiersze na lewo
+pl|T|DiffX.LinesRight|Kopiuj tylko zaznaczone wiersze na prawo
+pl|T|DiffX.LongLine|Jeden z wierszy przekracza 512 MB. Nie można go porównać.
+pl|T|DiffX.NotFound: %s|Nie znaleziono: %s
+pl|T|DiffX.Pending: %d %d|Niezapisane: lewy %d, prawy %d
+pl|T|DiffX.Position: %s %s|Różnica %s z %s
+pl|T|DiffX.Report|Zapisz raport...
+pl|T|DiffX.Running: %s %s %s %s|Porównywanie: %s%% (%s z %s), różnice: %s
+pl|T|DiffX.SameFile|Wybierz dwa różne pliki.
+pl|T|DiffX.SaveCopy|Zapisz kopię...
+pl|T|DiffX.Saved: %s|Zapisano: %s
+pl|T|DiffX.SavedBak: %s|Zapisano. Poprzednia wersja: %s
+pl|T|DiffX.SaveLeft|Zapisz lewy
+pl|T|DiffX.SaveRight|Zapisz prawy
+pl|T|DiffX.ShowAll|Pokaż wszystkie wiersze
+pl|T|DiffX.ShowDiffs|Pokaż tylko różnice
+pl|T|DiffX.Stopped: %s|Zatrzymano na %s%%. Widoczna jest tylko porównana część.
+pl|T|DiffX.Swap|Zamień strony
+pl|T|DiffX.ToLeft|Kopiuj na lewo
+pl|T|DiffX.ToLeftNext|Kopiuj na lewo i przejdź do następnej
+pl|T|DiffX.ToRight|Kopiuj na prawo
+pl|T|DiffX.ToRightNext|Kopiuj na prawo i przejdź do następnej
+pl|T|DiffX.VerBefore|Porównywane wcześniej (lista tylko na tym komputerze)
+pl|T|DiffX.VerClear|Wyczyść listę porównywanych plików
+pl|T|DiffX.VerHistory|Pliki z historią sesji
+pl|T|DiffX.VerNone|Nie znaleziono innej wersji
+pl|T|DiffX.VerSimilar|Podobne pliki w tym samym folderze
+pl|T|DiffX.VersionsHint|Pliki porównywane wcześniej, podobne pliki i pliki z historią
+pl|T|DiffX.White0|Porównuj białe znaki
+pl|T|DiffX.White1|Ignoruj zmiany liczby białych znaków
+pl|T|DiffX.White2|Ignoruj wszystkie białe znaki
+pl|T|DiffX.Writing: %s|Zapisywanie: %s%%
 pl|T|Directory|Katalog
 pl|T|Disabled|Wyłączone
 pl|T|Discard this edit?|Odrzucić tę zmianę?
@@ -27284,6 +27648,58 @@ pt-PT|T|Diff.NextChangeHint|Ir para a próxima diferença no intervalo atual (F8
 pt-PT|T|Diff.PrevChange|Diferença anterior (F7)
 pt-PT|T|Diff.PrevChangeHint|Ir para a diferença anterior no intervalo atual (F7).
 pt-PT|T|Different-text mode requires at least %d lines in the text box.|O modo de texto diferente exige pelo menos %d linhas na caixa de texto.
+pt-PT|T|DiffX.AllLeft|Copiar todas as diferenças para a esquerda
+pt-PT|T|DiffX.AllRight|Copiar todas as diferenças para a direita
+pt-PT|T|DiffX.Backup|Manter uma cópia .bak ao guardar
+pt-PT|T|DiffX.Compare|Comparar
+pt-PT|T|DiffX.CopyLimit: %d|Só foram copiadas as primeiras %d linhas.
+pt-PT|T|DiffX.Discard|A comparação tem alterações por guardar. Rejeitar?
+pt-PT|T|DiffX.Done: %s %s|%s diferenças em %s linhas
+pt-PT|T|DiffX.EditNo|Esta linha não pode ser editada aqui sem perder dados.
+pt-PT|T|DiffX.Equal|Os ficheiros são iguais com as opções atuais.
+pt-PT|T|DiffX.Filter|Ignorar linhas que correspondem a uma expressão regular...
+pt-PT|T|DiffX.FilterBad: %s|Expressão regular inválida: %s
+pt-PT|T|DiffX.FilterPrompt|Expressão regular (vazio = desligado):
+pt-PT|T|DiffX.First|Primeira diferença
+pt-PT|T|DiffX.Grouped|Demasiadas diferenças: as vizinhas foram agrupadas.
+pt-PT|T|DiffX.Hidden: %s|%s linhas iguais ocultas
+pt-PT|T|DiffX.IgnoreBlank|Ignorar linhas em branco
+pt-PT|T|DiffX.IgnoreCase|Ignorar maiúsculas e minúsculas
+pt-PT|T|DiffX.IgnoreEol|Ignorar o tipo de quebra de linha (CR LF / LF)
+pt-PT|T|DiffX.IgnoreNumbers|Ignorar números
+pt-PT|T|DiffX.Last|Última diferença
+pt-PT|T|DiffX.LinesLeft|Copiar apenas as linhas selecionadas para a esquerda
+pt-PT|T|DiffX.LinesRight|Copiar apenas as linhas selecionadas para a direita
+pt-PT|T|DiffX.LongLine|Há uma linha com mais de 512 MB. Não pode ser comparada.
+pt-PT|T|DiffX.NotFound: %s|Não encontrado: %s
+pt-PT|T|DiffX.Pending: %d %d|Por guardar: esquerda %d, direita %d
+pt-PT|T|DiffX.Position: %s %s|Diferença %s de %s
+pt-PT|T|DiffX.Report|Guardar relatório...
+pt-PT|T|DiffX.Running: %s %s %s %s|A comparar: %s%% (%s de %s), %s diferenças
+pt-PT|T|DiffX.SameFile|Escolha dois ficheiros diferentes.
+pt-PT|T|DiffX.SaveCopy|Guardar uma cópia...
+pt-PT|T|DiffX.Saved: %s|Guardado: %s
+pt-PT|T|DiffX.SavedBak: %s|Guardado. Versão anterior: %s
+pt-PT|T|DiffX.SaveLeft|Guardar esquerda
+pt-PT|T|DiffX.SaveRight|Guardar direita
+pt-PT|T|DiffX.ShowAll|Mostrar todas as linhas
+pt-PT|T|DiffX.ShowDiffs|Mostrar apenas as diferenças
+pt-PT|T|DiffX.Stopped: %s|Parado em %s%%. Só é mostrada a parte já comparada.
+pt-PT|T|DiffX.Swap|Trocar os lados
+pt-PT|T|DiffX.ToLeft|Copiar para a esquerda
+pt-PT|T|DiffX.ToLeftNext|Copiar para a esquerda e ir para a seguinte
+pt-PT|T|DiffX.ToRight|Copiar para a direita
+pt-PT|T|DiffX.ToRightNext|Copiar para a direita e ir para a seguinte
+pt-PT|T|DiffX.VerBefore|Comparados antes (lista guardada apenas neste computador)
+pt-PT|T|DiffX.VerClear|Limpar a lista de ficheiros comparados
+pt-PT|T|DiffX.VerHistory|Ficheiros com histórico da sessão
+pt-PT|T|DiffX.VerNone|Nenhuma outra versão encontrada
+pt-PT|T|DiffX.VerSimilar|Ficheiros semelhantes na mesma pasta
+pt-PT|T|DiffX.VersionsHint|Ficheiros já comparados, ficheiros semelhantes e ficheiros com histórico
+pt-PT|T|DiffX.White0|Comparar espaços em branco
+pt-PT|T|DiffX.White1|Ignorar alterações na quantidade de espaços
+pt-PT|T|DiffX.White2|Ignorar todos os espaços
+pt-PT|T|DiffX.Writing: %s|A gravar: %s%%
 pt-PT|T|Directory|Diretório
 pt-PT|T|Disabled|Desativado
 pt-PT|T|Discard this edit?|Rejeitar esta edição?
@@ -31037,6 +31453,58 @@ ro|T|Diff.NextChangeHint|Mergeți la diferența următoare din intervalul curent
 ro|T|Diff.PrevChange|Diferența anterioară (F7)
 ro|T|Diff.PrevChangeHint|Mergeți la diferența anterioară din intervalul curent (F7).
 ro|T|Different-text mode requires at least %d lines in the text box.|Modul text diferit necesită cel puțin %d linii în caseta de text.
+ro|T|DiffX.AllLeft|Copiază toate diferențele la stânga
+ro|T|DiffX.AllRight|Copiază toate diferențele la dreapta
+ro|T|DiffX.Backup|Păstrează o copie .bak la salvare
+ro|T|DiffX.Compare|Compară
+ro|T|DiffX.CopyLimit: %d|Au fost copiate doar primele %d linii.
+ro|T|DiffX.Discard|Comparația are modificări nesalvate. Renunțați la ele?
+ro|T|DiffX.Done: %s %s|%s diferențe în %s linii
+ro|T|DiffX.EditNo|Această linie nu poate fi editată aici fără pierderi de date.
+ro|T|DiffX.Equal|Fișierele sunt egale cu opțiunile curente.
+ro|T|DiffX.Filter|Ignoră liniile care corespund unei expresii regulate...
+ro|T|DiffX.FilterBad: %s|Expresie regulată nevalidă: %s
+ro|T|DiffX.FilterPrompt|Expresie regulată (gol = dezactivat):
+ro|T|DiffX.First|Prima diferență
+ro|T|DiffX.Grouped|Prea multe diferențe: cele vecine au fost grupate.
+ro|T|DiffX.Hidden: %s|%s linii egale ascunse
+ro|T|DiffX.IgnoreBlank|Ignoră liniile goale
+ro|T|DiffX.IgnoreCase|Ignoră majusculele/minusculele
+ro|T|DiffX.IgnoreEol|Ignoră tipul sfârșitului de linie (CR LF / LF)
+ro|T|DiffX.IgnoreNumbers|Ignoră numerele
+ro|T|DiffX.Last|Ultima diferență
+ro|T|DiffX.LinesLeft|Copiază doar liniile selectate la stânga
+ro|T|DiffX.LinesRight|Copiază doar liniile selectate la dreapta
+ro|T|DiffX.LongLine|Există o linie mai lungă de 512 MB. Nu poate fi comparată.
+ro|T|DiffX.NotFound: %s|Nu s-a găsit: %s
+ro|T|DiffX.Pending: %d %d|Nesalvat: stânga %d, dreapta %d
+ro|T|DiffX.Position: %s %s|Diferența %s din %s
+ro|T|DiffX.Report|Salvează raportul...
+ro|T|DiffX.Running: %s %s %s %s|Se compară: %s%% (%s din %s), %s diferențe
+ro|T|DiffX.SameFile|Alegeți două fișiere diferite.
+ro|T|DiffX.SaveCopy|Salvează o copie...
+ro|T|DiffX.Saved: %s|Salvat: %s
+ro|T|DiffX.SavedBak: %s|Salvat. Versiunea anterioară: %s
+ro|T|DiffX.SaveLeft|Salvează stânga
+ro|T|DiffX.SaveRight|Salvează dreapta
+ro|T|DiffX.ShowAll|Afișează toate liniile
+ro|T|DiffX.ShowDiffs|Afișează doar diferențele
+ro|T|DiffX.Stopped: %s|Oprit la %s%%. Se afișează doar partea deja comparată.
+ro|T|DiffX.Swap|Schimbă părțile
+ro|T|DiffX.ToLeft|Copiază la stânga
+ro|T|DiffX.ToLeftNext|Copiază la stânga și treci la următoarea
+ro|T|DiffX.ToRight|Copiază la dreapta
+ro|T|DiffX.ToRightNext|Copiază la dreapta și treci la următoarea
+ro|T|DiffX.VerBefore|Comparate anterior (lista este păstrată doar pe acest computer)
+ro|T|DiffX.VerClear|Golește lista fișierelor comparate
+ro|T|DiffX.VerHistory|Fișiere cu istoric de sesiune
+ro|T|DiffX.VerNone|Nu s-a găsit altă versiune
+ro|T|DiffX.VerSimilar|Fișiere similare în același dosar
+ro|T|DiffX.VersionsHint|Fișiere comparate anterior, fișiere similare și fișiere cu istoric
+ro|T|DiffX.White0|Compară spațiile
+ro|T|DiffX.White1|Ignoră modificările numărului de spații
+ro|T|DiffX.White2|Ignoră toate spațiile
+ro|T|DiffX.Writing: %s|Se scrie: %s%%
 ro|T|Directory|Director
 ro|T|Disabled|Dezactivat
 ro|T|Discard this edit?|Renunțați la această editare?
@@ -34795,6 +35263,58 @@ hu|T|Diff.NextChangeHint|Ugrás az aktuális tartomány következő különbség
 hu|T|Diff.PrevChange|Előző különbség (F7)
 hu|T|Diff.PrevChangeHint|Ugrás az aktuális tartomány előző különbségére (F7).
 hu|T|Different-text mode requires at least %d lines in the text box.|Az eltérő szöveges módhoz legalább %d sor kell a szövegmezőben.
+hu|T|DiffX.AllLeft|Minden eltérés másolása balra
+hu|T|DiffX.AllRight|Minden eltérés másolása jobbra
+hu|T|DiffX.Backup|.bak másolat megtartása mentéskor
+hu|T|DiffX.Compare|Összehasonlítás
+hu|T|DiffX.CopyLimit: %d|Csak az első %d sor lett másolva.
+hu|T|DiffX.Discard|Az összehasonlításban nem mentett módosítások vannak. Elveti őket?
+hu|T|DiffX.Done: %s %s|%s eltérés %s sorban
+hu|T|DiffX.EditNo|Ez a sor itt nem szerkeszthető adatvesztés nélkül.
+hu|T|DiffX.Equal|A fájlok a jelenlegi beállításokkal egyeznek.
+hu|T|DiffX.Filter|Reguláris kifejezésre illeszkedő sorok mellőzése...
+hu|T|DiffX.FilterBad: %s|Érvénytelen reguláris kifejezés: %s
+hu|T|DiffX.FilterPrompt|Reguláris kifejezés (üres = kikapcsolva):
+hu|T|DiffX.First|Első eltérés
+hu|T|DiffX.Grouped|Túl sok eltérés: a szomszédosak csoportosítva lettek.
+hu|T|DiffX.Hidden: %s|%s egyező sor elrejtve
+hu|T|DiffX.IgnoreBlank|Üres sorok mellőzése
+hu|T|DiffX.IgnoreCase|Kis- és nagybetűk mellőzése
+hu|T|DiffX.IgnoreEol|A sortörés típusának mellőzése (CR LF / LF)
+hu|T|DiffX.IgnoreNumbers|Számok mellőzése
+hu|T|DiffX.Last|Utolsó eltérés
+hu|T|DiffX.LinesLeft|Csak a kijelölt sorok másolása balra
+hu|T|DiffX.LinesRight|Csak a kijelölt sorok másolása jobbra
+hu|T|DiffX.LongLine|Az egyik sor hosszabb 512 MB-nál. Nem hasonlítható össze.
+hu|T|DiffX.NotFound: %s|Nem található: %s
+hu|T|DiffX.Pending: %d %d|Nincs mentve: bal %d, jobb %d
+hu|T|DiffX.Position: %s %s|Eltérés: %s / %s
+hu|T|DiffX.Report|Jelentés mentése...
+hu|T|DiffX.Running: %s %s %s %s|Összehasonlítás: %s%% (%s / %s), %s eltérés
+hu|T|DiffX.SameFile|Válasszon két különböző fájlt.
+hu|T|DiffX.SaveCopy|Másolat mentése...
+hu|T|DiffX.Saved: %s|Mentve: %s
+hu|T|DiffX.SavedBak: %s|Mentve. Előző verzió: %s
+hu|T|DiffX.SaveLeft|Bal mentése
+hu|T|DiffX.SaveRight|Jobb mentése
+hu|T|DiffX.ShowAll|Minden sor megjelenítése
+hu|T|DiffX.ShowDiffs|Csak az eltérések megjelenítése
+hu|T|DiffX.Stopped: %s|Leállítva itt: %s%%. Csak a már összehasonlított rész látható.
+hu|T|DiffX.Swap|Oldalak felcserélése
+hu|T|DiffX.ToLeft|Másolás balra
+hu|T|DiffX.ToLeftNext|Másolás balra és ugrás a következőre
+hu|T|DiffX.ToRight|Másolás jobbra
+hu|T|DiffX.ToRightNext|Másolás jobbra és ugrás a következőre
+hu|T|DiffX.VerBefore|Korábban összehasonlítva (a lista csak ezen a gépen tárolódik)
+hu|T|DiffX.VerClear|Az összehasonlított fájlok listájának törlése
+hu|T|DiffX.VerHistory|Munkamenet-előzményekkel rendelkező fájlok
+hu|T|DiffX.VerNone|Nem található másik verzió
+hu|T|DiffX.VerSimilar|Hasonló fájlok ugyanabban a mappában
+hu|T|DiffX.VersionsHint|Korábban összehasonlított, hasonló és előzményekkel rendelkező fájlok
+hu|T|DiffX.White0|Szóközök összehasonlítása
+hu|T|DiffX.White1|A szóközök számának változása mellőzve
+hu|T|DiffX.White2|Minden szóköz mellőzése
+hu|T|DiffX.Writing: %s|Írás: %s%%
 hu|T|Directory|Konyvtar
 hu|T|Disabled|Letiltva
 hu|T|Discard this edit?|Elveti ezt a módosítást?
@@ -38553,6 +39073,58 @@ cs|T|Diff.NextChangeHint|Přejít na další rozdíl v aktuálním rozsahu (F8).
 cs|T|Diff.PrevChange|Předchozí rozdíl (F7)
 cs|T|Diff.PrevChangeHint|Přejít na předchozí rozdíl v aktuálním rozsahu (F7).
 cs|T|Different-text mode requires at least %d lines in the text box.|Režim jiného textu vyžaduje alespoň %d řádků v textovém poli.
+cs|T|DiffX.AllLeft|Kopírovat všechny rozdíly doleva
+cs|T|DiffX.AllRight|Kopírovat všechny rozdíly doprava
+cs|T|DiffX.Backup|Při ukládání ponechat kopii .bak
+cs|T|DiffX.Compare|Porovnat
+cs|T|DiffX.CopyLimit: %d|Zkopírováno jen prvních řádků: %d.
+cs|T|DiffX.Discard|Porovnání obsahuje neuložené změny. Zahodit je?
+cs|T|DiffX.Done: %s %s|Rozdíly: %s, řádky: %s
+cs|T|DiffX.EditNo|Tento řádek zde nelze upravit bez ztráty dat.
+cs|T|DiffX.Equal|Soubory jsou při současném nastavení shodné.
+cs|T|DiffX.Filter|Ignorovat řádky odpovídající regulárnímu výrazu...
+cs|T|DiffX.FilterBad: %s|Neplatný regulární výraz: %s
+cs|T|DiffX.FilterPrompt|Regulární výraz (prázdné = vypnuto):
+cs|T|DiffX.First|První rozdíl
+cs|T|DiffX.Grouped|Příliš mnoho rozdílů: sousední byly seskupeny.
+cs|T|DiffX.Hidden: %s|Skryté shodné řádky: %s
+cs|T|DiffX.IgnoreBlank|Ignorovat prázdné řádky
+cs|T|DiffX.IgnoreCase|Ignorovat velikost písmen
+cs|T|DiffX.IgnoreEol|Ignorovat typ konce řádku (CR LF / LF)
+cs|T|DiffX.IgnoreNumbers|Ignorovat čísla
+cs|T|DiffX.Last|Poslední rozdíl
+cs|T|DiffX.LinesLeft|Kopírovat jen vybrané řádky doleva
+cs|T|DiffX.LinesRight|Kopírovat jen vybrané řádky doprava
+cs|T|DiffX.LongLine|Některý řádek je delší než 512 MB. Nelze jej porovnat.
+cs|T|DiffX.NotFound: %s|Nenalezeno: %s
+cs|T|DiffX.Pending: %d %d|Neuloženo: levý %d, pravý %d
+cs|T|DiffX.Position: %s %s|Rozdíl %s z %s
+cs|T|DiffX.Report|Uložit zprávu...
+cs|T|DiffX.Running: %s %s %s %s|Porovnávání: %s%% (%s z %s), rozdíly: %s
+cs|T|DiffX.SameFile|Vyberte dva různé soubory.
+cs|T|DiffX.SaveCopy|Uložit kopii...
+cs|T|DiffX.Saved: %s|Uloženo: %s
+cs|T|DiffX.SavedBak: %s|Uloženo. Předchozí verze: %s
+cs|T|DiffX.SaveLeft|Uložit levý
+cs|T|DiffX.SaveRight|Uložit pravý
+cs|T|DiffX.ShowAll|Zobrazit všechny řádky
+cs|T|DiffX.ShowDiffs|Zobrazit jen rozdíly
+cs|T|DiffX.Stopped: %s|Zastaveno na %s%%. Zobrazena je jen porovnaná část.
+cs|T|DiffX.Swap|Prohodit strany
+cs|T|DiffX.ToLeft|Kopírovat doleva
+cs|T|DiffX.ToLeftNext|Kopírovat doleva a přejít na další
+cs|T|DiffX.ToRight|Kopírovat doprava
+cs|T|DiffX.ToRightNext|Kopírovat doprava a přejít na další
+cs|T|DiffX.VerBefore|Dříve porovnané (seznam uložen jen v tomto počítači)
+cs|T|DiffX.VerClear|Vymazat seznam porovnaných souborů
+cs|T|DiffX.VerHistory|Soubory s historií relace
+cs|T|DiffX.VerNone|Žádná jiná verze nenalezena
+cs|T|DiffX.VerSimilar|Podobné soubory ve stejné složce
+cs|T|DiffX.VersionsHint|Dříve porovnané soubory, podobné soubory a soubory s historií
+cs|T|DiffX.White0|Porovnávat mezery
+cs|T|DiffX.White1|Ignorovat změny počtu mezer
+cs|T|DiffX.White2|Ignorovat všechny mezery
+cs|T|DiffX.Writing: %s|Zápis: %s%%
 cs|T|Directory|Adresar
 cs|T|Disabled|Vypnuto
 cs|T|Discard this edit?|Zahodit tuto úpravu?
@@ -42280,6 +42852,58 @@ ja|T|Diff.NextChangeHint|現在の範囲の次の差分へ移動します (F8)�
 ja|T|Diff.PrevChange|前の差分 (F7)
 ja|T|Diff.PrevChangeHint|現在の範囲の前の差分へ移動します (F7)。
 ja|T|Different-text mode requires at least %d lines in the text box.|異なるテキストモードでは、テキストボックスに少なくとも %d 行が必要です。
+ja|T|DiffX.AllLeft|すべての差分を左へコピー
+ja|T|DiffX.AllRight|すべての差分を右へコピー
+ja|T|DiffX.Backup|保存時に .bak コピーを残す
+ja|T|DiffX.Compare|比較
+ja|T|DiffX.CopyLimit: %d|最初の %d 行だけをコピーしました。
+ja|T|DiffX.Discard|比較に未保存の変更があります。破棄しますか?
+ja|T|DiffX.Done: %s %s|差分 %s 件、%s 行
+ja|T|DiffX.EditNo|この行をここで編集するとデータが失われるため、編集できません。
+ja|T|DiffX.Equal|現在のオプションではファイルは同じです。
+ja|T|DiffX.Filter|正規表現に一致する行を無視...
+ja|T|DiffX.FilterBad: %s|無効な正規表現: %s
+ja|T|DiffX.FilterPrompt|正規表現 (空 = オフ):
+ja|T|DiffX.First|最初の差分
+ja|T|DiffX.Grouped|差分が多すぎるため、隣り合うものをまとめました。
+ja|T|DiffX.Hidden: %s|同じ行を %s 行非表示
+ja|T|DiffX.IgnoreBlank|空白行を無視
+ja|T|DiffX.IgnoreCase|大文字と小文字を区別しない
+ja|T|DiffX.IgnoreEol|改行の種類を無視 (CR LF / LF)
+ja|T|DiffX.IgnoreNumbers|数字を無視
+ja|T|DiffX.Last|最後の差分
+ja|T|DiffX.LinesLeft|選択した行だけを左へコピー
+ja|T|DiffX.LinesRight|選択した行だけを右へコピー
+ja|T|DiffX.LongLine|512 MB を超える行があるため、比較できません。
+ja|T|DiffX.NotFound: %s|見つかりません: %s
+ja|T|DiffX.Pending: %d %d|未保存: 左 %d、右 %d
+ja|T|DiffX.Position: %s %s|差分 %s / %s
+ja|T|DiffX.Report|レポートを保存...
+ja|T|DiffX.Running: %s %s %s %s|比較中: %s%% (%s / %s)、差分 %s 件
+ja|T|DiffX.SameFile|異なる 2 つのファイルを選択してください。
+ja|T|DiffX.SaveCopy|コピーを保存...
+ja|T|DiffX.Saved: %s|保存しました: %s
+ja|T|DiffX.SavedBak: %s|保存しました。前のバージョン: %s
+ja|T|DiffX.SaveLeft|左を保存
+ja|T|DiffX.SaveRight|右を保存
+ja|T|DiffX.ShowAll|すべての行を表示
+ja|T|DiffX.ShowDiffs|差分だけを表示
+ja|T|DiffX.Stopped: %s|%s%% で停止しました。比較済みの部分だけを表示しています。
+ja|T|DiffX.Swap|左右を入れ替え
+ja|T|DiffX.ToLeft|左へコピー
+ja|T|DiffX.ToLeftNext|左へコピーして次へ移動
+ja|T|DiffX.ToRight|右へコピー
+ja|T|DiffX.ToRightNext|右へコピーして次へ移動
+ja|T|DiffX.VerBefore|以前に比較したファイル (一覧はこのコンピューターだけに保存)
+ja|T|DiffX.VerClear|比較したファイルの一覧を消去
+ja|T|DiffX.VerHistory|セッション履歴のあるファイル
+ja|T|DiffX.VerNone|他のバージョンは見つかりません
+ja|T|DiffX.VerSimilar|同じフォルダー内の似たファイル
+ja|T|DiffX.VersionsHint|以前に比較したファイル、似たファイル、履歴のあるファイル
+ja|T|DiffX.White0|空白を比較する
+ja|T|DiffX.White1|空白の数の違いを無視
+ja|T|DiffX.White2|すべての空白を無視
+ja|T|DiffX.Writing: %s|書き込み中: %s%%
 ja|T|Directory|ディレクトリ
 ja|T|Disabled|無効
 ja|T|Discard this edit?|この編集を破棄しますか？
@@ -46047,6 +46671,58 @@ zh-CN|T|Diff.NextChangeHint|转到当前范围内的下一处差异 (F8)。
 zh-CN|T|Diff.PrevChange|上一处差异 (F7)
 zh-CN|T|Diff.PrevChangeHint|转到当前范围内的上一处差异 (F7)。
 zh-CN|T|Different-text mode requires at least %d lines in the text box.|不同文本模式要求文本框中至少有 %d 行。
+zh-CN|T|DiffX.AllLeft|将所有差异复制到左侧
+zh-CN|T|DiffX.AllRight|将所有差异复制到右侧
+zh-CN|T|DiffX.Backup|保存时保留 .bak 副本
+zh-CN|T|DiffX.Compare|比较
+zh-CN|T|DiffX.CopyLimit: %d|仅复制了前 %d 行。
+zh-CN|T|DiffX.Discard|比较中有未保存的更改。要放弃吗?
+zh-CN|T|DiffX.Done: %s %s|%s 处差异,共 %s 行
+zh-CN|T|DiffX.EditNo|在此处编辑此行会丢失数据,因此无法编辑。
+zh-CN|T|DiffX.Equal|按当前选项,两个文件相同。
+zh-CN|T|DiffX.Filter|忽略与正则表达式匹配的行...
+zh-CN|T|DiffX.FilterBad: %s|无效的正则表达式: %s
+zh-CN|T|DiffX.FilterPrompt|正则表达式(留空 = 关闭):
+zh-CN|T|DiffX.First|第一个差异
+zh-CN|T|DiffX.Grouped|差异过多: 相邻的差异已合并。
+zh-CN|T|DiffX.Hidden: %s|已隐藏 %s 行相同内容
+zh-CN|T|DiffX.IgnoreBlank|忽略空行
+zh-CN|T|DiffX.IgnoreCase|忽略大小写
+zh-CN|T|DiffX.IgnoreEol|忽略换行符类型 (CR LF / LF)
+zh-CN|T|DiffX.IgnoreNumbers|忽略数字
+zh-CN|T|DiffX.Last|最后一个差异
+zh-CN|T|DiffX.LinesLeft|仅将所选行复制到左侧
+zh-CN|T|DiffX.LinesRight|仅将所选行复制到右侧
+zh-CN|T|DiffX.LongLine|有一行超过 512 MB,无法比较。
+zh-CN|T|DiffX.NotFound: %s|未找到: %s
+zh-CN|T|DiffX.Pending: %d %d|未保存: 左侧 %d,右侧 %d
+zh-CN|T|DiffX.Position: %s %s|差异 %s / %s
+zh-CN|T|DiffX.Report|保存报告...
+zh-CN|T|DiffX.Running: %s %s %s %s|正在比较: %s%% (%s / %s),%s 处差异
+zh-CN|T|DiffX.SameFile|请选择两个不同的文件。
+zh-CN|T|DiffX.SaveCopy|保存副本...
+zh-CN|T|DiffX.Saved: %s|已保存: %s
+zh-CN|T|DiffX.SavedBak: %s|已保存。以前的版本: %s
+zh-CN|T|DiffX.SaveLeft|保存左侧
+zh-CN|T|DiffX.SaveRight|保存右侧
+zh-CN|T|DiffX.ShowAll|显示所有行
+zh-CN|T|DiffX.ShowDiffs|仅显示差异
+zh-CN|T|DiffX.Stopped: %s|已在 %s%% 处停止。仅显示已比较的部分。
+zh-CN|T|DiffX.Swap|交换两侧
+zh-CN|T|DiffX.ToLeft|复制到左侧
+zh-CN|T|DiffX.ToLeftNext|复制到左侧并转到下一个
+zh-CN|T|DiffX.ToRight|复制到右侧
+zh-CN|T|DiffX.ToRightNext|复制到右侧并转到下一个
+zh-CN|T|DiffX.VerBefore|以前比较过(列表仅保存在此计算机上)
+zh-CN|T|DiffX.VerClear|清除已比较文件的列表
+zh-CN|T|DiffX.VerHistory|有会话历史记录的文件
+zh-CN|T|DiffX.VerNone|未找到其他版本
+zh-CN|T|DiffX.VerSimilar|同一文件夹中的相似文件
+zh-CN|T|DiffX.VersionsHint|以前比较过的文件、相似文件和有历史记录的文件
+zh-CN|T|DiffX.White0|比较空白字符
+zh-CN|T|DiffX.White1|忽略空白字符数量的变化
+zh-CN|T|DiffX.White2|忽略所有空白字符
+zh-CN|T|DiffX.Writing: %s|正在写入: %s%%
 zh-CN|T|Digite o texto para procurar:|输入要搜索的文本：
 zh-CN|T|Directory|目录
 zh-CN|T|Disabled|已禁用
@@ -49830,6 +50506,58 @@ zh-TW|T|Diff.NextChangeHint|前往目前範圍內的下一處差異 (F8)。
 zh-TW|T|Diff.PrevChange|上一處差異 (F7)
 zh-TW|T|Diff.PrevChangeHint|前往目前範圍內的上一處差異 (F7)。
 zh-TW|T|Different-text mode requires at least %d lines in the text box.|不同文字模式要求文字框中至少有 %d 行。
+zh-TW|T|DiffX.AllLeft|將所有差異複製到左側
+zh-TW|T|DiffX.AllRight|將所有差異複製到右側
+zh-TW|T|DiffX.Backup|儲存時保留 .bak 複本
+zh-TW|T|DiffX.Compare|比較
+zh-TW|T|DiffX.CopyLimit: %d|僅複製了前 %d 行。
+zh-TW|T|DiffX.Discard|比較中有未儲存的變更。要捨棄嗎?
+zh-TW|T|DiffX.Done: %s %s|%s 處差異,共 %s 行
+zh-TW|T|DiffX.EditNo|在此編輯此行會遺失資料,因此無法編輯。
+zh-TW|T|DiffX.Equal|依目前的選項,兩個檔案相同。
+zh-TW|T|DiffX.Filter|忽略符合規則運算式的行...
+zh-TW|T|DiffX.FilterBad: %s|無效的規則運算式: %s
+zh-TW|T|DiffX.FilterPrompt|規則運算式(留空 = 關閉):
+zh-TW|T|DiffX.First|第一個差異
+zh-TW|T|DiffX.Grouped|差異過多: 相鄰的差異已合併。
+zh-TW|T|DiffX.Hidden: %s|已隱藏 %s 行相同內容
+zh-TW|T|DiffX.IgnoreBlank|忽略空白行
+zh-TW|T|DiffX.IgnoreCase|忽略大小寫
+zh-TW|T|DiffX.IgnoreEol|忽略換行類型 (CR LF / LF)
+zh-TW|T|DiffX.IgnoreNumbers|忽略數字
+zh-TW|T|DiffX.Last|最後一個差異
+zh-TW|T|DiffX.LinesLeft|僅將選取的行複製到左側
+zh-TW|T|DiffX.LinesRight|僅將選取的行複製到右側
+zh-TW|T|DiffX.LongLine|有一行超過 512 MB,無法比較。
+zh-TW|T|DiffX.NotFound: %s|找不到: %s
+zh-TW|T|DiffX.Pending: %d %d|未儲存: 左側 %d,右側 %d
+zh-TW|T|DiffX.Position: %s %s|差異 %s / %s
+zh-TW|T|DiffX.Report|儲存報告...
+zh-TW|T|DiffX.Running: %s %s %s %s|正在比較: %s%% (%s / %s),%s 處差異
+zh-TW|T|DiffX.SameFile|請選擇兩個不同的檔案。
+zh-TW|T|DiffX.SaveCopy|儲存複本...
+zh-TW|T|DiffX.Saved: %s|已儲存: %s
+zh-TW|T|DiffX.SavedBak: %s|已儲存。先前的版本: %s
+zh-TW|T|DiffX.SaveLeft|儲存左側
+zh-TW|T|DiffX.SaveRight|儲存右側
+zh-TW|T|DiffX.ShowAll|顯示所有行
+zh-TW|T|DiffX.ShowDiffs|僅顯示差異
+zh-TW|T|DiffX.Stopped: %s|已在 %s%% 停止。僅顯示已比較的部分。
+zh-TW|T|DiffX.Swap|交換兩側
+zh-TW|T|DiffX.ToLeft|複製到左側
+zh-TW|T|DiffX.ToLeftNext|複製到左側並移至下一個
+zh-TW|T|DiffX.ToRight|複製到右側
+zh-TW|T|DiffX.ToRightNext|複製到右側並移至下一個
+zh-TW|T|DiffX.VerBefore|先前比較過(清單僅儲存在此電腦)
+zh-TW|T|DiffX.VerClear|清除已比較檔案的清單
+zh-TW|T|DiffX.VerHistory|有工作階段歷程記錄的檔案
+zh-TW|T|DiffX.VerNone|找不到其他版本
+zh-TW|T|DiffX.VerSimilar|同一資料夾中的相似檔案
+zh-TW|T|DiffX.VersionsHint|先前比較過的檔案、相似檔案與有歷程記錄的檔案
+zh-TW|T|DiffX.White0|比較空白字元
+zh-TW|T|DiffX.White1|忽略空白字元數量的變化
+zh-TW|T|DiffX.White2|忽略所有空白字元
+zh-TW|T|DiffX.Writing: %s|正在寫入: %s%%
 zh-TW|T|Digite o texto para procurar:|輸入要搜尋的文字：
 zh-TW|T|Directory|目錄
 zh-TW|T|Disabled|已停用
@@ -53128,7 +53856,7 @@ ar|T|Assistant.Local.WillSplitEqual|قم بتقسيم الملف المفتوح 
 ar|T|Assistant.Local.WillSplitEqualAskFile|تقسيمها إلى أجزاء متساوية. لا يوجد ملف مفتوح - سيطلب منك اختيار الملف.
 ar|T|Assistant.MenuItem|مساعد الذكاء الاصطناعي...
 ar|T|Assistant.Offer.AskAI|اسأل الذكاء الاصطناعي
-ar|T|Assistant.Offer.Chip.Compare|يقارن
+ar|T|Assistant.Offer.Chip.Compare|مقارنة
 ar|T|Assistant.Offer.Chip.ConsumerAI|SQL الذكاء الاصطناعي
 ar|T|Assistant.Offer.Chip.ConsumerRAG|دردشة الملف
 ar|T|Assistant.Offer.Chip.Export|تصدير
@@ -53411,7 +54139,7 @@ ar|T|Capture numeric values in|التقاط القيم الرقمية في
 ar|T|Captures date (year-month-day), "T" separator, full time, and timezone offset.|يلتقط التاريخ (السنة - الشهر - اليوم)، الفاصل "T"، الدوام الكامل، وإزاحة المنطقة الزمنية.
 ar|T|Captures numbers with 2-4 digits (common for prices in the R$ 50-1000 range).|يلتقط الأرقام المكونة من 2-4 أرقام (شائعة للأسعار في نطاق 50-1000 ريال برازيلي).
 ar|T|Captures the first long run of digits at the line start. Tune the minimum length {10,} after measuring columns in your layout.|يلتقط أول سلسلة طويلة من الأرقام في بداية السطر. اضبط الحد الأدنى للطول {10,} بعد قياس الأعمدة في تخطيطك.
-ar|T|Case Sensitive|حساسية الموضوع
+ar|T|Case sensitive|حساسية الموضوع
 ar|T|Case sensitive search?|هل البحث حساس لحالة الأحرف؟
 ar|T|Category|فئة
 ar|T|change|يتغير
@@ -53563,7 +54291,7 @@ ar|T|Cut|يقطع
 ar|T|D&uplicate line|خط مكرر (&u)
 ar|T|Date && Time|التاريخ والوقت
 ar|T|Date/Time|التاريخ/الوقت
-ar|T|delete|يمسح
+ar|T|Delete|حذف
 ar|T|Delete %d selected line(s) from the file?|هل تريد حذف %d سطرا (أسطرا) محددة من الملف؟
 ar|T|Delete confirmation|تأكيد الحذف
 ar|T|Delete Duplicate Lines...|حذف الأسطر المكررة...
@@ -53802,7 +54530,7 @@ ar|T|Extract.AI.Placeholder|قم بوصف ما سيتم استخراجه، عل�
 ar|T|Extract.AI.Recent|طلبات الذكاء الاصطناعي الأخيرة
 ar|T|Extract.AI.RecentEmpty|لا توجد طلبات حديثة للذكاء الاصطناعي حتى الآن.
 ar|T|Extract.AI.RecentHint|طلبات الذكاء الاصطناعي الأخيرة (F4 أو Alt+Down)
-ar|T|Extract.BadRegex|تعبير عادي غير صالح: %s
+ar|T|Extract.BadRegex|تعبير نمطي غير صالح: %s
 ar|T|Extract.Button|يستخرج...
 ar|T|Extract.Columns.Hint|أرقام الأعمدة، على سبيل المثال. 3 أو 2,4-6
 ar|T|Extract.Copied|تم النسخ إلى الحافظة.
@@ -54478,7 +55206,7 @@ ar|T|Hub.Agents|المتخصصين
 ar|T|Hub.Analyze|إرسال
 ar|T|Hub.Clear|مسح
 ar|T|Hub.Compare.Advice|افتح الملف لمراجعته. هذه المقارنة لا تغيّر الملفات.
-ar|T|Hub.Compare.Button|يقارن
+ar|T|Hub.Compare.Button|مقارنة
 ar|T|Hub.Compare.DescDiff|اليسار: %d بايت. اليمين: %d بايت.
 ar|T|Hub.Compare.DescLeft|هذا المسار النسبي موجود في المجلد الأيسر وغير موجود في المجلد الأيمن.
 ar|T|Hub.Compare.DescRight|هذا المسار النسبي موجود في المجلد الأيمن وغير موجود في المجلد الأيسر.
@@ -55375,7 +56103,7 @@ ar|T|Removes trailing -2 / -3 style duplicates while keeping the canonical slug.
 ar|T|Rename reported success but target file is missing.|تم الإبلاغ عن نجاح إعادة التسمية ولكن الملف الهدف مفقود.
 ar|T|Reparse Point|نقطة إعادة التوزيع
 ar|T|Repeat one text in all new lines|كرر نصا واحدا في جميع الأسطر الجديدة
-ar|T|replace|استبدال
+ar|T|Replace|استبدال
 ar|T|Replace A&ll|استبدال الكل (&l)
 ar|T|Replace All|استبدال الكل
 ar|T|Replace All completed. %d replacement(s). Time: %s ms.|استبدال الكل مكتمل. %d الاستبدالات. الوقت: %s مللي ثانية.
@@ -55565,7 +56293,7 @@ ar|T|SearchCmd.RecentEmpty|(لا توجد أوامر حديثة بعد)
 ar|T|SearchCmd.RecentHint|أوامر glob و grep الأخيرة
 ar|T|SearchCmd.RecentMore|عرض المزيد
 ar|T|SearchCmd.RecentMoreHint|إظهار الأوامر الأخيرة المتبقية
-ar|T|SearchCmd.Regex|تعبير عادي غير صالح: %s
+ar|T|SearchCmd.Regex|تعبير نمطي غير صالح: %s
 ar|T|SearchCmd.Results|%d النتائج المعروضة؛ تم فحص %d ملفا.
 ar|T|SearchCmd.Run|تشغيل الأمر
 ar|T|SearchCmd.Scanning|البحث في المصادر المحددة... توقف يلغي الفحص.
@@ -56133,7 +56861,7 @@ ar|T|What to export|ما للتصدير
 ar|T|When enabled, Replace All and batch delete of checked lines may process the file in line-aligned segments (temporary parts), then merge. Can reduce peak memory on very large files. Replace All: search text that spans a segment boundary may not match.|عند التمكين، قد يقوم استبدال الكل والحذف الدفعي للأسطر المحددة بمعالجة الملف في مقاطع محاذية للخط (أجزاء مؤقتة)، ثم يتم دمجهما. يمكن أن يقلل من ذروة الذاكرة في الملفات الكبيرة جدا. استبدال الكل: قد لا يتطابق نص البحث الذي يمتد على حدود المقطع.
 ar|T|When this pattern is found on a line, the current file is saved and a new split file is started.|عند العثور على هذا النمط على السطر، يتم حفظ الملف الحالي وبدء ملف منقسم جديد.
 ar|T|Whole file available: %s lines (paged reading, low memory).|الملف بأكمله متاح: %s سطر (قراءة مقسمة إلى صفحات، ذاكرة منخفضة).
-ar|T|Whole Word|كلمة كاملة
+ar|T|Whole word|كلمة كاملة
 ar|T|Word Wrap (ON)|التفاف الكلمات (تشغيل)
 ar|T|Word wrap (visual):|التفاف الكلمات (مرئي):
 ar|T|WorkflowWizard.AI|اسأل الذكاء الاصطناعي
@@ -56910,7 +57638,7 @@ he|T|Assistant.Local.WillSplitEqual|חלק את הקובץ הפתוח לחלקי
 he|T|Assistant.Local.WillSplitEqualAskFile|מחלקים לחלקים שווים. אין קובץ פתוח - תתבקש לבחור את הקובץ.
 he|T|Assistant.MenuItem|עוזר AI...
 he|T|Assistant.Offer.AskAI|שאל את הבינה המלאכותית
-he|T|Assistant.Offer.Chip.Compare|השווה
+he|T|Assistant.Offer.Chip.Compare|השוואה
 he|T|Assistant.Offer.Chip.ConsumerAI|SQL בינה מלאכותית
 he|T|Assistant.Offer.Chip.ConsumerRAG|צ'אט קבצים
 he|T|Assistant.Offer.Chip.Export|ייצוא
@@ -57193,7 +57921,7 @@ he|T|Capture numeric values in|לכוד ערכים מספריים ב
 he|T|Captures date (year-month-day), "T" separator, full time, and timezone offset.|לוכד תאריך (שנה-חודש-יום), מפריד "T", זמן מלא וקיזוז אזור זמן.
 he|T|Captures numbers with 2-4 digits (common for prices in the R$ 50-1000 range).|לתפוס מספרים עם 2-4 ספרות (נפוץ עבור מחירים בטווח של R$ 50-1000).
 he|T|Captures the first long run of digits at the line start. Tune the minimum length {10,} after measuring columns in your layout.|לוכד את רצף הספרות הארוך הראשון בתחילת השורה. כוונן את האורך המינימלי {10,} לאחר מדידת העמודות בפריסה שלך.
-he|T|Case Sensitive|רגיש לרישיות
+he|T|Case sensitive|רגיש לרישיות
 he|T|Case sensitive search?|חיפוש תלוי רישיות?
 he|T|Category|קטגוריה
 he|T|change|שינוי
@@ -57345,7 +58073,7 @@ he|T|Cut|לחתוך
 he|T|D&uplicate line|שורה כפולה (&u)
 he|T|Date && Time|תאריך ושעה
 he|T|Date/Time|תאריך/שעה
-he|T|delete|למחוק
+he|T|Delete|מחיקה
 he|T|Delete %d selected line(s) from the file?|למחוק %d שורה/שורות שנבחרו מהקובץ?
 he|T|Delete confirmation|מחק אישור
 he|T|Delete Duplicate Lines...|מחק שורות כפולות...
@@ -58260,7 +58988,7 @@ he|T|Hub.Agents|מומחים
 he|T|Hub.Analyze|שליחה
 he|T|Hub.Clear|ניקוי
 he|T|Hub.Compare.Advice|פתחו את הקובץ כדי לבדוק אותו. ההשוואה הזו אינה משנה קבצים.
-he|T|Hub.Compare.Button|השווה
+he|T|Hub.Compare.Button|השוואה
 he|T|Hub.Compare.DescDiff|שמאל: %d בתים. ימין: %d בתים.
 he|T|Hub.Compare.DescLeft|הנתיב היחסי הזה נמצא בתיקייה השמאלית וחסר בתיקייה הימנית.
 he|T|Hub.Compare.DescRight|הנתיב היחסי הזה נמצא בתיקייה הימנית וחסר בתיקייה השמאלית.
@@ -59157,7 +59885,7 @@ he|T|Removes trailing -2 / -3 style duplicates while keeping the canonical slug.
 he|T|Rename reported success but target file is missing.|שנה שם הצלחה שנדווחה אך קובץ היעד חסר.
 he|T|Reparse Point|נקודת תיקון
 he|T|Repeat one text in all new lines|חזור על טקסט אחד בכל השורות החדשות
-he|T|replace|החלפה
+he|T|Replace|החלפה
 he|T|Replace A&ll|החלף הכול (&l)
 he|T|Replace All|החלף הכול
 he|T|Replace All completed. %d replacement(s). Time: %s ms.|החלפה בוצעה בהצלחה. %d החלפות. זמן: %s מ"ש.
@@ -59915,7 +60643,7 @@ he|T|What to export|מה לייצא
 he|T|When enabled, Replace All and batch delete of checked lines may process the file in line-aligned segments (temporary parts), then merge. Can reduce peak memory on very large files. Replace All: search text that spans a segment boundary may not match.|כאשר מופעל, החלף הכל ומחיקה אצווה של שורות מסומנות עשויים לעבד את הקובץ במקטעים מותאמי שורה (חלקים זמניים), ואז למזג. יכול להפחית את השיא של הזיכרון בקבצים גדולים מאוד. החלף הכל: טקסט חיפוש החוצה את גבול המקטע עשוי שלא להתאים.
 he|T|When this pattern is found on a line, the current file is saved and a new split file is started.|כאשר תבנית זו נמצאת בשורה, הקובץ הנוכחי נשמר וקובץ מפוצל חדש מתחיל.
 he|T|Whole file available: %s lines (paged reading, low memory).|כל הקובץ זמין: %s שורות (קריאה בעמודים, זיכרון נמוך).
-he|T|Whole Word|מילה שלמה
+he|T|Whole word|מילה שלמה
 he|T|Word Wrap (ON)|עברת מילים (פעל)
 he|T|Word wrap (visual):|עברת מילים (ויזואלי):
 he|T|WorkflowWizard.AI|שאל את הבינה המלאכותית

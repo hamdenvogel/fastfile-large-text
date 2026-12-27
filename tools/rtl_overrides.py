@@ -1441,6 +1441,220 @@ _HE.update({
     "Case sensitive": "רגיש לרישיות",
 })
 
+_AR.update({
+    "Compare":
+        "مقارنة",
+    "First difference":
+        "أول اختلاف",
+    "Last difference":
+        "آخر اختلاف",
+    "Copy to the right":
+        "نسخ إلى اليمين",
+    "Copy to the left":
+        "نسخ إلى اليسار",
+    "Copy to the right and go to the next":
+        "نسخ إلى اليمين والانتقال إلى التالي",
+    "Copy to the left and go to the next":
+        "نسخ إلى اليسار والانتقال إلى التالي",
+    "Copy all differences to the right":
+        "نسخ كل الاختلافات إلى اليمين",
+    "Copy all differences to the left":
+        "نسخ كل الاختلافات إلى اليسار",
+    "Copy only the selected lines to the right":
+        "نسخ الأسطر المحددة فقط إلى اليمين",
+    "Copy only the selected lines to the left":
+        "نسخ الأسطر المحددة فقط إلى اليسار",
+    "Save left":
+        "حفظ الأيسر",
+    "Save right":
+        "حفظ الأيمن",
+    "Save a copy...":
+        "حفظ نسخة...",
+    "Swap sides":
+        "تبديل الجانبين",
+    "Show all lines":
+        "إظهار كل الأسطر",
+    "Show only differences":
+        "إظهار الاختلافات فقط",
+    "Save report...":
+        "حفظ التقرير...",
+    "Files compared before, similar files and files with history":
+        "ملفات تمت مقارنتها سابقًا وملفات مشابهة وملفات لها سجل",
+    "Compared before (list kept only on this computer)":
+        "تمت مقارنتها سابقًا (القائمة محفوظة على هذا الكمبيوتر فقط)",
+    "Similar files in the same folder":
+        "ملفات مشابهة في المجلد نفسه",
+    "Files with session history":
+        "ملفات لها سجل جلسة",
+    "No other version found":
+        "لم يتم العثور على إصدار آخر",
+    "Clear the list of compared files":
+        "مسح قائمة الملفات التي تمت مقارنتها",
+    "Compare whitespace":
+        "مقارنة المسافات",
+    "Ignore changes in the amount of whitespace":
+        "تجاهل التغييرات في عدد المسافات",
+    "Ignore all whitespace":
+        "تجاهل كل المسافات",
+    "Ignore blank lines":
+        "تجاهل الأسطر الفارغة",
+    "Ignore case":
+        "تجاهل حالة الأحرف",
+    "Ignore the line break type (CR LF / LF)":
+        "تجاهل نوع فاصل الأسطر (CR LF / LF)",
+    "Ignore numbers":
+        "تجاهل الأرقام",
+    "Ignore lines that match a regular expression...":
+        "تجاهل الأسطر المطابقة لتعبير نمطي...",
+    "Regular expression (empty = off):":
+        "تعبير نمطي (فارغ = إيقاف):",
+    "Invalid regular expression: %s":
+        "تعبير نمطي غير صالح: %s",
+    "Keep a .bak copy when saving":
+        "الاحتفاظ بنسخة .bak عند الحفظ",
+    "Comparing: %s%% (%s of %s), %s differences":
+        "جارٍ المقارنة: %s%% (%s من %s)، %s اختلافات",
+    "%s differences in %s lines":
+        "%s اختلافات في %s أسطر",
+    "The files are equal with the current options.":
+        "الملفان متطابقان وفق الخيارات الحالية.",
+    "Stopped at %s%%. Only the part already compared is shown.":
+        "توقفت عند %s%%. يظهر الجزء الذي تمت مقارنته فقط.",
+    "Difference %s of %s":
+        "الاختلاف %s من %s",
+    "Unsaved: left %d, right %d":
+        "غير محفوظ: الأيسر %d، الأيمن %d",
+    "Too many differences: neighboring ones were grouped.":
+        "اختلافات كثيرة جدًا: تم تجميع المتجاورة منها.",
+    "Writing: %s%%":
+        "جارٍ الكتابة: %s%%",
+    "Saved: %s":
+        "تم الحفظ: %s",
+    "Saved. Previous version: %s":
+        "تم الحفظ. الإصدار السابق: %s",
+    "Not found: %s":
+        "غير موجود: %s",
+    "%s equal lines hidden":
+        "%s أسطر متطابقة مخفية",
+    "Only the first %d lines were copied.":
+        "تم نسخ أول %d أسطر فقط.",
+    "The comparison has unsaved changes. Discard them?":
+        "توجد في المقارنة تغييرات غير محفوظة. هل تريد تجاهلها؟",
+    "Choose two different files.":
+        "اختر ملفين مختلفين.",
+    "There is a line longer than 512 MB. It cannot be compared.":
+        "يوجد سطر أطول من 512 ميغابايت ولا يمكن مقارنته.",
+    "This line cannot be edited here without losing data.":
+        "لا يمكن تحرير هذا السطر هنا دون فقدان بيانات.",
+})
+
+_HE.update({
+    "Compare":
+        "השוואה",
+    "First difference":
+        "ההבדל הראשון",
+    "Last difference":
+        "ההבדל האחרון",
+    "Copy to the right":
+        "העתקה ימינה",
+    "Copy to the left":
+        "העתקה שמאלה",
+    "Copy to the right and go to the next":
+        "העתקה ימינה ומעבר לבא",
+    "Copy to the left and go to the next":
+        "העתקה שמאלה ומעבר לבא",
+    "Copy all differences to the right":
+        "העתקת כל ההבדלים ימינה",
+    "Copy all differences to the left":
+        "העתקת כל ההבדלים שמאלה",
+    "Copy only the selected lines to the right":
+        "העתקת השורות שנבחרו בלבד ימינה",
+    "Copy only the selected lines to the left":
+        "העתקת השורות שנבחרו בלבד שמאלה",
+    "Save left":
+        "שמירת השמאלי",
+    "Save right":
+        "שמירת הימני",
+    "Save a copy...":
+        "שמירת עותק...",
+    "Swap sides":
+        "החלפת הצדדים",
+    "Show all lines":
+        "הצגת כל השורות",
+    "Show only differences":
+        "הצגת ההבדלים בלבד",
+    "Save report...":
+        "שמירת דוח...",
+    "Files compared before, similar files and files with history":
+        "קבצים שהושוו בעבר, קבצים דומים וקבצים עם היסטוריה",
+    "Compared before (list kept only on this computer)":
+        "הושוו בעבר (הרשימה נשמרת רק במחשב זה)",
+    "Similar files in the same folder":
+        "קבצים דומים באותה תיקייה",
+    "Files with session history":
+        "קבצים עם היסטוריית הפעלה",
+    "No other version found":
+        "לא נמצאה גרסה אחרת",
+    "Clear the list of compared files":
+        "ניקוי רשימת הקבצים שהושוו",
+    "Compare whitespace":
+        "השוואת רווחים",
+    "Ignore changes in the amount of whitespace":
+        "התעלמות משינויים בכמות הרווחים",
+    "Ignore all whitespace":
+        "התעלמות מכל הרווחים",
+    "Ignore blank lines":
+        "התעלמות משורות ריקות",
+    "Ignore case":
+        "התעלמות מרישיות",
+    "Ignore the line break type (CR LF / LF)":
+        "התעלמות מסוג מעבר השורה (CR LF / LF)",
+    "Ignore numbers":
+        "התעלמות ממספרים",
+    "Ignore lines that match a regular expression...":
+        "התעלמות משורות התואמות לביטוי רגולרי...",
+    "Regular expression (empty = off):":
+        "ביטוי רגולרי (ריק = כבוי):",
+    "Invalid regular expression: %s":
+        "ביטוי רגולרי לא חוקי: %s",
+    "Keep a .bak copy when saving":
+        "שמירת עותק .bak בעת השמירה",
+    "Comparing: %s%% (%s of %s), %s differences":
+        "בהשוואה: %s%% (%s מתוך %s), %s הבדלים",
+    "%s differences in %s lines":
+        "%s הבדלים ב-%s שורות",
+    "The files are equal with the current options.":
+        "הקבצים זהים לפי האפשרויות הנוכחיות.",
+    "Stopped at %s%%. Only the part already compared is shown.":
+        "נעצר ב-%s%%. מוצג רק החלק שכבר הושווה.",
+    "Difference %s of %s":
+        "הבדל %s מתוך %s",
+    "Unsaved: left %d, right %d":
+        "לא נשמר: שמאל %d, ימין %d",
+    "Too many differences: neighboring ones were grouped.":
+        "יותר מדי הבדלים: הסמוכים קובצו יחד.",
+    "Writing: %s%%":
+        "בכתיבה: %s%%",
+    "Saved: %s":
+        "נשמר: %s",
+    "Saved. Previous version: %s":
+        "נשמר. הגרסה הקודמת: %s",
+    "Not found: %s":
+        "לא נמצא: %s",
+    "%s equal lines hidden":
+        "%s שורות זהות מוסתרות",
+    "Only the first %d lines were copied.":
+        "הועתקו רק %d השורות הראשונות.",
+    "The comparison has unsaved changes. Discard them?":
+        "בהשוואה יש שינויים שלא נשמרו. לבטל אותם?",
+    "Choose two different files.":
+        "יש לבחור שני קבצים שונים.",
+    "There is a line longer than 512 MB. It cannot be compared.":
+        "יש שורה ארוכה מ-512 מ\"ב. לא ניתן להשוות אותה.",
+    "This line cannot be edited here without losing data.":
+        "לא ניתן לערוך כאן את השורה בלי לאבד נתונים.",
+})
+
 OVERRIDES = {
     "ar": {**_AR, **_NAMES_AR},
     "he": {**_HE, **_NAMES_HE},

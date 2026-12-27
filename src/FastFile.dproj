@@ -113,6 +113,10 @@ $(PostBuildEvent)]]></PostBuildEvent>
         <DCCReference Include="uHistChangedIndex.pas"/>
         <DCCReference Include="uMergeApply.pas"/>
         <DCCReference Include="uHistLineDetailDlg.pas"/>
+        <DCCReference Include="uHugeDiff.pas"/>
+        <DCCReference Include="uDiffVersions.pas"/>
+        <DCCReference Include="uDiffMergeView.pas"/>
+        <DCCReference Include="uDiffMergePanel.pas"/>
         <DCCReference Include="uCompareMergeUI.pas">
             <Form>frmCompareMerge</Form>
         </DCCReference>
