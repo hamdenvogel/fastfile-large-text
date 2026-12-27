@@ -94,3 +94,7 @@ venv/
 Thumbs.db
 Desktop.ini
 .DS_Store
+
+# Leftovers of the test runs
+tests/i18ndump/fastfile_temp/
+tests/i18ndump/temp_ckpt.txt.edit
