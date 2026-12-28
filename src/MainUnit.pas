@@ -1217,6 +1217,8 @@ type
     FRibbonFitBusy: Boolean;
     { Shared side (px) of the square main toolbar tiles; 0 until measured. }
     FMainTileSide: Integer;
+    { TMainToolbar: order, visibility and drag of the main toolbar buttons. }
+    FMainToolbar: TObject;
     FUIScaleBoundsTimer: TTimer;
     { Deferred read-tab layout: OnChange runs before the page ClientHeight is final. }
     FReadTabLayoutTimer: TTimer;
@@ -2164,6 +2166,9 @@ type
     procedure SetupMainToolbarToggleButton(ABtn: TsSpeedButton; AGroupIndex: Integer);
     function MainToolbarToggleIsOn(ABtn: TObject): Boolean;
     procedure MainToolbarTogglePaint(Sender: TObject; Bmp: TBitmap);
+    procedure MainToolbarPaint(Sender: TObject; Bmp: TBitmap);
+    procedure MainToolbarChanged(Sender: TObject);
+    procedure BindMainToolbar;
     procedure SyncMainToolbarTabChecks;
     procedure SaveOpenTabsToIni;
     procedure RestoreEdtFileNameFromIni;
@@ -3743,7 +3748,7 @@ uses
   sVclUtils, acntUtils, sConst, acSelectSkin, sCommonData, sSkinMenus, sCalculator, UnitPopupScaling,
   UnitPopupToolGallery,
   acAnimation, UnUtils, StrUtils, UnDM, UnSplash, UnFormAboutFF, uTextEncoding, uI18n,
-  ComObj, ActiveX, uCompareMergeUI, uFastMergeUI, uFileSessionHistory, uFastFileAIScreenHelp,
+  ComObj, ActiveX, uCompareMergeUI, uFastMergeUI, uMainToolbar, uFileSessionHistory, uFastFileAIScreenHelp,
   uFastFileAIClient, uFastFileAIPythonMacroHelp, uMacroRecipesDlg, uMacroRun, uScriptRunPreview, uSourceValidators, uVBScriptRegex,
   uTailMacro, uMMF,
   uZeroScanBlockIndex, uDiskSpaceCheck, uEmEditorFeatures, uExportDoneDlg,
@@ -8872,7 +8877,7 @@ end;
 
 procedure TfrmMain.EnsureMainToolbarExitButtonLast;
 begin
-  { Order, square size and Close-last live in FitMainRibbons. }
+  { Order and square size live in FitMainRibbons. }
   if not Assigned(PanelToolButtons) or not Assigned(btnClose) then Exit;
   FitMainRibbons;
 end;
@@ -20126,6 +20131,8 @@ begin
   end;
   //About.CloseStyle := svcaCollapse;
   IniName := ExtractFilePath(Application.ExeName) + ASKIN_INI;
+  BindMainToolbar;
+  TMainToolbar(FMainToolbar).LoadFromIni(IniName);
   FRestoringOpenTabs := False;
   if not Assigned(FPendingTabBuild) then
     FPendingTabBuild := TStringList.Create;
@@ -21052,7 +21059,7 @@ var
   Ctl: TControl;
   SL: TStringList;
   BL: IInterface;
-  BeforeClose: array[0..13] of TsSpeedButton;
+  TB: TMainToolbar;
 
   procedure HideSplitters;
   var
@@ -21112,6 +21119,10 @@ var
       Inc(X, Side);
     end;
     PanelToolButtons.Width := Max(X + FfPx(4), Side);
+    { Right-to-left: with room to spare, the buttons start at the right edge. }
+    if BidiIsRtl and Assigned(sPageScroller1) and
+       (PanelToolButtons.Width < sPageScroller1.ClientWidth) then
+      PanelToolButtons.Width := sPageScroller1.ClientWidth;
     PanelToolButtons.Height := Side;
   end;
 
@@ -21134,6 +21145,9 @@ begin
       PanelToolButtons.EnableAlign;
     end;
 
+    BindMainToolbar;
+    TB := TMainToolbar(FMainToolbar);
+    TB.ApplyVisibility;
     FitMainRibbonSquareTiles;
     Side := FMainTileSide;
     if Side <= 0 then
@@ -21143,35 +21157,21 @@ begin
       Exit;
     end;
 
-    BeforeClose[0] := btnMainRecentFiles;
-    BeforeClose[1] := btnShowTabReadFile;
-    BeforeClose[2] := btnMainMergeFiles;
-    BeforeClose[3] := btnMainSplitEqualParts;
-    BeforeClose[4] := btnMainSplitFiles;
-    BeforeClose[5] := btnMainMergeLines;
-    BeforeClose[6] := btnMainCompareMerge;
-    BeforeClose[7] := btnMainFastMerge;
-    BeforeClose[8] := btnMainToolsGallery;
-    BeforeClose[9] := btnMainPythonMacro;
-    BeforeClose[10] := btnMainSourceLab;
-    BeforeClose[11] := btnMainAskFiles;
-    BeforeClose[12] := btnMainAgentHub;
-    BeforeClose[13] := btnSplash;
     BL := BidiLayoutScope([PanelToolButtons]);
     SL := TStringList.Create;
     try
-      for I := Low(BeforeClose) to High(BeforeClose) do
-        AddBtn(BeforeClose[I]);
+      { User order (drag and drop); the default is MAIN_TB_IDS. }
+      for I := 0 to TB.Order.Count - 1 do
+        AddBtn(TB.ButtonOf(TB.Order[I]));
       for I := 0 to PanelToolButtons.ControlCount - 1 do
       begin
         Ctl := PanelToolButtons.Controls[I];
-        if (Ctl = nil) or not Ctl.Visible or (Ctl = btnClose) then Continue;
+        if (Ctl = nil) or not Ctl.Visible then Continue;
         if not (Ctl is TsSpeedButton) then Continue;
         if TsSpeedButton(Ctl).ButtonStyle in [tbsDivider, tbsSeparator] then Continue;
         if SL.IndexOfObject(Ctl) < 0 then
           SL.AddObject(Ctl.Name, Ctl);
       end;
-      AddBtn(btnClose);
 
       if Assigned(sPageScroller1) then
         sPageScroller1.Margin := 0;
@@ -29209,6 +29209,9 @@ begin
     MOptions := AddItem(MainMenu1.Items, TrText('&Options'), nil, 0, MenuIconIndex('tools.bmp', 6));
     AddItem(MOptions, TrText('Prefs.MenuItem'), miUserPrefsClick, 0,
       MenuIconIndex('tools.bmp', 6));
+    BindMainToolbar;
+    TMainToolbar(FMainToolbar).AddToMenu(AddItem(MOptions, TrText('MainTb.Menu'), nil, 0,
+      MenuIconIndex('tools.bmp', 6)));
     { Performance / segmented heavy-ops menu hidden: Force ON by default;
       users no longer toggle it from Options. Popup/Tools extras stay invisible. }
     MOptPerf := nil;
@@ -31044,7 +31047,7 @@ begin
   ABtn.Flat := True;
   ABtn.SkinData.SkinSection := 'TOOLBUTTON';
   ABtn.SkinData.ColorTone := clNone;
-  ABtn.OnPaint := MainToolbarTogglePaint;
+  ABtn.OnPaint := MainToolbarPaint;
 end;
 
 function TfrmMain.MainToolbarToggleIsOn(ABtn: TObject): Boolean;
@@ -31152,6 +31155,58 @@ begin
     Bmp.Canvas.TextOut(5, 3, Mark)
   else
     Bmp.Canvas.TextOut(W - TS.cx - 5, 3, Mark);
+end;
+
+procedure TfrmMain.MainToolbarPaint(Sender: TObject; Bmp: TBitmap);
+begin
+  MainToolbarTogglePaint(Sender, Bmp);
+  if Assigned(FMainToolbar) then
+    TMainToolbar(FMainToolbar).PaintDropMark(Sender, Bmp);
+end;
+
+{ A button was moved, hidden, shown or the default was restored. }
+procedure TfrmMain.MainToolbarChanged(Sender: TObject);
+begin
+  FitMainRibbons;
+  SyncMainToolbarTabChecks;
+end;
+
+{ Buttons are created in steps during startup: safe to call again. }
+procedure TfrmMain.BindMainToolbar;
+var
+  TB: TMainToolbar;
+
+  procedure Plain(const AId: string; ABtn: TsSpeedButton);
+  begin
+    if Assigned(ABtn) then
+      ABtn.OnPaint := MainToolbarPaint;
+    TB.Bind(AId, ABtn);
+  end;
+
+begin
+  if not Assigned(FMainToolbar) then
+  begin
+    TB := TMainToolbar.Create(Self);
+    FMainToolbar := TB;
+    TB.Attach(sPageScroller1, PanelToolButtons);
+    TB.OnChanged := MainToolbarChanged;
+  end;
+  TB := TMainToolbar(FMainToolbar);
+  TB.Bind('recent', btnMainRecentFiles);
+  TB.Bind('read', btnShowTabReadFile);
+  TB.Bind('mergefiles', btnMainMergeFiles);
+  TB.Bind('equalparts', btnMainSplitEqualParts);
+  TB.Bind('splitfiles', btnMainSplitFiles);
+  TB.Bind('mergelines', btnMainMergeLines);
+  TB.Bind('history', btnMainCompareMerge);
+  TB.Bind('fastmerge', btnMainFastMerge);
+  Plain('moretools', btnMainToolsGallery);
+  TB.Bind('python', btnMainPythonMacro);
+  TB.Bind('sourcelab', btnMainSourceLab);
+  TB.Bind('agent', btnMainAskFiles);
+  TB.Bind('hub', btnMainAgentHub);
+  Plain('about', btnSplash);
+  Plain('close', btnClose);
 end;
 
 procedure TfrmMain.SyncMainToolbarTabChecks;
@@ -71379,7 +71434,8 @@ begin
     HelpBody := StringReplace(HelpBody, MK_HELP_MENUBAR_L1,
       '  ' + TrText('Menu bar: Underlined letter = Alt+letter (example: Alt+F, E, V, T, S, O for File, Edit, View, Tools, Session, Options).'), [rfReplaceAll]);
     HelpBody := StringReplace(HelpBody, MK_HELP_MENUBAR_L2,
-      '  ' + TrText('Ctrl+ shortcuts are shown to the right of each menu command.'), [rfReplaceAll]);
+      '  ' + TrText('Ctrl+ shortcuts are shown to the right of each menu command.') + #13#10 +
+      '  ' + TrText('MainTb.Help'), [rfReplaceAll]);
     HelpBody := StringReplace(HelpBody, MK_HELP_VIEW_ZOOM_IN,
       '  Ctrl+Num+ .......... Zoom in list font (View menu)', [rfReplaceAll]);
     HelpBody := StringReplace(HelpBody, MK_HELP_VIEW_ZOOM_OUT,

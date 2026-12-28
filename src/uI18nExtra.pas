@@ -12963,6 +12963,41 @@ begin
   Put(True,
     'FastMerge.Desc',
     #2325#2367#2360#2368' '#2349#2368' '#2310#2325#2366#2352' '#2325#2368' '#2342#2379' '#2347#2364#2366#2311#2354#2379#2306' '#2325#2368' '#2340#2369#2354#2344#2366' '#2324#2352' '#2350#2352#2381#2332' '#2325#2352#2375#2306);
+  Put(True,
+    'MainTb.Buttons',
+    #2348#2335#2344' '#2342#2367#2326#2366#2319#2305' '#2351#2366' '#2331#2367#2346#2366#2319#2305);
+  Put(True,
+    'MainTb.Help',
+    #2350#2369#2326#2381#2351' '#2335#2370#2354#2348#2366#2352': '#2348#2335#2344' '#2325#2368' '#2332#2327#2361' '#2348#2342#2354#2344#2375' '#2325#2375' '#2354#2367#2319' '#2313#2360#2375' '#2326#2368#2306#2330#2375#2306#2404' '#2354#2375' '#2332#2366#2344#2375', '#2331#2367#2346#2366#2344#2375', '#2354#2377#2325
+        + ' '#2325#2352#2344#2375' '#2351#2366' '#2337#2367#2347#2364#2377#2354#2381#2335' '#2346#2369#2344#2352#2381#2360#2381#2341#2366#2346#2367#2340' '#2325#2352#2344#2375' '#2325#2375' '#2354#2367#2319' '#2352#2366#2311#2335'-'#2325#2381#2354#2367#2325' '#2325#2352#2375#2306#2404);
+  Put(True,
+    'MainTb.Hide',
+    '"%s" '#2331#2367#2346#2366#2319#2305);
+  Put(True,
+    'MainTb.Lock',
+    #2348#2335#2344#2379#2306' '#2325#2368' '#2332#2327#2361' '#2354#2377#2325' '#2325#2352#2375#2306);
+  Put(True,
+    'MainTb.Menu',
+    #2350#2369#2326#2381#2351' '#2335#2370#2354#2348#2366#2352);
+  Put(True,
+    'MainTb.MoveFirst',
+    #2358#2369#2352#2369#2310#2340' '#2350#2375#2306' '#2354#2375' '#2332#2366#2319#2305);
+  Put(True,
+    'MainTb.MoveLast',
+    #2309#2306#2340' '#2350#2375#2306' '#2354#2375' '#2332#2366#2319#2305);
+  Put(True,
+    'MainTb.MoveLeft',
+    #2348#2366#2319#2305' '#2354#2375' '#2332#2366#2319#2305);
+  Put(True,
+    'MainTb.MoveRight',
+    #2342#2366#2319#2305' '#2354#2375' '#2332#2366#2319#2305);
+  Put(True,
+    'MainTb.Restore',
+    #2337#2367#2347#2364#2377#2354#2381#2335' '#2335#2370#2354#2348#2366#2352' '#2346#2369#2344#2352#2381#2360#2381#2341#2366#2346#2367#2340' '#2325#2352#2375#2306'...');
+  Put(True,
+    'MainTb.RestoreAsk',
+    #2337#2367#2347#2364#2377#2354#2381#2335' '#2335#2370#2354#2348#2366#2352' '#2346#2369#2344#2352#2381#2360#2381#2341#2366#2346#2367#2340' '#2325#2352#2375#2306'? '#2360#2349#2368' '#2348#2335#2344' '#2350#2370#2354' '#2325#2381#2352#2350' '#2350#2375#2306' '#2324#2352' '#2309#2344#2354#2377#2325' '#2361#2379#2325#2352' '
+        + #2347#2367#2352' '#2360#2375' '#2342#2367#2326#2375#2306#2327#2375#2404);
 end;
 
 procedure AddRussianPart01(const Put: TExtraPutProc);
@@ -26167,6 +26202,42 @@ begin
   Put(True,
     'FastMerge.Desc',
     #1089#1088#1072#1074#1085#1077#1085#1080#1077' '#1080' '#1086#1073#1098#1077#1076#1080#1085#1077#1085#1080#1077' '#1076#1074#1091#1093' '#1092#1072#1081#1083#1086#1074' '#1083#1102#1073#1086#1075#1086' '#1088#1072#1079#1084#1077#1088#1072);
+  Put(True,
+    'MainTb.Buttons',
+    #1055#1086#1082#1072#1079#1072#1090#1100' '#1080#1083#1080' '#1089#1082#1088#1099#1090#1100' '#1082#1085#1086#1087#1082#1080);
+  Put(True,
+    'MainTb.Help',
+    #1043#1083#1072#1074#1085#1072#1103' '#1087#1072#1085#1077#1083#1100' '#1080#1085#1089#1090#1088#1091#1084#1077#1085#1090#1086#1074': '#1087#1077#1088#1077#1090#1072#1097#1080#1090#1077' '#1082#1085#1086#1087#1082#1091', '#1095#1090#1086#1073#1099' '#1080#1079#1084#1077#1085#1080#1090#1100' '#1077#1105' '#1084#1077#1089#1090
+        + #1086'. '#1065#1105#1083#1082#1085#1080#1090#1077' '#1087#1088#1072#1074#1086#1081' '#1082#1085#1086#1087#1082#1086#1081' '#1084#1099#1096#1080', '#1095#1090#1086#1073#1099' '#1087#1077#1088#1077#1084#1077#1089#1090#1080#1090#1100', '#1089#1082#1088#1099#1090#1100', '#1079#1072#1082#1088#1077#1087#1080#1090#1100' '
+        + #1080#1083#1080' '#1074#1086#1089#1089#1090#1072#1085#1086#1074#1080#1090#1100' '#1074#1080#1076' '#1087#1086' '#1091#1084#1086#1083#1095#1072#1085#1080#1102'.');
+  Put(True,
+    'MainTb.Hide',
+    #1057#1082#1088#1099#1090#1100' "%s"');
+  Put(True,
+    'MainTb.Lock',
+    #1047#1072#1082#1088#1077#1087#1080#1090#1100' '#1087#1086#1083#1086#1078#1077#1085#1080#1077' '#1082#1085#1086#1087#1086#1082);
+  Put(True,
+    'MainTb.Menu',
+    #1043#1083#1072#1074#1085#1072#1103' '#1087#1072#1085#1077#1083#1100' '#1080#1085#1089#1090#1088#1091#1084#1077#1085#1090#1086#1074);
+  Put(True,
+    'MainTb.MoveFirst',
+    #1055#1077#1088#1077#1084#1077#1089#1090#1080#1090#1100' '#1074' '#1085#1072#1095#1072#1083#1086);
+  Put(True,
+    'MainTb.MoveLast',
+    #1055#1077#1088#1077#1084#1077#1089#1090#1080#1090#1100' '#1074' '#1082#1086#1085#1077#1094);
+  Put(True,
+    'MainTb.MoveLeft',
+    #1055#1077#1088#1077#1084#1077#1089#1090#1080#1090#1100' '#1074#1083#1077#1074#1086);
+  Put(True,
+    'MainTb.MoveRight',
+    #1055#1077#1088#1077#1084#1077#1089#1090#1080#1090#1100' '#1074#1087#1088#1072#1074#1086);
+  Put(True,
+    'MainTb.Restore',
+    #1042#1086#1089#1089#1090#1072#1085#1086#1074#1080#1090#1100' '#1087#1072#1085#1077#1083#1100' '#1087#1086' '#1091#1084#1086#1083#1095#1072#1085#1080#1102'...');
+  Put(True,
+    'MainTb.RestoreAsk',
+    #1042#1086#1089#1089#1090#1072#1085#1086#1074#1080#1090#1100' '#1087#1072#1085#1077#1083#1100' '#1087#1086' '#1091#1084#1086#1083#1095#1072#1085#1080#1102'? '#1042#1089#1077' '#1082#1085#1086#1087#1082#1080' '#1089#1085#1086#1074#1072' '#1087#1086#1103#1074#1103#1090#1089#1103' '#1074' '#1080#1089#1093#1086#1076#1085#1086#1084
+        + ' '#1087#1086#1088#1103#1076#1082#1077' '#1080' '#1073#1077#1079' '#1079#1072#1082#1088#1077#1087#1083#1077#1085#1080#1103'.');
 end;
 
 procedure AddKoreanPart01(const Put: TExtraPutProc);
@@ -38431,6 +38502,40 @@ begin
   Put(True,
     'FastMerge.Desc',
     #53356#44592#50640' '#44288#44228#50630#51060' '#46160' '#54028#51068#51012' '#48708#44368#54616#44256' '#48337#54633);
+  Put(True,
+    'MainTb.Buttons',
+    #45800#52628' '#54364#49884' '#46608#45716' '#49704#44592#44592);
+  Put(True,
+    'MainTb.Help',
+    #44592#48376' '#46020#44396' '#47784#51020': '#45800#52628#47484' '#45132#50612' '#50948#52824#47484' '#48148#45001#45768#45796'. '#47560#50864#49828' '#50724#47480#51901' '#45800#52628#47484' '#53364#47533#54616#47732' '#51060#46041', '#49704#44592#44592', '#51104#44552' '#46608#45716' '#44592#48376#44050' '#48373#50896#51012' '#54624' '#49688
+        + ' '#51080#49845#45768#45796'.');
+  Put(True,
+    'MainTb.Hide',
+    '"%s" '#49704#44592#44592);
+  Put(True,
+    'MainTb.Lock',
+    #45800#52628' '#50948#52824' '#51104#44552);
+  Put(True,
+    'MainTb.Menu',
+    #44592#48376' '#46020#44396' '#47784#51020);
+  Put(True,
+    'MainTb.MoveFirst',
+    #47592' '#50526#51004#47196' '#51060#46041);
+  Put(True,
+    'MainTb.MoveLast',
+    #47592' '#46244#47196' '#51060#46041);
+  Put(True,
+    'MainTb.MoveLeft',
+    #50812#51901#51004#47196' '#51060#46041);
+  Put(True,
+    'MainTb.MoveRight',
+    #50724#47480#51901#51004#47196' '#51060#46041);
+  Put(True,
+    'MainTb.Restore',
+    #44592#48376' '#46020#44396' '#47784#51020' '#48373#50896'...');
+  Put(True,
+    'MainTb.RestoreAsk',
+    #44592#48376' '#46020#44396' '#47784#51020#51012' '#48373#50896#54624#44620#50836'? '#47784#46304' '#45800#52628#44032' '#50896#47000' '#49692#49436#47196' '#45796#49884' '#54364#49884#46104#44256' '#51104#44552#51060' '#54644#51228#46121#45768#45796'.');
 end;
 
 procedure AddDutchPart01(const Put: TExtraPutProc);
@@ -51602,6 +51707,42 @@ begin
   Put(True,
     'FastMerge.Desc',
     'twee bestanden van elke grootte vergelijken en samenvoegen');
+  Put(True,
+    'MainTb.Buttons',
+    'Knoppen tonen of verbergen');
+  Put(True,
+    'MainTb.Help',
+    'Hoofdwerkbalk: sleep een knop om de plaats te wijzigen. Klik met de re'
+        + 'chtermuisknop om te verplaatsen, verbergen, vergrendelen of de standaa'
+        + 'rd te herstellen.');
+  Put(True,
+    'MainTb.Hide',
+    '"%s" verbergen');
+  Put(True,
+    'MainTb.Lock',
+    'Positie van knoppen vergrendelen');
+  Put(True,
+    'MainTb.Menu',
+    'Hoofdwerkbalk');
+  Put(True,
+    'MainTb.MoveFirst',
+    'Naar het begin verplaatsen');
+  Put(True,
+    'MainTb.MoveLast',
+    'Naar het einde verplaatsen');
+  Put(True,
+    'MainTb.MoveLeft',
+    'Naar links verplaatsen');
+  Put(True,
+    'MainTb.MoveRight',
+    'Naar rechts verplaatsen');
+  Put(True,
+    'MainTb.Restore',
+    'Standaardwerkbalk herstellen...');
+  Put(True,
+    'MainTb.RestoreAsk',
+    'De standaardwerkbalk herstellen? Alle knoppen worden weer getoond, in '
+        + 'de oorspronkelijke volgorde en ontgrendeld.');
 end;
 
 procedure AddTurkishPart01(const Put: TExtraPutProc);
@@ -64647,6 +64788,42 @@ begin
   Put(True,
     'FastMerge.Desc',
     'her boyuttaki iki dosyay'#305' kar'#351#305'la'#351't'#305'r'#305'n ve birle'#351'tirin');
+  Put(True,
+    'MainTb.Buttons',
+    'D'#252#287'meleri g'#246'ster veya gizle');
+  Put(True,
+    'MainTb.Help',
+    'Ana ara'#231' '#231'ubu'#287'u: yerini de'#287'i'#351'tirmek i'#231'in bir d'#252#287'meyi s'#252'r'#252'kleyin. Ta'#351#305'm'
+        + 'ak, gizlemek, kilitlemek veya varsay'#305'lan'#305' geri y'#252'klemek i'#231'in sa'#287' t'#305'kla'
+        + 'y'#305'n.');
+  Put(True,
+    'MainTb.Hide',
+    '"%s" d'#252#287'mesini gizle');
+  Put(True,
+    'MainTb.Lock',
+    'D'#252#287'me konumlar'#305'n'#305' kilitle');
+  Put(True,
+    'MainTb.Menu',
+    'Ana ara'#231' '#231'ubu'#287'u');
+  Put(True,
+    'MainTb.MoveFirst',
+    'Ba'#351'a ta'#351#305);
+  Put(True,
+    'MainTb.MoveLast',
+    'Sona ta'#351#305);
+  Put(True,
+    'MainTb.MoveLeft',
+    'Sola ta'#351#305);
+  Put(True,
+    'MainTb.MoveRight',
+    'Sa'#287'a ta'#351#305);
+  Put(True,
+    'MainTb.Restore',
+    'Varsay'#305'lan ara'#231' '#231'ubu'#287'unu geri y'#252'kle...');
+  Put(True,
+    'MainTb.RestoreAsk',
+    'Varsay'#305'lan ara'#231' '#231'ubu'#287'u geri y'#252'klensin mi? T'#252'm d'#252#287'meler '#246'zg'#252'n s'#305'rada ve'
+        + ' kilitsiz olarak yeniden g'#246'sterilir.');
 end;
 
 procedure AddUkrainianPart01(const Put: TExtraPutProc);
@@ -77660,6 +77837,42 @@ begin
   Put(True,
     'FastMerge.Desc',
     #1087#1086#1088#1110#1074#1085#1103#1085#1085#1103' '#1090#1072' '#1086#1073#8217#1108#1076#1085#1072#1085#1085#1103' '#1076#1074#1086#1093' '#1092#1072#1081#1083#1110#1074' '#1073#1091#1076#1100'-'#1103#1082#1086#1075#1086' '#1088#1086#1079#1084#1110#1088#1091);
+  Put(True,
+    'MainTb.Buttons',
+    #1055#1086#1082#1072#1079#1072#1090#1080' '#1072#1073#1086' '#1087#1088#1080#1093#1086#1074#1072#1090#1080' '#1082#1085#1086#1087#1082#1080);
+  Put(True,
+    'MainTb.Help',
+    #1043#1086#1083#1086#1074#1085#1072' '#1087#1072#1085#1077#1083#1100' '#1110#1085#1089#1090#1088#1091#1084#1077#1085#1090#1110#1074': '#1087#1077#1088#1077#1090#1103#1075#1085#1110#1090#1100' '#1082#1085#1086#1087#1082#1091', '#1097#1086#1073' '#1079#1084#1110#1085#1080#1090#1080' '#1111#1111' '#1084#1110#1089#1094#1077'.'
+        + ' '#1050#1083#1072#1094#1085#1110#1090#1100' '#1087#1088#1072#1074#1086#1102' '#1082#1085#1086#1087#1082#1086#1102' '#1084#1080#1096#1110', '#1097#1086#1073' '#1087#1077#1088#1077#1084#1110#1089#1090#1080#1090#1080', '#1087#1088#1080#1093#1086#1074#1072#1090#1080', '#1079#1072#1082#1088#1110#1087#1080#1090#1080' '#1072
+        + #1073#1086' '#1074#1110#1076#1085#1086#1074#1080#1090#1080' '#1090#1080#1087#1086#1074#1080#1081' '#1074#1080#1075#1083#1103#1076'.');
+  Put(True,
+    'MainTb.Hide',
+    #1055#1088#1080#1093#1086#1074#1072#1090#1080' "%s"');
+  Put(True,
+    'MainTb.Lock',
+    #1047#1072#1082#1088#1110#1087#1080#1090#1080' '#1088#1086#1079#1090#1072#1096#1091#1074#1072#1085#1085#1103' '#1082#1085#1086#1087#1086#1082);
+  Put(True,
+    'MainTb.Menu',
+    #1043#1086#1083#1086#1074#1085#1072' '#1087#1072#1085#1077#1083#1100' '#1110#1085#1089#1090#1088#1091#1084#1077#1085#1090#1110#1074);
+  Put(True,
+    'MainTb.MoveFirst',
+    #1055#1077#1088#1077#1084#1110#1089#1090#1080#1090#1080' '#1085#1072' '#1087#1086#1095#1072#1090#1086#1082);
+  Put(True,
+    'MainTb.MoveLast',
+    #1055#1077#1088#1077#1084#1110#1089#1090#1080#1090#1080' '#1074' '#1082#1110#1085#1077#1094#1100);
+  Put(True,
+    'MainTb.MoveLeft',
+    #1055#1077#1088#1077#1084#1110#1089#1090#1080#1090#1080' '#1083#1110#1074#1086#1088#1091#1095);
+  Put(True,
+    'MainTb.MoveRight',
+    #1055#1077#1088#1077#1084#1110#1089#1090#1080#1090#1080' '#1087#1088#1072#1074#1086#1088#1091#1095);
+  Put(True,
+    'MainTb.Restore',
+    #1042#1110#1076#1085#1086#1074#1080#1090#1080' '#1090#1080#1087#1086#1074#1091' '#1087#1072#1085#1077#1083#1100'...');
+  Put(True,
+    'MainTb.RestoreAsk',
+    #1042#1110#1076#1085#1086#1074#1080#1090#1080' '#1090#1080#1087#1086#1074#1091' '#1087#1072#1085#1077#1083#1100'? '#1059#1089#1110' '#1082#1085#1086#1087#1082#1080' '#1079#1085#1086#1074#1091' '#1079#8217#1103#1074#1083#1103#1090#1100#1089#1103' '#1074' '#1087#1086#1095#1072#1090#1082#1086#1074#1086#1084#1091' '#1087#1086#1088
+        + #1103#1076#1082#1091' '#1081' '#1073#1077#1079' '#1079#1072#1082#1088#1110#1087#1083#1077#1085#1085#1103'.');
 end;
 
 procedure AddThaiPart01(const Put: TExtraPutProc);
@@ -90345,6 +90558,41 @@ begin
   Put(True,
     'FastMerge.Desc',
     #3648#3611#3619#3637#3618#3610#3648#3607#3637#3618#3610#3649#3621#3632#3612#3626#3634#3609#3652#3615#3621#3660#3626#3629#3591#3652#3615#3621#3660#3607#3640#3585#3586#3609#3634#3604);
+  Put(True,
+    'MainTb.Buttons',
+    #3649#3626#3604#3591#3627#3619#3639#3629#3595#3656#3629#3609#3611#3640#3656#3617);
+  Put(True,
+    'MainTb.Help',
+    #3649#3606#3610#3648#3588#3619#3639#3656#3629#3591#3617#3639#3629#3627#3621#3633#3585': '#3621#3634#3585#3611#3640#3656#3617#3648#3614#3639#3656#3629#3648#3611#3621#3637#3656#3618#3609#3605#3635#3649#3627#3609#3656#3591' '#3588#3621#3636#3585#3586#3623#3634#3648#3614#3639#3656#3629#3618#3657#3634#3618' '#3595#3656#3629#3609' '#3621#3655
+        + #3629#3585' '#3627#3619#3639#3629#3588#3639#3609#3588#3656#3634#3648#3619#3636#3656#3617#3605#3657#3609);
+  Put(True,
+    'MainTb.Hide',
+    #3595#3656#3629#3609' "%s"');
+  Put(True,
+    'MainTb.Lock',
+    #3621#3655#3629#3585#3605#3635#3649#3627#3609#3656#3591#3611#3640#3656#3617);
+  Put(True,
+    'MainTb.Menu',
+    #3649#3606#3610#3648#3588#3619#3639#3656#3629#3591#3617#3639#3629#3627#3621#3633#3585);
+  Put(True,
+    'MainTb.MoveFirst',
+    #3618#3657#3634#3618#3652#3611#3592#3640#3604#3648#3619#3636#3656#3617#3605#3657#3609);
+  Put(True,
+    'MainTb.MoveLast',
+    #3618#3657#3634#3618#3652#3611#3607#3657#3634#3618#3626#3640#3604);
+  Put(True,
+    'MainTb.MoveLeft',
+    #3618#3657#3634#3618#3652#3611#3607#3634#3591#3595#3657#3634#3618);
+  Put(True,
+    'MainTb.MoveRight',
+    #3618#3657#3634#3618#3652#3611#3607#3634#3591#3586#3623#3634);
+  Put(True,
+    'MainTb.Restore',
+    #3588#3639#3609#3588#3656#3634#3649#3606#3610#3648#3588#3619#3639#3656#3629#3591#3617#3639#3629#3648#3619#3636#3656#3617#3605#3657#3609'...');
+  Put(True,
+    'MainTb.RestoreAsk',
+    #3588#3639#3609#3588#3656#3634#3649#3606#3610#3648#3588#3619#3639#3656#3629#3591#3617#3639#3629#3648#3619#3636#3656#3617#3605#3657#3609#3627#3619#3639#3629#3652#3617#3656' '#3611#3640#3656#3617#3607#3633#3657#3591#3627#3617#3604#3592#3632#3649#3626#3604#3591#3629#3637#3585#3588#3619#3633#3657#3591#3605#3634#3617#3621#3635#3604#3633#3610#3648#3604
+        + #3636#3617#3649#3621#3632#3652#3617#3656#3606#3641#3585#3621#3655#3629#3585);
 end;
 
 procedure AddGreekPart01(const Put: TExtraPutProc);
@@ -103653,6 +103901,42 @@ begin
   Put(True,
     'FastMerge.Desc',
     #963#973#947#954#961#953#963#951' '#954#945#953' '#963#965#947#967#974#957#949#965#963#951' '#948#973#959' '#945#961#967#949#943#969#957' '#959#960#959#953#959#965#948#942#960#959#964#949' '#956#949#947#941#952#959#965#962);
+  Put(True,
+    'MainTb.Buttons',
+    #917#956#966#940#957#953#963#951' '#942' '#945#960#972#954#961#965#968#951' '#954#959#965#956#960#953#974#957);
+  Put(True,
+    'MainTb.Help',
+    #922#973#961#953#945' '#947#961#945#956#956#942' '#949#961#947#945#955#949#943#969#957': '#963#973#961#949#964#949' '#941#957#945' '#954#959#965#956#960#943' '#947#953#945' '#957#945' '#945#955#955#940#958#949#964#949' '#964#951' '#952#941#963#951' '#964#959#965'.'
+        + ' '#922#940#957#964#949' '#948#949#958#943' '#954#955#953#954' '#947#953#945' '#956#949#964#945#954#943#957#951#963#951', '#945#960#972#954#961#965#968#951', '#954#955#949#943#948#969#956#945' '#942' '#949#960#945#957#945#966#959#961#940' '#964#951#962' '#960#961
+        + #959#949#960#953#955#959#947#942#962'.');
+  Put(True,
+    'MainTb.Hide',
+    #913#960#972#954#961#965#968#951' "%s"');
+  Put(True,
+    'MainTb.Lock',
+    #922#955#949#943#948#969#956#945' '#952#941#963#951#962' '#954#959#965#956#960#953#974#957);
+  Put(True,
+    'MainTb.Menu',
+    #922#973#961#953#945' '#947#961#945#956#956#942' '#949#961#947#945#955#949#943#969#957);
+  Put(True,
+    'MainTb.MoveFirst',
+    #924#949#964#945#954#943#957#951#963#951' '#963#964#951#957' '#945#961#967#942);
+  Put(True,
+    'MainTb.MoveLast',
+    #924#949#964#945#954#943#957#951#963#951' '#963#964#959' '#964#941#955#959#962);
+  Put(True,
+    'MainTb.MoveLeft',
+    #924#949#964#945#954#943#957#951#963#951' '#945#961#953#963#964#949#961#940);
+  Put(True,
+    'MainTb.MoveRight',
+    #924#949#964#945#954#943#957#951#963#951' '#948#949#958#953#940);
+  Put(True,
+    'MainTb.Restore',
+    #917#960#945#957#945#966#959#961#940' '#960#961#959#949#960#953#955#949#947#956#941#957#951#962' '#947#961#945#956#956#942#962'...');
+  Put(True,
+    'MainTb.RestoreAsk',
+    #917#960#945#957#945#966#959#961#940' '#964#951#962' '#960#961#959#949#960#953#955#949#947#956#941#957#951#962' '#947#961#945#956#956#942#962'; '#908#955#945' '#964#945' '#954#959#965#956#960#953#940' '#949#956#966#945#957#943#950#959#957#964#945#953' '#958#945#957#940
+        + ', '#956#949' '#964#951#957' '#945#961#967#953#954#942' '#963#949#953#961#940' '#954#945#953' '#958#949#954#955#949#943#948#969#964#945'.');
 end;
 
 procedure AddNorwegianPart01(const Put: TExtraPutProc);
@@ -116629,6 +116913,41 @@ begin
   Put(True,
     'FastMerge.Desc',
     'sammenlign og flett to filer av alle st'#248'rrelser');
+  Put(True,
+    'MainTb.Buttons',
+    'Vis eller skjul knapper');
+  Put(True,
+    'MainTb.Help',
+    'Hovedverkt'#248'ylinje: dra en knapp for '#229' flytte den. H'#248'yreklikk for '#229' fly'
+        + 'tte, skjule, l'#229'se eller gjenopprette standarden.');
+  Put(True,
+    'MainTb.Hide',
+    'Skjul "%s"');
+  Put(True,
+    'MainTb.Lock',
+    'L'#229's knappenes plassering');
+  Put(True,
+    'MainTb.Menu',
+    'Hovedverkt'#248'ylinje');
+  Put(True,
+    'MainTb.MoveFirst',
+    'Flytt til starten');
+  Put(True,
+    'MainTb.MoveLast',
+    'Flytt til slutten');
+  Put(True,
+    'MainTb.MoveLeft',
+    'Flytt til venstre');
+  Put(True,
+    'MainTb.MoveRight',
+    'Flytt til h'#248'yre');
+  Put(True,
+    'MainTb.Restore',
+    'Gjenopprett standardlinjen...');
+  Put(True,
+    'MainTb.RestoreAsk',
+    'Vil du gjenopprette standardlinjen? Alle knappene vises igjen, i oppri'
+        + 'nnelig rekkef'#248'lge og ul'#229'st.');
 end;
 
 procedure AddSwedishPart01(const Put: TExtraPutProc);
@@ -129618,6 +129937,41 @@ begin
   Put(True,
     'FastMerge.Desc',
     'j'#228'mf'#246'r och sammanfoga tv'#229' filer av valfri storlek');
+  Put(True,
+    'MainTb.Buttons',
+    'Visa eller d'#246'lj knappar');
+  Put(True,
+    'MainTb.Help',
+    'Huvudverktygsf'#228'lt: dra en knapp f'#246'r att flytta den. H'#246'gerklicka f'#246'r at'
+        + 't flytta, d'#246'lja, l'#229'sa eller '#229'terst'#228'lla standard.');
+  Put(True,
+    'MainTb.Hide',
+    'D'#246'lj "%s"');
+  Put(True,
+    'MainTb.Lock',
+    'L'#229's knapparnas placering');
+  Put(True,
+    'MainTb.Menu',
+    'Huvudverktygsf'#228'lt');
+  Put(True,
+    'MainTb.MoveFirst',
+    'Flytta till b'#246'rjan');
+  Put(True,
+    'MainTb.MoveLast',
+    'Flytta till slutet');
+  Put(True,
+    'MainTb.MoveLeft',
+    'Flytta '#229't v'#228'nster');
+  Put(True,
+    'MainTb.MoveRight',
+    'Flytta '#229't h'#246'ger');
+  Put(True,
+    'MainTb.Restore',
+    #197'terst'#228'll standardf'#228'ltet...');
+  Put(True,
+    'MainTb.RestoreAsk',
+    'Vill du '#229'terst'#228'lla standardf'#228'ltet? Alla knappar visas igen, i ursprung'
+        + 'lig ordning och ol'#229'sta.');
 end;
 
 procedure AddDanishPart01(const Put: TExtraPutProc);
@@ -142607,6 +142961,41 @@ begin
   Put(True,
     'FastMerge.Desc',
     'sammenlign og flet to filer af enhver st'#248'rrelse');
+  Put(True,
+    'MainTb.Buttons',
+    'Vis eller skjul knapper');
+  Put(True,
+    'MainTb.Help',
+    'Hovedv'#230'rkt'#248'jslinje: tr'#230'k en knap for at flytte den. H'#248'jreklik for at f'
+        + 'lytte, skjule, l'#229'se eller gendanne standarden.');
+  Put(True,
+    'MainTb.Hide',
+    'Skjul "%s"');
+  Put(True,
+    'MainTb.Lock',
+    'L'#229's knappernes placering');
+  Put(True,
+    'MainTb.Menu',
+    'Hovedv'#230'rkt'#248'jslinje');
+  Put(True,
+    'MainTb.MoveFirst',
+    'Flyt til starten');
+  Put(True,
+    'MainTb.MoveLast',
+    'Flyt til slutningen');
+  Put(True,
+    'MainTb.MoveLeft',
+    'Flyt til venstre');
+  Put(True,
+    'MainTb.MoveRight',
+    'Flyt til h'#248'jre');
+  Put(True,
+    'MainTb.Restore',
+    'Gendan standardlinjen...');
+  Put(True,
+    'MainTb.RestoreAsk',
+    'Vil du gendanne standardlinjen? Alle knapper vises igen i den oprindel'
+        + 'ige r'#230'kkef'#248'lge og ul'#229'st.');
 end;
 
 procedure AddIcelandicPart01(const Put: TExtraPutProc);
@@ -155578,6 +155967,41 @@ begin
   Put(True,
     'FastMerge.Desc',
     'bera saman og sameina tv'#230'r skr'#225'r af hva'#240'a st'#230'r'#240' sem er');
+  Put(True,
+    'MainTb.Buttons',
+    'S'#253'na e'#240'a fela hnappa');
+  Put(True,
+    'MainTb.Help',
+    'A'#240'alt'#230'kjastika: drag'#240'u hnapp til a'#240' f'#230'ra hann. H'#230'grismelltu til a'#240' f'#230'r'
+        + 'a, fela, l'#230'sa e'#240'a endurheimta sj'#225'lfgefi'#240'.');
+  Put(True,
+    'MainTb.Hide',
+    'Fela "%s"');
+  Put(True,
+    'MainTb.Lock',
+    'L'#230'sa sta'#240'setningu hnappa');
+  Put(True,
+    'MainTb.Menu',
+    'A'#240'alt'#230'kjastika');
+  Put(True,
+    'MainTb.MoveFirst',
+    'F'#230'ra fremst');
+  Put(True,
+    'MainTb.MoveLast',
+    'F'#230'ra aftast');
+  Put(True,
+    'MainTb.MoveLeft',
+    'F'#230'ra til vinstri');
+  Put(True,
+    'MainTb.MoveRight',
+    'F'#230'ra til h'#230'gri');
+  Put(True,
+    'MainTb.Restore',
+    'Endurheimta sj'#225'lfgefna t'#230'kjastiku...');
+  Put(True,
+    'MainTb.RestoreAsk',
+    'Endurheimta sj'#225'lfgefna t'#230'kjastiku? Allir hnappar birtast aftur '#237' uppru'
+        + 'nalegri r'#246#240' og '#243'l'#230'stir.');
 end;
 
 procedure AddFinnishPart01(const Put: TExtraPutProc);
@@ -168634,6 +169058,42 @@ begin
   Put(True,
     'FastMerge.Desc',
     'vertaa ja yhdist'#228' kaksi mink'#228' tahansa kokoista tiedostoa');
+  Put(True,
+    'MainTb.Buttons',
+    'N'#228'yt'#228' tai piilota painikkeita');
+  Put(True,
+    'MainTb.Help',
+    'P'#228#228'ty'#246'kalurivi: vaihda painikkeen paikkaa vet'#228'm'#228'll'#228'. Napsauta hiiren k'
+        + 'akkospainikkeella, kun haluat siirt'#228#228', piilottaa, lukita tai palauttaa'
+        + ' oletuksen.');
+  Put(True,
+    'MainTb.Hide',
+    'Piilota "%s"');
+  Put(True,
+    'MainTb.Lock',
+    'Lukitse painikkeiden paikat');
+  Put(True,
+    'MainTb.Menu',
+    'P'#228#228'ty'#246'kalurivi');
+  Put(True,
+    'MainTb.MoveFirst',
+    'Siirr'#228' alkuun');
+  Put(True,
+    'MainTb.MoveLast',
+    'Siirr'#228' loppuun');
+  Put(True,
+    'MainTb.MoveLeft',
+    'Siirr'#228' vasemmalle');
+  Put(True,
+    'MainTb.MoveRight',
+    'Siirr'#228' oikealle');
+  Put(True,
+    'MainTb.Restore',
+    'Palauta oletusty'#246'kalurivi...');
+  Put(True,
+    'MainTb.RestoreAsk',
+    'Palautetaanko oletusty'#246'kalurivi? Kaikki painikkeet n'#228'kyv'#228't taas alkupe'
+        + 'r'#228'isess'#228' j'#228'rjestyksess'#228' ja lukitsematta.');
 end;
 
 procedure AddVietnamesePart01(const Put: TExtraPutProc);
@@ -181424,6 +181884,41 @@ begin
   Put(True,
     'FastMerge.Desc',
     'so s'#225'nh v'#224' h'#7907'p nh'#7845't hai t'#7879'p c'#243' k'#237'ch th'#432#7899'c b'#7845't k'#7923);
+  Put(True,
+    'MainTb.Buttons',
+    'Hi'#7879'n ho'#7863'c '#7849'n n'#250't');
+  Put(True,
+    'MainTb.Help',
+    'Thanh c'#244'ng c'#7909' ch'#237'nh: k'#233'o m'#7897't n'#250't '#273#7875' '#273#7893'i v'#7883' tr'#237'. Nh'#7845'p chu'#7897't ph'#7843'i '#273#7875' di '
+        + 'chuy'#7875'n, '#7849'n, kh'#243'a ho'#7863'c kh'#244'i ph'#7909'c m'#7863'c '#273#7883'nh.');
+  Put(True,
+    'MainTb.Hide',
+    #7848'n "%s"');
+  Put(True,
+    'MainTb.Lock',
+    'Kh'#243'a v'#7883' tr'#237' c'#225'c n'#250't');
+  Put(True,
+    'MainTb.Menu',
+    'Thanh c'#244'ng c'#7909' ch'#237'nh');
+  Put(True,
+    'MainTb.MoveFirst',
+    'Di chuy'#7875'n v'#7873' '#273#7847'u');
+  Put(True,
+    'MainTb.MoveLast',
+    'Di chuy'#7875'n v'#7873' cu'#7889'i');
+  Put(True,
+    'MainTb.MoveLeft',
+    'Di chuy'#7875'n sang tr'#225'i');
+  Put(True,
+    'MainTb.MoveRight',
+    'Di chuy'#7875'n sang ph'#7843'i');
+  Put(True,
+    'MainTb.Restore',
+    'Kh'#244'i ph'#7909'c thanh c'#244'ng c'#7909' m'#7863'c '#273#7883'nh...');
+  Put(True,
+    'MainTb.RestoreAsk',
+    'Kh'#244'i ph'#7909'c thanh c'#244'ng c'#7909' m'#7863'c '#273#7883'nh? T'#7845't c'#7843' c'#225'c n'#250't s'#7869' hi'#7879'n l'#7841'i theo th'#7913' '
+        + 't'#7921' ban '#273#7847'u v'#224' '#273#432#7907'c m'#7903' kh'#243'a.');
 end;
 
 procedure AddExtraTranslations(const Code: string; const Put: TExtraPutProc);

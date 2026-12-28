@@ -609,6 +609,10 @@ Read back by `THistoryReloadThread` in `uCompareMergeUI`: scans the tail of the 
 
 ---
 
+## Main toolbar layout
+
+Users can drag the main toolbar buttons, hide them, lock the positions and restore the default. `uToolbarOrder.pas` holds the order and hidden buttons by stable id (no UI); `uMainToolbar.pas` handles the drag, the menus and `[MainToolbar]` in `ASkin.ini`. `FitMainRibbons` lays the buttons out in that order. To add a button: put its id in `MAIN_TB_IDS`, then bind it in `TfrmMain.BindMainToolbar`. Test: `tests/agent/MainToolbarTest.dpr`.
+
 ## Compare / Merge and diff engine
 
 Two separate tabs of the main window:

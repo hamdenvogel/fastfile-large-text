@@ -7,6 +7,15 @@
 
 ---
 
+## ★ A publicar — Barra principal personalizável (28/12/2026)
+
+- **Arrastar:** os botões da barra principal mudam de lugar com o mouse. Um traço azul mostra onde o botão vai entrar; **Esc** cancela. Arrastar não conta como clique, e a barra rola sozinha quando não cabe na janela.
+- **Botão direito na barra:** mover para a esquerda, direita, início ou fim; ocultar; mostrar ou ocultar botões; travar a posição; restaurar o padrão. Os mesmos comandos da barra ficam em **Opções → Barra principal**.
+- A ordem, os botões ocultos e a trava são gravados na hora em `ASkin.ini` (`[MainToolbar]`) e valem ao reabrir. Botão oculto continua no menu e no atalho; o último visível não pode ser oculto.
+- Botões criados em versões futuras entram ao lado do vizinho padrão, sem perder a ordem do usuário.
+- Textos nos **30 idiomas**. Em árabe e hebraico a barra começa na borda direita, e esquerda/direita são as da tela.
+- Código: `uToolbarOrder` (ordem, sem interface) e `uMainToolbar` (arraste, menus, gravação); teste `MainToolbarTest`.
+
 ## ★ A publicar — Botões da barra principal só navegam (28/12/2026)
 
 - Clicar em um botão marcado (✓), ou usar o atalho dele, mostra a aba já aberta, como ela está; antes fechava. Sem ✓, abre a aba. Para fechar: o **X** da aba.

@@ -306,6 +306,16 @@ Aplicam-se em modo normal; em Zero Scan valem as regras de §4 para Ctrl+F / F3 
 | **Ctrl+S** | Salvar os lados alterados, em uma passada cancelável |
 | **Esc** | Fechar a aba; com alterações por salvar, pede confirmação |
 
+### 19.4.1 Barra principal: organizar os botões
+
+| Tecla / acção | Comportamento |
+|---------------|---------------|
+| **Arrastar um botão** | Muda o botão de lugar; o traço azul mostra o destino e **Esc** cancela |
+| **Botão direito em um botão** | Mover, ocultar, mostrar ou ocultar botões, travar, restaurar o padrão |
+| **Opções → Barra principal** | Marcar os botões visíveis, travar, restaurar o padrão |
+
+Os atalhos continuam a funcionar com o botão oculto.
+
 ### 19.5 Histórico de sessão → detalhe do evento (v3.0.5.228)
 
 | Tecla / acção | Comportamento |

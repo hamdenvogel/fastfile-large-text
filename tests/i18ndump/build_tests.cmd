@@ -97,6 +97,10 @@ dcc64 -B -Q -NS%NS% -U%S% -I%S% -R%S% -E. -NUdcu ..\agent\DiffPanelTest.dpr
 if errorlevel 1 exit /b 1
 DiffPanelTest.exe
 if errorlevel 1 exit /b 1
+dcc64 -B -Q -NS%NS% -U%S% -I%S% -R%S% -E. -NUdcu ..\agent\MainToolbarTest.dpr
+if errorlevel 1 exit /b 1
+MainToolbarTest.exe
+if errorlevel 1 exit /b 1
 python ..\agent\test_script_engine.py
 if errorlevel 1 exit /b 1
 python -m unittest discover -s . -p test_extra_i18n.py

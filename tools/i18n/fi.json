@@ -1,5 +1,5 @@
 {
-  "sha256": "554dc6c2655001d72cb8bfd060514bf0a92b028d5e94da1e37b24045066ec041",
+  "sha256": "9a9030523092ea87a4f3b05206f4313933301bc965b6c142ad08d85ee05c371c",
   "unchanged": {
     "28": "Symbol/punctuation-only source kept as-is.",
     "81": "Menu accelerator keeps AI (Consumer) product label.",
@@ -3900,6 +3900,17 @@
     "3823": "Yksi rivi on yli 512 Mt pitkä. Sitä ei voi verrata.",
     "3808": "Tätä riviä ei voi muokata tässä menettämättä tietoja.",
     "3853": "VIIMEISIMMÄT PÄIVITYKSET (v3.0.5.291)\r\n---------------------------------------------------------------\r\n  FastMerge: vertaa ja yhdistää rinnakkain kaksi minkä tahansa kokoista tiedostoa lataamatta niitä kokonaan.\r\n    Avautuu nykyisellä tiedostolla ja sen tunnetuilla versioilla. Kopioi lohkoja, valittuja rivejä tai kaikki erot.\r\n    Mitään ei kirjoiteta ennen tallennusta. Jos tallennus epäonnistuu tai peruutetaan, alkuperäinen tiedosto säilyy.\r\n    Tallennus, raportti ja haku näyttävät prosentin ja Peruuta-painikkeen. Haku jättitiedostoissa on paljon nopeampi.\r\n  Välitön avaus: Python-makrot ja Tail käyttävät taustalla jo laskettuja rivejä.\r\n  Istuntohistoria: ennen/jälkeen-näkymä toimii myös päivämääräsuodattimen kanssa.\r\n",
-    "3854": "vertaa ja yhdistä kaksi minkä tahansa kokoista tiedostoa"
+    "3854": "vertaa ja yhdistä kaksi minkä tahansa kokoista tiedostoa",
+    "3859": "Päätyökalurivi",
+    "3862": "Siirrä vasemmalle",
+    "3863": "Siirrä oikealle",
+    "3860": "Siirrä alkuun",
+    "3861": "Siirrä loppuun",
+    "3857": "Piilota \"%s\"",
+    "3855": "Näytä tai piilota painikkeita",
+    "3858": "Lukitse painikkeiden paikat",
+    "3864": "Palauta oletustyökalurivi...",
+    "3865": "Palautetaanko oletustyökalurivi? Kaikki painikkeet näkyvät taas alkuperäisessä järjestyksessä ja lukitsematta.",
+    "3856": "Päätyökalurivi: vaihda painikkeen paikkaa vetämällä. Napsauta hiiren kakkospainikkeella, kun haluat siirtää, piilottaa, lukita tai palauttaa oletuksen."
   }
 }

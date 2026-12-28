@@ -33,6 +33,7 @@ scrolls as smoothly as a 10 KB one.
   Fast-path indexed byte-encoded replacements update the original file directly. Same-size batches save only the edited spans in the recovery file; changing a line's byte length requires moving and saving the following bytes for recovery, which can require substantial time and free space. Small files, other encodings and paths without a valid index may still use the full-file fallback.
 - **Anonymize data** (Ctrl+Alt+D) – replace private values with fake ones of the same type and length, with preview and undo.
 - **FastMerge (Ctrl+Alt+H), two-file diff and merge** – compare two files of any size side by side with limited memory, copy blocks, lines or all differences, and save in one pass; a failed or cancelled save keeps the original.
+- **Customizable main toolbar** – drag buttons to reorder them; right-click to move, hide, lock or restore the default. The layout is kept between sessions.
 - **Session history details** – before/after of every change, field-by-field compare, restore the previous state of a line, export to TXT/CSV/JSON.
 - **Source check** – JSON, HTML and SQL inside FastFile; Java, Go and C# with the compiler already on this PC.
 - **Regex examples** – Filter and the line editor show a few patterns and can ask the AI for one. The proposal is not run until you use it.

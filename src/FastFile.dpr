@@ -50,6 +50,8 @@ uses
   uDiffMergeView in 'uDiffMergeView.pas',
   uDiffMergePanel in 'uDiffMergePanel.pas',
   uFastMergeUI in 'uFastMergeUI.pas',
+  uMainToolbar in 'uMainToolbar.pas',
+  uToolbarOrder in 'uToolbarOrder.pas',
   uCompareMergeUI in 'uCompareMergeUI.pas' {frmCompareMerge},
   uLineLocator in 'uLineLocator.pas',
   uBlockLineScan in 'uBlockLineScan.pas',

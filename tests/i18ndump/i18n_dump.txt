@@ -2345,6 +2345,17 @@ en|T|Logic: Only lines that match are kept in the output.|Logic: Only lines that
 en|T|Logic: patterns built from column typing - edit for %s or other fields.|Logic: patterns built from column typing - edit for %s or other fields.
 en|T|Logic: Returns every occurrence that matches the regex in each line.|Logic: Returns every occurrence that matches the regex in each line.
 en|T|Macro results|Macro results
+en|T|MainTb.Buttons|Show or hide buttons
+en|T|MainTb.Help|Main toolbar: drag a button to change its place. Right-click to move, hide, lock or restore the default.
+en|T|MainTb.Hide|Hide "%s"
+en|T|MainTb.Lock|Lock button positions
+en|T|MainTb.Menu|Main toolbar
+en|T|MainTb.MoveFirst|Move to the start
+en|T|MainTb.MoveLast|Move to the end
+en|T|MainTb.MoveLeft|Move left
+en|T|MainTb.MoveRight|Move right
+en|T|MainTb.Restore|Restore default toolbar...
+en|T|MainTb.RestoreAsk|Restore the default toolbar? All buttons are shown again, in the original order and unlocked.
 en|T|Mark legend: CR|CR (carriage return)
 en|T|Mark legend: CR/LF at line end note|CR/LF marks are shown at the end of each line (file line terminators).
 en|T|Mark legend: LF|LF (line feed)
@@ -6011,6 +6022,17 @@ pt-BR|T|Logic: patterns built from column typing - edit for %s or other fields.|
 pt-BR|T|Logic: Returns every occurrence that matches the regex in each line.|Lógica: Retorna cada ocorrência que casar com a regex em cada linha.
 pt-BR|T|Macro results|Resultados da macro
 pt-BR|T|Magnifier|Lupa
+pt-BR|T|MainTb.Buttons|Mostrar ou ocultar botões
+pt-BR|T|MainTb.Help|Barra principal: arraste um botão para mudá-lo de lugar. Clique com o botão direito para mover, ocultar, travar ou restaurar o padrão.
+pt-BR|T|MainTb.Hide|Ocultar "%s"
+pt-BR|T|MainTb.Lock|Travar posição dos botões
+pt-BR|T|MainTb.Menu|Barra principal
+pt-BR|T|MainTb.MoveFirst|Mover para o início
+pt-BR|T|MainTb.MoveLast|Mover para o fim
+pt-BR|T|MainTb.MoveLeft|Mover para a esquerda
+pt-BR|T|MainTb.MoveRight|Mover para a direita
+pt-BR|T|MainTb.Restore|Restaurar barra padrão...
+pt-BR|T|MainTb.RestoreAsk|Restaurar a barra padrão? Todos os botões voltam a aparecer, na ordem original e destravados.
 pt-BR|T|Managing|Gerenciamento
 pt-BR|T|Mark legend: CR|CR (retorno de carro)
 pt-BR|T|Mark legend: CR/LF at line end note|Marcas CR/LF aparecem no fim de cada linha (terminadores do ficheiro).
@@ -9845,6 +9867,17 @@ es|T|Logic: patterns built from column typing - edit for %s or other fields.|Log
 es|T|Logic: Returns every occurrence that matches the regex in each line.|Lógica: devuelve cada ocurrencia que coincide con la regex en cada línea.
 es|T|Macro results|Resultados de macro
 es|T|Magnifier|Lupa
+es|T|MainTb.Buttons|Mostrar u ocultar botones
+es|T|MainTb.Help|Barra principal: arrastre un botón para cambiarlo de lugar. Haga clic derecho para mover, ocultar, bloquear o restaurar lo predeterminado.
+es|T|MainTb.Hide|Ocultar "%s"
+es|T|MainTb.Lock|Bloquear la posición de los botones
+es|T|MainTb.Menu|Barra principal
+es|T|MainTb.MoveFirst|Mover al inicio
+es|T|MainTb.MoveLast|Mover al final
+es|T|MainTb.MoveLeft|Mover a la izquierda
+es|T|MainTb.MoveRight|Mover a la derecha
+es|T|MainTb.Restore|Restaurar barra predeterminada...
+es|T|MainTb.RestoreAsk|¿Restaurar la barra predeterminada? Todos los botones vuelven a mostrarse, en el orden original y desbloqueados.
 es|T|Managing|Gestión
 es|T|Mark legend: CR|CR (retorno de carro)
 es|T|Mark legend: CR/LF at line end note|Las marcas CR/LF aparecen al final de cada línea (terminadores del archivo).
@@ -13677,6 +13710,17 @@ fr|T|Logic: patterns built from column typing - edit for %s or other fields.|Log
 fr|T|Logic: Returns every occurrence that matches the regex in each line.|Logique : renvoie chaque occurrence qui correspond à la regex dans chaque ligne.
 fr|T|Macro results|Résultats macro
 fr|T|Magnifier|Loupe
+fr|T|MainTb.Buttons|Afficher ou masquer les boutons
+fr|T|MainTb.Help|Barre d'outils principale : faites glisser un bouton pour le déplacer. Clic droit pour déplacer, masquer, verrouiller ou restaurer la barre par défaut.
+fr|T|MainTb.Hide|Masquer "%s"
+fr|T|MainTb.Lock|Verrouiller la position des boutons
+fr|T|MainTb.Menu|Barre d'outils principale
+fr|T|MainTb.MoveFirst|Déplacer au début
+fr|T|MainTb.MoveLast|Déplacer à la fin
+fr|T|MainTb.MoveLeft|Déplacer vers la gauche
+fr|T|MainTb.MoveRight|Déplacer vers la droite
+fr|T|MainTb.Restore|Restaurer la barre par défaut...
+fr|T|MainTb.RestoreAsk|Restaurer la barre par défaut ? Tous les boutons réapparaissent, dans l'ordre d'origine et déverrouillés.
 fr|T|Managing|Gestion
 fr|T|Mark legend: CR|CR (retour chariot)
 fr|T|Mark legend: CR/LF at line end note|Les marques CR/LF s'affichent en fin de ligne (fin de ligne du fichier).
@@ -17509,6 +17553,17 @@ de|T|Logic: patterns built from column typing - edit for %s or other fields.|Log
 de|T|Logic: Returns every occurrence that matches the regex in each line.|Logik: Gibt jedes Vorkommen zurück, das in jeder Zeile zur Regex passt.
 de|T|Macro results|Makro-Ergebnisse
 de|T|Magnifier|Lupe
+de|T|MainTb.Buttons|Schaltflächen ein- oder ausblenden
+de|T|MainTb.Help|Hauptsymbolleiste: Ziehen Sie eine Schaltfläche an einen anderen Platz. Rechtsklick zum Verschieben, Ausblenden, Sperren oder Wiederherstellen des Standards.
+de|T|MainTb.Hide|"%s" ausblenden
+de|T|MainTb.Lock|Position der Schaltflächen sperren
+de|T|MainTb.Menu|Hauptsymbolleiste
+de|T|MainTb.MoveFirst|An den Anfang verschieben
+de|T|MainTb.MoveLast|Ans Ende verschieben
+de|T|MainTb.MoveLeft|Nach links verschieben
+de|T|MainTb.MoveRight|Nach rechts verschieben
+de|T|MainTb.Restore|Standardleiste wiederherstellen...
+de|T|MainTb.RestoreAsk|Standardleiste wiederherstellen? Alle Schaltflächen werden wieder angezeigt, in der ursprünglichen Reihenfolge und entsperrt.
 de|T|Managing|Verwaltung
 de|T|Mark legend: CR|CR (Wagenrucklauf)
 de|T|Mark legend: CR/LF at line end note|CR/LF-Markierungen stehen am Zeilenende (Datei-Zeilentrenner).
@@ -21341,6 +21396,17 @@ it|T|Logic: patterns built from column typing - edit for %s or other fields.|Log
 it|T|Logic: Returns every occurrence that matches the regex in each line.|Logica: restituisce ogni occorrenza che corrisponde alla regex in ogni riga.
 it|T|Macro results|Risultati macro
 it|T|Magnifier|Lente d'ingrandimento
+it|T|MainTb.Buttons|Mostra o nascondi pulsanti
+it|T|MainTb.Help|Barra principale: trascina un pulsante per spostarlo. Clic destro per spostare, nascondere, bloccare o ripristinare la barra predefinita.
+it|T|MainTb.Hide|Nascondi "%s"
+it|T|MainTb.Lock|Blocca la posizione dei pulsanti
+it|T|MainTb.Menu|Barra principale
+it|T|MainTb.MoveFirst|Sposta all'inizio
+it|T|MainTb.MoveLast|Sposta alla fine
+it|T|MainTb.MoveLeft|Sposta a sinistra
+it|T|MainTb.MoveRight|Sposta a destra
+it|T|MainTb.Restore|Ripristina barra predefinita...
+it|T|MainTb.RestoreAsk|Ripristinare la barra predefinita? Tutti i pulsanti tornano visibili, nell'ordine originale e sbloccati.
 it|T|Managing|Gestione
 it|T|Mark legend: CR|CR (ritorno carrello)
 it|T|Mark legend: CR/LF at line end note|I segni CR/LF compaiono a fine riga (terminatori di riga del file).
@@ -25157,6 +25223,17 @@ pl|T|Logic: patterns built from column typing - edit for %s or other fields.|Log
 pl|T|Logic: Returns every occurrence that matches the regex in each line.|Logika: zwraca każde wystąpienie pasujące do regex w każdym wierszu.
 pl|T|Macro results|Wyniki makra
 pl|T|Magnifier|Lupa
+pl|T|MainTb.Buttons|Pokaż lub ukryj przyciski
+pl|T|MainTb.Help|Główny pasek narzędzi: przeciągnij przycisk, aby zmienić jego miejsce. Kliknij prawym przyciskiem, aby przesunąć, ukryć, zablokować lub przywrócić układ domyślny.
+pl|T|MainTb.Hide|Ukryj "%s"
+pl|T|MainTb.Lock|Zablokuj położenie przycisków
+pl|T|MainTb.Menu|Główny pasek narzędzi
+pl|T|MainTb.MoveFirst|Przesuń na początek
+pl|T|MainTb.MoveLast|Przesuń na koniec
+pl|T|MainTb.MoveLeft|Przesuń w lewo
+pl|T|MainTb.MoveRight|Przesuń w prawo
+pl|T|MainTb.Restore|Przywróć domyślny pasek...
+pl|T|MainTb.RestoreAsk|Przywrócić domyślny pasek? Wszystkie przyciski będą znowu widoczne, w pierwotnej kolejności i odblokowane.
 pl|T|Managing|Zarządzanie
 pl|T|Mark legend: CR|CR (powrot karetki)
 pl|T|Mark legend: CR/LF at line end note|Znaki CR/LF sa na końcu kazdej linii (koniec linii w pliku).
@@ -28964,6 +29041,17 @@ pt-PT|T|Logic: patterns built from column typing - edit for %s or other fields.|
 pt-PT|T|Logic: Returns every occurrence that matches the regex in each line.|Lógica: Retorna cada ocorrência que casar com a regex em cada linha.
 pt-PT|T|Macro results|Resultados da macro
 pt-PT|T|Magnifier|Lupa
+pt-PT|T|MainTb.Buttons|Mostrar ou ocultar botões
+pt-PT|T|MainTb.Help|Barra principal: arraste um botão para o mudar de lugar. Clique com o botão direito para mover, ocultar, bloquear ou repor a predefinição.
+pt-PT|T|MainTb.Hide|Ocultar "%s"
+pt-PT|T|MainTb.Lock|Bloquear posição dos botões
+pt-PT|T|MainTb.Menu|Barra principal
+pt-PT|T|MainTb.MoveFirst|Mover para o início
+pt-PT|T|MainTb.MoveLast|Mover para o fim
+pt-PT|T|MainTb.MoveLeft|Mover para a esquerda
+pt-PT|T|MainTb.MoveRight|Mover para a direita
+pt-PT|T|MainTb.Restore|Repor barra predefinida...
+pt-PT|T|MainTb.RestoreAsk|Repor a barra predefinida? Todos os botões voltam a aparecer, na ordem original e desbloqueados.
 pt-PT|T|Managing|Gerenciamento
 pt-PT|T|Mark legend: CR|CR (retorno de carro)
 pt-PT|T|Mark legend: CR/LF at line end note|Marcas CR/LF aparecem no fim de cada linha (terminadores do ficheiro).
@@ -32773,6 +32861,17 @@ ro|T|Logic: patterns built from column typing - edit for %s or other fields.|Log
 ro|T|Logic: Returns every occurrence that matches the regex in each line.|Logică: returnează fiecare apariție care se potrivește cu regex-ul în fiecare linie.
 ro|T|Macro results|Rezultate macro
 ro|T|Magnifier|Lupă
+ro|T|MainTb.Buttons|Afișează sau ascunde butoane
+ro|T|MainTb.Help|Bara principală: trageți un buton pentru a-i schimba locul. Clic dreapta pentru a muta, ascunde, bloca sau restabili bara implicită.
+ro|T|MainTb.Hide|Ascunde "%s"
+ro|T|MainTb.Lock|Blochează poziția butoanelor
+ro|T|MainTb.Menu|Bara principală
+ro|T|MainTb.MoveFirst|Mută la început
+ro|T|MainTb.MoveLast|Mută la sfârșit
+ro|T|MainTb.MoveLeft|Mută la stânga
+ro|T|MainTb.MoveRight|Mută la dreapta
+ro|T|MainTb.Restore|Restabilește bara implicită...
+ro|T|MainTb.RestoreAsk|Restabiliți bara implicită? Toate butoanele apar din nou, în ordinea inițială și deblocate.
 ro|T|Managing|Gestionare
 ro|T|Mark legend: CR|CR (retur car)
 ro|T|Mark legend: CR/LF at line end note|Marcajele CR/LF apar la sfârșitul fiecarei linii (terminatori de linie).
@@ -36585,6 +36684,17 @@ hu|T|Logic: patterns built from column typing - edit for %s or other fields.|Log
 hu|T|Logic: Returns every occurrence that matches the regex in each line.|Logika: minden sorban visszaadja a regexre illeszkedő összes előfordulást.
 hu|T|Macro results|Makro eredmények
 hu|T|Magnifier|Nagyító
+hu|T|MainTb.Buttons|Gombok megjelenítése vagy elrejtése
+hu|T|MainTb.Help|Fő eszköztár: húzzon egy gombot másik helyre. Jobb kattintással mozgathatja, elrejtheti, zárolhatja vagy visszaállíthatja az alapértelmezést.
+hu|T|MainTb.Hide|"%s" elrejtése
+hu|T|MainTb.Lock|Gombok helyének zárolása
+hu|T|MainTb.Menu|Fő eszköztár
+hu|T|MainTb.MoveFirst|Mozgatás az elejére
+hu|T|MainTb.MoveLast|Mozgatás a végére
+hu|T|MainTb.MoveLeft|Mozgatás balra
+hu|T|MainTb.MoveRight|Mozgatás jobbra
+hu|T|MainTb.Restore|Alapértelmezett eszköztár visszaállítása...
+hu|T|MainTb.RestoreAsk|Visszaállítja az alapértelmezett eszköztárat? Minden gomb újra látható lesz, az eredeti sorrendben és zárolás nélkül.
 hu|T|Managing|Kezelés
 hu|T|Mark legend: CR|CR (kocsi vissza)
 hu|T|Mark legend: CR/LF at line end note|A CR/LF jelek a sor végén latszanak (fájl sorvege).
@@ -40397,6 +40507,17 @@ cs|T|Logic: patterns built from column typing - edit for %s or other fields.|Log
 cs|T|Logic: Returns every occurrence that matches the regex in each line.|Logika: vrátí každý výskyt odpovídající regexu v každém řádku.
 cs|T|Macro results|Výsledky makra
 cs|T|Magnifier|Lupa
+cs|T|MainTb.Buttons|Zobrazit nebo skrýt tlačítka
+cs|T|MainTb.Help|Hlavní panel nástrojů: přetažením změníte místo tlačítka. Pravým tlačítkem myši je přesunete, skryjete, zamknete nebo obnovíte výchozí stav.
+cs|T|MainTb.Hide|Skrýt "%s"
+cs|T|MainTb.Lock|Zamknout polohu tlačítek
+cs|T|MainTb.Menu|Hlavní panel nástrojů
+cs|T|MainTb.MoveFirst|Přesunout na začátek
+cs|T|MainTb.MoveLast|Přesunout na konec
+cs|T|MainTb.MoveLeft|Přesunout doleva
+cs|T|MainTb.MoveRight|Přesunout doprava
+cs|T|MainTb.Restore|Obnovit výchozí panel...
+cs|T|MainTb.RestoreAsk|Obnovit výchozí panel? Všechna tlačítka se znovu zobrazí, v původním pořadí a odemčená.
 cs|T|Managing|Správa
 cs|T|Mark legend: CR|CR (navrat voziku)
 cs|T|Mark legend: CR/LF at line end note|Značky CR/LF jsou na konci každého radku (konce radku v souboru).
@@ -44171,6 +44292,17 @@ ja|T|Logic: patterns built from column typing - edit for %s or other fields.|ロ
 ja|T|Logic: Returns every occurrence that matches the regex in each line.|Logic ：各行の正規表現に一致するすべての出現を返します。
 ja|T|Macro results|マクロの結果
 ja|T|Magnifier|拡大鏡
+ja|T|MainTb.Buttons|ボタンの表示/非表示
+ja|T|MainTb.Help|メインツールバー：ボタンをドラッグすると位置を変更できます。右クリックで移動、非表示、ロック、既定に戻す操作ができます。
+ja|T|MainTb.Hide|「%s」を非表示
+ja|T|MainTb.Lock|ボタンの位置をロック
+ja|T|MainTb.Menu|メインツールバー
+ja|T|MainTb.MoveFirst|先頭へ移動
+ja|T|MainTb.MoveLast|末尾へ移動
+ja|T|MainTb.MoveLeft|左へ移動
+ja|T|MainTb.MoveRight|右へ移動
+ja|T|MainTb.Restore|既定のツールバーに戻す...
+ja|T|MainTb.RestoreAsk|既定のツールバーに戻しますか？すべてのボタンが元の順序で再表示され、ロックも解除されます。
 ja|T|Managing|管理
 ja|T|Mark legend: CR|改行 (キャリッジリターン)
 ja|T|Mark legend: CR/LF at line end note|各行の末尾にCR/LFマークが表示されます（ファイル行終端記号）。
@@ -47997,6 +48129,17 @@ zh-CN|T|Logic: patterns built from column typing - edit for %s or other fields.|
 zh-CN|T|Logic: Returns every occurrence that matches the regex in each line.|逻辑：返回每行中匹配正则表达式的每个出现。
 zh-CN|T|Macro results|宏观结果
 zh-CN|T|Magnifier|放大镜
+zh-CN|T|MainTb.Buttons|显示或隐藏按钮
+zh-CN|T|MainTb.Help|主工具栏：拖动按钮可更改其位置。右键单击可移动、隐藏、锁定或恢复默认设置。
+zh-CN|T|MainTb.Hide|隐藏“%s”
+zh-CN|T|MainTb.Lock|锁定按钮位置
+zh-CN|T|MainTb.Menu|主工具栏
+zh-CN|T|MainTb.MoveFirst|移到开头
+zh-CN|T|MainTb.MoveLast|移到末尾
+zh-CN|T|MainTb.MoveLeft|向左移动
+zh-CN|T|MainTb.MoveRight|向右移动
+zh-CN|T|MainTb.Restore|恢复默认工具栏...
+zh-CN|T|MainTb.RestoreAsk|恢复默认工具栏？所有按钮将按原始顺序重新显示并解除锁定。
 zh-CN|T|Managing|管理
 zh-CN|T|Mark legend: CR|回车 (carriage return)
 zh-CN|T|Mark legend: CR/LF at line end note|CR/LF 标记显示在每行的末尾（文件行终止符）。
@@ -51834,6 +51977,17 @@ zh-TW|T|Logic: patterns built from column typing - edit for %s or other fields.|
 zh-TW|T|Logic: Returns every occurrence that matches the regex in each line.|邏輯：返回每一行中符合正則表達式的每個匹配項。
 zh-TW|T|Macro results|巨集結果
 zh-TW|T|Magnifier|放大鏡
+zh-TW|T|MainTb.Buttons|顯示或隱藏按鈕
+zh-TW|T|MainTb.Help|主工具列：拖曳按鈕即可變更位置。按一下滑鼠右鍵可移動、隱藏、鎖定或還原預設值。
+zh-TW|T|MainTb.Hide|隱藏「%s」
+zh-TW|T|MainTb.Lock|鎖定按鈕位置
+zh-TW|T|MainTb.Menu|主工具列
+zh-TW|T|MainTb.MoveFirst|移到開頭
+zh-TW|T|MainTb.MoveLast|移到結尾
+zh-TW|T|MainTb.MoveLeft|向左移動
+zh-TW|T|MainTb.MoveRight|向右移動
+zh-TW|T|MainTb.Restore|還原預設工具列...
+zh-TW|T|MainTb.RestoreAsk|要還原預設工具列嗎？所有按鈕會依原始順序重新顯示並解除鎖定。
 zh-TW|T|Managing|管理
 zh-TW|T|Mark legend: CR|回車（CR）
 zh-TW|T|Mark legend: CR/LF at line end note|CR/LF 標記顯示在每一行的末尾（檔案行結束符）。
@@ -55669,6 +55823,17 @@ ar|T|Logic: patterns built from column typing - edit for %s or other fields.|ا�
 ar|T|Logic: Returns every occurrence that matches the regex in each line.|المنطق: يعيد كل حدوث يطابق التعبير النمطي في كل سطر.
 ar|T|Macro results|نتائج الماكرو
 ar|T|Magnifier|المكبر
+ar|T|MainTb.Buttons|إظهار الأزرار أو إخفاؤها
+ar|T|MainTb.Help|شريط الأدوات الرئيسي: اسحب زرًا لتغيير مكانه. انقر بالزر الأيمن للنقل أو الإخفاء أو القفل أو استعادة الوضع الافتراضي.
+ar|T|MainTb.Hide|إخفاء "%s"
+ar|T|MainTb.Lock|قفل مواضع الأزرار
+ar|T|MainTb.Menu|شريط الأدوات الرئيسي
+ar|T|MainTb.MoveFirst|نقل إلى البداية
+ar|T|MainTb.MoveLast|نقل إلى النهاية
+ar|T|MainTb.MoveLeft|نقل إلى اليسار
+ar|T|MainTb.MoveRight|نقل إلى اليمين
+ar|T|MainTb.Restore|استعادة الشريط الافتراضي...
+ar|T|MainTb.RestoreAsk|هل تريد استعادة الشريط الافتراضي؟ ستظهر كل الأزرار مجددًا بترتيبها الأصلي ومن دون قفل.
 ar|T|Managing|الإدارة
 ar|T|Mark legend: CR|CR (سطر الإرجاع)
 ar|T|Mark legend: CR/LF at line end note|تظهر علامات CR/LF في نهاية كل سطر (إنهاء سطر الملف).
@@ -59505,6 +59670,17 @@ he|T|Logic: patterns built from column typing - edit for %s or other fields.|ה�
 he|T|Logic: Returns every occurrence that matches the regex in each line.|לוגיקה: מחזירה כל מופע התואם את הביטוי הרגולרי בכל שורה.
 he|T|Macro results|תוצאות מקרו
 he|T|Magnifier|זכוכית מגדלת
+he|T|MainTb.Buttons|הצגה או הסתרה של לחצנים
+he|T|MainTb.Help|סרגל הכלים הראשי: גררו לחצן כדי לשנות את מקומו. לחצו לחיצה ימנית כדי להזיז, להסתיר, לנעול או לשחזר את ברירת המחדל.
+he|T|MainTb.Hide|הסתרת "%s"
+he|T|MainTb.Lock|נעילת מיקום הלחצנים
+he|T|MainTb.Menu|סרגל הכלים הראשי
+he|T|MainTb.MoveFirst|העברה להתחלה
+he|T|MainTb.MoveLast|העברה לסוף
+he|T|MainTb.MoveLeft|הזזה שמאלה
+he|T|MainTb.MoveRight|הזזה ימינה
+he|T|MainTb.Restore|שחזור סרגל ברירת המחדל...
+he|T|MainTb.RestoreAsk|לשחזר את סרגל ברירת המחדל? כל הלחצנים יוצגו שוב, בסדר המקורי וללא נעילה.
 he|T|Managing|ניהול
 he|T|Mark legend: CR|חזרה לרצף (CR)
 he|T|Mark legend: CR/LF at line end note|סימני CR/LF מוצגים בסוף כל שורה (מסימי קו קבצים).
@@ -63350,6 +63526,17 @@ hi|T|Logic: patterns built from column typing - edit for %s or other fields.|त
 hi|T|Logic: Returns every occurrence that matches the regex in each line.|तर्क: हर पंक्ति में रेगेक्स से मेल खाने वाली हर आवृत्ति लौटाता है।
 hi|T|Macro results|मैक्रो परिणाम
 hi|T|Magnifier|आवर्धक
+hi|T|MainTb.Buttons|बटन दिखाएँ या छिपाएँ
+hi|T|MainTb.Help|मुख्य टूलबार: बटन की जगह बदलने के लिए उसे खींचें। ले जाने, छिपाने, लॉक करने या डिफ़ॉल्ट पुनर्स्थापित करने के लिए राइट-क्लिक करें।
+hi|T|MainTb.Hide|"%s" छिपाएँ
+hi|T|MainTb.Lock|बटनों की जगह लॉक करें
+hi|T|MainTb.Menu|मुख्य टूलबार
+hi|T|MainTb.MoveFirst|शुरुआत में ले जाएँ
+hi|T|MainTb.MoveLast|अंत में ले जाएँ
+hi|T|MainTb.MoveLeft|बाएँ ले जाएँ
+hi|T|MainTb.MoveRight|दाएँ ले जाएँ
+hi|T|MainTb.Restore|डिफ़ॉल्ट टूलबार पुनर्स्थापित करें...
+hi|T|MainTb.RestoreAsk|डिफ़ॉल्ट टूलबार पुनर्स्थापित करें? सभी बटन मूल क्रम में और अनलॉक होकर फिर से दिखेंगे।
 hi|T|Managing|प्रबंधन
 hi|T|Mark legend: CR|CR (कैरिज रिटर्न)
 hi|T|Mark legend: CR/LF at line end note|CR/LF चिह्न हर पंक्ति के अंत में दिखते हैं (फ़ाइल पंक्ति समाप्ति चिह्न)।
@@ -67197,6 +67384,17 @@ ru|T|Logic: patterns built from column typing - edit for %s or other fields.|Л�
 ru|T|Logic: Returns every occurrence that matches the regex in each line.|Логика: возвращает все вхождения в каждой строке, соответствующие регулярному выражению.
 ru|T|Macro results|Результаты макроса
 ru|T|Magnifier|Лупа
+ru|T|MainTb.Buttons|Показать или скрыть кнопки
+ru|T|MainTb.Help|Главная панель инструментов: перетащите кнопку, чтобы изменить её место. Щёлкните правой кнопкой мыши, чтобы переместить, скрыть, закрепить или восстановить вид по умолчанию.
+ru|T|MainTb.Hide|Скрыть "%s"
+ru|T|MainTb.Lock|Закрепить положение кнопок
+ru|T|MainTb.Menu|Главная панель инструментов
+ru|T|MainTb.MoveFirst|Переместить в начало
+ru|T|MainTb.MoveLast|Переместить в конец
+ru|T|MainTb.MoveLeft|Переместить влево
+ru|T|MainTb.MoveRight|Переместить вправо
+ru|T|MainTb.Restore|Восстановить панель по умолчанию...
+ru|T|MainTb.RestoreAsk|Восстановить панель по умолчанию? Все кнопки снова появятся в исходном порядке и без закрепления.
 ru|T|Managing|Управление
 ru|T|Mark legend: CR|CR (возврат каретки)
 ru|T|Mark legend: CR/LF at line end note|Метки CR/LF показываются в конце каждой строки (разделители строк файла).
@@ -71044,6 +71242,17 @@ ko|T|Logic: patterns built from column typing - edit for %s or other fields.|로
 ko|T|Logic: Returns every occurrence that matches the regex in each line.|로직: 각 줄에서 정규식과 일치하는 모든 항목을 반환합니다.
 ko|T|Macro results|매크로 결과
 ko|T|Magnifier|돋보기
+ko|T|MainTb.Buttons|단추 표시 또는 숨기기
+ko|T|MainTb.Help|기본 도구 모음: 단추를 끌어 위치를 바꿉니다. 마우스 오른쪽 단추를 클릭하면 이동, 숨기기, 잠금 또는 기본값 복원을 할 수 있습니다.
+ko|T|MainTb.Hide|"%s" 숨기기
+ko|T|MainTb.Lock|단추 위치 잠금
+ko|T|MainTb.Menu|기본 도구 모음
+ko|T|MainTb.MoveFirst|맨 앞으로 이동
+ko|T|MainTb.MoveLast|맨 뒤로 이동
+ko|T|MainTb.MoveLeft|왼쪽으로 이동
+ko|T|MainTb.MoveRight|오른쪽으로 이동
+ko|T|MainTb.Restore|기본 도구 모음 복원...
+ko|T|MainTb.RestoreAsk|기본 도구 모음을 복원할까요? 모든 단추가 원래 순서로 다시 표시되고 잠금이 해제됩니다.
 ko|T|Managing|관리
 ko|T|Mark legend: CR|CR(캐리지 리턴)
 ko|T|Mark legend: CR/LF at line end note|CR/LF 표시가 각 줄 끝에 표시됩니다(파일 줄 종결자).
@@ -74891,6 +75100,17 @@ nl|T|Logic: patterns built from column typing - edit for %s or other fields.|Log
 nl|T|Logic: Returns every occurrence that matches the regex in each line.|Logica: Geeft elke treffer van de regex in elke regel terug.
 nl|T|Macro results|Macroresultaten
 nl|T|Magnifier|Vergrootglas
+nl|T|MainTb.Buttons|Knoppen tonen of verbergen
+nl|T|MainTb.Help|Hoofdwerkbalk: sleep een knop om de plaats te wijzigen. Klik met de rechtermuisknop om te verplaatsen, verbergen, vergrendelen of de standaard te herstellen.
+nl|T|MainTb.Hide|"%s" verbergen
+nl|T|MainTb.Lock|Positie van knoppen vergrendelen
+nl|T|MainTb.Menu|Hoofdwerkbalk
+nl|T|MainTb.MoveFirst|Naar het begin verplaatsen
+nl|T|MainTb.MoveLast|Naar het einde verplaatsen
+nl|T|MainTb.MoveLeft|Naar links verplaatsen
+nl|T|MainTb.MoveRight|Naar rechts verplaatsen
+nl|T|MainTb.Restore|Standaardwerkbalk herstellen...
+nl|T|MainTb.RestoreAsk|De standaardwerkbalk herstellen? Alle knoppen worden weer getoond, in de oorspronkelijke volgorde en ontgrendeld.
 nl|T|Managing|Beheren
 nl|T|Mark legend: CR|CR (terugloop)
 nl|T|Mark legend: CR/LF at line end note|CR/LF-markeringen staan aan het einde van elke regel (bestandsregeleinden).
@@ -78738,6 +78958,17 @@ tr|T|Logic: patterns built from column typing - edit for %s or other fields.|Man
 tr|T|Logic: Returns every occurrence that matches the regex in each line.|Mantık: Her satırda regex ile eşleşen her oluşumu döndürür.
 tr|T|Macro results|Makro sonuçları
 tr|T|Magnifier|Büyüteç
+tr|T|MainTb.Buttons|Düğmeleri göster veya gizle
+tr|T|MainTb.Help|Ana araç çubuğu: yerini değiştirmek için bir düğmeyi sürükleyin. Taşımak, gizlemek, kilitlemek veya varsayılanı geri yüklemek için sağ tıklayın.
+tr|T|MainTb.Hide|"%s" düğmesini gizle
+tr|T|MainTb.Lock|Düğme konumlarını kilitle
+tr|T|MainTb.Menu|Ana araç çubuğu
+tr|T|MainTb.MoveFirst|Başa taşı
+tr|T|MainTb.MoveLast|Sona taşı
+tr|T|MainTb.MoveLeft|Sola taşı
+tr|T|MainTb.MoveRight|Sağa taşı
+tr|T|MainTb.Restore|Varsayılan araç çubuğunu geri yükle...
+tr|T|MainTb.RestoreAsk|Varsayılan araç çubuğu geri yüklensin mi? Tüm düğmeler özgün sırada ve kilitsiz olarak yeniden gösterilir.
 tr|T|Managing|Yönetiliyor
 tr|T|Mark legend: CR|CR (satırbaşı)
 tr|T|Mark legend: CR/LF at line end note|CR/LF işaretleri her satırın sonunda gösterilir (dosyanın satır sonlandırıcıları).
@@ -82585,6 +82816,17 @@ uk|T|Logic: patterns built from column typing - edit for %s or other fields.|Л�
 uk|T|Logic: Returns every occurrence that matches the regex in each line.|Логіка: повертає кожен збіг регулярного виразу в кожному рядку.
 uk|T|Macro results|Результати макросу
 uk|T|Magnifier|Лупа
+uk|T|MainTb.Buttons|Показати або приховати кнопки
+uk|T|MainTb.Help|Головна панель інструментів: перетягніть кнопку, щоб змінити її місце. Клацніть правою кнопкою миші, щоб перемістити, приховати, закріпити або відновити типовий вигляд.
+uk|T|MainTb.Hide|Приховати "%s"
+uk|T|MainTb.Lock|Закріпити розташування кнопок
+uk|T|MainTb.Menu|Головна панель інструментів
+uk|T|MainTb.MoveFirst|Перемістити на початок
+uk|T|MainTb.MoveLast|Перемістити в кінець
+uk|T|MainTb.MoveLeft|Перемістити ліворуч
+uk|T|MainTb.MoveRight|Перемістити праворуч
+uk|T|MainTb.Restore|Відновити типову панель...
+uk|T|MainTb.RestoreAsk|Відновити типову панель? Усі кнопки знову з’являться в початковому порядку й без закріплення.
 uk|T|Managing|Керування
 uk|T|Mark legend: CR|CR (повернення каретки)
 uk|T|Mark legend: CR/LF at line end note|Позначки CR/LF показуються в кінці кожного рядка (завершувачі рядків файлу).
@@ -86432,6 +86674,17 @@ th|T|Logic: patterns built from column typing - edit for %s or other fields.|ต
 th|T|Logic: Returns every occurrence that matches the regex in each line.|ตรรกะ: คืนทุกตำแหน่งที่ตรงกับ regex ในแต่ละบรรทัด.
 th|T|Macro results|ผลแมโคร
 th|T|Magnifier|แว่นขยาย
+th|T|MainTb.Buttons|แสดงหรือซ่อนปุ่ม
+th|T|MainTb.Help|แถบเครื่องมือหลัก: ลากปุ่มเพื่อเปลี่ยนตำแหน่ง คลิกขวาเพื่อย้าย ซ่อน ล็อก หรือคืนค่าเริ่มต้น
+th|T|MainTb.Hide|ซ่อน "%s"
+th|T|MainTb.Lock|ล็อกตำแหน่งปุ่ม
+th|T|MainTb.Menu|แถบเครื่องมือหลัก
+th|T|MainTb.MoveFirst|ย้ายไปจุดเริ่มต้น
+th|T|MainTb.MoveLast|ย้ายไปท้ายสุด
+th|T|MainTb.MoveLeft|ย้ายไปทางซ้าย
+th|T|MainTb.MoveRight|ย้ายไปทางขวา
+th|T|MainTb.Restore|คืนค่าแถบเครื่องมือเริ่มต้น...
+th|T|MainTb.RestoreAsk|คืนค่าแถบเครื่องมือเริ่มต้นหรือไม่ ปุ่มทั้งหมดจะแสดงอีกครั้งตามลำดับเดิมและไม่ถูกล็อก
 th|T|Managing|กำลังจัดการ
 th|T|Mark legend: CR|CR (การคืนบรรทัด)
 th|T|Mark legend: CR/LF at line end note|แสดงเครื่องหมาย CR/LF ที่ท้ายแต่ละบรรทัด (ตัวจบบรรทัดของไฟล์).
@@ -90279,6 +90532,17 @@ el|T|Logic: patterns built from column typing - edit for %s or other fields.|Λ�
 el|T|Logic: Returns every occurrence that matches the regex in each line.|Λογική: Επιστρέφει κάθε εμφάνιση που ταιριάζει με το regex σε κάθε γραμμή.
 el|T|Macro results|Αποτελέσματα μακροεντολής
 el|T|Magnifier|Μεγεθυντικός φακός
+el|T|MainTb.Buttons|Εμφάνιση ή απόκρυψη κουμπιών
+el|T|MainTb.Help|Κύρια γραμμή εργαλείων: σύρετε ένα κουμπί για να αλλάξετε τη θέση του. Κάντε δεξί κλικ για μετακίνηση, απόκρυψη, κλείδωμα ή επαναφορά της προεπιλογής.
+el|T|MainTb.Hide|Απόκρυψη "%s"
+el|T|MainTb.Lock|Κλείδωμα θέσης κουμπιών
+el|T|MainTb.Menu|Κύρια γραμμή εργαλείων
+el|T|MainTb.MoveFirst|Μετακίνηση στην αρχή
+el|T|MainTb.MoveLast|Μετακίνηση στο τέλος
+el|T|MainTb.MoveLeft|Μετακίνηση αριστερά
+el|T|MainTb.MoveRight|Μετακίνηση δεξιά
+el|T|MainTb.Restore|Επαναφορά προεπιλεγμένης γραμμής...
+el|T|MainTb.RestoreAsk|Επαναφορά της προεπιλεγμένης γραμμής; Όλα τα κουμπιά εμφανίζονται ξανά, με την αρχική σειρά και ξεκλείδωτα.
 el|T|Managing|Διαχείριση
 el|T|Mark legend: CR|CR (επαναφορά κεφαλής)
 el|T|Mark legend: CR/LF at line end note|Τα σημάδια CR/LF εμφανίζονται στο τέλος κάθε γραμμής (τερματιστές γραμμών του αρχείου).
@@ -94126,6 +94390,17 @@ nb|T|Logic: patterns built from column typing - edit for %s or other fields.|Log
 nb|T|Logic: Returns every occurrence that matches the regex in each line.|Logikk: Returnerer hvert treff som samsvarer med regexen i hver linje.
 nb|T|Macro results|Makroresultater
 nb|T|Magnifier|Forstørrelsesglass
+nb|T|MainTb.Buttons|Vis eller skjul knapper
+nb|T|MainTb.Help|Hovedverktøylinje: dra en knapp for å flytte den. Høyreklikk for å flytte, skjule, låse eller gjenopprette standarden.
+nb|T|MainTb.Hide|Skjul "%s"
+nb|T|MainTb.Lock|Lås knappenes plassering
+nb|T|MainTb.Menu|Hovedverktøylinje
+nb|T|MainTb.MoveFirst|Flytt til starten
+nb|T|MainTb.MoveLast|Flytt til slutten
+nb|T|MainTb.MoveLeft|Flytt til venstre
+nb|T|MainTb.MoveRight|Flytt til høyre
+nb|T|MainTb.Restore|Gjenopprett standardlinjen...
+nb|T|MainTb.RestoreAsk|Vil du gjenopprette standardlinjen? Alle knappene vises igjen, i opprinnelig rekkefølge og ulåst.
 nb|T|Managing|Administrerer
 nb|T|Mark legend: CR|CR (vognretur)
 nb|T|Mark legend: CR/LF at line end note|CR/LF-merker vises på slutten av hver linje (linjeslutt i filen).
@@ -97973,6 +98248,17 @@ sv|T|Logic: patterns built from column typing - edit for %s or other fields.|Log
 sv|T|Logic: Returns every occurrence that matches the regex in each line.|Logik: Returnerar varje förekomst som matchar regexet på varje rad.
 sv|T|Macro results|Makroresultat
 sv|T|Magnifier|Förstoringsglas
+sv|T|MainTb.Buttons|Visa eller dölj knappar
+sv|T|MainTb.Help|Huvudverktygsfält: dra en knapp för att flytta den. Högerklicka för att flytta, dölja, låsa eller återställa standard.
+sv|T|MainTb.Hide|Dölj "%s"
+sv|T|MainTb.Lock|Lås knapparnas placering
+sv|T|MainTb.Menu|Huvudverktygsfält
+sv|T|MainTb.MoveFirst|Flytta till början
+sv|T|MainTb.MoveLast|Flytta till slutet
+sv|T|MainTb.MoveLeft|Flytta åt vänster
+sv|T|MainTb.MoveRight|Flytta åt höger
+sv|T|MainTb.Restore|Återställ standardfältet...
+sv|T|MainTb.RestoreAsk|Vill du återställa standardfältet? Alla knappar visas igen, i ursprunglig ordning och olåsta.
 sv|T|Managing|Hanterar
 sv|T|Mark legend: CR|CR (vagnretur)
 sv|T|Mark legend: CR/LF at line end note|CR/LF-markeringar visas i slutet av varje rad (filens radslut).
@@ -101820,6 +102106,17 @@ da|T|Logic: patterns built from column typing - edit for %s or other fields.|Log
 da|T|Logic: Returns every occurrence that matches the regex in each line.|Logik: Returnerer alle forekomster, der matcher regex i hver linje.
 da|T|Macro results|Makroresultater
 da|T|Magnifier|Forstørrelsesglas
+da|T|MainTb.Buttons|Vis eller skjul knapper
+da|T|MainTb.Help|Hovedværktøjslinje: træk en knap for at flytte den. Højreklik for at flytte, skjule, låse eller gendanne standarden.
+da|T|MainTb.Hide|Skjul "%s"
+da|T|MainTb.Lock|Lås knappernes placering
+da|T|MainTb.Menu|Hovedværktøjslinje
+da|T|MainTb.MoveFirst|Flyt til starten
+da|T|MainTb.MoveLast|Flyt til slutningen
+da|T|MainTb.MoveLeft|Flyt til venstre
+da|T|MainTb.MoveRight|Flyt til højre
+da|T|MainTb.Restore|Gendan standardlinjen...
+da|T|MainTb.RestoreAsk|Vil du gendanne standardlinjen? Alle knapper vises igen i den oprindelige rækkefølge og ulåst.
 da|T|Managing|Administrerer
 da|T|Mark legend: CR|CR (vognretur)
 da|T|Mark legend: CR/LF at line end note|CR/LF-mærker vises i slutningen af hver linje (filens linjeafslutninger).
@@ -105667,6 +105964,17 @@ is|T|Logic: patterns built from column typing - edit for %s or other fields.|Rö
 is|T|Logic: Returns every occurrence that matches the regex in each line.|Rök: Skilar hverju tilviki sem passar við regex í hverri línu.
 is|T|Macro results|Niðurstöður makrós
 is|T|Magnifier|Stækkunargler
+is|T|MainTb.Buttons|Sýna eða fela hnappa
+is|T|MainTb.Help|Aðaltækjastika: dragðu hnapp til að færa hann. Hægrismelltu til að færa, fela, læsa eða endurheimta sjálfgefið.
+is|T|MainTb.Hide|Fela "%s"
+is|T|MainTb.Lock|Læsa staðsetningu hnappa
+is|T|MainTb.Menu|Aðaltækjastika
+is|T|MainTb.MoveFirst|Færa fremst
+is|T|MainTb.MoveLast|Færa aftast
+is|T|MainTb.MoveLeft|Færa til vinstri
+is|T|MainTb.MoveRight|Færa til hægri
+is|T|MainTb.Restore|Endurheimta sjálfgefna tækjastiku...
+is|T|MainTb.RestoreAsk|Endurheimta sjálfgefna tækjastiku? Allir hnappar birtast aftur í upprunalegri röð og ólæstir.
 is|T|Managing|Umsjón
 is|T|Mark legend: CR|CR (vagnskipti)
 is|T|Mark legend: CR/LF at line end note|CR/LF-merki birtast í enda hverrar línu (línulok skrár).
@@ -109514,6 +109822,17 @@ fi|T|Logic: patterns built from column typing - edit for %s or other fields.|Log
 fi|T|Logic: Returns every occurrence that matches the regex in each line.|Logiikka: Palauttaa jokaisen regex-osuman kullakin rivillä.
 fi|T|Macro results|Makron tulokset
 fi|T|Magnifier|Suurennuslasi
+fi|T|MainTb.Buttons|Näytä tai piilota painikkeita
+fi|T|MainTb.Help|Päätyökalurivi: vaihda painikkeen paikkaa vetämällä. Napsauta hiiren kakkospainikkeella, kun haluat siirtää, piilottaa, lukita tai palauttaa oletuksen.
+fi|T|MainTb.Hide|Piilota "%s"
+fi|T|MainTb.Lock|Lukitse painikkeiden paikat
+fi|T|MainTb.Menu|Päätyökalurivi
+fi|T|MainTb.MoveFirst|Siirrä alkuun
+fi|T|MainTb.MoveLast|Siirrä loppuun
+fi|T|MainTb.MoveLeft|Siirrä vasemmalle
+fi|T|MainTb.MoveRight|Siirrä oikealle
+fi|T|MainTb.Restore|Palauta oletustyökalurivi...
+fi|T|MainTb.RestoreAsk|Palautetaanko oletustyökalurivi? Kaikki painikkeet näkyvät taas alkuperäisessä järjestyksessä ja lukitsematta.
 fi|T|Managing|Hallitaan
 fi|T|Mark legend: CR|CR (rivinvaihtomerkki)
 fi|T|Mark legend: CR/LF at line end note|CR/LF-merkit näytetään kunkin rivin lopussa (tiedoston rivinloput).
@@ -113361,6 +113680,17 @@ vi|T|Logic: patterns built from column typing - edit for %s or other fields.|Ngu
 vi|T|Logic: Returns every occurrence that matches the regex in each line.|Nguyên tắc: Trả về mọi lần xuất hiện khớp regex trong mỗi dòng.
 vi|T|Macro results|Kết quả macro
 vi|T|Magnifier|Kính lúp
+vi|T|MainTb.Buttons|Hiện hoặc ẩn nút
+vi|T|MainTb.Help|Thanh công cụ chính: kéo một nút để đổi vị trí. Nhấp chuột phải để di chuyển, ẩn, khóa hoặc khôi phục mặc định.
+vi|T|MainTb.Hide|Ẩn "%s"
+vi|T|MainTb.Lock|Khóa vị trí các nút
+vi|T|MainTb.Menu|Thanh công cụ chính
+vi|T|MainTb.MoveFirst|Di chuyển về đầu
+vi|T|MainTb.MoveLast|Di chuyển về cuối
+vi|T|MainTb.MoveLeft|Di chuyển sang trái
+vi|T|MainTb.MoveRight|Di chuyển sang phải
+vi|T|MainTb.Restore|Khôi phục thanh công cụ mặc định...
+vi|T|MainTb.RestoreAsk|Khôi phục thanh công cụ mặc định? Tất cả các nút sẽ hiện lại theo thứ tự ban đầu và được mở khóa.
 vi|T|Managing|Đang quản lý
 vi|T|Mark legend: CR|CR (carriage return / về đầu dòng)
 vi|T|Mark legend: CR/LF at line end note|Dấu CR/LF hiện ở cuối mỗi dòng (ký tự kết dòng tệp).

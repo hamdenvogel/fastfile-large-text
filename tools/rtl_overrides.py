@@ -1692,6 +1692,56 @@ _HE.update({
 _AR["compare and merge two files of any size"] = "مقارنة ودمج ملفين بأي حجم"
 _HE["compare and merge two files of any size"] = "השוואה ומיזוג של שני קבצים בכל גודל"
 
+_AR.update({
+    "Main toolbar":
+        "شريط الأدوات الرئيسي",
+    "Move left":
+        "نقل إلى اليسار",
+    "Move right":
+        "نقل إلى اليمين",
+    "Move to the start":
+        "نقل إلى البداية",
+    "Move to the end":
+        "نقل إلى النهاية",
+    "Hide \"%s\"":
+        "إخفاء \"%s\"",
+    "Show or hide buttons":
+        "إظهار الأزرار أو إخفاؤها",
+    "Lock button positions":
+        "قفل مواضع الأزرار",
+    "Restore default toolbar...":
+        "استعادة الشريط الافتراضي...",
+    "Restore the default toolbar? All buttons are shown again, in the original order and unlocked.":
+        "هل تريد استعادة الشريط الافتراضي؟ ستظهر كل الأزرار مجددًا بترتيبها الأصلي ومن دون قفل.",
+    "Main toolbar: drag a button to change its place. Right-click to move, hide, lock or restore the default.":
+        "شريط الأدوات الرئيسي: اسحب زرًا لتغيير مكانه. انقر بالزر الأيمن للنقل أو الإخفاء أو القفل أو استعادة الوضع الافتراضي.",
+})
+
+_HE.update({
+    "Main toolbar":
+        "סרגל הכלים הראשי",
+    "Move left":
+        "הזזה שמאלה",
+    "Move right":
+        "הזזה ימינה",
+    "Move to the start":
+        "העברה להתחלה",
+    "Move to the end":
+        "העברה לסוף",
+    "Hide \"%s\"":
+        "הסתרת \"%s\"",
+    "Show or hide buttons":
+        "הצגה או הסתרה של לחצנים",
+    "Lock button positions":
+        "נעילת מיקום הלחצנים",
+    "Restore default toolbar...":
+        "שחזור סרגל ברירת המחדל...",
+    "Restore the default toolbar? All buttons are shown again, in the original order and unlocked.":
+        "לשחזר את סרגל ברירת המחדל? כל הלחצנים יוצגו שוב, בסדר המקורי וללא נעילה.",
+    "Main toolbar: drag a button to change its place. Right-click to move, hide, lock or restore the default.":
+        "סרגל הכלים הראשי: גררו לחצן כדי לשנות את מקומו. לחצו לחיצה ימנית כדי להזיז, להסתיר, לנעול או לשחזר את ברירת המחדל.",
+})
+
 OVERRIDES = {
     "ar": {**_AR, **_NAMES_AR},
     "he": {**_HE, **_NAMES_HE},
