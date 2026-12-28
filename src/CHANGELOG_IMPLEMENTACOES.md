@@ -7,6 +7,13 @@
 
 ---
 
+## ★ A publicar — Botões da barra principal só navegam (28/12/2026)
+
+- Clicar em um botão marcado (✓), ou usar o atalho dele, mostra a aba já aberta, como ela está; antes fechava. Sem ✓, abre a aba. Para fechar: o **X** da aba.
+- **Macro Python** segue a mesma regra: volta ao painel aberto, que fecha no próprio **X**.
+- Os atalhos de mesclar arquivos, partes iguais, extrair partes, padrão/regex e histórico não reabrem mais a aba **Ler** quando a aba pedida já está aberta.
+- **FastMerge:** ao voltar para a aba, não sobram mais restos da tela anterior entre os botões.
+
 ## ★ A publicar — FastMerge em aba própria (27/12/2026)
 
 - O diff de dois arquivos virou a aba **FastMerge**, com botão, ícone e atalho próprios (**Ctrl+Alt+H**, `uFastMergeUI`). O nome não é traduzido; a descrição, sim, nos **30 idiomas**.

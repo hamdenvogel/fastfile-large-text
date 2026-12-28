@@ -2158,8 +2158,9 @@ type
     procedure ListEditKeyPress(Sender: TObject; var Key: Char); 
     procedure ShowTab(const tabSheet: TsTabSheet(*; const showOtherTabs: Boolean = False*));
     procedure HideTabs(const showOtherTabs: Boolean = False);
-    { Toolbar toggle: if ATab is visible and active, close it (True); else open (False). }
-    function TryToggleCloseMainTab(ATab: TsTabSheet): Boolean;
+    { Toolbar/shortcut navigation: if ATab is already open, bring it to the front as it
+      is, without rebuilding it (True); False = the caller must open it. Never closes. }
+    function TryShowOpenMainTab(ATab: TsTabSheet): Boolean;
     procedure SetupMainToolbarToggleButton(ABtn: TsSpeedButton; AGroupIndex: Integer);
     function MainToolbarToggleIsOn(ABtn: TObject): Boolean;
     procedure MainToolbarTogglePaint(Sender: TObject; Bmp: TBitmap);
@@ -2480,7 +2481,7 @@ type
     { Macros kept as recipes (uMacroRecipes). Opening one never runs it without asking. }
     procedure ScriptRecipesClick(Sender: TObject);
     procedure ScriptSaveRecipeClick(Sender: TObject);
-    { Shows the macro panel (never hides it, unlike miScriptEngineClick) and puts ACode in
+    { Shows the macro panel and puts ACode in
       the editor. False while a macro is running. }
     function LoadMacroInPanel(const ACode, AName: string): Boolean;
     { Runs the sample preview on every line of the open file after the current event. }
@@ -18214,11 +18215,13 @@ procedure TfrmMain.miScriptEngineClick(Sender: TObject);
 begin
   if Assigned(FScriptEnginePanel) and FScriptEnginePanel.Visible then
   begin
-    HideScriptEnginePanel;
-    SyncMainToolbarTabChecks;
-    Exit;
-  end;
-  ShowScriptEnginePanel;
+    { Already open: only bring it to the front. ShowScriptEnginePanel would reset
+      the state of a macro that is running. The panel closes on its own X. }
+    if not TryShowOpenMainTab(tabReadFile) then
+      ShowTab(tabReadFile);
+  end
+  else
+    ShowScriptEnginePanel;
   SyncMainToolbarTabChecks;
   if Assigned(FScriptEditorMemo) and FScriptEditorMemo.Visible and
      FScriptEditorMemo.Enabled and FScriptEditorMemo.CanFocus then
@@ -21242,9 +21245,8 @@ end;
 procedure TfrmMain.EnsureReadTabVisible;
 begin
   if (not Assigned(pgMain)) or (not Assigned(tabReadFile)) then Exit;
-  { Reopen/focus Read when needed. Never call DoShowPanelReadFile here: that
-    toggles close when TabVisible, so opening Equal parts / Merge / etc. would
-    uncheck and hide Read. }
+  { Reopen/focus Read when needed. Not DoShowPanelReadFile: that one also moves
+    the focus to the file name. }
   if (not pgMain.Visible)
     or (pgMain.ActivePage <> tabReadFile)
     or (not tabReadFile.TabVisible) then
@@ -22125,16 +22127,16 @@ end;
 
 procedure TfrmMain.miSplitFilesClick(Sender: TObject);
 begin
-  if TryToggleCloseMainTab(tabSplitFile) then Exit;
+  if TryShowOpenMainTab(tabSplitFile) then Exit;
   EnsureReadTabVisible;
   { Do not gate on btnSplitFiles.Enabled — that file-toolbar control is often
-    disabled / moved to overflow; the main ribbon toggle must still open/close. }
+    disabled / moved to overflow; the main ribbon button must still open the tab. }
   ActionSplitFileExecute(Sender);
 end;
 
 procedure TfrmMain.miMergeLinesClick(Sender: TObject);
 begin
-  if TryToggleCloseMainTab(tabMergeLines) then Exit;
+  if TryShowOpenMainTab(tabMergeLines) then Exit;
   EnsureReadTabVisible;
   { Same as Split files: ignore btnMergeMultipleLines.Enabled. }
   BeginMergeLinesTab;
@@ -23637,7 +23639,7 @@ end;
 
 procedure TfrmMain.miSplitByPatternClick(Sender: TObject);
 begin
-  if TryToggleCloseMainTab(tabSplitByPatternTab) then Exit;
+  if TryShowOpenMainTab(tabSplitByPatternTab) then Exit;
   EnsureReadTabVisible;
   EnsureSplitByPatternTab;
   ShowTab(tabSplitByPatternTab);
@@ -23645,7 +23647,7 @@ end;
 
 procedure TfrmMain.miSplitEqualPartsClick(Sender: TObject);
 begin
-  if TryToggleCloseMainTab(tabSplitEqualPartsTab) then Exit;
+  if TryShowOpenMainTab(tabSplitEqualPartsTab) then Exit;
   EnsureReadTabVisible;
   EnsureSplitEqualPartsTab;
   ShowTab(tabSplitEqualPartsTab);
@@ -23653,7 +23655,7 @@ end;
 
 procedure TfrmMain.miSplitFileFractionClick(Sender: TObject);
 begin
-  if TryToggleCloseMainTab(tabSplitFractionTab) then Exit;
+  if TryShowOpenMainTab(tabSplitFractionTab) then Exit;
   EnsureReadTabVisible;
   EnsureSplitFractionTab;
   ShowTab(tabSplitFractionTab);
@@ -23679,7 +23681,7 @@ var
   CurPath: string;
   MergeFrm: TfrmCompareMerge;
 begin
-  if TryToggleCloseMainTab(tabMerge) then Exit;
+  if TryShowOpenMainTab(tabMerge) then Exit;
   CurPath := Trim(edtFileName.Text);
   ShowTab(tabMerge);
   { Recreate each open: avoids stale FClosing / WindowProc state after prior AVs. }
@@ -23695,7 +23697,7 @@ var
   CurPath: string;
   Frm: TfrmFastMerge;
 begin
-  if TryToggleCloseMainTab(tabFastMerge) then Exit;
+  if TryShowOpenMainTab(tabFastMerge) then Exit;
   CurPath := Trim(edtFileName.Text);
   ShowTab(tabFastMerge);
   { Alteracoes por salvar em uma aba escondida sem perguntar: decidir antes de recriar. }
@@ -24116,7 +24118,7 @@ var
   WasHosted: Boolean;
 begin
   EnsureAskFilesTab;
-  if TryToggleCloseMainTab(FAgentTab) then Exit;
+  if TryShowOpenMainTab(FAgentTab) then Exit;
   WasHosted := Assigned(FAgentHosted);
   if not Assigned(FAgentTab) then Exit;
   EnsureAgentWorkspace;
@@ -24153,7 +24155,6 @@ begin
   Result := FAgentHubHosted;
 end;
 
-{ ShowTab, not miAskFilesClick: that one closes the agent tab when it is already open. }
 function TfrmMain.AgentHubCbContinueInAgent(const APrompt: string; ARoots: TStrings;
   const APrefs: TAgentPrefs; const ARunId, AFindingId: string; out AWhy: string): Boolean;
 var
@@ -24175,7 +24176,7 @@ var
   WasHosted: Boolean;
 begin
   EnsureAgentHubTab;
-  if TryToggleCloseMainTab(FAgentHubTab) then Exit;
+  if TryShowOpenMainTab(FAgentHubTab) then Exit;
   WasHosted := Assigned(FAgentHubHosted);
   if not Assigned(FAgentHubTab) then Exit;
   EnsureAgentHubWorkspace;
@@ -24244,7 +24245,7 @@ end;
 procedure TfrmMain.miSourceLabClick(Sender: TObject);
 begin
   EnsureSourceLabTab;
-  if TryToggleCloseMainTab(FSourceLabTab) then Exit;
+  if TryShowOpenMainTab(FSourceLabTab) then Exit;
   if not Assigned(FSourceLabTab) then Exit;
   EnsureSourceLabWorkspace;
   ShowTab(FSourceLabTab);
@@ -24438,7 +24439,7 @@ end;
 
 procedure TfrmMain.miMergeFilesClick(Sender: TObject);
 begin
-  if TryToggleCloseMainTab(tabMergeFiles) then Exit;
+  if TryShowOpenMainTab(tabMergeFiles) then Exit;
   OpenMergeFilesTab('', -1, 1);
 end;
 
@@ -27705,21 +27706,14 @@ begin
     ToggleTailMode;
 end;
 
-{ Pedido ao assistente so' abre: com a aba ja' aberta, o clique do botao a fecharia. }
 procedure TfrmMain.AssistantCbShowTabCompare;
 begin
-  if pgMain.Visible and tabFastMerge.TabVisible and Assigned(FFastMergeHosted) then
-    ShowTab(tabFastMerge)
-  else
-    miFastMergeClick(Self);
+  miFastMergeClick(Self);
 end;
 
 procedure TfrmMain.AssistantCbShowTabHistory;
 begin
-  if pgMain.Visible and tabMerge.TabVisible and Assigned(FCompareMergeHosted) then
-    ShowTab(tabMerge)
-  else
-    miCompareMergeHistoryClick(Self);
+  miCompareMergeHistoryClick(Self);
 end;
 
 procedure TfrmMain.AssistantCbExtractParts(const ASourcePath: string; ATotalParts, APartFrom, APartTo: Integer);
@@ -30844,7 +30838,7 @@ procedure TfrmMain.DoShowPanelReadFile;
 begin
   if (csDestroying in ComponentState) then Exit;
   if not Assigned(tabReadFile) or not Assigned(pgMain) then Exit;
-  if TryToggleCloseMainTab(tabReadFile) then Exit;
+  if TryShowOpenMainTab(tabReadFile) then Exit;
   ShowTab(tabReadFile);
   try
     if Assigned(edtFileName) and edtFileName.HandleAllocated and edtFileName.CanFocus then
@@ -31014,23 +31008,22 @@ begin
   SyncMainToolbarTabChecks;
 end;
 
-function TfrmMain.TryToggleCloseMainTab(ATab: TsTabSheet): Boolean;
+function TfrmMain.TryShowOpenMainTab(ATab: TsTabSheet): Boolean;
 begin
   Result := False;
   if not Assigned(ATab) or not Assigned(pgMain) then Exit;
-  { Lazy restore of a session tab (pgMainPageChange -> RestoreOneOpenTab): the
-    header is already visible (TabVisible=True) but the page is not built yet.
-    The open handlers (Compare/merge, AI agent, Hub...) must build it, not
-    treat the call as "toggle" and close the tab the user just clicked. }
+  { Lazy restore of a session tab: the header is already visible (TabVisible=True)
+    but the page is not built yet. Let the caller open it the normal way. }
   if FBuildingPendingTab or FRestoringOpenTabs then Exit;
-  { Toolbar checked = tab open AND pgMain showing. If pgMain is hidden (idle
-    logo), TabVisible may still be True — do not treat that as "open" or the
-    click would no-op inside CloseMainTabPage and leave the button stuck ON. }
-  if ATab.TabVisible and pgMain.Visible then
-  begin
-    CloseMainTabPage(ATab);
-    Result := True;
-  end;
+  if Assigned(FPendingTabBuild) and (FPendingTabBuild.IndexOf(ATab.Name) >= 0) then Exit;
+  { If pgMain is hidden (idle logo), TabVisible may still be True: not open. }
+  if not (ATab.TabVisible and pgMain.Visible) then Exit;
+  Result := True;
+  if pgMain.ActivePage = ATab then Exit;
+  { Explicit navigation wins over the "stay on Read" hold used after a load. }
+  if ATab <> tabReadFile then
+    ReleaseKeepReadTab;
+  ShowTab(ATab);
 end;
 
 procedure TfrmMain.SetupMainToolbarToggleButton(ABtn: TsSpeedButton; AGroupIndex: Integer);
@@ -42551,7 +42544,7 @@ var
   lastAccessTime,
   lastModificationTime: TDateTime;
 begin
-  if TryToggleCloseMainTab(tabSplitFile) then Exit;
+  if TryShowOpenMainTab(tabSplitFile) then Exit;
   if fileIsEmpty then DoRead;
   ShowTab(tabSplitFile);
   lblFileNameValue.Caption := edtFileName.Text;
@@ -44666,7 +44659,7 @@ procedure TfrmMain.btnShowTabFindFileClick(Sender: TObject);
 const
   showOtherTabs: Boolean = False;
 begin
-  if TryToggleCloseMainTab(tabFindFiles) then Exit;
+  if TryShowOpenMainTab(tabFindFiles) then Exit;
   ShowTab(tabFindFiles);
   pgFindFiles.ActivePageIndex := TAB_FINDFILE_INDEX;
 end;
@@ -70842,7 +70835,7 @@ begin
   end;
   Tab := FindRecentFilesTab;
   if not Assigned(Tab) then Exit;
-  if TryToggleCloseMainTab(Tab) then Exit;
+  if TryShowOpenMainTab(Tab) then Exit;
 
   EnsureRecentFilesTabFirstWhenEnabled;
   ShowTab(Tab); { handle first — chrome/align needs the page HWND }
@@ -71738,19 +71731,16 @@ begin
         end;
       Ord('J'), Ord('j'):
         begin
-          EnsureReadTabVisible;
           miMergeFilesClick(Self);
           Key := 0; Exit;
         end;
       Ord('P'), Ord('p'):
         begin
-          EnsureReadTabVisible;
           miSplitEqualPartsClick(Self);
           Key := 0; Exit;
         end;
       Ord('Q'), Ord('q'):
         begin
-          EnsureReadTabVisible;
           miSplitFileFractionClick(Self);
           Key := 0; Exit;
         end;
@@ -71796,7 +71786,6 @@ begin
         end;
       Ord('H'), Ord('h'):
         begin
-          EnsureReadTabVisible;
           miCompareMergeHistoryClick(Self);
           Key := 0; Exit;
         end;
@@ -71855,7 +71844,6 @@ begin
         end;
       Ord('P'), Ord('p'):
         begin
-          EnsureReadTabVisible;
           miSplitByPatternClick(Self);
           Key := 0; Exit;
         end;

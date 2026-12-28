@@ -248,6 +248,10 @@ begin
   BevelOuter := bvNone;
   Caption := '';
   ShowCaption := False;
+  { Pinta o proprio fundo: transparente, os vaos entre os botoes ficavam com restos da aba anterior. }
+  ParentBackground := False;
+  ParentColor := False;
+  Color := clBtnFace;
   { Esquerda e direita sao lados fisicos: nada aqui e' espelhado em arabe/hebraico. }
   BidiKeepLayout(Self);
   FModel := THugeDiff.Create;
