@@ -1,5 +1,5 @@
 {
-  "sha256": "9e925e5c94f807401fbc97f5f7c17f6df0c1cc8842673c08703856556fb0b546",
+  "sha256": "554dc6c2655001d72cb8bfd060514bf0a92b028d5e94da1e37b24045066ec041",
   "entries": [
     {"kind": "K", "key": "consumer_ai.connected", "source": "FastFile AI connected"},
     {"kind": "K", "key": "consumer_ai.initializing", "source": "Initializing FastFile AI..."},
@@ -3854,6 +3854,7 @@
     {"kind": "T", "key": "DiffX.White1", "source": "Ignore changes in the amount of whitespace"},
     {"kind": "T", "key": "DiffX.White2", "source": "Ignore all whitespace"},
     {"kind": "T", "key": "DiffX.Writing: %s", "source": "Writing: %s%%"},
-    {"kind": "T", "key": "FF_HELP.RecentFeaturesBlock12", "source": "RECENT UPDATES (v3.0.5.291)\r\n---------------------------------------------------------------\r\n  Two-file diff: compares and merges two files of any size side by side, without loading them whole.\r\n    It opens with the current file and its known versions. Copy blocks, selected lines or all differences.\r\n    Nothing is written until you save. A failed or cancelled save keeps the original file.\r\n    Save, report and find show the percentage and Cancel. Find is much faster on giant files.\r\n  Instant Open: Python macros and Tail use the lines already counted in the background.\r\n  Session history: the before/after view also works with a date filter.\r\n"}
+    {"kind": "T", "key": "FF_HELP.RecentFeaturesBlock12", "source": "RECENT UPDATES (v3.0.5.291)\r\n---------------------------------------------------------------\r\n  FastMerge: compares and merges two files of any size side by side, without loading them whole.\r\n    It opens with the current file and its known versions. Copy blocks, selected lines or all differences.\r\n    Nothing is written until you save. A failed or cancelled save keeps the original file.\r\n    Save, report and find show the percentage and Cancel. Find is much faster on giant files.\r\n  Instant Open: Python macros and Tail use the lines already counted in the background.\r\n  Session history: the before/after view also works with a date filter.\r\n"},
+    {"kind": "T", "key": "FastMerge.Desc", "source": "compare and merge two files of any size"}
   ]
 }

@@ -311,7 +311,8 @@ Src\
 ├── uLineIndexScan.pas    — SWAR / AVX2-gated wide LF scan; parallel index scaffold (disabled)
 ├── uLineEditor.pas       — Modal dialog: single-line edit (insert/edit/delete/duplicate)
 ├── uDeltaEditor.pas      — Modal dialog: delta list editor for merge
-├── uCompareMergeUI.pas   — Compare/Merge form + THistoryReloadThread
+├── uFastMergeUI.pas      — FastMerge tab (two-file compare and merge)
+├── uCompareMergeUI.pas   — Session history form + THistoryReloadThread
 ├── uFastFileAIClient.pas — HTTPS POST to FastFile AI gateway (WinInet, JSON)
 ├── uFastFileAIScreenHelp.pas — “Talk with AI” modal for Split-by-Regex tab + prompt assembly
 ├── uVBScriptRegex.pas    — VBScript.RegExp normalize / compile-check (shared with MainUnit)
@@ -610,17 +611,12 @@ Read back by `THistoryReloadThread` in `uCompareMergeUI`: scans the tail of the 
 
 ## Compare / Merge and diff engine
 
-`TfrmCompareMerge` (`uCompareMergeUI.pas`) has two tabs and is now hosted in the main `tabMerge` (embedded mode, non-modal):
+Two separate tabs of the main window:
 
-- **History tab:** `lvHistFile` (session-log entries colored by INS/EDT/DEL/RPLALL) + `mmoJournal` (raw session-log preview).
-- **Diff tab:** two virtual `TListView` (`lvLeft` / `lvRight`) showing `TFFDiffRow` records. Sync-scroll via `tmrSync`. Context menus show "Apply left→right" / "Apply right→left" **only on changed lines** (`ffdkChange`, `ffdkInsert`, `ffdkDelete`).
-- **Async diff run:** `btnRunDiff` uses `TDiffWorkerThread` + `TfrmSmoothLoading` progress updates, keeping the UI responsive while reading and building diff rows.
-- **Large-file fast mode:** dynamic force-range threshold (`FFComputeDynamicForceRangeBytes`) auto-switches to bounded range diff when files are large; an explicit **Fast mode for large files** checkbox controls this behavior.
-- **Range consistency:** line-range diff uses a lookahead window then trims back to the requested range, reducing false tail mismatches after early insert/delete shifts.
-- **Apply edge-case safety:** when an insert operation has no direct anchor line (`line 0` / beyond EOF), the content is appended at file end (no silent loss).
-- **Visual semantics:** missing-side rows render blank line number (not `0`); colors/legend aligned to meaning: green=equal, yellow=added on right, red=removed on left, blue=changed.
+- **FastMerge** (`tabFastMerge`, Ctrl+Alt+H, `uFastMergeUI.pas`): compares and merges two files of any size. Screen in `uDiffMergePanel` / `uDiffMergeView`, engine in `uHugeDiff`. The name is the same in all 30 languages.
+- **Session history** (`tabMerge`, Ctrl+Shift+H, `uCompareMergeUI.pas`): changed lines, session events and file preview, colored by operation. The old range-based diff is still in this unit, hidden.
 
-Merging: `TEditFileThread.RunEditWait` is called per changed line. `TouchHistoryIfSameFile` triggers a ListView + session-log reload if the edited file is the one open in the main form. `WM_SETREDRAW` prevents flickering during batch apply.
+When FastMerge saves the open file, `CompareMergeFileHook` releases and reopens it in the main window, and `NotifyHistoryTouched` refreshes the history.
 
 ---
 

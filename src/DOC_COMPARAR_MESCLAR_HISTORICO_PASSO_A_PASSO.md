@@ -1,16 +1,19 @@
-# FastFile — Comparar / mesclar + histórico da sessão (guia passo a passo)
+# FastFile — FastMerge e histórico da sessão (guia passo a passo)
 
-Este documento descreve, em sequência, como funcionam o diff entre dois ficheiros, a colorização nas listas, a aplicação da **mesclagem** em disco e a pré-visualização do registro da sessão na primeira aba.
+Este documento descreve, em sequência, como funcionam o diff entre dois ficheiros, a colorização nas listas, a aplicação da **mesclagem** em disco e a pré-visualização do registro da sessão na aba do histórico.
 
-**Unidades principais:** `uHugeDiff.pas` (motor do diff), `uDiffMergeView.pas` (os dois painéis), `uDiffMergePanel.pas` (barra, menus, gravação), `uDiffVersions.pas` (outras versões do arquivo), `uCompareMergeUI.pas` (abas e histórico), `uFileSessionHistory.pas`.
+**Unidades principais:** `uHugeDiff.pas` (motor do diff), `uDiffMergeView.pas` (os dois painéis), `uDiffMergePanel.pas` (barra, menus, gravação), `uDiffVersions.pas` (outras versões do arquivo), `uFastMergeUI.pas` (aba FastMerge), `uCompareMergeUI.pas` (aba do histórico), `uFileSessionHistory.pas`.
 
 ---
 
-## Parte A — Abrir o diálogo e carregar dados
+## Parte A — Abrir as abas e carregar dados
 
-### Passo 1 — Abrir o modal
+### Passo 1 — Duas abas, dois botões
 
-No menu **Opções**, escolhe-se **Comparar / mesclar + histórico…**. O formulário `TfrmCompareMerge` (`uCompareMergeUI`) abre em modo modal.
+- **FastMerge** (**Ctrl+Alt+H**): comparação e mesclagem no estilo do WinMerge (Partes B, C e E). O nome é igual nos 30 idiomas.
+- **Histórico da sessão** (**Ctrl+Shift+H**): registro da sessão e pré-visualização do arquivo com cores (Parte D).
+
+As duas ficam na barra principal e em **Ferramentas → Dividir / mesclar**. Clicar de novo no botão fecha a aba.
 
 ### Passo 2 — Arquivos preenchidos
 
@@ -19,11 +22,6 @@ O lado **esquerdo** recebe o arquivo aberto na janela principal (`edtFileName`).
 Qualquer outro par pode ser escolhido: digitar o caminho e Enter, **Procurar...**, ou arrastar um ou dois arquivos sobre os painéis.
 
 O botão **▼** de cada lado mostra: arquivos já comparados, arquivos parecidos na mesma pasta (`.bak`, cópias, datas, "v2") e arquivos com histórico da sessão. A lista de comparados fica só no computador (`fastfile_temp\DiffPairs.txt`) e pode ser limpa no mesmo menu.
-
-### Passo 3 — Duas abas
-
-- **Histórico da sessão:** registro da sessão e pré-visualização do arquivo com cores (Parte D).
-- **Diff entre dois arquivos:** comparação e mesclagem no estilo do WinMerge (Partes B, C e E).
 
 ---
 
@@ -110,7 +108,8 @@ Cada item guarda o tag em **`Item.Data`** e **`lvHistFileCustomDrawItem`** usa *
 | `uDiffMergeView.pas` | Desenho dos painéis, rolagem, seleção |
 | `uDiffMergePanel.pas` | Comandos, menus, trabalhos em thread |
 | `uDiffVersions.pas` | Pares comparados e arquivos parecidos |
-| `uCompareMergeUI.pas` | Abas e histórico (ainda contém, escondida, a comparação antiga por faixa de linhas) |
+| `uFastMergeUI.pas` | Aba FastMerge: teclas, idioma e aviso de espera |
+| `uCompareMergeUI.pas` | Aba do histórico (ainda contém, escondida, a comparação antiga por faixa de linhas) |
 | `uFileSessionHistory.pas` | Caminho e gravação do registro da sessão |
 | `uSmoothLoading.pas` | `TEditFileThread.RunEditWait` e histórico de operações de linha |
 

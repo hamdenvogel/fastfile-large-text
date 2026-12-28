@@ -1,5 +1,5 @@
 {
-  "sha256": "9e925e5c94f807401fbc97f5f7c17f6df0c1cc8842673c08703856556fb0b546",
+  "sha256": "554dc6c2655001d72cb8bfd060514bf0a92b028d5e94da1e37b24045066ec041",
   "unchanged": {
     "736": "Python is the proper name of the programming language and is used as a technical label.",
     "962": "Unicode is the formal name of the character-encoding standard; U+ is its canonical notation.",
@@ -3888,6 +3888,7 @@
     "3829": "İki farklı dosya seçin.",
     "3823": "512 MB'tan uzun bir satır var. Karşılaştırılamaz.",
     "3808": "Bu satır burada veri kaybı olmadan düzenlenemez.",
-    "3853": "SON GÜNCELLEMELER (v3.0.5.291)\r\n---------------------------------------------------------------\r\n  İki dosya farkı: her boyuttaki iki dosyayı tamamını yüklemeden yan yana karşılaştırır ve birleştirir.\r\n    Geçerli dosya ve bilinen sürümleriyle açılır. Blokları, seçili satırları veya tüm farkları kopyalayın.\r\n    Kaydedene kadar hiçbir şey yazılmaz. Kaydetme başarısız olursa veya iptal edilirse özgün dosya korunur.\r\n    Kaydetme, rapor ve arama yüzdeyi ve İptal düğmesini gösterir. Dev dosyalarda arama çok daha hızlıdır.\r\n  Anında açma: Python makroları ve Tail, arka planda zaten sayılmış satırları kullanır.\r\n  Oturum geçmişi: önce/sonra görünümü tarih filtresiyle de çalışır.\r\n"
+    "3853": "SON GÜNCELLEMELER (v3.0.5.291)\r\n---------------------------------------------------------------\r\n  FastMerge: her boyuttaki iki dosyayı tamamını yüklemeden yan yana karşılaştırır ve birleştirir.\r\n    Geçerli dosya ve bilinen sürümleriyle açılır. Blokları, seçili satırları veya tüm farkları kopyalayın.\r\n    Kaydedene kadar hiçbir şey yazılmaz. Kaydetme başarısız olursa veya iptal edilirse özgün dosya korunur.\r\n    Kaydetme, rapor ve arama yüzdeyi ve İptal düğmesini gösterir. Dev dosyalarda arama çok daha hızlıdır.\r\n  Anında açma: Python makroları ve Tail, arka planda zaten sayılmış satırları kullanır.\r\n  Oturum geçmişi: önce/sonra görünümü tarih filtresiyle de çalışır.\r\n",
+    "3854": "her boyuttaki iki dosyayı karşılaştırın ve birleştirin"
   }
 }

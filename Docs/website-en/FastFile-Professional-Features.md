@@ -209,7 +209,9 @@ FastFile’s glob/grep window runs **inside the app** — no external shell. Typ
 
 ![Compare / merge tab with session history](images/18-compare-session-history.png)
 
-**Compare / merge (Ctrl+Shift+H)** shows session history: Inserted, Deleted, Edited, Undo/Redo, Equal. Changed lines and session events sit side by side; the preview colors context. **Apply** writes; equal rows are skipped.
+**FastMerge (Ctrl+Alt+H)** compares and merges two files of any size side by side. Copy blocks, lines or all differences; nothing is written until **Save**.
+
+**Session history (Ctrl+Shift+H)** shows Inserted, Deleted, Edited, Undo/Redo, Equal. Changed lines and session events sit side by side; the preview colors context.
 
 ---
 

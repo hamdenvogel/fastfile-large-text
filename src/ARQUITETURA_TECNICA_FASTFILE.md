@@ -202,7 +202,8 @@ shpAuto (recomendado)            → Result := True se QUALQUER:
 |-----------|------|-----------|
 | `frmLineEditor` | `uLineEditor` | Insert / Edit / Delete / Duplicate de uma linha |
 | `frmDeltaEditor` | `uDeltaEditor` | Edição de lista de deltas (pares linha:texto) para merge |
-| `frmCompareMerge` | `uCompareMergeUI` | Comparação/diff de dois arquivos + histórico de sessão |
+| `TfrmFastMerge` | `uFastMergeUI` | FastMerge: comparação e mesclagem de dois arquivos |
+| `frmCompareMerge` | `uCompareMergeUI` | Histórico de sessão |
 | `frmSplashForm` | `UnSplash` | Splash screen na inicialização |
 | `frmAboutFF` | `UnFormAboutFF` | Tela "Sobre" com histórico de versões |
 | `frmSplitView` | `unSplitView` | Visão dividida de partes do arquivo |

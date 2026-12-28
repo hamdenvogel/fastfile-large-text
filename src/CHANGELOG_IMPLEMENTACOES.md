@@ -7,6 +7,13 @@
 
 ---
 
+## ★ A publicar — FastMerge em aba própria (27/12/2026)
+
+- O diff de dois arquivos virou a aba **FastMerge**, com botão, ícone e atalho próprios (**Ctrl+Alt+H**, `uFastMergeUI`). O nome não é traduzido; a descrição, sim, nos **30 idiomas**.
+- A aba e o botão antigos passam a se chamar **Histórico de sessão** (**Ctrl+Shift+H**), que é o que ficou neles.
+- Assistente: pedir para comparar arquivos abre o FastMerge; `show_tab_history` abre o histórico.
+- `gen_rtl_i18n.py` gera sempre o mesmo resultado para chaves que só diferem em maiúsculas.
+
 ## ★ FastFile 3.0.5.291 (atual) — Diff de dois arquivos de qualquer tamanho (27/12/2026)
 
 - **Motor (`uHugeDiff`):** compara, mescla e grava com memória limitada. Alinha as linhas por janelas e guarda pontos conhecidos a cada ~1 MB. Medido: par real de 4,6 GB em 17 s; pares **esparsos** de 50 GB (61 a 103 s) e de 400 GB (592 s, pico de 422 MB), só no motor. Arquivos reais e cheios acima de 4,6 GB não foram medidos.

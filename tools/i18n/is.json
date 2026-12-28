@@ -1,5 +1,5 @@
 {
-  "sha256": "9e925e5c94f807401fbc97f5f7c17f6df0c1cc8842673c08703856556fb0b546",
+  "sha256": "554dc6c2655001d72cb8bfd060514bf0a92b028d5e94da1e37b24045066ec041",
   "unchanged": {
     "28": "No translatable words.",
     "149": "The token AI is kept unchanged.",
@@ -3892,6 +3892,7 @@
     "3829": "Veldu tvær mismunandi skrár.",
     "3823": "Ein lína er lengri en 512 MB. Ekki er hægt að bera hana saman.",
     "3808": "Ekki er hægt að breyta þessari línu hér án þess að gögn tapist.",
-    "3853": "NÝLEGAR UPPFÆRSLUR (v3.0.5.291)\r\n---------------------------------------------------------------\r\n  Samanburður tveggja skráa: ber saman og sameinar tvær skrár af hvaða stærð sem er hlið við hlið, án þess að hlaða þeim í heild.\r\n    Opnast með núverandi skrá og þekktum útgáfum hennar. Afritaðu blokkir, valdar línur eða allan mismun.\r\n    Ekkert er skrifað fyrr en þú vistar. Ef vistun mistekst eða er hætt við hana helst upprunalega skráin óbreytt.\r\n    Vistun, skýrsla og leit sýna prósentu og Hætta við. Leit í risaskrám er mun hraðari.\r\n  Tafarlaus opnun: Python-fjölvar og Tail nota línurnar sem þegar hafa verið taldar í bakgrunni.\r\n  Lotusaga: fyrir/eftir-sýnin virkar einnig með dagsetningarsíu.\r\n"
+    "3853": "NÝLEGAR UPPFÆRSLUR (v3.0.5.291)\r\n---------------------------------------------------------------\r\n  FastMerge: ber saman og sameinar tvær skrár af hvaða stærð sem er hlið við hlið, án þess að hlaða þeim í heild.\r\n    Opnast með núverandi skrá og þekktum útgáfum hennar. Afritaðu blokkir, valdar línur eða allan mismun.\r\n    Ekkert er skrifað fyrr en þú vistar. Ef vistun mistekst eða er hætt við hana helst upprunalega skráin óbreytt.\r\n    Vistun, skýrsla og leit sýna prósentu og Hætta við. Leit í risaskrám er mun hraðari.\r\n  Tafarlaus opnun: Python-fjölvar og Tail nota línurnar sem þegar hafa verið taldar í bakgrunni.\r\n  Lotusaga: fyrir/eftir-sýnin virkar einnig með dagsetningarsíu.\r\n",
+    "3854": "bera saman og sameina tvær skrár af hvaða stærð sem er"
   }
 }

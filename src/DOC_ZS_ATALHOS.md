@@ -120,7 +120,7 @@ Estes tetos limitam o que entra em memória numa ação da interface. Não mudam
 | **Ctrl+Alt+G** / **Ctrl+Alt+U** | Histórico das execuções. Contagens de log e de dados pessoais em streaming, sem limite de tempo; repetidas, não releem o arquivo que não mudou. **Pausar prazo** no agente; **Retomar** e **Comparar pastas** no diagnóstico. |
 | **F7** / **F8** em Comparar | Diferença anterior / próxima na faixa atual. |
 | Exportar, mesclar após a linha N | Usam o índice só se ele descreve o arquivo atual. Sem índice válido, exportar lê desde o início; mesclar pede F5. |
-| **Diff de dois arquivos** (v3.0.5.291) | Compara e mescla sem índice e sem carregar os arquivos inteiros; vale para qualquer tamanho. |
+| **FastMerge** (diff de dois arquivos) | Compara e mescla sem índice e sem carregar os arquivos inteiros; vale para qualquer tamanho. |
 
 Ajuda F1: **`FF_HELP.RecentFeaturesBlock11`** e **`Block12`** (30 idiomas).
 
@@ -285,7 +285,7 @@ Aplicam-se em modo normal; em Zero Scan valem as regras de §4 para Ctrl+F / F3 
 | **Ctrl+A** / **Ctrl+C** / **Ctrl+V** | Selecionar tudo / Copiar / Colar |
 | **Ctrl+Enter** / **Esc** | Confirmar / Cancelar |
 
-### 19.3 Comparar / unir → Histórico de sessão (Ctrl+Shift+H)
+### 19.3 Histórico de sessão (Ctrl+Shift+H)
 
 | Acção | Comportamento |
 |-------|---------------|
@@ -297,12 +297,14 @@ Aplicam-se em modo normal; em Zero Scan valem as regras de §4 para Ctrl+F / F3 
 | **Ctrl+roda do rato** | Rola a lista do histórico |
 | **Duplo clique no título** | Oculta / mostra a lista; painéis dockáveis por arraste |
 
-### 19.4 Diff entre dois arquivos
+### 19.4 FastMerge: comparar e mesclar dois arquivos (Ctrl+Alt+H)
 
-| Acção | Comportamento |
-|-------|---------------|
-| **Scroll** | As duas listas rolam sincronizadas |
-| **Aplicar ← / →** | Uma passagem em thread, cancelável; só reescreve a região alterada (rápido em 50 GB) |
+| Tecla / acção | Comportamento |
+|---------------|---------------|
+| **F7** / **F8** | Diferença anterior / seguinte |
+| **Alt+←** / **Alt+→** | Copiar a diferença para a esquerda / direita (só marca) |
+| **Ctrl+S** | Salvar os lados alterados, em uma passada cancelável |
+| **Esc** | Fechar a aba; com alterações por salvar, pede confirmação |
 
 ### 19.5 Histórico de sessão → detalhe do evento (v3.0.5.228)
 
@@ -494,7 +496,8 @@ Alinhado à ajuda **F1** do FastFile. Coluna **ZS-0** = Zero Scan instantâneo *
 | **Ctrl+Alt+P** | Split por padrão/regex | — |
 | **Ctrl+Shift+M** | Merge linhas | — |
 | **Ctrl+Shift+J** | Merge ficheiros | — |
-| **Ctrl+Shift+H** | Compare / merge + histórico | — |
+| **Ctrl+Alt+H** | FastMerge: comparar e mesclar dois arquivos | Ver §19.4 |
+| **Ctrl+Shift+H** | Histórico de sessão | Ver §19.3 |
 | **Ctrl+Shift+P** | Partes iguais (LF-safe); botão na barra logo após Mesclar arquivos (v3.0.5.254) | — |
 | **Ctrl+Shift+Q** | Extrair partes do arquivo (LF-safe) | — |
 | **Ctrl+Shift+S** | Select | Ver §4.6 |

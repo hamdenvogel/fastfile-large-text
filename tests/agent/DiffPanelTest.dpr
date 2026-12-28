@@ -8,7 +8,7 @@ program DiffPanelTest;
 uses
   Winapi.Windows, Winapi.Messages, System.SysUtils, System.Classes, System.IOUtils, System.Math,
   Vcl.Forms, Vcl.Buttons, Vcl.Controls, Vcl.Graphics, Vcl.Imaging.pngimage,
-  uI18n, uBidiLayout, uHugeDiff, uDiffMergeView, uDiffMergePanel, uDiffVersions;
+  uI18n, uBidiLayout, uHugeDiff, uDiffMergeView, uDiffMergePanel, uDiffVersions, uFastMergeUI;
 
 function PrintWindow(Wnd: HWND; DC: HDC; Flags: UINT): BOOL; stdcall; external user32;
 
@@ -24,14 +24,23 @@ type
     Shown, Hidden, Updates, LastPct: Integer;
     CancelAt: Integer;
     StopSeen: Boolean;
+    Escapes: Integer;
     procedure OnFile(const APath: string; AStage: Integer);
     procedure OnWait(AShow: Boolean; const ATitle, ADetail: string; APercent: Integer;
       var ACancel: Boolean);
+    procedure OnEscape(Sender: TObject);
   end;
+
+  THostKeys = class(TfrmFastMerge);
 
 procedure THook.OnFile(const APath: string; AStage: Integer);
 begin
   Stages := Stages + IntToStr(AStage);
+end;
+
+procedure THook.OnEscape(Sender: TObject);
+begin
+  Inc(Escapes);
 end;
 
 function HasButton(const ACaption: string): Boolean; forward;
@@ -452,6 +461,56 @@ begin
   end;
 end;
 
+{ A aba FastMerge: arquivo aberto a' esquerda, teclas, idioma e nome igual em todos. }
+procedure TestHost;
+var
+  M: TfrmFastMerge;
+  H: THook;
+  Old: TDiffMergePanel;
+  L: TAppLanguage;
+  K: Word;
+  First: Int64;
+begin
+  PutFile(Dir + 'h1.txt', 'a'#10'b'#10'c'#10'd'#10'e'#10);
+  PutFile(Dir + 'h2.txt', 'a'#10'X'#10'c'#10'Y'#10'e'#10);
+  H := THook.Create;
+  M := TfrmFastMerge.CreateHosted(nil, F, Dir + 'h1.txt');
+  Old := P;
+  try
+    M.OnEscapeEmbedded := H.OnEscape;
+    Check('host left file', SameText(M.Panel.PathEdit(hdLeft).Text, Dir + 'h1.txt'));
+    Check('host fills tab', (M.Parent = F) and (M.ClientWidth = F.ClientWidth));
+    P := M.Panel;
+    P.PathEdit(hdRight).Text := Dir + 'h2.txt';
+    CompareWait;
+    Check('host compared', P.Model.State = hsDone);
+    P.View.GotoDiff(-1);
+    First := P.View.CurBlock;
+    K := VK_F8;
+    THostKeys(M).KeyDown(K, []);
+    Check('F8 next', (K = 0) and (P.View.CurBlock <> First));
+    K := VK_F7;
+    THostKeys(M).KeyDown(K, []);
+    Check('F7 previous', (K = 0) and (P.View.CurBlock = First));
+    K := VK_ESCAPE;
+    THostKeys(M).KeyDown(K, []);
+    Check('Esc asks to close', (K = 0) and (H.Escapes = 1));
+    Check('nothing pending', M.ConfirmDiscard);
+    for L := Low(TAppLanguage) to High(TAppLanguage) do
+    begin
+      SetCurrentLanguage(L);
+      M.Perform(WM_FF_LANGUAGE_CHANGED, 0, 0);
+      Check('hint ' + IntToStr(Ord(L)), (Pos('FastMerge: ', FastMergeHint) = 1) and
+        (Pos('FastMerge.Desc', FastMergeHint) = 0) and HasButton(TrText('DiffX.Compare')));
+    end;
+  finally
+    SetCurrentLanguage(alPortuguese);
+    P := Old;
+    M.Free;
+    H.Free;
+  end;
+end;
+
 procedure Shot(const AName: string);
 var
   B: TBitmap;
@@ -552,6 +611,7 @@ begin
       TestPartial;
       TestPathGuard;
       TestWait;
+      TestHost;
     end;
   except
     on E: Exception do

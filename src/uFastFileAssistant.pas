@@ -3442,7 +3442,8 @@ begin
     '- Edit: find Ctrl+F, replace Ctrl+H, undo Ctrl+Z, redo Ctrl+Y.' + #13#10 +
     '- Split equal parts: Ctrl+Shift+P or Tools > Split/merge (LF-safe line boundaries).' + #13#10 +
     '- Extract file parts subset: Ctrl+Shift+Q.' + #13#10 +
-    '- Compare/merge tab: Ctrl+Shift+H.' + #13#10 +
+    '- FastMerge tab (compare and merge two files of any size): Ctrl+Alt+H.' + #13#10 +
+    '- Session history tab (edits of the file, restore a line): Ctrl+Shift+H.' + #13#10 +
     '- Help F1: shortcuts reference.' + #13#10 +
     '- Tabular SQL and advanced file-content questions are delegated to Python (ConsumerAI / ConsumerRAG); answers stay in this Assistant chat.' + #13#10 +
     #13#10 +
@@ -3465,7 +3466,8 @@ begin
     'open_replace — Open Find & Replace dialog (Ctrl+H); prefer replace_all when user gives find+replace text.' + #13#10 +
     'replace_all — params: search_text/filter_text, replace_text, case_sensitive (default false). Streaming replace all in file (Ctrl+H Replace All).' + #13#10 +
     'start_tail — Enable Tail/Follow mode (Ctrl+T).' + #13#10 +
-    'show_tab_compare — Open Compare/merge + history tab (Ctrl+Shift+H).' + #13#10 +
+    'show_tab_compare — Open the FastMerge tab: compare and merge two files (Ctrl+Alt+H).' + #13#10 +
+    'show_tab_history — Open the session history tab: edits made to the file (Ctrl+Shift+H).' + #13#10 +
     'open_filter — Open Filter/Grep bar/dialog (Ctrl+L). Use when user asks to open/show the filter UI.' + #13#10 +
     'apply_filter — params: filter_text (required). Starts filter on open file.' + #13#10 +
     'continue_filter — Continue loading more hits when CURRENT_CONTEXT has filter_partial=1.' + #13#10 +
@@ -6134,7 +6136,7 @@ begin
       Ord('Q'): ActId := 'extract_file_parts';
       Ord('M'): ActId := 'show_tab_merge_lines';
       Ord('J'): ActId := 'show_tab_merge_files';
-      Ord('H'): ActId := 'show_tab_compare';
+      Ord('H'): ActId := 'show_tab_history';
       Ord('O'): ActId := 'export_file';
       Ord('S'): ActId := 'show_checkboxes';
       Ord('T'): ActId := 'pause_tail';
@@ -7351,6 +7353,8 @@ begin
     Result := TrText('Assistant.Offer.Chip.Merge')
   else if SameText(AActionId, 'show_tab_compare') then
     Result := TrText('Assistant.Offer.Chip.Compare')
+  else if SameText(AActionId, 'show_tab_history') then
+    Result := TrText('Session history')
   else if SameText(AActionId, 'show_script_engine') then
     Result := TrText('Assistant.Offer.Chip.Script')
   else if SameText(AActionId, 'open_and_read_file') then

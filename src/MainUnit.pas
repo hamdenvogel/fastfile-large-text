@@ -397,6 +397,7 @@ type
     btnMainMergeLines: TsSpeedButton;
     btnMainMergeFiles: TsSpeedButton;
     btnMainCompareMerge: TsSpeedButton;
+    btnMainFastMerge: TsSpeedButton;
     btnMainSplitByPattern: TsSpeedButton;
     btnMainSplitEqualParts: TsSpeedButton;
     btnMainExtractParts: TsSpeedButton;
@@ -715,6 +716,7 @@ type
     lblRecentFiles: TLabel;
     lvRecentFiles: TListView;
     tabMerge: TsTabSheet;
+    tabFastMerge: TsTabSheet;
     tabMergeLines: TsTabSheet;
     tabMergeFiles: TsTabSheet;
     tabSplitByPatternTab: TsTabSheet;
@@ -1368,6 +1370,7 @@ type
     FOldLanguageComboWndProc: TWndMethod;
     FHookedStatusBarForViewEncoding: Boolean;
     FCompareMergeHosted: TObject;
+    FFastMergeHosted: TObject;
     FAgentTab: TsTabSheet;
     FAgentHosted: TObject;
     FAgentHubTab: TsTabSheet;
@@ -2176,7 +2179,7 @@ type
     procedure PushClosedTab(const ATabName: string);
     function VisibleMainTabCount: Integer;
     procedure HideMainTabPage(APage: TTabSheet);
-    function ConfirmCloseCompareMerge(APage: TTabSheet): Boolean;
+    function ConfirmCloseFastMerge(APage: TTabSheet): Boolean;
     procedure CloseMainTabPage(APage: TTabSheet);
     { PageIndex whose tab-header X contains AClientPt, or -1. }
     function FindTabCloseBtnAt(const AClientPt: TPoint): Integer;
@@ -2775,6 +2778,7 @@ type
     procedure AssistantCbOpenReplace;
     procedure AssistantCbStartTail;
     procedure AssistantCbShowTabCompare;
+    procedure AssistantCbShowTabHistory;
     function AssistantPromptSelectSourceFile(const ATitleKey: string = ''): string;
     procedure AssistantCbSplitEqual(const ASourcePath: string; AParts: Integer);
     procedure AssistantCbExtractParts(const ASourcePath: string; ATotalParts, APartFrom, APartTo: Integer);
@@ -3302,6 +3306,7 @@ type
       AAfterLine: Integer);
     procedure miMergeFilesClick(Sender: TObject);
     procedure miCompareMergeHistoryClick(Sender: TObject);
+    procedure miFastMergeClick(Sender: TObject);
     procedure miAskFilesClick(Sender: TObject);
     procedure EnsureAskFilesTab;
     function EnsureAgentWorkspace: TObject;
@@ -3676,6 +3681,7 @@ type
     procedure miExtractFrequentStringsClick(Sender: TObject);
     procedure miDeleteDuplicateLinesClick(Sender: TObject);
     procedure NotifyHistoryTouched(const ADataPath: string);
+    procedure CollectHistorySources(AList: TStrings);
     { Restore from session-history journal (Compare/merge): line edit with undo + SmoothLoading. }
     function ApplyHistoryRestoreEdit(const AOp: TOperationType; const ALine: Int64;
       const AOldContent, ANewContent: string): Boolean;
@@ -3736,7 +3742,7 @@ uses
   sVclUtils, acntUtils, sConst, acSelectSkin, sCommonData, sSkinMenus, sCalculator, UnitPopupScaling,
   UnitPopupToolGallery,
   acAnimation, UnUtils, StrUtils, UnDM, UnSplash, UnFormAboutFF, uTextEncoding, uI18n,
-  ComObj, ActiveX, uCompareMergeUI, uFileSessionHistory, uFastFileAIScreenHelp,
+  ComObj, ActiveX, uCompareMergeUI, uFastMergeUI, uFileSessionHistory, uFastFileAIScreenHelp,
   uFastFileAIClient, uFastFileAIPythonMacroHelp, uMacroRecipesDlg, uMacroRun, uScriptRunPreview, uSourceValidators, uVBScriptRegex,
   uTailMacro, uMMF,
   uZeroScanBlockIndex, uDiskSpaceCheck, uEmEditorFeatures, uExportDoneDlg,
@@ -4188,7 +4194,7 @@ begin
       MenuIconIndex(READ_TB_ICON_FILTER, MenuIconIndex('filter-2.bmp', 4));
   if Assigned(FReadTbCompareMerge) then
     FReadTbCompareMerge.ImageIndex :=
-      MenuIconIndex(READ_TB_ICON_COMPARE_MERGE, MenuIconIndex('grid merge cells.bmp', 22));
+      MenuIconIndex(READ_TB_ICON_HISTORY, 22);
   ApplyFileNameBarButtonIcons;
 end;
 
@@ -4693,7 +4699,7 @@ begin
   if Assigned(FReadTbFilter) then
     FReadTbFilter.Hint := TrText('Toolbar hint: Filter / Grep (Ctrl+L)');
   if Assigned(FReadTbCompareMerge) then
-    FReadTbCompareMerge.Hint := TrText('Toolbar hint: Compare / merge (Ctrl+Shift+H)');
+    FReadTbCompareMerge.Hint := TrText('Session history') + ' (Ctrl+Shift+H)';
   if Assigned(chkWordWrap) then
     chkWordWrap.Hint := TrText('Toolbar hint: Word wrap (Ctrl+W)');
   LocalizeFileNameBarButtons;
@@ -8281,7 +8287,8 @@ begin
   if Assigned(tabSplitFile)     then tabSplitFile.Caption     := TrText('Split File');
   if Assigned(tabExportedLines) then tabExportedLines.Caption := TrText('Exported Lines');
   if Assigned(tabFindFiles)     then tabFindFiles.Caption     := TrText('Find Files');
-  if Assigned(tabMerge)         then tabMerge.Caption         := TrText('Compare / merge + session history');
+  if Assigned(tabMerge)         then tabMerge.Caption         := TrText('Session history');
+  if Assigned(tabFastMerge)     then tabFastMerge.Caption     := FASTMERGE_NAME;
   if Assigned(FAgentTab) then FAgentTab.Caption := TrText('AI agent');
   if Assigned(FAgentHosted) and (FAgentHosted is TfrmAgentWorkspace) then
     TfrmAgentWorkspace(FAgentHosted).ApplyLanguage;
@@ -8735,7 +8742,7 @@ end;
 procedure TfrmMain.CreateMainSplitMergeToolbarButtons;
 const
   BTN_W = 118;
-  BTN_COUNT = 7;
+  BTN_COUNT = 8;
 var
   InsertAt, Extra, I: Integer;
   Ctl: TControl;
@@ -8821,13 +8828,14 @@ begin
   if not Assigned(PanelToolButtons) or not Assigned(btnShowTabReadFile) then Exit;
   SetupMainToolbarToggleButton(btnShowTabReadFile, 101);
 
-  { DFM already has the 7 buttons: only wire OnClick (mi* handlers are private). }
+  { DFM already has the 8 buttons: only wire OnClick (mi* handlers are private). }
   if Assigned(btnMainSplitFiles) then
   begin
     PlaceBtn(btnMainSplitFiles, 0, 104, miSplitFilesClick);
     PlaceBtn(btnMainMergeLines, 0, 105, miMergeLinesClick);
     PlaceBtn(btnMainMergeFiles, 0, 102, miMergeFilesClick);
     PlaceBtn(btnMainCompareMerge, 0, 106, miCompareMergeHistoryClick);
+    PlaceBtn(btnMainFastMerge, 0, 114, miFastMergeClick);
     PlaceBtn(btnMainSplitByPattern, 0, 107, miSplitByPatternClick);
     PlaceBtn(btnMainSplitEqualParts, 0, 103, miSplitEqualPartsClick);
     PlaceBtn(btnMainExtractParts, 0, 108, miSplitFileFractionClick);
@@ -8851,8 +8859,9 @@ begin
     PlaceBtn(btnMainSplitFiles, InsertAt + BTN_W * 2, 104, miSplitFilesClick);
     PlaceBtn(btnMainMergeLines, InsertAt + BTN_W * 3, 105, miMergeLinesClick);
     PlaceBtn(btnMainCompareMerge, InsertAt + BTN_W * 4, 106, miCompareMergeHistoryClick);
-    PlaceBtn(btnMainSplitByPattern, InsertAt + BTN_W * 5, 107, miSplitByPatternClick);
-    PlaceBtn(btnMainExtractParts, InsertAt + BTN_W * 6, 108, miSplitFileFractionClick);
+    PlaceBtn(btnMainFastMerge, InsertAt + BTN_W * 5, 114, miFastMergeClick);
+    PlaceBtn(btnMainSplitByPattern, InsertAt + BTN_W * 6, 107, miSplitByPatternClick);
+    PlaceBtn(btnMainExtractParts, InsertAt + BTN_W * 7, 108, miSplitFileFractionClick);
 
     PanelToolButtons.Width := PanelToolButtons.Width + Extra;
   finally
@@ -9046,6 +9055,8 @@ begin
     btnMainMergeFiles.ImageIndex := AddImageList32Glyph(MAIN_TB_ICON_MERGE_FILES, 22);
   if Assigned(btnMainCompareMerge) then
     btnMainCompareMerge.ImageIndex := AddImageList32Glyph(MAIN_TB_ICON_COMPARE_MERGE, 22);
+  if Assigned(btnMainFastMerge) then
+    btnMainFastMerge.ImageIndex := AddImageList32Glyph(MAIN_TB_ICON_FASTMERGE, 22);
   if Assigned(btnMainSplitByPattern) then
     btnMainSplitByPattern.ImageIndex := AddImageList32Glyph(MAIN_TB_ICON_SPLIT_PATTERN, 3);
   if Assigned(btnMainSplitEqualParts) then
@@ -16584,6 +16595,13 @@ begin
       Exit;
     end;
 
+    if Assigned(FFastMergeHosted) and
+       TfrmFastMerge(FFastMergeHosted).TryScrollWheelAt(ScreenPt, WheelDelta) then
+    begin
+      Handled := True;
+      Exit;
+    end;
+
     if Assigned(FAgentHosted) and (FAgentHosted is TfrmAgentWorkspace) and
        TfrmAgentWorkspace(FAgentHosted).TryScrollWheelAt(ScreenPt, WheelDelta) then
     begin
@@ -18103,6 +18121,10 @@ begin
       FreeAndNil(FCompareMergeHosted);
   except
   end;
+  try
+    FreeAndNil(FFastMergeHosted);
+  except
+  end;
   if Assigned(tmrTail) then
     tmrTail.Enabled := False;
   FTailActive := False;
@@ -18400,8 +18422,10 @@ begin
   AddItem(TrText('Fil&ter / Grep'),       miFilterClick,         ShortCut(Ord('L'), [ssCtrl]),  MenuIconIndex(READ_TB_ICON_FILTER, MenuIconIndex('filter-2.bmp', 4)));
   AddItem(TrText('E&xport tail / filtered lines'), miExportFilteredClick, ShortCut(Ord('L'), [ssCtrl, ssShift]), MenuIconIndex('save as.bmp', 11)).Visible := False;
   AddSep;
-  AddItem(TrText('Compare / merge + &history tab'), miCompareMergeHistoryClick,
-    ShortCut(Ord('H'), [ssCtrl, ssShift]), MenuIconIndex('grid merge cells.bmp', 22));
+  AddItem(TrText('Session history'), miCompareMergeHistoryClick,
+    ShortCut(Ord('H'), [ssCtrl, ssShift]), MenuIconIndex(READ_TB_ICON_HISTORY, 22));
+  AddItem(FASTMERGE_NAME, miFastMergeClick,
+    ShortCut(Ord('H'), [ssCtrl, ssAlt]), MenuIconIndex(MAIN_TB_ICON_FASTMERGE, 22));
   AddItem(TrText('AI &agent on files'), miAskFilesClick,
     ShortCut(Ord('G'), [ssCtrl, ssAlt]), MenuIconIndex('wizard.bmp', 32));
   AddItem(TrText('Hub.Menu'), miAgentHubClick,
@@ -20746,7 +20770,10 @@ begin
   SetBtn(btnMainMergeFiles, 'Merge files', 'Ctrl+Shift+J');
   SetBtn(btnMainSplitFiles, 'Split Files', 'Ctrl+Shift+K');
   SetBtn(btnMainMergeLines, 'Merge lines', 'Ctrl+Shift+M');
-  SetBtn(btnMainCompareMerge, 'Compare / merge', 'Ctrl+Shift+H');
+  SetBtn(btnMainCompareMerge, 'Session history', 'Ctrl+Shift+H');
+  SetBtn(btnMainFastMerge, FASTMERGE_NAME, FASTMERGE_SHORTCUT);
+  if Assigned(btnMainFastMerge) then
+    btnMainFastMerge.Hint := FastMergeHint;
   SetBtn(btnMainAskFiles, 'AI agent', 'Ctrl+Alt+G');
   SetBtn(btnMainAgentHub, 'Hub.Toolbar', 'Ctrl+Alt+U');
   SetBtn(btnMainPythonMacro, 'Toolbar.PythonMacro', 'Ctrl+Alt+E');
@@ -21022,7 +21049,7 @@ var
   Ctl: TControl;
   SL: TStringList;
   BL: IInterface;
-  BeforeClose: array[0..12] of TsSpeedButton;
+  BeforeClose: array[0..13] of TsSpeedButton;
 
   procedure HideSplitters;
   var
@@ -21120,12 +21147,13 @@ begin
     BeforeClose[4] := btnMainSplitFiles;
     BeforeClose[5] := btnMainMergeLines;
     BeforeClose[6] := btnMainCompareMerge;
-    BeforeClose[7] := btnMainToolsGallery;
-    BeforeClose[8] := btnMainPythonMacro;
-    BeforeClose[9] := btnMainSourceLab;
-    BeforeClose[10] := btnMainAskFiles;
-    BeforeClose[11] := btnMainAgentHub;
-    BeforeClose[12] := btnSplash;
+    BeforeClose[7] := btnMainFastMerge;
+    BeforeClose[8] := btnMainToolsGallery;
+    BeforeClose[9] := btnMainPythonMacro;
+    BeforeClose[10] := btnMainSourceLab;
+    BeforeClose[11] := btnMainAskFiles;
+    BeforeClose[12] := btnMainAgentHub;
+    BeforeClose[13] := btnSplash;
     BL := BidiLayoutScope([PanelToolButtons]);
     SL := TStringList.Create;
     try
@@ -23654,15 +23682,32 @@ begin
   if TryToggleCloseMainTab(tabMerge) then Exit;
   CurPath := Trim(edtFileName.Text);
   ShowTab(tabMerge);
-  { Diff por salvar em uma aba escondida sem perguntar: decidir antes de recriar. }
-  if not ConfirmCloseCompareMerge(tabMerge) then Exit;
-
   { Recreate each open: avoids stale FClosing / WindowProc state after prior AVs. }
   if Assigned(FCompareMergeHosted) then
     FreeAndNil(FCompareMergeHosted);
   FCompareMergeHosted := TfrmCompareMerge.ExecuteEmbedded(Self, tabMerge, CurPath, CurPath);
   MergeFrm := TfrmCompareMerge(FCompareMergeHosted);
   MergeFrm.OnEscapeEmbedded := HostedTabCancel;
+end;
+
+procedure TfrmMain.miFastMergeClick(Sender: TObject);
+var
+  CurPath: string;
+  Frm: TfrmFastMerge;
+begin
+  if TryToggleCloseMainTab(tabFastMerge) then Exit;
+  CurPath := Trim(edtFileName.Text);
+  ShowTab(tabFastMerge);
+  { Alteracoes por salvar em uma aba escondida sem perguntar: decidir antes de recriar. }
+  if not ConfirmCloseFastMerge(tabFastMerge) then Exit;
+  FreeAndNil(FFastMergeHosted);
+  Frm := TfrmFastMerge.CreateHosted(Self, tabFastMerge, CurPath);
+  FFastMergeHosted := Frm;
+  Frm.OnEscapeEmbedded := HostedTabCancel;
+  Frm.Panel.OnFile := CompareMergeFileHook;
+  Frm.Panel.OnSaved := NotifyHistoryTouched;
+  Frm.Panel.OnHistoryFiles := CollectHistorySources;
+  Frm.Panel.AutoStart;
 end;
 
 procedure TfrmMain.EnsureWorkflowNextSteps;
@@ -24284,6 +24329,11 @@ begin
   MergeFrm.NotifyExternalHistoryTouch(ADataPath);
 end;
 
+procedure TfrmMain.CollectHistorySources(AList: TStrings);
+begin
+  CollectHistorySourceFiles(AList);
+end;
+
 function TfrmMain.ApplyHistoryRestoreEdit(const AOp: TOperationType; const ALine: Int64;
   const AOldContent, ANewContent: string): Boolean;
 begin
@@ -24576,6 +24626,7 @@ begin
   H.OpenReplace := AssistantCbOpenReplace;
   H.StartTail := AssistantCbStartTail;
   H.ShowTabCompare := AssistantCbShowTabCompare;
+  H.ShowTabHistory := AssistantCbShowTabHistory;
   H.SplitEqualParts := AssistantCbSplitEqual;
   H.ExtractFileParts := AssistantCbExtractParts;
   H.OpenFilterDialog := AssistantCbOpenFilterDialog;
@@ -27181,6 +27232,7 @@ begin
     Exit;
   end;
   if SameText(AStep.ActionId, 'show_tab_compare') then begin AssistantCbShowTabCompare; Exit; end;
+  if SameText(AStep.ActionId, 'show_tab_history') then begin AssistantCbShowTabHistory; Exit; end;
   if SameText(AStep.ActionId, 'show_tab_merge_lines') then begin AssistantCbShowTabMergeLines; Exit; end;
   if SameText(AStep.ActionId, 'show_tab_merge_files') then
   begin
@@ -27653,9 +27705,21 @@ begin
     ToggleTailMode;
 end;
 
+{ Pedido ao assistente so' abre: com a aba ja' aberta, o clique do botao a fecharia. }
 procedure TfrmMain.AssistantCbShowTabCompare;
 begin
-  miCompareMergeHistoryClick(Self);
+  if pgMain.Visible and tabFastMerge.TabVisible and Assigned(FFastMergeHosted) then
+    ShowTab(tabFastMerge)
+  else
+    miFastMergeClick(Self);
+end;
+
+procedure TfrmMain.AssistantCbShowTabHistory;
+begin
+  if pgMain.Visible and tabMerge.TabVisible and Assigned(FCompareMergeHosted) then
+    ShowTab(tabMerge)
+  else
+    miCompareMergeHistoryClick(Self);
 end;
 
 procedure TfrmMain.AssistantCbExtractParts(const ASourcePath: string; ATotalParts, APartFrom, APartTo: Integer);
@@ -29059,8 +29123,10 @@ begin
       MenuIconIndex('grid merge cells.bmp', 22));
     AddItem(MToolsSM, TrText('Merge &files...'), miMergeFilesClick,
       ShortCut(Ord('J'), [ssCtrl, ssShift]), MenuIconIndex('grid.bmp', 22));
-    AddItem(MToolsSM, TrText('Compare / merge + &history tab'), miCompareMergeHistoryClick,
-      ShortCut(Ord('H'), [ssCtrl, ssShift]), MenuIconIndex('grid merge cells.bmp', 22));
+    AddItem(MToolsSM, TrText('Session history'), miCompareMergeHistoryClick,
+      ShortCut(Ord('H'), [ssCtrl, ssShift]), MenuIconIndex(READ_TB_ICON_HISTORY, 22));
+    AddItem(MToolsSM, FASTMERGE_NAME, miFastMergeClick,
+      ShortCut(Ord('H'), [ssCtrl, ssAlt]), MenuIconIndex(MAIN_TB_ICON_FASTMERGE, 22));
     AddItem(MToolsSM, TrText('AI &agent on files'), miAskFilesClick,
       ShortCut(Ord('G'), [ssCtrl, ssAlt]), MenuIconIndex('wizard.bmp', 32));
     AddItem(MToolsSM, TrText('Hub.Menu'), miAgentHubClick,
@@ -31018,6 +31084,8 @@ begin
     Result := TabOpen(tabMergeLines)
   else if ABtn = btnMainCompareMerge then
     Result := TabOpen(tabMerge)
+  else if ABtn = btnMainFastMerge then
+    Result := TabOpen(tabFastMerge)
   else if ABtn = btnMainSplitByPattern then
     Result := TabOpen(tabSplitByPatternTab)
   else if ABtn = btnMainExtractParts then
@@ -31141,6 +31209,7 @@ begin
   SetDown(btnMainSplitFiles, 104);
   SetDown(btnMainMergeLines, 105);
   SetDown(btnMainCompareMerge, 106);
+  SetDown(btnMainFastMerge, 114);
   SetDown(btnMainSplitByPattern, 107);
   SetDown(btnMainExtractParts, 108);
   SetDown(btnShowTabFindFile, 109);
@@ -31272,7 +31341,9 @@ begin
   else if SameText(Id, 'tabRecentFiles') then
     Result := TrText('Recent Files & Folders')
   else if SameText(Id, 'tabMerge') then
-    Result := TrText('Compare / merge + session history')
+    Result := TrText('Session history')
+  else if SameText(Id, 'tabFastMerge') then
+    Result := FASTMERGE_NAME
   else if SameText(Id, 'tabMergeLines') then
     Result := TrText('Merge lines')
   else if SameText(Id, 'tabMergeFiles') then
@@ -31434,6 +31505,12 @@ begin
   if SameText(Id, 'tabMerge') then
   begin
     miCompareMergeHistoryClick(nil);
+    Exit;
+  end;
+
+  if SameText(Id, 'tabFastMerge') then
+  begin
+    miFastMergeClick(nil);
     Exit;
   end;
 
@@ -32139,7 +32216,7 @@ begin
   if (pgMain.PageCount <= 0) or (pgMain.ActivePageIndex < 0) then Exit;
   if pgMain.ActivePage = tabReadFile then
     if not ConfirmCloseReadFileIfIndexing then Exit;
-  if not ConfirmCloseCompareMerge(pgMain.ActivePage) then Exit;
+  if not ConfirmCloseFastMerge(pgMain.ActivePage) then Exit;
   PushClosedTab(pgMain.ActivePage.Name);
   HideTabs(showOtherTabs);
 end;
@@ -32191,11 +32268,11 @@ begin
   APage.TabVisible := False;
 end;
 
-{ False: o diff tem alteracoes por salvar e o usuario preferiu ficar. }
-function TfrmMain.ConfirmCloseCompareMerge(APage: TTabSheet): Boolean;
+{ False: o FastMerge tem alteracoes por salvar e o usuario preferiu ficar. }
+function TfrmMain.ConfirmCloseFastMerge(APage: TTabSheet): Boolean;
 begin
-  Result := (APage <> tabMerge) or not (FCompareMergeHosted is TfrmCompareMerge) or
-    TfrmCompareMerge(FCompareMergeHosted).ConfirmDiffDiscard;
+  Result := (APage <> tabFastMerge) or not Assigned(FFastMergeHosted) or
+    TfrmFastMerge(FFastMergeHosted).ConfirmDiscard;
 end;
 
 procedure TfrmMain.CloseMainTabPage(APage: TTabSheet);
@@ -32209,7 +32286,7 @@ begin
   if FClosingMainTab then Exit;
   if not Assigned(APage) or not Assigned(pgMain) or not pgMain.Visible or
      not APage.TabVisible then Exit;
-  if not ConfirmCloseCompareMerge(APage) then Exit;
+  if not ConfirmCloseFastMerge(APage) then Exit;
 
   ClosingRead := APage = tabReadFile;
   if ClosingRead then
@@ -37518,6 +37595,7 @@ begin
   FreeAndNil(FMenuBitmapImages);
   FreeAndNil(FMenuIconIndexByName);
   FreeAndNil(FCompareMergeHosted);
+  FreeAndNil(FFastMergeHosted);
   FreeAndNil(FIdleLogoFloat);
   FreeAndNil(FIdleLogoBgFloat);
   FreeAndNil(FIdleLogoPaintCache);
@@ -42365,7 +42443,9 @@ begin
   if Assigned(tabMergeLines) and tabMergeLines.TabVisible then
     tabMergeLines.Caption := TrText('Merge lines');
   if Assigned(tabMerge) and tabMerge.TabVisible then
-    tabMerge.Caption := TrText('Compare / merge + session history');
+    tabMerge.Caption := TrText('Session history');
+  if Assigned(tabFastMerge) and tabFastMerge.TabVisible then
+    tabFastMerge.Caption := FASTMERGE_NAME;
   if Assigned(tabSplitEqualPartsTab) and tabSplitEqualPartsTab.TabVisible then
     tabSplitEqualPartsTab.Caption := TrText('Split file into equal parts');
   if Assigned(tabSplitByPatternTab) and tabSplitByPatternTab.TabVisible then
@@ -44556,7 +44636,7 @@ begin
     MessageBoxTrInfo(TrText('Another edit or undo is still in progress. Please wait.'), TrText('AI agent'));
     Exit;
   end;
-  if not ConfirmCloseCompareMerge(tabMerge) then
+  if not ConfirmCloseFastMerge(tabFastMerge) then
   begin
     CanClose := False;
     Exit;
@@ -49763,7 +49843,7 @@ begin
   if Page = tabReadFile then Exit;
 
   if UseHosted(FAgentHosted) or UseHosted(FAgentHubHosted) or
-     UseHosted(FCompareMergeHosted) or UseHosted(FDeltaEditorHosted) or
+     UseHosted(FCompareMergeHosted) or UseHosted(FFastMergeHosted) or UseHosted(FDeltaEditorHosted) or
      UseHosted(FMergeFilesHosted) or UseHosted(FSplitByPatternHosted) or
      UseHosted(FSplitEqualPartsHosted) or UseHosted(FSplitFractionHosted) then
   begin
@@ -71312,7 +71392,8 @@ begin
     HelpBody := StringReplace(HelpBody, MK_HELP_VIEW_ZOOM_OUT,
       '  Ctrl+Num- .......... Zoom out list font (View menu)', [rfReplaceAll]);
     HelpBody := StringReplace(HelpBody, MK_HELP_COMPARE_MERGE,
-      TrText('  Ctrl+Shift+H ....... Compare / merge + session history (two-file diff, journal)'), [rfReplaceAll]);
+      '  Ctrl+Shift+H ....... ' + TrText('Session history') + #13#10 +
+      '  Ctrl+Alt+H ......... ' + FASTMERGE_NAME + ': ' + TrText('FastMerge.Desc'), [rfReplaceAll]);
     HelpBody := StringReplace(HelpBody, MK_HELP_COMPARE_MERGE_RELOAD_1,
       TrText('  Session history Reload: a worker thread reads the journal tail, filters lines, loads the preview file and optional color scan; the progress bar covers that work first, then filling the memo and list on the UI thread.'), [rfReplaceAll]);
     HelpBody := StringReplace(HelpBody, MK_HELP_COMPARE_MERGE_RELOAD_2,
@@ -71605,6 +71686,12 @@ begin
 
   if (Key = Ord('G')) and (Shift = [ssCtrl, ssAlt]) then begin
     miAskFilesClick(nil);
+    Key := 0;
+    Exit;
+  end;
+
+  if (Key = Ord('H')) and (Shift = [ssCtrl, ssAlt]) then begin
+    miFastMergeClick(nil);
     Key := 0;
     Exit;
   end;

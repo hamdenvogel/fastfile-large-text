@@ -1,5 +1,5 @@
 {
-  "sha256": "9e925e5c94f807401fbc97f5f7c17f6df0c1cc8842673c08703856556fb0b546",
+  "sha256": "554dc6c2655001d72cb8bfd060514bf0a92b028d5e94da1e37b24045066ec041",
   "unchanged": {
     "2": "Version is the same word in this Swedish product title.",
     "28": "A single hyphen has no translatable text.",
@@ -3928,6 +3928,7 @@
     "3829": "Välj två olika filer.",
     "3823": "En rad är längre än 512 MB. Den kan inte jämföras.",
     "3808": "Raden kan inte redigeras här utan att data går förlorade.",
-    "3853": "SENASTE UPPDATERINGAR (v3.0.5.291)\r\n---------------------------------------------------------------\r\n  Diff av två filer: jämför och sammanfogar två filer av valfri storlek sida vid sida, utan att läsa in dem helt.\r\n    Öppnas med den aktuella filen och dess kända versioner. Kopiera block, markerade rader eller alla skillnader.\r\n    Inget skrivs förrän du sparar. Om sparandet misslyckas eller avbryts behålls originalfilen.\r\n    Spara, rapport och sökning visar procent och Avbryt. Sökning i jättefiler är mycket snabbare.\r\n  Omedelbar öppning: Python-makron och Tail använder de rader som redan räknats i bakgrunden.\r\n  Sessionshistorik: vyn före/efter fungerar även med ett datumfilter.\r\n"
+    "3853": "SENASTE UPPDATERINGAR (v3.0.5.291)\r\n---------------------------------------------------------------\r\n  FastMerge: jämför och sammanfogar två filer av valfri storlek sida vid sida, utan att läsa in dem helt.\r\n    Öppnas med den aktuella filen och dess kända versioner. Kopiera block, markerade rader eller alla skillnader.\r\n    Inget skrivs förrän du sparar. Om sparandet misslyckas eller avbryts behålls originalfilen.\r\n    Spara, rapport och sökning visar procent och Avbryt. Sökning i jättefiler är mycket snabbare.\r\n  Omedelbar öppning: Python-makron och Tail använder de rader som redan räknats i bakgrunden.\r\n  Sessionshistorik: vyn före/efter fungerar även med ett datumfilter.\r\n",
+    "3854": "jämför och sammanfoga två filer av valfri storlek"
   }
 }

@@ -487,7 +487,25 @@ object frmMain: TfrmMain
             Height = 71
             Align = alLeft
             AllowAllUp = True
-            Caption = 'Compare / merge'#13#10'Ctrl+Shift+H'
+            Caption = 'Session history'#13#10'Ctrl+Shift+H'
+            Images = ImageList32
+            Flat = True
+            ParentShowHint = False
+            ShowHint = True
+            Spacing = 8
+            SkinData.SkinSection = 'TOOLBUTTON'
+            Blend = 20
+            Reflected = True
+            ExplicitLeft = 475
+          end
+          object btnMainFastMerge: TsSpeedButton
+            Left = 830
+            Top = 0
+            Width = 118
+            Height = 71
+            Align = alLeft
+            AllowAllUp = True
+            Caption = 'FastMerge'#13#10'Ctrl+Alt+H'
             Images = ImageList32
             Flat = True
             ParentShowHint = False
@@ -5849,7 +5867,11 @@ object frmMain: TfrmMain
       end
     end
     object tabMerge: TsTabSheet
-      Caption = 'Compare / Merge + History'
+      Caption = 'Session history'
+    end
+    object tabFastMerge: TsTabSheet
+      Caption = 'FastMerge'
+      TabVisible = False
     end
     object tabMergeLines: TsTabSheet
       Caption = 'Merge Lines'

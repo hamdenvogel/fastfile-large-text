@@ -902,8 +902,12 @@ begin
     'muzes sloucit|juntar ficheiros|unir ficheiros|diese datei zusammenfuehren|' +
     'datei zusammenfuehren|dateien zusammenfuehren|koennen sie zusammenfuehren',
     'path (optional if file open / this file)');
-  AddCap('show_tab_compare', 'TOOLS', 'Ctrl+Shift+H',
-    'ctrl+shift+h|comparar arquivos|compare merge|historico de merge|diff arquivos|' +
+  AddCap('show_tab_history', 'TOOLS', 'Ctrl+Shift+H',
+    'ctrl+shift+h|session history|merge history|historico de merge|historico da sessao|' +
+    'historico de sessao|historial de sesion|historique de session|sitzungsverlauf',
+    '');
+  AddCap('show_tab_compare', 'TOOLS', 'Ctrl+Alt+H',
+    'ctrl+alt+h|fastmerge|fast merge|comparar arquivos|compare merge|diff arquivos|' +
     'quero comparar|comparar dois arquivos|aba comparar|' +
     'comparar archivos|comparer fichiers|dateien vergleichen|confronta file|porownaj pliki|' +
     'compara fisiere|fajlok osszehasonlitasa|porovnat soubory|compare files|diff files|' +

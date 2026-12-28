@@ -367,7 +367,7 @@ def emit(results: dict[str, dict[tuple[str, str], str]]) -> None:
     CH = 120
     for lang in ("ar", "he"):
         name = LANGS[lang][2]
-        entries = sorted(results.get(lang, {}).items(), key=lambda kv: (kv[0][0], kv[0][1].lower()))
+        entries = sorted(results.get(lang, {}).items(), key=lambda kv: (kv[0][0], kv[0][1].lower(), kv[0][1]))
         nparts = max(1, (len(entries) + CH - 1) // CH)
         for p in range(nparts):
             lines.append(f"procedure Add{name}Part{p + 1:02d}(const Put: TRtlPutProc);")

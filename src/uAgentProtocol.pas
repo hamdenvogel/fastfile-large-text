@@ -1040,7 +1040,7 @@ begin
       'reverses the order. clear_csv_sort restores file order. Refuse while a filter is active: clear_filter first. ' +
       'Turn CSV mode on yourself; do not ask the user to click the header.');
     SL.Add('  toggle_whitespace_marks | zoom_in | zoom_out | toggle_bookmark | next_bookmark | start_tail | pause_tail');
-    SL.Add('  show_tab_compare | show_tab_merge_lines | show_tab_merge_files path, merge_mode, after_line | show_tab_recent');
+    SL.Add('  show_tab_compare | show_tab_history | show_tab_merge_lines | show_tab_merge_files path, merge_mode, after_line | show_tab_recent');
     SL.Add('  open_find | open_filter | open_replace | find_in_files | show_script_engine | show_tail_macro | show_version_history');
     SL.Add('  open_options | open_preferences | show_help | show_about | new_file | toggle_fullscreen | toggle_bookmark_bar | restore_session_tabs');
     SL.Add('  open_anonymize_dialog  - the anonymize window for the file open in the main window (prefer the anonymize tool)');

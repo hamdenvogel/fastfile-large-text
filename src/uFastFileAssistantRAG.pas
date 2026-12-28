@@ -92,7 +92,8 @@ begin
   begin
     Any := True;
     SB := SB +
-      '[COMPARE] Ctrl+Shift+H: Compare/merge + session history tab (two-file diff).' + #13#10 +
+      '[COMPARE] Ctrl+Alt+H: FastMerge tab, compares and merges two files of any size. ' +
+      'Ctrl+Shift+H: session history of the file.' + #13#10 +
       'Ctrl+Shift+M merge lines; Ctrl+Shift+J merge files.' + #13#10;
   end;
 

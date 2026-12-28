@@ -1658,8 +1658,8 @@ _HE.update({
 _AR.update({
     "RECENT UPDATES (v3.0.5.291)":
         "التحديثات الأخيرة (v3.0.5.291)",
-    "Two-file diff: compares and merges two files of any size side by side, without loading them whole.":
-        "مقارنة ملفين: تقارن وتدمج ملفين بأي حجم جنبًا إلى جنب دون تحميلهما بالكامل.",
+    "FastMerge: compares and merges two files of any size side by side, without loading them whole.":
+        "FastMerge: تقارن وتدمج ملفين بأي حجم جنبًا إلى جنب دون تحميلهما بالكامل.",
     "It opens with the current file and its known versions. Copy blocks, selected lines or all differences.":
         "تُفتح مع الملف الحالي وإصداراته المعروفة. انسخ الكتل أو الأسطر المحددة أو كل الاختلافات.",
     "Nothing is written until you save. A failed or cancelled save keeps the original file.":
@@ -1675,8 +1675,8 @@ _AR.update({
 _HE.update({
     "RECENT UPDATES (v3.0.5.291)":
         "עדכונים אחרונים (v3.0.5.291)",
-    "Two-file diff: compares and merges two files of any size side by side, without loading them whole.":
-        "השוואת שני קבצים: משווה וממזגת זה לצד זה שני קבצים בכל גודל, בלי לטעון אותם במלואם.",
+    "FastMerge: compares and merges two files of any size side by side, without loading them whole.":
+        "FastMerge: משווה וממזגת זה לצד זה שני קבצים בכל גודל, בלי לטעון אותם במלואם.",
     "It opens with the current file and its known versions. Copy blocks, selected lines or all differences.":
         "נפתחת עם הקובץ הנוכחי והגרסאות הידועות שלו. אפשר להעתיק גושים, שורות נבחרות או את כל ההבדלים.",
     "Nothing is written until you save. A failed or cancelled save keeps the original file.":
@@ -1688,6 +1688,9 @@ _HE.update({
     "Session history: the before/after view also works with a date filter.":
         "היסטוריית ההפעלה: תצוגת לפני/אחרי פועלת גם עם מסנן תאריכים.",
 })
+
+_AR["compare and merge two files of any size"] = "مقارنة ودمج ملفين بأي حجم"
+_HE["compare and merge two files of any size"] = "השוואה ומיזוג של שני קבצים בכל גודל"
 
 OVERRIDES = {
     "ar": {**_AR, **_NAMES_AR},

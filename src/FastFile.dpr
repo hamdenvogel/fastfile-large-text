@@ -49,6 +49,7 @@ uses
   uDiffVersions in 'uDiffVersions.pas',
   uDiffMergeView in 'uDiffMergeView.pas',
   uDiffMergePanel in 'uDiffMergePanel.pas',
+  uFastMergeUI in 'uFastMergeUI.pas',
   uCompareMergeUI in 'uCompareMergeUI.pas' {frmCompareMerge},
   uLineLocator in 'uLineLocator.pas',
   uBlockLineScan in 'uBlockLineScan.pas',

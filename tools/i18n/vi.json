@@ -1,5 +1,5 @@
 {
-  "sha256": "9e925e5c94f807401fbc97f5f7c17f6df0c1cc8842673c08703856556fb0b546",
+  "sha256": "554dc6c2655001d72cb8bfd060514bf0a92b028d5e94da1e37b24045066ec041",
   "unchanged": {
     "28": "Dash separator unchanged.",
     "81": "Menu label keeps AI and Consumer product names.",
@@ -3905,6 +3905,7 @@
     "3829": "Hãy chọn hai tệp khác nhau.",
     "3823": "Có một dòng dài hơn 512 MB. Không thể so sánh dòng đó.",
     "3808": "Không thể sửa dòng này ở đây mà không mất dữ liệu.",
-    "3853": "CẬP NHẬT GẦN ĐÂY (v3.0.5.291)\r\n---------------------------------------------------------------\r\n  So sánh hai tệp: so sánh và hợp nhất cạnh nhau hai tệp có kích thước bất kỳ mà không cần tải toàn bộ.\r\n    Mở sẵn với tệp hiện tại và các phiên bản đã biết của nó. Sao chép khối, các dòng đã chọn hoặc mọi khác biệt.\r\n    Không có gì được ghi cho đến khi bạn lưu. Nếu lưu thất bại hoặc bị hủy, tệp gốc vẫn được giữ nguyên.\r\n    Lưu, báo cáo và tìm kiếm hiển thị phần trăm và nút Hủy. Tìm kiếm trong tệp khổng lồ nhanh hơn nhiều.\r\n  Mở tức thì: macro Python và Tail dùng các dòng đã được đếm trong nền.\r\n  Lịch sử phiên: chế độ xem trước/sau cũng hoạt động với bộ lọc ngày.\r\n"
+    "3853": "CẬP NHẬT GẦN ĐÂY (v3.0.5.291)\r\n---------------------------------------------------------------\r\n  FastMerge: so sánh và hợp nhất cạnh nhau hai tệp có kích thước bất kỳ mà không cần tải toàn bộ.\r\n    Mở sẵn với tệp hiện tại và các phiên bản đã biết của nó. Sao chép khối, các dòng đã chọn hoặc mọi khác biệt.\r\n    Không có gì được ghi cho đến khi bạn lưu. Nếu lưu thất bại hoặc bị hủy, tệp gốc vẫn được giữ nguyên.\r\n    Lưu, báo cáo và tìm kiếm hiển thị phần trăm và nút Hủy. Tìm kiếm trong tệp khổng lồ nhanh hơn nhiều.\r\n  Mở tức thì: macro Python và Tail dùng các dòng đã được đếm trong nền.\r\n  Lịch sử phiên: chế độ xem trước/sau cũng hoạt động với bộ lọc ngày.\r\n",
+    "3854": "so sánh và hợp nhất hai tệp có kích thước bất kỳ"
   }
 }

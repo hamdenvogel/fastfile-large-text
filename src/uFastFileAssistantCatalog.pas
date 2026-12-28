@@ -3189,7 +3189,16 @@ begin
     Exit;
   end;
 
-  if ContainsAnyToken(L, 'ctrl+shift+h|compare|comparar|merge history|comparer|vergleichen|' +
+  if ContainsAnyToken(L, 'ctrl+shift+h|session history|merge history|historico de merge|' +
+    'historico da sessao|historico de sessao|historial de sesion') then
+  begin
+    AActionId := 'show_tab_history';
+    AStep.ActionId := AActionId;
+    Result := True;
+    Exit;
+  end;
+
+  if ContainsAnyToken(L, 'ctrl+alt+h|fastmerge|fast merge|compare|comparar|comparer|vergleichen|' +
     'confronta|porownaj|compara|porovnat|diff files') then
   begin
     AActionId := 'show_tab_compare';

@@ -39,7 +39,7 @@ uses
   SysUtils;
 
 const
-  VIEW_IDS: array[0..68] of string = (
+  VIEW_IDS: array[0..69] of string = (
     'toggle_fullscreen',
     'open_find', 'open_filter', 'open_replace', 'find_in_files', 'open_options',
     'show_help', 'show_about', 'show_version_history', 'show_script_engine', 'show_tail_macro',
@@ -53,7 +53,7 @@ const
     'toggle_bookmark', 'next_bookmark', 'prev_bookmark',
     'toggle_word_wrap', 'show_checkboxes', 'zoom_in', 'zoom_out', 'toggle_whitespace_marks',
     'toggle_csv_mode', 'toggle_csv_header', 'sort_csv_column', 'clear_csv_sort', 'character_code_value',
-    'show_tab_read', 'show_tab_recent', 'show_tab_compare', 'show_tab_merge_lines',
+    'show_tab_read', 'show_tab_recent', 'show_tab_compare', 'show_tab_history', 'show_tab_merge_lines',
     'show_tab_merge_files', 'open_and_read_file', 'open_recent_file', 'reload_file',
     'start_tail', 'pause_tail',
     'open_file_dialog', 'copy_selection', 'cancel_search', 'consumer_ai', 'consumer_rag',

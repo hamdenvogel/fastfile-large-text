@@ -1,5 +1,5 @@
 {
-  "sha256": "9e925e5c94f807401fbc97f5f7c17f6df0c1cc8842673c08703856556fb0b546",
+  "sha256": "554dc6c2655001d72cb8bfd060514bf0a92b028d5e94da1e37b24045066ec041",
   "unchanged": {
     "95": "Help is the standard Dutch menu label; its mnemonic remains functional.",
     "149": "AI is the established technical abbreviation for artificial intelligence.",
@@ -3935,6 +3935,7 @@
     "3829": "Kies twee verschillende bestanden.",
     "3823": "Er is een regel langer dan 512 MB. Die kan niet worden vergeleken.",
     "3808": "Deze regel kan hier niet zonder gegevensverlies worden bewerkt.",
-    "3853": "RECENTE UPDATES (v3.0.5.291)\r\n---------------------------------------------------------------\r\n  Diff van twee bestanden: vergelijkt en voegt twee bestanden van elke grootte naast elkaar samen, zonder ze volledig te laden.\r\n    Opent met het huidige bestand en de bekende versies ervan. Kopieer blokken, geselecteerde regels of alle verschillen.\r\n    Er wordt niets geschreven totdat u opslaat. Als opslaan mislukt of wordt geannuleerd, blijft het originele bestand behouden.\r\n    Opslaan, rapport en zoeken tonen het percentage en Annuleren. Zoeken in reusachtige bestanden is veel sneller.\r\n  Direct openen: Python-macro's en Tail gebruiken de regels die al op de achtergrond zijn geteld.\r\n  Sessiegeschiedenis: de weergave voor/na werkt ook met een datumfilter.\r\n"
+    "3853": "RECENTE UPDATES (v3.0.5.291)\r\n---------------------------------------------------------------\r\n  FastMerge: vergelijkt en voegt twee bestanden van elke grootte naast elkaar samen, zonder ze volledig te laden.\r\n    Opent met het huidige bestand en de bekende versies ervan. Kopieer blokken, geselecteerde regels of alle verschillen.\r\n    Er wordt niets geschreven totdat u opslaat. Als opslaan mislukt of wordt geannuleerd, blijft het originele bestand behouden.\r\n    Opslaan, rapport en zoeken tonen het percentage en Annuleren. Zoeken in reusachtige bestanden is veel sneller.\r\n  Direct openen: Python-macro's en Tail gebruiken de regels die al op de achtergrond zijn geteld.\r\n  Sessiegeschiedenis: de weergave voor/na werkt ook met een datumfilter.\r\n",
+    "3854": "twee bestanden van elke grootte vergelijken en samenvoegen"
   }
 }

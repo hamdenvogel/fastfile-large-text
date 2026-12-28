@@ -46692,6 +46692,21 @@ begin
     'Porównanie dwóch plików', 'Diff entre dois ficheiros', 'Diff între două fișiere',
     'Két fájl összehasonlítása', 'Porovnání dvou souborů', '2 ファイルの差分',
     '双文件差异', '雙檔案差異');
+  Set14('FastMerge.Desc',
+    'compare and merge two files of any size',
+    'comparar e mesclar dois arquivos de qualquer tamanho',
+    'comparar y combinar dos archivos de cualquier tamaño',
+    'comparer et fusionner deux fichiers de toute taille',
+    'zwei Dateien beliebiger Größe vergleichen und zusammenführen',
+    'confrontare e unire due file di qualsiasi dimensione',
+    'porównywanie i scalanie dwóch plików dowolnej wielkości',
+    'comparar e unir dois ficheiros de qualquer tamanho',
+    'compararea și îmbinarea a două fișiere de orice dimensiune',
+    'két tetszőleges méretű fájl összehasonlítása és egyesítése',
+    'porovnání a sloučení dvou souborů libovolné velikosti',
+    '任意のサイズの 2 つのファイルを比較・マージ',
+    '比较并合并任意大小的两个文件',
+    '比較並合併任意大小的兩個檔案');
   Set14('Legend:',
     'Legend:', 'Legenda:', 'Leyenda:', 'Légende :', 'Legende:', 'Legenda:', 'Legenda:',
     'Legenda:', 'Legendă:', 'Jelmagyarázat:', 'Legenda:', '凡例:', '图例：', '圖例：');
@@ -55742,7 +55757,7 @@ begin
   Set14('FF_HELP.RecentFeaturesBlock12',
     'RECENT UPDATES (v3.0.5.291)' +
       #13#10'---------------------------------------------------------------' +
-      #13#10'  Two-file diff: compares and merges two files of any size side by side, without loading them whole.' +
+      #13#10'  FastMerge: compares and merges two files of any size side by side, without loading them whole.' +
       #13#10'    It opens with the current file and its known versions. Copy blocks, selected lines or all differences.' +
       #13#10'    Nothing is written until you save. A failed or cancelled save keeps the original file.' +
       #13#10'    Save, report and find show the percentage and Cancel. Find is much faster on giant files.' +
@@ -55751,7 +55766,7 @@ begin
       #13#10,
     'ATUALIZAÇÕES RECENTES (v3.0.5.291)' +
       #13#10'---------------------------------------------------------------' +
-      #13#10'  Diff de dois arquivos: compara e mescla lado a lado dois arquivos de qualquer tamanho, sem carregá-los inteiros.' +
+      #13#10'  FastMerge: compara e mescla lado a lado dois arquivos de qualquer tamanho, sem carregá-los inteiros.' +
       #13#10'    Abre com o arquivo atual e as versões conhecidas dele. Copie blocos, linhas selecionadas ou todas as diferenças.' +
       #13#10'    Nada é gravado até você salvar. Se a gravação falhar ou for cancelada, o arquivo original permanece.' +
       #13#10'    Salvar, relatório e localizar mostram a porcentagem e Cancelar. Localizar ficou muito mais rápido em arquivos gigantes.' +
@@ -55760,7 +55775,7 @@ begin
       #13#10,
     'ACTUALIZACIONES RECIENTES (v3.0.5.291)' +
       #13#10'---------------------------------------------------------------' +
-      #13#10'  Diff de dos archivos: compara y combina lado a lado dos archivos de cualquier tamaño, sin cargarlos enteros.' +
+      #13#10'  FastMerge: compara y combina lado a lado dos archivos de cualquier tamaño, sin cargarlos enteros.' +
       #13#10'    Se abre con el archivo actual y sus versiones conocidas. Copie bloques, líneas seleccionadas o todas las diferencias.' +
       #13#10'    No se escribe nada hasta que guarde. Si el guardado falla o se cancela, se conserva el archivo original.' +
       #13#10'    Guardar, informe y buscar muestran el porcentaje y Cancelar. Buscar es mucho más rápido en archivos gigantes.' +
@@ -55769,7 +55784,7 @@ begin
       #13#10,
     'MISES À JOUR RÉCENTES (v3.0.5.291)' +
       #13#10'---------------------------------------------------------------' +
-      #13#10'  Diff de deux fichiers : compare et fusionne côte à côte deux fichiers de toute taille, sans les charger en entier.' +
+      #13#10'  FastMerge : compare et fusionne côte à côte deux fichiers de toute taille, sans les charger en entier.' +
       #13#10'    S''ouvre avec le fichier actuel et ses versions connues. Copiez des blocs, les lignes sélectionnées ou toutes les différences.' +
       #13#10'    Rien n''est écrit avant l''enregistrement. En cas d''échec ou d''annulation, le fichier d''origine est conservé.' +
       #13#10'    Enregistrement, rapport et recherche affichent le pourcentage et Annuler. La recherche est bien plus rapide sur les fichiers géants.' +
@@ -55778,7 +55793,7 @@ begin
       #13#10,
     'AKTUELLE UPDATES (v3.0.5.291)' +
       #13#10'---------------------------------------------------------------' +
-      #13#10'  Zwei-Dateien-Diff: vergleicht und mischt zwei Dateien beliebiger Größe nebeneinander, ohne sie ganz zu laden.' +
+      #13#10'  FastMerge: vergleicht und mischt zwei Dateien beliebiger Größe nebeneinander, ohne sie ganz zu laden.' +
       #13#10'    Öffnet mit der aktuellen Datei und ihren bekannten Versionen. Blöcke, ausgewählte Zeilen oder alle Unterschiede kopieren.' +
       #13#10'    Bis zum Speichern wird nichts geschrieben. Schlägt das Speichern fehl oder wird es abgebrochen, bleibt die Originaldatei erhalten.' +
       #13#10'    Speichern, Bericht und Suche zeigen den Prozentsatz und Abbrechen. Die Suche ist in riesigen Dateien viel schneller.' +
@@ -55787,7 +55802,7 @@ begin
       #13#10,
     'AGGIORNAMENTI RECENTI (v3.0.5.291)' +
       #13#10'---------------------------------------------------------------' +
-      #13#10'  Diff di due file: confronta e unisce fianco a fianco due file di qualsiasi dimensione, senza caricarli per intero.' +
+      #13#10'  FastMerge: confronta e unisce fianco a fianco due file di qualsiasi dimensione, senza caricarli per intero.' +
       #13#10'    Si apre con il file corrente e le sue versioni note. Copi blocchi, righe selezionate o tutte le differenze.' +
       #13#10'    Non viene scritto nulla finché non si salva. Se il salvataggio fallisce o viene annullato, il file originale resta intatto.' +
       #13#10'    Salvataggio, report e ricerca mostrano la percentuale e Annulla. La ricerca è molto più veloce nei file giganti.' +
@@ -55796,7 +55811,7 @@ begin
       #13#10,
     'OSTATNIE AKTUALIZACJE (v3.0.5.291)' +
       #13#10'---------------------------------------------------------------' +
-      #13#10'  Porównanie dwóch plików: porównuje i scala obok siebie dwa pliki dowolnej wielkości, bez wczytywania ich w całości.' +
+      #13#10'  FastMerge: porównuje i scala obok siebie dwa pliki dowolnej wielkości, bez wczytywania ich w całości.' +
       #13#10'    Otwiera się z bieżącym plikiem i jego znanymi wersjami. Kopiuj bloki, zaznaczone wiersze lub wszystkie różnice.' +
       #13#10'    Nic nie jest zapisywane, dopóki nie wybierzesz zapisu. Po błędzie lub anulowaniu zapisu oryginalny plik pozostaje bez zmian.' +
       #13#10'    Zapis, raport i wyszukiwanie pokazują procent i przycisk Anuluj. Wyszukiwanie w ogromnych plikach jest znacznie szybsze.' +
@@ -55805,7 +55820,7 @@ begin
       #13#10,
     'ATUALIZAÇÕES RECENTES (v3.0.5.291)' +
       #13#10'---------------------------------------------------------------' +
-      #13#10'  Diff de dois ficheiros: compara e une lado a lado dois ficheiros de qualquer tamanho, sem os carregar por inteiro.' +
+      #13#10'  FastMerge: compara e une lado a lado dois ficheiros de qualquer tamanho, sem os carregar por inteiro.' +
       #13#10'    Abre com o ficheiro atual e as suas versões conhecidas. Copie blocos, linhas selecionadas ou todas as diferenças.' +
       #13#10'    Nada é gravado até guardar. Se a gravação falhar ou for cancelada, o ficheiro original mantém-se.' +
       #13#10'    Guardar, relatório e localizar mostram a percentagem e Cancelar. Localizar ficou muito mais rápido em ficheiros gigantes.' +
@@ -55814,7 +55829,7 @@ begin
       #13#10,
     'ACTUALIZĂRI RECENTE (v3.0.5.291)' +
       #13#10'---------------------------------------------------------------' +
-      #13#10'  Diff între două fișiere: compară și îmbină alăturat două fișiere de orice dimensiune, fără a le încărca integral.' +
+      #13#10'  FastMerge: compară și îmbină alăturat două fișiere de orice dimensiune, fără a le încărca integral.' +
       #13#10'    Se deschide cu fișierul curent și versiunile lui cunoscute. Copiați blocuri, linii selectate sau toate diferențele.' +
       #13#10'    Nu se scrie nimic până la salvare. Dacă salvarea eșuează sau este anulată, fișierul original se păstrează.' +
       #13#10'    Salvarea, raportul și căutarea arată procentul și Anulare. Căutarea este mult mai rapidă în fișierele uriașe.' +
@@ -55823,7 +55838,7 @@ begin
       #13#10,
     'FRISSÍTÉSEK (v3.0.5.291)' +
       #13#10'---------------------------------------------------------------' +
-      #13#10'  Két fájl összehasonlítása: két tetszőleges méretű fájlt hasonlít össze és egyesít egymás mellett, teljes betöltés nélkül.' +
+      #13#10'  FastMerge: két tetszőleges méretű fájlt hasonlít össze és egyesít egymás mellett, teljes betöltés nélkül.' +
       #13#10'    Az aktuális fájllal és annak ismert változataival nyílik meg. Blokkok, kijelölt sorok vagy az összes eltérés másolható.' +
       #13#10'    Mentésig semmi sem íródik ki. Ha a mentés meghiúsul vagy megszakítják, az eredeti fájl megmarad.' +
       #13#10'    A mentés, a jelentés és a keresés mutatja a százalékot és a Mégse gombot. A keresés óriási fájlokban sokkal gyorsabb.' +
@@ -55832,7 +55847,7 @@ begin
       #13#10,
     'NOVÉ AKTUALIZACE (v3.0.5.291)' +
       #13#10'---------------------------------------------------------------' +
-      #13#10'  Porovnání dvou souborů: porovná a sloučí vedle sebe dva soubory libovolné velikosti, aniž by je načítalo celé.' +
+      #13#10'  FastMerge: porovná a sloučí vedle sebe dva soubory libovolné velikosti, aniž by je načítalo celé.' +
       #13#10'    Otevře se s aktuálním souborem a jeho známými verzemi. Kopírujte bloky, vybrané řádky nebo všechny rozdíly.' +
       #13#10'    Do uložení se nic nezapisuje. Pokud uložení selže nebo je zrušeno, původní soubor zůstane zachován.' +
       #13#10'    Ukládání, zpráva a hledání ukazují procenta a tlačítko Zrušit. Hledání v obřích souborech je mnohem rychlejší.' +
@@ -55841,7 +55856,7 @@ begin
       #13#10,
     '最近の更新 (v3.0.5.291)' +
       #13#10'---------------------------------------------------------------' +
-      #13#10'  2 ファイルの差分：任意のサイズの 2 つのファイルを、全体を読み込まずに左右に並べて比較・マージします。' +
+      #13#10'  FastMerge：任意のサイズの 2 つのファイルを、全体を読み込まずに左右に並べて比較・マージします。' +
       #13#10'    現在のファイルと既知のバージョンが入った状態で開きます。ブロック、選択行、またはすべての差分をコピーできます。' +
       #13#10'    保存するまで何も書き込まれません。保存に失敗またはキャンセルした場合、元のファイルはそのまま残ります。' +
       #13#10'    保存、レポート、検索では進捗率とキャンセルを表示します。巨大ファイルの検索が大幅に速くなりました。' +
@@ -55850,7 +55865,7 @@ begin
       #13#10,
     '近期更新 (v3.0.5.291)' +
       #13#10'---------------------------------------------------------------' +
-      #13#10'  双文件差异：并排比较和合并任意大小的两个文件，无需将其完整载入。' +
+      #13#10'  FastMerge：并排比较和合并任意大小的两个文件，无需将其完整载入。' +
       #13#10'    打开时已填入当前文件及其已知版本。可复制差异块、选中的行或全部差异。' +
       #13#10'    保存之前不会写入任何内容。如果保存失败或被取消，原文件保持不变。' +
       #13#10'    保存、报告和查找会显示百分比和取消按钮。在超大文件中查找的速度大幅提升。' +
@@ -55859,7 +55874,7 @@ begin
       #13#10,
     '近期更新 (v3.0.5.291)' +
       #13#10'---------------------------------------------------------------' +
-      #13#10'  雙檔案差異：並排比較及合併任意大小的兩個檔案，無需完整載入。' +
+      #13#10'  FastMerge：並排比較及合併任意大小的兩個檔案，無需完整載入。' +
       #13#10'    開啟時已填入目前的檔案及其已知版本。可複製差異區塊、選取的行或全部差異。' +
       #13#10'    儲存之前不會寫入任何內容。如果儲存失敗或被取消，原始檔案保持不變。' +
       #13#10'    儲存、報告和尋找會顯示百分比和取消按鈕。在超大檔案中尋找的速度大幅提升。' +

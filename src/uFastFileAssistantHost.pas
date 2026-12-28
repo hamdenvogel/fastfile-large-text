@@ -41,6 +41,7 @@ type
     OpenReplace: procedure of object;
     StartTail: procedure of object;
     ShowTabCompare: procedure of object;
+    ShowTabHistory: procedure of object;
     SplitEqualParts: procedure(const ASourcePath: string; AParts: Integer) of object;
     ExtractFileParts: procedure(const ASourcePath: string; ATotalParts, APartFrom, APartTo: Integer) of object;
     OpenFilterDialog: procedure of object;
@@ -105,6 +106,7 @@ procedure AssistantHostEditLine(ALineNo: Integer);
 procedure AssistantHostOpenReplace;
 procedure AssistantHostStartTail;
 procedure AssistantHostShowTabCompare;
+procedure AssistantHostShowTabHistory;
 procedure AssistantHostSplitEqual(const ASourcePath: string; AParts: Integer);
 procedure AssistantHostExtractParts(const ASourcePath: string; ATotalParts, APartFrom, APartTo: Integer);
 procedure AssistantHostOpenFilterDialog;
@@ -297,6 +299,12 @@ procedure AssistantHostStartTail;
 begin
   if Assigned(GHost.StartTail) then
     GHost.StartTail;
+end;
+
+procedure AssistantHostShowTabHistory;
+begin
+  if Assigned(GHost.ShowTabHistory) then
+    GHost.ShowTabHistory;
 end;
 
 procedure AssistantHostShowTabCompare;
@@ -584,6 +592,12 @@ begin
   if SameText(S.ActionId, 'start_tail') then
   begin
     AssistantHostStartTail;
+    Result := True;
+    Exit;
+  end;
+  if SameText(S.ActionId, 'show_tab_history') then
+  begin
+    AssistantHostShowTabHistory;
     Result := True;
     Exit;
   end;

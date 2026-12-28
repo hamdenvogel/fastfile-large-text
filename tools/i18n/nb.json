@@ -1,5 +1,5 @@
 {
-  "sha256": "9e925e5c94f807401fbc97f5f7c17f6df0c1cc8842673c08703856556fb0b546",
+  "sha256": "554dc6c2655001d72cb8bfd060514bf0a92b028d5e94da1e37b24045066ec041",
   "unchanged": {
     "28": "The hyphen is a separator glyph, not a word.",
     "149": "AI stays as the product token.",
@@ -3920,6 +3920,7 @@
     "3829": "Velg to forskjellige filer.",
     "3823": "En linje er lengre enn 512 MB. Den kan ikke sammenlignes.",
     "3808": "Denne linjen kan ikke redigeres her uten å miste data.",
-    "3853": "NYLIGE OPPDATERINGER (v3.0.5.291)\r\n---------------------------------------------------------------\r\n  Diff av to filer: sammenligner og fletter to filer av alle størrelser side om side, uten å laste dem helt inn.\r\n    Åpnes med gjeldende fil og de kjente versjonene av den. Kopier blokker, valgte linjer eller alle forskjeller.\r\n    Ingenting skrives før du lagrer. Hvis lagringen mislykkes eller avbrytes, beholdes originalfilen.\r\n    Lagring, rapport og søk viser prosent og Avbryt. Søk i gigantiske filer er mye raskere.\r\n  Umiddelbar åpning: Python-makroer og Tail bruker linjene som allerede er talt i bakgrunnen.\r\n  Økthistorikk: før/etter-visningen fungerer også med datofilter.\r\n"
+    "3853": "NYLIGE OPPDATERINGER (v3.0.5.291)\r\n---------------------------------------------------------------\r\n  FastMerge: sammenligner og fletter to filer av alle størrelser side om side, uten å laste dem helt inn.\r\n    Åpnes med gjeldende fil og de kjente versjonene av den. Kopier blokker, valgte linjer eller alle forskjeller.\r\n    Ingenting skrives før du lagrer. Hvis lagringen mislykkes eller avbrytes, beholdes originalfilen.\r\n    Lagring, rapport og søk viser prosent og Avbryt. Søk i gigantiske filer er mye raskere.\r\n  Umiddelbar åpning: Python-makroer og Tail bruker linjene som allerede er talt i bakgrunnen.\r\n  Økthistorikk: før/etter-visningen fungerer også med datofilter.\r\n",
+    "3854": "sammenlign og flett to filer av alle størrelser"
   }
 }

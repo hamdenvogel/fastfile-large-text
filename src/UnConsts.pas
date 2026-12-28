@@ -246,6 +246,7 @@ const
   MAIN_TB_ICON_MERGE_LINES = 'grid merge cells.bmp';
   MAIN_TB_ICON_MERGE_FILES = 'copy.bmp';
   MAIN_TB_ICON_COMPARE_MERGE = 'history.bmp';
+  MAIN_TB_ICON_FASTMERGE = 'fastmerge.bmp';
   MAIN_TB_ICON_SPLIT_PATTERN = 'search.bmp';
   MAIN_TB_ICON_SPLIT_EQUAL = 'window tile vertical.bmp';
   MAIN_TB_ICON_EXTRACT_PARTS = 'cut.bmp';
@@ -270,7 +271,7 @@ const
   READ_TB_ICON_SHOW_MARKS = 'Show All Formatting.bmp';
   READ_TB_ICON_WORD_WRAP = 'word wrap.bmp';
   READ_TB_ICON_FILTER = 'filter.bmp';
-  READ_TB_ICON_COMPARE_MERGE = 'grid merge cells.bmp';
+  READ_TB_ICON_HISTORY = 'history.bmp';
 
   { Split / merge dialogs }
   SPLIT_PARTS_MIN = 2;

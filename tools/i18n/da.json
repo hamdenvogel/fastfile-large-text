@@ -1,5 +1,5 @@
 {
-  "sha256": "9e925e5c94f807401fbc97f5f7c17f6df0c1cc8842673c08703856556fb0b546",
+  "sha256": "554dc6c2655001d72cb8bfd060514bf0a92b028d5e94da1e37b24045066ec041",
   "unchanged": {
     "2": "Version is the same word in Danish, and FastFile and AI stay as tokens.",
     "91": "Find is the same word in Danish.",
@@ -3943,6 +3943,7 @@
     "3829": "Vælg to forskellige filer.",
     "3823": "En linje er længere end 512 MB. Den kan ikke sammenlignes.",
     "3808": "Denne linje kan ikke redigeres her uden at miste data.",
-    "3853": "SENESTE OPDATERINGER (v3.0.5.291)\r\n---------------------------------------------------------------\r\n  Diff af to filer: sammenligner og fletter to filer af enhver størrelse side om side uden at indlæse dem helt.\r\n    Åbnes med den aktuelle fil og dens kendte versioner. Kopiér blokke, valgte linjer eller alle forskelle.\r\n    Intet skrives, før du gemmer. Hvis lagringen mislykkes eller annulleres, bevares den oprindelige fil.\r\n    Lagring, rapport og søgning viser procent og Annuller. Søgning i kæmpefiler er meget hurtigere.\r\n  Øjeblikkelig åbning: Python-makroer og Tail bruger de linjer, der allerede er talt i baggrunden.\r\n  Sessionshistorik: før/efter-visningen virker også med et datofilter.\r\n"
+    "3853": "SENESTE OPDATERINGER (v3.0.5.291)\r\n---------------------------------------------------------------\r\n  FastMerge: sammenligner og fletter to filer af enhver størrelse side om side uden at indlæse dem helt.\r\n    Åbnes med den aktuelle fil og dens kendte versioner. Kopiér blokke, valgte linjer eller alle forskelle.\r\n    Intet skrives, før du gemmer. Hvis lagringen mislykkes eller annulleres, bevares den oprindelige fil.\r\n    Lagring, rapport og søgning viser procent og Annuller. Søgning i kæmpefiler er meget hurtigere.\r\n  Øjeblikkelig åbning: Python-makroer og Tail bruger de linjer, der allerede er talt i baggrunden.\r\n  Sessionshistorik: før/efter-visningen virker også med et datofilter.\r\n",
+    "3854": "sammenlign og flet to filer af enhver størrelse"
   }
 }
