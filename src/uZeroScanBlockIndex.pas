@@ -18,7 +18,8 @@ const
   ZERO_SCAN_FILTER_HITS_MAGIC = 'FFFHITS1';
 
 function ZeroScanBlockIndexPath: string;
-function ZeroScanFilterHitsPath: string;
+{ APositions: the companion file with the byte position of each occurrence. }
+function ZeroScanFilterHitsPath(APositions: Boolean = False): string;
 function ZeroScanBlockIndexTempPath: string;
 
 function ZeroScanBlockHintPos0(const ABlockIndexPath: string; ATargetPos0: Int64): Int64;
@@ -45,11 +46,11 @@ type
 procedure ZeroScanDeleteBlockIndex;
 procedure ZeroScanDeleteFilterHits;
 
-function ZeroScanOpenFilterHitsReader(out ACount: Int64): TFileStream;
+function ZeroScanOpenFilterHitsReader(out ACount: Int64; APositions: Boolean = False): TFileStream;
 function ZeroScanReadFilterHit(AStream: TFileStream; AIndex: Int64): Int64;
-function ZeroScanCreateFilterHitsWriter(out ATempPath: string): TFileStream;
-function ZeroScanOpenFilterHitsAppender(out ACount: Int64): TFileStream;
-function ZeroScanFinalizeFilterHitsTemp(const ATempPath: string): Boolean;
+function ZeroScanCreateFilterHitsWriter(out ATempPath: string; APositions: Boolean = False): TFileStream;
+function ZeroScanOpenFilterHitsAppender(out ACount: Int64; APositions: Boolean = False): TFileStream;
+function ZeroScanFinalizeFilterHitsTemp(const ATempPath: string; APositions: Boolean = False): Boolean;
 
 implementation
 
@@ -58,8 +59,10 @@ begin
   Result := FastFileExeDirPath(TEMP_ZERO_SCAN_BLOCK_IDX);
 end;
 
-function ZeroScanFilterHitsPath: string;
+function ZeroScanFilterHitsPath(APositions: Boolean): string;
 begin
+  if APositions then
+    Exit(FastFileExeDirPath(TEMP_FIND_POS_FILE));
   Result := FastFileExeDirPath(TEMP_FILTER_HITS_FILE);
 end;
 
@@ -82,6 +85,9 @@ var
   P: string;
 begin
   P := ZeroScanFilterHitsPath;
+  if FileExists(P) then
+    UnUtils.TryDeleteFileWithRetry(P, 12, 80);
+  P := ZeroScanFilterHitsPath(True);
   if FileExists(P) then
     UnUtils.TryDeleteFileWithRetry(P, 12, 80);
 end;
@@ -203,13 +209,17 @@ begin
   inherited Destroy;
 end;
 
-function ZeroScanCreateFilterHitsWriter(out ATempPath: string): TFileStream;
+function ZeroScanCreateFilterHitsWriter(out ATempPath: string; APositions: Boolean): TFileStream;
 var
   Hdr: array[0..15] of AnsiChar;
   Tmp, FinalP: string;
 begin
-  FinalP := ZeroScanFilterHitsPath;
-  Tmp := FastFileScratchTempPathWithPrefix(FASTFILE_ZERO_SCAN_FILTER_TEMP_PREFIX);
+  FinalP := ZeroScanFilterHitsPath(APositions);
+  { Scratch names only change with the clock: keep the two files apart. }
+  if APositions then
+    Tmp := FastFileScratchTempPathWithPrefix(FASTFILE_ZERO_SCAN_FILTER_TEMP_PREFIX + 'pos_')
+  else
+    Tmp := FastFileScratchTempPathWithPrefix(FASTFILE_ZERO_SCAN_FILTER_TEMP_PREFIX);
   ATempPath := Tmp;
   UnUtils.TryDeleteFileWithRetry(FinalP, 8, 40);
   UnUtils.TryDeleteFileWithRetry(Tmp, 8, 40);
@@ -219,14 +229,14 @@ begin
   Result.WriteBuffer(Hdr[0], 16);
 end;
 
-function ZeroScanOpenFilterHitsAppender(out ACount: Int64): TFileStream;
+function ZeroScanOpenFilterHitsAppender(out ACount: Int64; APositions: Boolean): TFileStream;
 var
   Hdr: array[0..15] of AnsiChar;
   P: string;
 begin
   ACount := 0;
   Result := nil;
-  P := ZeroScanFilterHitsPath;
+  P := ZeroScanFilterHitsPath(APositions);
   if not FileExists(P) then
     Exit;
   Result := TFileStream.Create(P, fmOpenReadWrite or fmShareDenyWrite);
@@ -248,7 +258,7 @@ begin
   Result.Seek(0, soFromEnd);
 end;
 
-function ZeroScanFinalizeFilterHitsTemp(const ATempPath: string): Boolean;
+function ZeroScanFinalizeFilterHitsTemp(const ATempPath: string; APositions: Boolean): Boolean;
 var
   Err: string;
 begin
@@ -257,18 +267,18 @@ begin
     Result := False;
     Exit;
   end;
-  Result := UnUtils.TryRenameTempOverTarget(ATempPath, ZeroScanFilterHitsPath, Err);
+  Result := UnUtils.TryRenameTempOverTarget(ATempPath, ZeroScanFilterHitsPath(APositions), Err);
 end;
 
-function ZeroScanOpenFilterHitsReader(out ACount: Int64): TFileStream;
+function ZeroScanOpenFilterHitsReader(out ACount: Int64; APositions: Boolean): TFileStream;
 var
   Hdr: array[0..15] of AnsiChar;
 begin
   ACount := 0;
   Result := nil;
-  if not FileExists(ZeroScanFilterHitsPath) then
+  if not FileExists(ZeroScanFilterHitsPath(APositions)) then
     Exit;
-  Result := TFileStream.Create(ZeroScanFilterHitsPath, fmOpenRead or fmShareDenyNone);
+  Result := TFileStream.Create(ZeroScanFilterHitsPath(APositions), fmOpenRead or fmShareDenyNone);
   if Result.Size < 16 then
   begin
     Result.Free;

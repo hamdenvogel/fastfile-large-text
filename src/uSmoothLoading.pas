@@ -376,6 +376,8 @@ type
     procedure ReportEditProgress(const ADone, ATotal: Int64);
     function ResolveEditEncoding: string;
     function ShouldOmitLineForDelete(const ACurrentLine: Int64): Boolean;
+    function InReplacedSpan(const ACurrentLine: Int64): Boolean;
+    procedure LogEditHistory;
     function WriteInsertLines(DestWriter: TBufferedTextWriter): Integer;
     { otEdit/otReplace: FContent pode ter varias linhas (memo). }
     function WriteContentLines(DestWriter: TBufferedTextWriter): Integer;
@@ -1747,6 +1749,48 @@ begin
     Result := ACurrentLine = FTargetLine;
 end;
 
+{ Editar um bloco (desfazer uma linha dividida): o texto novo ocupa o lugar da linha
+  alvo; as outras linhas do bloco saem. }
+function TEditFileThread.InReplacedSpan(const ACurrentLine: Int64): Boolean;
+begin
+  Result := (FOperation in [otEdit, otReplace]) and (ACurrentLine > FTargetLine) and
+    (ACurrentLine < FTargetLine + FSpanLineCount);
+end;
+
+{ Uma edicao que grava varias linhas aparece no historico como a edicao da primeira
+  e a insercao das outras; desfazer aparece como remocao delas. }
+procedure TEditFileThread.LogEditHistory;
+var
+  L: TStringList;
+  First: string;
+begin
+  { UTF-16/32: o caminho completo le a linha com o terminador. }
+  while (FOldLineText <> '') and
+    CharInSet(FOldLineText[Length(FOldLineText)], [#10, #13]) do
+    SetLength(FOldLineText, Length(FOldLineText) - 1);
+  L := TStringList.Create;
+  try
+    L.Text := FContent;
+    if (L.Count < 2) and (FSpanLineCount < 2) then
+    begin
+      FFHistoryAppendLineOp(FFileName, 'EDT', FTargetLine, FOldLineText, FContent);
+      Exit;
+    end;
+    First := '';
+    if L.Count > 0 then First := L[0];
+    if First <> FOldLineText then
+      FFHistoryAppendLineOp(FFileName, 'EDT', FTargetLine, FOldLineText, First);
+    if FSpanLineCount > 1 then
+      FFHistoryAppendBatchDelete(FFileName, FTargetLine + 1, FSpanLineCount - 1);
+    if L.Count = 2 then
+      FFHistoryAppendLineOp(FFileName, 'INS', FTargetLine + 1, '', L[1])
+    else if L.Count > 2 then
+      FFHistoryAppendBatchInsert(FFileName, FTargetLine + 1, L.Count - 1, L[1], L[L.Count - 1]);
+  finally
+    L.Free;
+  end;
+end;
+
 function TEditFileThread.ResolveEditEncoding: string;
 begin
   Result := FEncoding;
@@ -2144,7 +2188,7 @@ begin
           else
             FFHistoryAppendLineOp(FFileName, 'DEL', FTargetLine, FOldLineText, '');
         otEdit, otReplace:
-          FFHistoryAppendLineOp(FFileName, 'EDT', FTargetLine, FOldLineText, FContent);
+          LogEditHistory;
       end;
       if Assigned(frmMain) then
         frmMain.NotifyHistoryTouched(FFileName);
@@ -2454,7 +2498,7 @@ begin
             end;
           end;
         end
-        else
+        else if not InReplacedSpan(CurrentLine) then
         begin
           DestWriter.WriteRaw(PLineStart, LineLen);
           if Assigned(CkptWriter) then
@@ -2516,7 +2560,7 @@ begin
               end;
             end;
           end
-          else
+          else if not InReplacedSpan(CurrentLine) then
           begin
             DestWriter.WriteRaw(PLineStart, LineLen);
             TailWithoutEol := True;

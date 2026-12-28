@@ -271,7 +271,8 @@ begin
     raise Exception.Create('fast edit not applicable');
 end;
 
-function ApplyReplace(ALine: Int64; const APayload: RawByteString): TFastEditResult;
+function ApplyReplace(ALine: Int64; const APayload: RawByteString;
+  ASpan: Int64 = 1): TFastEditResult;
 var
   Req: TFastEditRequest;
 begin
@@ -279,7 +280,7 @@ begin
   Req.FileName := Path;
   Req.Kind := fekReplace;
   Req.TargetLine := ALine;
-  Req.SpanLines := 1;
+  Req.SpanLines := ASpan;
   Req.Payload := APayload;
   Req.TermByte := 10;
   if not TryFastLineEdit(Req, Result, StopNow, ProgressGrow) then
@@ -321,6 +322,44 @@ var
 begin
   Check(AName, FilesEqual(Path, OrigPath, Diff), Format('diffBytes=%d size=%d orig=%d',
     [Diff, FileSizeOf(Path), FileSizeOf(OrigPath)]));
+end;
+
+{ Uma linha vira tres e volta (desfazer): bytes e indice iguais aos do original. }
+procedure SplitAndBack;
+var
+  Lines, L: Int64;
+  I: Integer;
+  F: TFileStream;
+  Old: RawByteString;
+  R: TFastEditResult;
+begin
+  ResetFile;
+  Lines := OrigSize div LineBytes;
+  for I := 0 to 2 do
+  begin
+    case I of
+      0: L := 2;
+      1: L := Lines div 2;
+    else
+      L := Lines - 5;
+    end;
+    SetLength(Old, LineBytes);
+    F := TFileStream.Create(Path, fmOpenRead or fmShareDenyNone);
+    try
+      F.Position := (L - 1) * LineBytes;
+      F.ReadBuffer(Old[1], LineBytes);
+    finally
+      F.Free;
+    end;
+    R := ApplyReplace(L, 'aa'#10#10'cccc'#10);
+    Check(Format('split %d: lines', [I]), R.IndexReady and (R.LineCountAfter = Lines + 3));
+    Check(Format('split %d: next line', [I]),
+      LocateOrFail(Path, L + 3) = (L - 1) * LineBytes + 9);
+    R := ApplyReplace(L, Old, 3);
+    Check(Format('split %d: lines after undo', [I]), R.IndexReady and (R.LineCountAfter = Lines + 1));
+    Check(Format('split %d: next line after undo', [I]), LocateOrFail(Path, L + 1) = L * LineBytes);
+    ExpectOriginal(Format('split %d: bytes after undo', [I]));
+  end;
 end;
 
 procedure Interrupted;
@@ -570,6 +609,7 @@ begin
         MakeLog(Path, Int64(96) * 1048576);
         CopyFileBytes(Path, OrigPath);
         WriteSparseIndex(Path);
+        SplitAndBack;
         Interrupted;
         CrashAndRecover;
         Writeln(Format('FastEditGrowTest: %d checks, %d failures', [Checks, Failures]));

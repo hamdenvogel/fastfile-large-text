@@ -162,10 +162,12 @@ type
     FPendingSelLen: Integer;
     FLineCount: Int64;
     FMultiMode: Boolean;
+    FAskLineBreaks: Boolean;
     FMultiLines: TArray<Int64>;
     FMultiOld: TStrings;
     FMultiResult: TStringList;
     procedure ConfirmMulti;
+    function ResolveLineBreaks: Boolean;
     function MultiLineSummary(AMaxShown: Integer): string;
     procedure CreateAdjacentButtons;
     procedure LayoutAdjacentButtons;
@@ -224,14 +226,17 @@ type
     destructor Destroy; override;
     { AMergeDeleteLines: optional list of Int64 line numbers to delete after editing
       the kept (lowest) line with the joined TextContent.
-      AInsertAfter: when Op=otInsert, insert after LineNum (target becomes LineNum+1). }
+      AInsertAfter: when Op=otInsert, insert after LineNum (target becomes LineNum+1).
+      AAskLineBreaks: with line breaks in the edited text, Confirm asks whether to save
+      several lines, join them or keep editing. }
     class function Execute(var Op: TOperationType; var LineNum: Int64;
       var TextContent: String; const ALockOperation: Boolean = False;
       AGetLine: TLineEditorGetLineEvent = nil;
       AGetCount: TLineEditorGetCountEvent = nil;
       AMergeDeleteLines: TList = nil;
       const AInsertAfter: Boolean = False;
-      const ASelStart: Integer = -1; const ASelLen: Integer = 0): Boolean;
+      const ASelStart: Integer = -1; const ASelLen: Integer = 0;
+      const AAskLineBreaks: Boolean = False): Boolean;
     { Edicao de varias linhas: o memo traz uma linha do arquivo por linha; ao confirmar
       mostra a pre-visualizacao e devolve em ANew o novo texto de cada linha (mesma ordem). }
     class function ExecuteMulti(const ALineNos: array of Int64; AOld, ANew: TStrings): Boolean;
@@ -2761,7 +2766,8 @@ class function TfrmLineEditor.Execute(var Op: TOperationType;
   AGetCount: TLineEditorGetCountEvent = nil;
   AMergeDeleteLines: TList = nil;
   const AInsertAfter: Boolean = False;
-  const ASelStart: Integer = -1; const ASelLen: Integer = 0): Boolean;
+  const ASelStart: Integer = -1; const ASelLen: Integer = 0;
+  const AAskLineBreaks: Boolean = False): Boolean;
 var
   InitialOp: TOperationType;
   InitialText, TempText: String;
@@ -2784,6 +2790,7 @@ begin
     frmLineEditor.DoubleBuffered := True;
     frmLineEditor.AlphaBlend := False;
     ApplyTranslationsToForm(frmLineEditor);
+    frmLineEditor.FAskLineBreaks := AAskLineBreaks;
     frmLineEditor.FGetLine := AGetLine;
     frmLineEditor.FGetCount := AGetCount;
     frmLineEditor.FMergeDeleteLines := AMergeDeleteLines;
@@ -3096,6 +3103,61 @@ begin
   UpdateAdjacentButtons;
 end;
 
+{ O word wrap do memo nao grava quebras, mas Enter e colar gravam. Com mais de uma linha,
+  pergunta antes de fechar: gravar X linhas, juntar numa so ou continuar editando.
+  True = seguir para a confirmacao normal. Quebras no fim sao descartadas. }
+function TfrmLineEditor.ResolveLineBreaks: Boolean;
+var
+  S: string;
+  I, N: Integer;
+
+  procedure SetContent(const AText: string);
+  begin
+    UndoBegin;
+    try
+      mmContent.Text := AText;
+    finally
+      UndoEnd;
+    end;
+  end;
+
+begin
+  Result := True;
+  if not FAskLineBreaks or (cbOperation.ItemIndex <> 2) then Exit;
+  S := StringReplace(mmContent.Text, #13#10, #10, [rfReplaceAll]);
+  S := StringReplace(S, #13, #10, [rfReplaceAll]);
+  N := Length(S);
+  while (N > 0) and (S[N] = #10) do
+    Dec(N);
+  I := Length(S) - N;
+  SetLength(S, N);
+  { Execute descarta uma quebra no fim, nao varias. }
+  if I > 1 then
+    SetContent(StringReplace(S, #10, #13#10, [rfReplaceAll]));
+  N := 1;
+  for I := 1 to Length(S) do
+    if S[I] = #10 then
+      Inc(N);
+  if N = 1 then Exit;
+  case FastFileMessageDlg(Format(TrText('LineEditor.SplitAsk'), [N, FOrigLineNo]),
+    mtConfirmation, [mbYes, mbNo, mbCancel], 0) of
+    mrYes:
+      begin
+        { A pergunta ja foi a confirmacao. }
+        ModalResult := mrOk;
+        Result := False;
+      end;
+    mrNo:
+      SetContent(StringReplace(S, #10, '', [rfReplaceAll]));
+  else
+    begin
+      if mmContent.CanFocus then
+        mmContent.SetFocus;
+      Result := False;
+    end;
+  end;
+end;
+
 procedure TfrmLineEditor.btnConfirmClick(Sender: TObject);
 var
   OpText, MsgText: string;
@@ -3132,6 +3194,8 @@ begin
     end;
     Exit;
   end;
+
+  if not ResolveLineBreaks then Exit;
 
   case cbOperation.ItemIndex of
     0: OpText := TrText('Delete Line');

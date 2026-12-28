@@ -1538,7 +1538,7 @@ begin
           ARes.LocateMs := Int64(GetTickCount64 - T0);
           Exit;
         end;
-        E := LocateLine(FReq.TargetLine + 1).Offset0;
+        E := LocateLine(FReq.TargetLine + Max(FReq.SpanLines, Int64(1))).Offset0;
       end;
   else
     begin

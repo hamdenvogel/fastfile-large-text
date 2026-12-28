@@ -1,5 +1,5 @@
 {
-  "sha256": "9a9030523092ea87a4f3b05206f4313933301bc965b6c142ad08d85ee05c371c",
+  "sha256": "c5f3ec6c7328e8a6bed153bc2f3b31322ea74d86cf44b6a86a19aa308d579fd1",
   "unchanged": {
     "95": "Help is the standard Dutch menu label; its mnemonic remains functional.",
     "149": "AI is the established technical abbreviation for artificial intelligence.",
@@ -3947,6 +3947,10 @@
     "3858": "Positie van knoppen vergrendelen",
     "3864": "Standaardwerkbalk herstellen...",
     "3865": "De standaardwerkbalk herstellen? Alle knoppen worden weer getoond, in de oorspronkelijke volgorde en ontgrendeld.",
-    "3856": "Hoofdwerkbalk: sleep een knop om de plaats te wijzigen. Klik met de rechtermuisknop om te verplaatsen, verbergen, vergrendelen of de standaard te herstellen."
+    "3856": "Hoofdwerkbalk: sleep een knop om de plaats te wijzigen. Klik met de rechtermuisknop om te verplaatsen, verbergen, vergrendelen of de standaard te herstellen.",
+    "3866": "De inhoud heeft %d regels.\r\n\r\nJa = opslaan als aparte regels, vanaf regel %d. De regels eronder schuiven omlaag.\r\nNee = alles samenvoegen tot één regel.\r\nAnnuleren = verder bewerken.",
+    "3868": "Naar het begin",
+    "3869": "Opnieuw beginnen vanaf de eerste treffer in het bestand",
+    "3867": "Terug naar de eerste gefilterde regel"
   }
 }

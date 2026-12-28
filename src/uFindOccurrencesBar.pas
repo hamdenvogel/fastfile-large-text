@@ -46,6 +46,7 @@ type
     FOnCommand: TSearchCommandOpenEvent;
     FBtnPrev: TsButton;
     FBtnNext: TsButton;
+    FBtnFirst: TsButton;
     FBtnCollect: TsButton;
     FBtnLoadMore: TsButton;
     FBtnExport: TsButton;
@@ -74,6 +75,7 @@ type
     FHitPageBase: Int64;
     FOnPrev: TNotifyEvent;
     FOnNext: TNotifyEvent;
+    FOnFirst: TNotifyEvent;
     FOnSearch: TNotifyEvent;
     FOnCollect: TNotifyEvent;
     FOnLoadMore: TNotifyEvent;
@@ -107,6 +109,7 @@ type
     procedure BodyResize(Sender: TObject);
     procedure BtnPrevClick(Sender: TObject);
     procedure BtnNextClick(Sender: TObject);
+    procedure BtnFirstClick(Sender: TObject);
     procedure BtnGoClick(Sender: TObject);
     procedure BtnCommandClick(Sender: TObject);
     procedure EdtFindKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
@@ -179,6 +182,10 @@ type
       APageIndex, APageCount, ATotalHits: Integer; ACanPagePrev, ACanPageNext: Boolean);
     property OnPrev: TNotifyEvent read FOnPrev write FOnPrev;
     property OnNext: TNotifyEvent read FOnNext write FOnNext;
+    { Start the search over from the first occurrence. }
+    property OnFirst: TNotifyEvent read FOnFirst write FOnFirst;
+    { Marks a row of the page on screen; does not fire OnHitClick. }
+    procedure MarkHitRow(ARow: Integer);
     property OnSearch: TNotifyEvent read FOnSearch write FOnSearch;
     property OnCommand: TSearchCommandOpenEvent read FOnCommand write FOnCommand;
     property OnCollect: TNotifyEvent read FOnCollect write FOnCollect;
@@ -568,6 +575,11 @@ begin
   FBtnNext.OnClick := BtnNextClick;
   StyleBtn(FBtnNext, UiFont, spbrPrimary);
 
+  FBtnFirst := TsButton.Create(Self);
+  FBtnFirst.Parent := FBtnRow;
+  FBtnFirst.OnClick := BtnFirstClick;
+  StyleBtn(FBtnFirst, UiFont, spbrAction);
+
   FBtnCollect := TsButton.Create(Self);
   FBtnCollect.Parent := FBtnRow;
   FBtnCollect.OnClick := BtnCollectClick;
@@ -814,7 +826,7 @@ begin
       FBtnGo.SetBounds(InnerW - GoW, 0, GoW, SearchH);
     end;
 
-    FlowH := FlowSoftPanelButtons([FBtnPrev, FBtnNext, FBtnCollect, FBtnLoadMore,
+    FlowH := FlowSoftPanelButtons([FBtnPrev, FBtnNext, FBtnFirst, FBtnCollect, FBtnLoadMore,
       FBtnExport, FBtnCopy, FBtnGrep, FBtnGlob, FBtnClear, FBtnToggleList, FBtnClose],
       MeasureBmp.Canvas, 0, 0, InnerW, FfPx(FIND_OCC_BTN_H), Gap, FfPx(52),
       FfPx(FIND_OCC_BTN_PAD_X) - FfPx(4));
@@ -946,6 +958,7 @@ begin
   StyleBtn(FBtnGlob, UiFont, spbrCommand);
   StyleBtn(FBtnPrev, UiFont, spbrAction);
   StyleBtn(FBtnNext, UiFont, spbrPrimary);
+  StyleBtn(FBtnFirst, UiFont, spbrAction);
   StyleBtn(FBtnCollect, UiFont, spbrAction);
   StyleBtn(FBtnLoadMore, UiFont, spbrAction);
   StyleBtn(FBtnExport, UiFont, spbrAction);
@@ -969,6 +982,7 @@ begin
   SyncPanelChevron(FBtnChevron, FCollapsed);
   FBtnPrev.Caption := TrText('FindOcc.Prev');
   FBtnNext.Caption := TrText('FindOcc.Next');
+  FBtnFirst.Caption := TrText('FindOcc.Restart');
   FBtnCollect.Caption := TrText('FindOcc.ViewAllInList');
   FBtnLoadMore.Caption := TrText('FindOcc.LoadMore');
   FBtnExport.Caption := TrText('FindOcc.Export');
@@ -985,6 +999,7 @@ begin
   FBtnPageNext.Caption := '>';
   FBtnPrev.Hint := TrText('FindOcc.PrevHint');
   FBtnNext.Hint := TrText('FindOcc.NextHint');
+  FBtnFirst.Hint := TrText('FindOcc.RestartHint');
   FBtnCollect.Hint := TrText('FindOcc.ViewAllInListHint');
   FBtnLoadMore.Hint := TrText('FindOcc.LoadMoreHint');
   FBtnExport.Hint := TrText('FindOcc.ExportHint');
@@ -1092,6 +1107,7 @@ begin
   EnsureBuilt;
   if Assigned(FBtnPrev) then FBtnPrev.Enabled := APrevEnabled;
   if Assigned(FBtnNext) then FBtnNext.Enabled := ANextEnabled;
+  if Assigned(FBtnFirst) then FBtnFirst.Enabled := ANextEnabled;
 end;
 
 procedure TFastFileFindOccBar.SetCollectEnabled(AEnabled: Boolean);
@@ -1209,6 +1225,7 @@ begin
   end;
   ShowCtl(FBtnPrev);
   ShowCtl(FBtnNext);
+  ShowCtl(FBtnFirst);
   ShowCtl(FBtnCollect);
   ShowCtl(FBtnClear);
   if Assigned(FBtnToggleList) then
@@ -1558,6 +1575,17 @@ end;
 procedure TFastFileFindOccBar.BtnNextClick(Sender: TObject);
 begin
   if Assigned(FOnNext) then FOnNext(Self);
+end;
+
+procedure TFastFileFindOccBar.BtnFirstClick(Sender: TObject);
+begin
+  if Assigned(FOnFirst) then FOnFirst(Self);
+end;
+
+procedure TFastFileFindOccBar.MarkHitRow(ARow: Integer);
+begin
+  if Assigned(FHitList) and (ARow >= 0) and (ARow < FHitList.Items.Count) then
+    FHitList.ItemIndex := ARow;
 end;
 
 procedure TFastFileFindOccBar.BtnGoClick(Sender: TObject);

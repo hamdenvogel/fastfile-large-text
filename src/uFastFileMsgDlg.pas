@@ -421,7 +421,9 @@ begin
         B.Caption := Cap;
         B.ModalResult := BtnModal(Order[I]);
         B.Default := Order[I] = ADef;
-        B.Cancel := Order[I] in [mbCancel, mbNo];
+        { Esc: com Sim/Nao/Cancelar vale Cancelar; o Nao so responde se nao houver Cancelar. }
+        B.Cancel := (Order[I] = mbCancel) or
+          ((Order[I] = mbNo) and not (mbCancel in Buttons));
         B.Height := Bh;
         B.Width := Bw;
         B.Anchors := [akTop];

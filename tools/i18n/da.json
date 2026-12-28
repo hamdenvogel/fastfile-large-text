@@ -1,5 +1,5 @@
 {
-  "sha256": "9a9030523092ea87a4f3b05206f4313933301bc965b6c142ad08d85ee05c371c",
+  "sha256": "c5f3ec6c7328e8a6bed153bc2f3b31322ea74d86cf44b6a86a19aa308d579fd1",
   "unchanged": {
     "2": "Version is the same word in Danish, and FastFile and AI stay as tokens.",
     "91": "Find is the same word in Danish.",
@@ -3955,6 +3955,10 @@
     "3858": "Lås knappernes placering",
     "3864": "Gendan standardlinjen...",
     "3865": "Vil du gendanne standardlinjen? Alle knapper vises igen i den oprindelige rækkefølge og ulåst.",
-    "3856": "Hovedværktøjslinje: træk en knap for at flytte den. Højreklik for at flytte, skjule, låse eller gendanne standarden."
+    "3856": "Hovedværktøjslinje: træk en knap for at flytte den. Højreklik for at flytte, skjule, låse eller gendanne standarden.",
+    "3866": "Indholdet har %d linjer.\r\n\r\nJa = gem som separate linjer, fra linje %d. Linjerne nedenunder rykker ned.\r\nNej = saml alt på én linje.\r\nAnnuller = fortsæt redigeringen.",
+    "3868": "Gå til begyndelsen",
+    "3869": "Start forfra fra det første fund i filen",
+    "3867": "Gå tilbage til den første filtrerede linje"
   }
 }

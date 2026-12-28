@@ -1,5 +1,5 @@
 {
-  "sha256": "9a9030523092ea87a4f3b05206f4313933301bc965b6c142ad08d85ee05c371c",
+  "sha256": "c5f3ec6c7328e8a6bed153bc2f3b31322ea74d86cf44b6a86a19aa308d579fd1",
   "entries": [
     {"kind": "K", "key": "consumer_ai.connected", "source": "FastFile AI connected"},
     {"kind": "K", "key": "consumer_ai.initializing", "source": "Initializing FastFile AI..."},
@@ -3866,6 +3866,10 @@
     {"kind": "T", "key": "MainTb.MoveLeft", "source": "Move left"},
     {"kind": "T", "key": "MainTb.MoveRight", "source": "Move right"},
     {"kind": "T", "key": "MainTb.Restore", "source": "Restore default toolbar..."},
-    {"kind": "T", "key": "MainTb.RestoreAsk", "source": "Restore the default toolbar? All buttons are shown again, in the original order and unlocked."}
+    {"kind": "T", "key": "MainTb.RestoreAsk", "source": "Restore the default toolbar? All buttons are shown again, in the original order and unlocked."},
+    {"kind": "T", "key": "LineEditor.SplitAsk", "source": "The content has %d lines.\r\n\r\nYes = save them as separate lines, starting at line %d. The lines below move down.\r\nNo = join everything into a single line.\r\nCancel = keep editing."},
+    {"kind": "T", "key": "FilterBar.RestartHint", "source": "Go back to the first filtered line"},
+    {"kind": "T", "key": "FindOcc.Restart", "source": "Go to beginning"},
+    {"kind": "T", "key": "FindOcc.RestartHint", "source": "Start over from the first match in the file"}
   ]
 }

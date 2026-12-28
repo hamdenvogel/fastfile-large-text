@@ -1,5 +1,5 @@
 {
-  "sha256": "9a9030523092ea87a4f3b05206f4313933301bc965b6c142ad08d85ee05c371c",
+  "sha256": "c5f3ec6c7328e8a6bed153bc2f3b31322ea74d86cf44b6a86a19aa308d579fd1",
   "unchanged": {
     "736": "Python is the proper name of the programming language and is used as a technical label.",
     "962": "Unicode is the formal name of the character-encoding standard; U+ is its canonical notation.",
@@ -3900,6 +3900,10 @@
     "3858": "Düğme konumlarını kilitle",
     "3864": "Varsayılan araç çubuğunu geri yükle...",
     "3865": "Varsayılan araç çubuğu geri yüklensin mi? Tüm düğmeler özgün sırada ve kilitsiz olarak yeniden gösterilir.",
-    "3856": "Ana araç çubuğu: yerini değiştirmek için bir düğmeyi sürükleyin. Taşımak, gizlemek, kilitlemek veya varsayılanı geri yüklemek için sağ tıklayın."
+    "3856": "Ana araç çubuğu: yerini değiştirmek için bir düğmeyi sürükleyin. Taşımak, gizlemek, kilitlemek veya varsayılanı geri yüklemek için sağ tıklayın.",
+    "3866": "İçerikte %d satır var.\r\n\r\nEvet = ayrı satırlar olarak kaydet, başlangıç satırı: %d. Alttaki satırlar aşağı kayar.\r\nHayır = hepsini tek satırda birleştir.\r\nİptal = düzenlemeye devam et.",
+    "3868": "Başa dön",
+    "3869": "Aramaya dosyadaki ilk eşleşmeden yeniden başla",
+    "3867": "Filtrelenen ilk satıra dön"
   }
 }

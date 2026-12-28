@@ -1742,6 +1742,46 @@ _HE.update({
         "סרגל הכלים הראשי: גררו לחצן כדי לשנות את מקומו. לחצו לחיצה ימנית כדי להזיז, להסתיר, לנעול או לשחזר את ברירת המחדל.",
 })
 
+_AR.update({
+    "The content has %d lines.":
+        "يحتوي المحتوى على %d من الأسطر.",
+    "Yes = save them as separate lines, starting at line %d. The lines below move down.":
+        "نعم = الحفظ كأسطر منفصلة بدءًا من السطر %d. تنتقل الأسطر التالية إلى أسفل.",
+    "No = join everything into a single line.":
+        "لا = دمج الكل في سطر واحد.",
+    "Cancel = keep editing.":
+        "إلغاء = متابعة التحرير.",
+})
+
+_HE.update({
+    "The content has %d lines.":
+        "התוכן כולל %d שורות.",
+    "Yes = save them as separate lines, starting at line %d. The lines below move down.":
+        "כן = שמירה כשורות נפרדות, החל משורה %d. השורות שמתחת יירדו למטה.",
+    "No = join everything into a single line.":
+        "לא = איחוד הכול לשורה אחת.",
+    "Cancel = keep editing.":
+        "ביטול = המשך עריכה.",
+})
+
+_AR.update({
+    "Go to beginning":
+        "العودة إلى البداية",
+    "Start over from the first match in the file":
+        "البدء من جديد من أول تطابق في الملف",
+    "Go back to the first filtered line":
+        "العودة إلى أول سطر تمت تصفيته",
+})
+
+_HE.update({
+    "Go to beginning":
+        "חזרה להתחלה",
+    "Start over from the first match in the file":
+        "התחלה מחדש מההתאמה הראשונה בקובץ",
+    "Go back to the first filtered line":
+        "חזרה לשורה המסוננת הראשונה",
+})
+
 OVERRIDES = {
     "ar": {**_AR, **_NAMES_AR},
     "he": {**_HE, **_NAMES_HE},

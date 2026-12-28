@@ -1,5 +1,5 @@
 {
-  "sha256": "9a9030523092ea87a4f3b05206f4313933301bc965b6c142ad08d85ee05c371c",
+  "sha256": "c5f3ec6c7328e8a6bed153bc2f3b31322ea74d86cf44b6a86a19aa308d579fd1",
   "unchanged": {
     "28": "Dash separator unchanged.",
     "81": "Menu label keeps AI and Consumer product names.",
@@ -3917,6 +3917,10 @@
     "3858": "Khóa vị trí các nút",
     "3864": "Khôi phục thanh công cụ mặc định...",
     "3865": "Khôi phục thanh công cụ mặc định? Tất cả các nút sẽ hiện lại theo thứ tự ban đầu và được mở khóa.",
-    "3856": "Thanh công cụ chính: kéo một nút để đổi vị trí. Nhấp chuột phải để di chuyển, ẩn, khóa hoặc khôi phục mặc định."
+    "3856": "Thanh công cụ chính: kéo một nút để đổi vị trí. Nhấp chuột phải để di chuyển, ẩn, khóa hoặc khôi phục mặc định.",
+    "3866": "Nội dung có %d dòng.\r\n\r\nCó = lưu thành các dòng riêng, bắt đầu từ dòng %d. Các dòng bên dưới sẽ dịch xuống.\r\nKhông = ghép tất cả thành một dòng.\r\nHủy = tiếp tục chỉnh sửa.",
+    "3868": "Về đầu",
+    "3869": "Bắt đầu lại từ kết quả khớp đầu tiên trong tệp",
+    "3867": "Quay lại dòng được lọc đầu tiên"
   }
 }

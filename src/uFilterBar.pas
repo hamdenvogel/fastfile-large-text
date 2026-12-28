@@ -35,6 +35,7 @@ type
     FOnCommand: TSearchCommandOpenEvent;
     FOnAskAI: TNotifyEvent;
     FBtnContinue: TsButton;
+    FBtnFirst: TsButton;
     FBtnExport: TsButton;
     FBtnCopy: TsButton;
     FBtnClear: TsButton;
@@ -56,6 +57,7 @@ type
     FOnApply: TFilterBarApplyEvent;
     FOnClear: TNotifyEvent;
     FOnContinue: TNotifyEvent;
+    FOnFirst: TNotifyEvent;
     FOnExport: TNotifyEvent;
     FOnCopy: TNotifyEvent;
     FOnHide: TNotifyEvent;
@@ -79,6 +81,7 @@ type
     procedure BtnAskAIClick(Sender: TObject);
     procedure BtnClearClick(Sender: TObject);
     procedure BtnContinueClick(Sender: TObject);
+    procedure BtnFirstClick(Sender: TObject);
     procedure BtnExportClick(Sender: TObject);
     procedure BtnCopyClick(Sender: TObject);
     procedure BtnHideClick(Sender: TObject);
@@ -157,6 +160,8 @@ type
     property OnAskAI: TNotifyEvent read FOnAskAI write FOnAskAI;
     property OnClear: TNotifyEvent read FOnClear write FOnClear;
     property OnContinue: TNotifyEvent read FOnContinue write FOnContinue;
+    { Back to the first filtered line. }
+    property OnFirst: TNotifyEvent read FOnFirst write FOnFirst;
     property OnExport: TNotifyEvent read FOnExport write FOnExport;
     property OnCopy: TNotifyEvent read FOnCopy write FOnCopy;
     property OnHide: TNotifyEvent read FOnHide write FOnHide;
@@ -468,6 +473,14 @@ begin
   FBtnContinue.Enabled := False;
   StyleSoftPanelBtn(FBtnContinue, UiFont, spbrAction);
 
+  FBtnFirst := TsButton.Create(Self);
+  FBtnFirst.Parent := FBody;
+  FBtnFirst.Height := FfPx(36);
+  FBtnFirst.Width := 88;
+  FBtnFirst.Visible := False;
+  FBtnFirst.OnClick := BtnFirstClick;
+  StyleSoftPanelBtn(FBtnFirst, UiFont, spbrAction);
+
   FBtnExport := TsButton.Create(Self);
   FBtnExport.Parent := FBody;
   FBtnExport.Height := FfPx(36);
@@ -665,8 +678,8 @@ begin
     FEditShell.SetBounds(L, Y, Max(FfPx(60), W - ApplyW - Gap), EditH);
     Inc(Y, EditH + Gap);
 
-    Inc(Y, FlowSoftPanelButtons([FBtnGrep, FBtnGlob, FBtnAskAI, FBtnContinue,
-      FBtnExport, FBtnCopy, FBtnClear, FBtnClose], MeasureCanvas, L, Y, W, BtnH,
+    Inc(Y, FlowSoftPanelButtons([FBtnGrep, FBtnGlob, FBtnAskAI, FBtnFirst,
+      FBtnContinue, FBtnExport, FBtnCopy, FBtnClear, FBtnClose], MeasureCanvas, L, Y, W, BtnH,
       Gap, FfPx(52), FfPx(24)));
     Inc(Y, FfPx(4));
 
@@ -772,6 +785,7 @@ begin
   end;
   StyleSoftPanelBtn(FBtnApply, UiFont, spbrPrimary);
   StyleSoftPanelBtn(FBtnContinue, UiFont, spbrAction);
+  StyleSoftPanelBtn(FBtnFirst, UiFont, spbrAction);
   StyleSoftPanelBtn(FBtnExport, UiFont, spbrAction);
   StyleSoftPanelBtn(FBtnCopy, UiFont, spbrAction);
   StyleSoftPanelBtn(FBtnClear, UiFont, spbrQuiet);
@@ -797,6 +811,7 @@ begin
     FLblRecent.Caption := TrText('FilterBar.Recent');
   FBtnApply.Caption := TrText('FilterBar.Apply');
   FBtnContinue.Caption := TrText('FilterBar.Continue');
+  FBtnFirst.Caption := TrText('FindOcc.Restart');
   if Assigned(FBtnExport) then
     FBtnExport.Caption := TrText('FilterBar.Export');
   if Assigned(FBtnCopy) then
@@ -819,6 +834,8 @@ begin
   ApplyTitleDragFrame;
   FBtnApply.Hint := TrText('FilterBar.ApplyHint');
   FBtnContinue.Hint := TrText('FilterBar.ContinueHint');
+  FBtnFirst.Hint := TrText('FilterBar.RestartHint');
+  FBtnFirst.ShowHint := True;
   if Assigned(FBtnExport) then
   begin
     FBtnExport.Hint := TrText('FilterBar.ExportHint');
@@ -954,6 +971,8 @@ end;
 
 procedure TFastFileFilterBar.SetResultsActionsVisible(AVisible: Boolean);
 begin
+  if Assigned(FBtnFirst) then
+    FBtnFirst.Visible := AVisible;
   if Assigned(FBtnExport) then
     FBtnExport.Visible := AVisible;
   if Assigned(FBtnCopy) then
@@ -1194,6 +1213,12 @@ procedure TFastFileFilterBar.BtnContinueClick(Sender: TObject);
 begin
   if Assigned(FOnContinue) then
     FOnContinue(Self);
+end;
+
+procedure TFastFileFilterBar.BtnFirstClick(Sender: TObject);
+begin
+  if Assigned(FOnFirst) then
+    FOnFirst(Self);
 end;
 
 procedure TFastFileFilterBar.BtnExportClick(Sender: TObject);

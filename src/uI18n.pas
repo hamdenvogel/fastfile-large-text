@@ -8332,6 +8332,49 @@ begin
   PutNV(GTextChineseSimplified, 'FindOcc.PrevHint', '转到上一个匹配（同 Shift+F3）');
   PutNV(GTextChineseTraditional, 'FindOcc.PrevHint', '转到上一個相符（同 Shift+F3）');
 
+  PutNV(GTextEnglish, 'FindOcc.Restart', 'Go to beginning');
+  PutNV(GTextPortuguese, 'FindOcc.Restart', 'Voltar ao início');
+  PutNV(GTextPortuguesePT, 'FindOcc.Restart', 'Voltar ao início');
+  PutNV(GTextSpanish, 'FindOcc.Restart', 'Volver al inicio');
+  PutNV(GTextFrench, 'FindOcc.Restart', 'Revenir au début');
+  PutNV(GTextGerman, 'FindOcc.Restart', 'Zum Anfang');
+  PutNV(GTextItalian, 'FindOcc.Restart', 'Torna all''inizio');
+  PutNV(GTextPolish, 'FindOcc.Restart', 'Wróć na początek');
+  PutNV(GTextRomanian, 'FindOcc.Restart', 'Înapoi la început');
+  PutNV(GTextHungarian, 'FindOcc.Restart', 'Vissza az elejére');
+  PutNV(GTextCzech, 'FindOcc.Restart', 'Zpět na začátek');
+  PutNV(GTextJapanese, 'FindOcc.Restart', '先頭に戻る');
+  PutNV(GTextChineseSimplified, 'FindOcc.Restart', '回到开头');
+  PutNV(GTextChineseTraditional, 'FindOcc.Restart', '回到開頭');
+  PutNV(GTextEnglish, 'FindOcc.RestartHint', 'Start over from the first match in the file');
+  PutNV(GTextPortuguese, 'FindOcc.RestartHint', 'Recomeçar a busca a partir da primeira ocorrência do arquivo');
+  PutNV(GTextPortuguesePT, 'FindOcc.RestartHint', 'Recomeçar a pesquisa a partir da primeira ocorrência do ficheiro');
+  PutNV(GTextSpanish, 'FindOcc.RestartHint', 'Empezar de nuevo desde la primera coincidencia del archivo');
+  PutNV(GTextFrench, 'FindOcc.RestartHint', 'Recommencer à partir de la première occurrence du fichier');
+  PutNV(GTextGerman, 'FindOcc.RestartHint', 'Suche ab dem ersten Treffer der Datei neu beginnen');
+  PutNV(GTextItalian, 'FindOcc.RestartHint', 'Ricomincia dalla prima corrispondenza del file');
+  PutNV(GTextPolish, 'FindOcc.RestartHint', 'Zacznij od nowa od pierwszego trafienia w pliku');
+  PutNV(GTextRomanian, 'FindOcc.RestartHint', 'Reia căutarea de la prima potrivire din fișier');
+  PutNV(GTextHungarian, 'FindOcc.RestartHint', 'Újrakezdés a fájl első találatától');
+  PutNV(GTextCzech, 'FindOcc.RestartHint', 'Začít znovu od prvního výskytu v souboru');
+  PutNV(GTextJapanese, 'FindOcc.RestartHint', 'ファイル内の最初の一致から検索をやり直します');
+  PutNV(GTextChineseSimplified, 'FindOcc.RestartHint', '从文件中的第一个匹配项重新开始');
+  PutNV(GTextChineseTraditional, 'FindOcc.RestartHint', '從檔案中的第一個相符項目重新開始');
+  PutNV(GTextEnglish, 'FilterBar.RestartHint', 'Go back to the first filtered line');
+  PutNV(GTextPortuguese, 'FilterBar.RestartHint', 'Voltar à primeira linha filtrada');
+  PutNV(GTextPortuguesePT, 'FilterBar.RestartHint', 'Voltar à primeira linha filtrada');
+  PutNV(GTextSpanish, 'FilterBar.RestartHint', 'Volver a la primera línea filtrada');
+  PutNV(GTextFrench, 'FilterBar.RestartHint', 'Revenir à la première ligne filtrée');
+  PutNV(GTextGerman, 'FilterBar.RestartHint', 'Zur ersten gefilterten Zeile zurückkehren');
+  PutNV(GTextItalian, 'FilterBar.RestartHint', 'Torna alla prima riga filtrata');
+  PutNV(GTextPolish, 'FilterBar.RestartHint', 'Wróć do pierwszego przefiltrowanego wiersza');
+  PutNV(GTextRomanian, 'FilterBar.RestartHint', 'Înapoi la prima linie filtrată');
+  PutNV(GTextHungarian, 'FilterBar.RestartHint', 'Vissza az első szűrt sorhoz');
+  PutNV(GTextCzech, 'FilterBar.RestartHint', 'Zpět na první vyfiltrovaný řádek');
+  PutNV(GTextJapanese, 'FilterBar.RestartHint', 'フィルター結果の最初の行に戻ります');
+  PutNV(GTextChineseSimplified, 'FilterBar.RestartHint', '回到第一个筛选出的行');
+  PutNV(GTextChineseTraditional, 'FilterBar.RestartHint', '回到第一個篩選出的列');
+
   PutNV(GTextEnglish, 'FindOcc.Next', 'Next (F3)');
   PutNV(GTextPortuguese, 'FindOcc.Next', 'Próxima (F3)');
   PutNV(GTextPortuguesePT, 'FindOcc.Next', 'Próxima (F3)');
@@ -48451,6 +48494,63 @@ begin
     '内容はちょうど %d 行 (選択した行ごとに 1 行) である必要がありますが、%d 行あります。行を結合・分割しないでください。',
     '内容必须正好有 %d 行（每个所选行对应一行），但现在有 %d 行。请勿合并或拆分行。',
     '內容必須正好有 %d 列（每個所選列對應一列），但現在有 %d 列。請勿合併或分割列。');
+  Set14('LineEditor.SplitAsk',
+    'The content has %d lines.'#13#10#13#10 +
+      'Yes = save them as separate lines, starting at line %d. The lines below move down.'#13#10 +
+      'No = join everything into a single line.'#13#10 +
+      'Cancel = keep editing.',
+    'O conteúdo tem %d linhas.'#13#10#13#10 +
+      'Sim = salvar como linhas separadas, a partir da linha %d. As linhas abaixo descem.'#13#10 +
+      'Não = juntar tudo em uma única linha.'#13#10 +
+      'Cancelar = continuar editando.',
+    'El contenido tiene %d líneas.'#13#10#13#10 +
+      'Si = guardarlas como líneas separadas, a partir de la línea %d. Las líneas siguientes bajan.'#13#10 +
+      'No = unir todo en una sola línea.'#13#10 +
+      'Cancelar = seguir editando.',
+    'Le contenu comporte %d lignes.'#13#10#13#10 +
+      'Oui = les enregistrer comme lignes séparées, à partir de la ligne %d. Les lignes suivantes descendent.'#13#10 +
+      'Non = tout réunir sur une seule ligne.'#13#10 +
+      'Annuler = continuer la modification.',
+    'Der Inhalt hat %d Zeilen.'#13#10#13#10 +
+      'Ja = als einzelne Zeilen ab Zeile %d speichern. Die Zeilen darunter rücken nach unten.'#13#10 +
+      'Nein = alles zu einer Zeile verbinden.'#13#10 +
+      'Abbrechen = weiter bearbeiten.',
+    'Il contenuto ha %d righe.'#13#10#13#10 +
+      'Si = salvarle come righe separate, a partire dalla riga %d. Le righe sottostanti scendono.'#13#10 +
+      'No = unire tutto in una sola riga.'#13#10 +
+      'Annulla = continuare a modificare.',
+    'Liczba wierszy w treści: %d.'#13#10#13#10 +
+      'Tak = zapisz jako osobne wiersze, od wiersza %d. Wiersze poniżej przesuną się w dół.'#13#10 +
+      'Nie = połącz wszystko w jeden wiersz.'#13#10 +
+      'Anuluj = kontynuuj edycję.',
+    'O conteúdo tem %d linhas.'#13#10#13#10 +
+      'Sim = guardar como linhas separadas, a partir da linha %d. As linhas abaixo descem.'#13#10 +
+      'Não = juntar tudo numa única linha.'#13#10 +
+      'Cancelar = continuar a editar.',
+    'Conținutul are %d linii.'#13#10#13#10 +
+      'Da = salvați-le ca linii separate, începând cu linia %d. Liniile de mai jos coboară.'#13#10 +
+      'Nu = uniți totul într-o singură linie.'#13#10 +
+      'Anulare = continuați editarea.',
+    'A tartalom %d sorból áll.'#13#10#13#10 +
+      'Igen = mentés külön sorokként, a(z) %d. sortól kezdve. Az alatta lévő sorok lejjebb kerülnek.'#13#10 +
+      'Nem = minden összevonása egyetlen sorba.'#13#10 +
+      'Mégsem = szerkesztés folytatása.',
+    'Počet řádků v obsahu: %d.'#13#10#13#10 +
+      'Ano = uložit jako samostatné řádky od řádku %d. Řádky pod nimi se posunou dolů.'#13#10 +
+      'Ne = spojit vše do jednoho řádku.'#13#10 +
+      'Zrušit = pokračovat v úpravách.',
+    '内容は %d 行あります。'#13#10#13#10 +
+      'はい = %d 行目から別々の行として保存します。以降の行は下に移動します。'#13#10 +
+      'いいえ = すべてを 1 行に結合します。'#13#10 +
+      'キャンセル = 編集を続けます。',
+    '内容有 %d 行。'#13#10#13#10 +
+      '是 = 从第 %d 行开始保存为单独的行，下面的行将下移。'#13#10 +
+      '不 = 全部合并为一行。'#13#10 +
+      '取消 = 继续编辑。',
+    '內容有 %d 列。'#13#10#13#10 +
+      '是 = 從第 %d 列開始儲存為個別的列，下方的列會往下移。'#13#10 +
+      '不 = 全部合併為一列。'#13#10 +
+      '取消 = 繼續編輯。');
   Set14('LineEditor.MultiNoChange',
     'No line was changed.', 'Nenhuma linha foi alterada.', 'No se modificó ninguna línea.',
     'Aucune ligne n''a été modifiée.', 'Es wurde keine Zeile geändert.', 'Nessuna riga è stata modificata.',

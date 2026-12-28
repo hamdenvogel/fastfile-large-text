@@ -80,6 +80,8 @@ const
   SOURCE_LINE_INDEX_META_SUFFIX = '.ffmeta';
   TEMP_ZERO_SCAN_BLOCK_IDX = 'temp_blk.idx';
   TEMP_FILTER_HITS_FILE = 'temp_filter_hits.bin';
+  { Find occurrences: byte position of each hit, same order as the hits file. }
+  TEMP_FIND_POS_FILE = 'temp_find_pos.bin';
   { --- Legacy / scratch files beside the executable --- }
   TEMP_EDIT_FILE = 'temp_edit.txt';
   TEMP_MERGE_SCRATCH_FILE = 'temp_merge.txt';
@@ -226,6 +228,8 @@ const
   FF_TAIL_NEW_ROW_BG = $00C8FFC8;
   { Selected file row: pale blue, normal text. Not clHighlight. }
   FF_ROW_SEL_BG = TColor($00F2DCC4);
+  { Line between file lines in the main list with word wrap on. }
+  FF_WRAP_GRID = TColor($00C8C8C8);
   { Main ribbon toggle ON (TColor is BGR): soft cream wash RGB(253,247,236),
     warm frame RGB(228,212,186), dark green check RGB(46,125,50). }
   FF_TB_TOGGLE_ON_FACE = TColor($00ECF7FD);
@@ -334,6 +338,8 @@ const
   { Assistant-initiated stream filter uses the same page size. }
   ASSISTANT_FILTER_SOFT_MAX_HITS = FILTER_STREAM_PAGE_HITS;
   FILTER_STREAM_BUF_SIZE = 8 * 1024 * 1024;
+  { Copy of all the hits: above this many characters, only to a file. }
+  FILTER_COPY_MAX_CHARS = 64 * 1024 * 1024;
   FF_EXPORT_STREAM_PROGRESS_EVERY = 256;
   FF_EXPORT_OWNER_PROGRESS_EVERY = 64;
   MESSAGE_FILENAME = 'Writing %d of %d';

@@ -52,6 +52,7 @@ uses
   uFastMergeUI in 'uFastMergeUI.pas',
   uMainToolbar in 'uMainToolbar.pas',
   uToolbarOrder in 'uToolbarOrder.pas',
+  uWrapRows in 'uWrapRows.pas',
   uCompareMergeUI in 'uCompareMergeUI.pas' {frmCompareMerge},
   uLineLocator in 'uLineLocator.pas',
   uBlockLineScan in 'uBlockLineScan.pas',

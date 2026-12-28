@@ -1,5 +1,5 @@
 {
-  "sha256": "9a9030523092ea87a4f3b05206f4313933301bc965b6c142ad08d85ee05c371c",
+  "sha256": "c5f3ec6c7328e8a6bed153bc2f3b31322ea74d86cf44b6a86a19aa308d579fd1",
   "unchanged": {
     "28": "No translatable words.",
     "149": "The token AI is kept unchanged.",
@@ -3904,6 +3904,10 @@
     "3858": "Læsa staðsetningu hnappa",
     "3864": "Endurheimta sjálfgefna tækjastiku...",
     "3865": "Endurheimta sjálfgefna tækjastiku? Allir hnappar birtast aftur í upprunalegri röð og ólæstir.",
-    "3856": "Aðaltækjastika: dragðu hnapp til að færa hann. Hægrismelltu til að færa, fela, læsa eða endurheimta sjálfgefið."
+    "3856": "Aðaltækjastika: dragðu hnapp til að færa hann. Hægrismelltu til að færa, fela, læsa eða endurheimta sjálfgefið.",
+    "3866": "Innihaldið er %d línur.\r\n\r\nJá = vista sem aðskildar línur, frá línu %d. Línurnar fyrir neðan færast niður.\r\nNei = sameina allt í eina línu.\r\nHætta við = halda áfram að breyta.",
+    "3868": "Fara á byrjun",
+    "3869": "Byrja aftur á fyrstu samsvörun í skránni",
+    "3867": "Fara aftur í fyrstu síuðu línuna"
   }
 }

@@ -7,6 +7,45 @@
 
 ---
 
+## ★ A publicar — Voltar ao início na busca e no filtro; filtro na Abertura instantânea (28/12/2026)
+
+- **Voltar ao início:** botão novo nos painéis **Localizar** e **Filtro**. Na busca, recomeça do byte zero e vai à primeira ocorrência; a lista de ocorrências, se aberta, volta à página 1 sem pesquisar de novo. No filtro, vai à primeira linha filtrada.
+- **Filtro na Abertura instantânea:** funciona, e a mensagem "Filter is not available with the progressive index yet." não aparece mais. Se as linhas ainda estiverem sendo contadas, o filtro espera e roda sozinho.
+- **Memória:** os resultados ficam em disco e vêm em blocos de 100 mil (**Continuar** traz mais, até 5 milhões). **Continuar** mantém a posição na lista.
+- **Lista filtrada longa:** sem word wrap, cada mudança lia todos os resultados do disco (cerca de 35 s com 200 mil; agora cerca de 1 s). Acima de 5.000 resultados, o JSON não é expandido na lista filtrada.
+- **Regex** no filtro funciona sem índice de linhas. O filtro e a lista de ocorrências sem índice leem UTF-16 e UTF-32 corretamente; antes erravam a partir da segunda linha.
+- Na Abertura instantânea, o filtro volta sozinho depois de editar ou excluir uma linha.
+- Na pergunta "criar o índice agora?", **Sim** agora executa a busca ou o filtro pedido quando o índice termina; antes o pedido se perdia. **Cancelar** não deixa mais o filtro em espera.
+- Textos nos **30 idiomas**; teste `OccurrenceScanTest` ampliado.
+
+## ★ A publicar — Ocorrências: uma linha na lista para cada ocorrência (28/12/2026)
+
+- **Mostrar todas na lista** agora traz cada ocorrência, com linha e coluna. Antes, uma linha com 4 ocorrências aparecia uma vez só. O total também passa a contar ocorrências.
+- Cada item mostra o texto em volta da ocorrência, e o clique vai para ela. **Próximo/Anterior** continuam a partir dali.
+- **Memória:** as posições ficam em disco (16 bytes por ocorrência) e a lista lê 40 por vez. **Copiar** tudo é recusado acima de 64 milhões de caracteres, com aviso para salvar em arquivo; vale também para o filtro.
+- **Copiar** e **Exportar** gravam cada linha uma vez, mesmo com várias ocorrências nela.
+- Com word wrap, se a linha for mais alta que a página, ela mostra o trecho da ocorrência. A moldura da ocorrência anterior não fica mais na tela.
+- Filtrar um arquivo indexado logo depois de listar ocorrências não lê mais os resultados antigos.
+- Arquivo novo na pasta do programa: `temp_find_pos.bin` (temporário). Teste `OccurrenceScanTest`.
+
+## ★ A publicar — Word wrap com altura por linha (28/12/2026)
+
+- **Cada linha ocupa só a altura do seu conteúdo.** Antes todas ficavam com a altura da maior linha visível. O texto ganhou espaço entre as linhas, e um traço separa uma linha do arquivo da outra.
+- O texto quebra pela largura real em pixels e mantém os espaços e o recuo. Linha maior que a página termina em "…".
+- Clique, seleção, setas, copiar e excluir tratam a linha inteira, em qualquer parte dela. **PgDn/PgUp** não pulam linhas, e **End** mostra a última linha inteira.
+- O realce da busca e as marcas de espaços aparecem no trecho certo, também em linhas quebradas.
+- Vale também com **filtro** e no modo **Selecionar**, juntos ou separados. Com filtro, a barra vertical passa a rolar os resultados por página, e a seleção de várias linhas fica limitada à página, como na lista sem filtro. No modo **Selecionar**, o Windows limita cada item a 255 px (cerca de 11 linhas de texto na fonte padrão); acima disso o texto termina em "…".
+- Código: `uWrapRows` (quebra) e o mapa de linhas da lista em `MainUnit`; teste `WrapRowsTest`.
+
+## ★ A publicar — Editar uma linha e gravar várias (28/12/2026)
+
+- **Abertura instantânea:** se o conteúdo editado tiver mais de uma linha (Enter ou texto colado), **Confirmar** pergunta: **Sim** grava X linhas a partir da linha editada; **Não** junta tudo em uma; **Cancelar** volta ao editor com o texto intacto. Antes o editor fechava e a edição era perdida.
+- **Desfazer/refazer:** um Ctrl+Z desfaz as X linhas de uma vez, também fora da Abertura instantânea, onde só a primeira voltava e as outras sobravam no arquivo.
+- **Histórico de sessão:** mostra a edição da primeira linha e a inserção das outras.
+- Linhas em branco no fim do conteúdo são descartadas. A quebra automática (word wrap) é só visual e nunca entra no arquivo.
+- Em perguntas com Sim/Não/Cancelar, **Esc** agora vale Cancelar; antes respondia Não.
+- Texto nos **30 idiomas**; testes `LineEditorBreaksTest`, `SplitLineTest` e `FastEditGrowTest`.
+
 ## ★ A publicar — Barra principal personalizável (28/12/2026)
 
 - **Arrastar:** os botões da barra principal mudam de lugar com o mouse. Um traço azul mostra onde o botão vai entrar; **Esc** cancela. Arrastar não conta como clique, e a barra rola sozinha quando não cabe na janela.

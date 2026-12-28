@@ -1591,6 +1591,7 @@ en|T|FilterBar.RecentHint|Open the dropdown for the last 20 filters.
 en|T|FilterBar.RecentMore|Show more
 en|T|FilterBar.RecentMoreHint|Show the remaining recent filters
 en|T|FilterBar.ResizeHint|Drag to resize the filter. Double-click toggles the default height and half the window.
+en|T|FilterBar.RestartHint|Go back to the first filtered line
 en|T|FilterBar.Status.Idle|Type a pattern and press Apply (Enter)
 en|T|Filtering|Filtering
 en|T|Filtering...|Filtering...
@@ -1643,6 +1644,8 @@ en|T|FindOcc.RecentHint|Open the dropdown for the last 20 searches.
 en|T|FindOcc.RecentMore|Show more
 en|T|FindOcc.RecentMoreHint|Show the remaining recent searches
 en|T|FindOcc.ResizeHint|Drag to resize the occurrences list. Double-click toggles the default height and half the window.
+en|T|FindOcc.Restart|Go to beginning
+en|T|FindOcc.RestartHint|Start over from the first match in the file
 en|T|FindOcc.SearchHint|Type text to find (same as Ctrl+F), then Enter
 en|T|FindOcc.ShowList|Show list
 en|T|FindOcc.ShowListHint|Show the hit list
@@ -2266,6 +2269,7 @@ en|T|LineEditor.ReplacedMsg: %d|%d occurrence(s) replaced.
 en|T|LineEditor.ReplaceEmptyConfirm: %d %s|The replacement text is empty: %d occurrence(s) of "%s" will be deleted.\r\n\r\nDo you really want to continue?
 en|T|LineEditor.ReplaceHint|Enter / F4: replace the current occurrence. Shift+Enter / Shift+F4: replace all. With regular expression: $1..$9 insert groups, \\n line break, \\t tab.
 en|T|LineEditor.ReplaceOne|Replace
+en|T|LineEditor.SplitAsk|The content has %d lines.\r\n\r\nYes = save them as separate lines, starting at line %d. The lines below move down.\r\nNo = join everything into a single line.\r\nCancel = keep editing.
 en|T|LineEditor.Undo|Undo
 en|T|LineEditor.UndoHint|Undo the last content change (typing, paste, clear, replace, bring line).
 en|T|lines|lines
@@ -5230,6 +5234,7 @@ pt-BR|T|FilterBar.RecentHint|Abra a lista dos últimos 20 filtros.
 pt-BR|T|FilterBar.RecentMore|Mostrar mais
 pt-BR|T|FilterBar.RecentMoreHint|Mostrar os demais filtros recentes
 pt-BR|T|FilterBar.ResizeHint|Arraste para redimensionar o filtro. Duplo clique alterna a altura padrão e metade da janela.
+pt-BR|T|FilterBar.RestartHint|Voltar à primeira linha filtrada
 pt-BR|T|FilterBar.Status.Idle|Digite o padrão e pressione Aplicar (Enter)
 pt-BR|T|Filtering|A filtrar
 pt-BR|T|Filtering (stream)...|Filtrando (fluxo)...
@@ -5285,6 +5290,8 @@ pt-BR|T|FindOcc.RecentHint|Abra a lista das últimas 20 pesquisas.
 pt-BR|T|FindOcc.RecentMore|Mostrar mais
 pt-BR|T|FindOcc.RecentMoreHint|Mostrar as demais pesquisas recentes
 pt-BR|T|FindOcc.ResizeHint|Arraste para redimensionar a lista de ocorrências. Duplo clique alterna a altura padrão e metade da janela.
+pt-BR|T|FindOcc.Restart|Voltar ao início
+pt-BR|T|FindOcc.RestartHint|Recomeçar a busca a partir da primeira ocorrência do arquivo
 pt-BR|T|FindOcc.SearchHint|Digite o texto a buscar (igual a Ctrl+F) e pressione Enter
 pt-BR|T|FindOcc.ShowList|Mostrar lista
 pt-BR|T|FindOcc.ShowListHint|Mostrar a lista de ocorrências
@@ -5937,6 +5944,7 @@ pt-BR|T|LineEditor.ReplacedMsg: %d|%d ocorrência(s) substituída(s).
 pt-BR|T|LineEditor.ReplaceEmptyConfirm: %d %s|O texto de substituição está vazio: %d ocorrência(s) de "%s" será(ão) apagada(s).\r\n\r\nDeseja realmente continuar?
 pt-BR|T|LineEditor.ReplaceHint|Enter / F4: substitui a ocorrência atual. Shift+Enter / Shift+F4: substitui todas. Com expressão regular: $1..$9 inserem grupos, \\n quebra de linha, \\t tabulação.
 pt-BR|T|LineEditor.ReplaceOne|Substituir
+pt-BR|T|LineEditor.SplitAsk|O conteúdo tem %d linhas.\r\n\r\nSim = salvar como linhas separadas, a partir da linha %d. As linhas abaixo descem.\r\nNão = juntar tudo em uma única linha.\r\nCancelar = continuar editando.
 pt-BR|T|LineEditor.Undo|Desfazer
 pt-BR|T|LineEditor.UndoHint|Desfaz a última alteração do conteúdo (digitação, colar, limpar, substituir, trazer linha).
 pt-BR|T|lines|linhas
@@ -9075,6 +9083,7 @@ es|T|FilterBar.RecentHint|Abra la lista de los últimos 20 filtros.
 es|T|FilterBar.RecentMore|Mostrar más
 es|T|FilterBar.RecentMoreHint|Mostrar los demás filtros recientes
 es|T|FilterBar.ResizeHint|Arrastre para cambiar el filtro. Doble clic alterna la altura predeterminada y la mitad de la ventana.
+es|T|FilterBar.RestartHint|Volver a la primera línea filtrada
 es|T|FilterBar.Status.Idle|Escriba el patrón y pulse Aplicar (Enter)
 es|T|Filtering|Filtrando
 es|T|Filtering (stream)...|Filtrando (flujo)...
@@ -9130,6 +9139,8 @@ es|T|FindOcc.RecentHint|Abra la lista de las últimas 20 búsquedas.
 es|T|FindOcc.RecentMore|Mostrar más
 es|T|FindOcc.RecentMoreHint|Mostrar las demás búsquedas recientes
 es|T|FindOcc.ResizeHint|Arrastre para cambiar la lista de ocurrencias. Doble clic alterna la altura predeterminada y la mitad de la ventana.
+es|T|FindOcc.Restart|Volver al inicio
+es|T|FindOcc.RestartHint|Empezar de nuevo desde la primera coincidencia del archivo
 es|T|FindOcc.SearchHint|Escriba el texto a buscar (igual que Ctrl+F) y pulse Enter
 es|T|FindOcc.ShowList|Mostrar lista
 es|T|FindOcc.ShowListHint|Mostrar la lista de coincidencias
@@ -9782,6 +9793,7 @@ es|T|LineEditor.ReplacedMsg: %d|%d aparición(es) reemplazada(s).
 es|T|LineEditor.ReplaceEmptyConfirm: %d %s|El texto de reemplazo está vacío: se eliminarán %d aparición(es) de "%s".\r\n\r\n¿Desea realmente continuar?
 es|T|LineEditor.ReplaceHint|Intro / F4: reemplaza la aparición actual. Mayús+Intro / Mayús+F4: reemplaza todas. Con expresión regular: $1..$9 insertan grupos, \\n salto de línea, \\t tabulación.
 es|T|LineEditor.ReplaceOne|Reemplazar
+es|T|LineEditor.SplitAsk|El contenido tiene %d líneas.\r\n\r\nSi = guardarlas como líneas separadas, a partir de la línea %d. Las líneas siguientes bajan.\r\nNo = unir todo en una sola línea.\r\nCancelar = seguir editando.
 es|T|LineEditor.Undo|Deshacer
 es|T|LineEditor.UndoHint|Deshace el último cambio del contenido (escritura, pegar, limpiar, reemplazar, traer línea).
 es|T|lines|líneas
@@ -12918,6 +12930,7 @@ fr|T|FilterBar.RecentHint|Ouvrez la liste des 20 derniers filtres.
 fr|T|FilterBar.RecentMore|Afficher plus
 fr|T|FilterBar.RecentMoreHint|Afficher les autres filtres récents
 fr|T|FilterBar.ResizeHint|Glissez pour redimensionner le filtre. Double-clic : hauteur par défaut ou moitié de la fenêtre.
+fr|T|FilterBar.RestartHint|Revenir à la première ligne filtrée
 fr|T|FilterBar.Status.Idle|Saisissez un motif et appuyez sur Appliquer (Entrée)
 fr|T|Filtering|Filtrage
 fr|T|Filtering (stream)...|Filtrage (flux)...
@@ -12973,6 +12986,8 @@ fr|T|FindOcc.RecentHint|Ouvrez la liste des 20 dernières recherches.
 fr|T|FindOcc.RecentMore|Afficher plus
 fr|T|FindOcc.RecentMoreHint|Afficher les autres recherches récentes
 fr|T|FindOcc.ResizeHint|Glissez pour redimensionner la liste. Double-clic : hauteur par défaut ou moitié de la fenêtre.
+fr|T|FindOcc.Restart|Revenir au début
+fr|T|FindOcc.RestartHint|Recommencer à partir de la première occurrence du fichier
 fr|T|FindOcc.SearchHint|Saisissez le texte à chercher (comme Ctrl+F), puis Entrée
 fr|T|FindOcc.ShowList|Afficher la liste
 fr|T|FindOcc.ShowListHint|Afficher la liste des résultats
@@ -13625,6 +13640,7 @@ fr|T|LineEditor.ReplacedMsg: %d|%d occurrence(s) remplacée(s).
 fr|T|LineEditor.ReplaceEmptyConfirm: %d %s|Le texte de remplacement est vide : %d occurrence(s) de « %s » seront supprimées.\r\n\r\nVoulez-vous vraiment continuer ?
 fr|T|LineEditor.ReplaceHint|Entrée / F4 : remplace l'occurrence actuelle. Maj+Entrée / Maj+F4 : remplace tout. Avec expression régulière : $1..$9 insèrent les groupes, \\n saut de ligne, \\t tabulation.
 fr|T|LineEditor.ReplaceOne|Remplacer
+fr|T|LineEditor.SplitAsk|Le contenu comporte %d lignes.\r\n\r\nOui = les enregistrer comme lignes séparées, à partir de la ligne %d. Les lignes suivantes descendent.\r\nNon = tout réunir sur une seule ligne.\r\nAnnuler = continuer la modification.
 fr|T|LineEditor.Undo|Annuler
 fr|T|LineEditor.UndoHint|Annule la dernière modification du contenu (saisie, collage, effacement, remplacement, reprise de ligne).
 fr|T|lines|lignes
@@ -16761,6 +16777,7 @@ de|T|FilterBar.RecentHint|Dropdown der letzten 20 Filter öffnen.
 de|T|FilterBar.RecentMore|Mehr anzeigen
 de|T|FilterBar.RecentMoreHint|Weitere letzte Filter anzeigen
 de|T|FilterBar.ResizeHint|Ziehen, um den Filter anzupassen. Doppelklick: Standardhöhe oder halbes Fenster.
+de|T|FilterBar.RestartHint|Zur ersten gefilterten Zeile zurückkehren
 de|T|FilterBar.Status.Idle|Muster eingeben und Anwenden drücken (Enter)
 de|T|Filtering|Filtere
 de|T|Filtering (stream)...|Filtern (Stream)...
@@ -16816,6 +16833,8 @@ de|T|FindOcc.RecentHint|Dropdown der letzten 20 Suchen öffnen.
 de|T|FindOcc.RecentMore|Mehr anzeigen
 de|T|FindOcc.RecentMoreHint|Weitere letzte Suchen anzeigen
 de|T|FindOcc.ResizeHint|Ziehen, um die Trefferliste anzupassen. Doppelklick: Standardhöhe oder halbes Fenster.
+de|T|FindOcc.Restart|Zum Anfang
+de|T|FindOcc.RestartHint|Suche ab dem ersten Treffer der Datei neu beginnen
 de|T|FindOcc.SearchHint|Suchtext eingeben (wie Ctrl+F), dann Enter
 de|T|FindOcc.ShowList|Liste anzeigen
 de|T|FindOcc.ShowListHint|Trefferliste anzeigen
@@ -17468,6 +17487,7 @@ de|T|LineEditor.ReplacedMsg: %d|%d Vorkommen ersetzt.
 de|T|LineEditor.ReplaceEmptyConfirm: %d %s|Der Ersetzungstext ist leer: %d Vorkommen von „%s“ werden gelöscht.\r\n\r\nMöchten Sie wirklich fortfahren?
 de|T|LineEditor.ReplaceHint|Eingabe / F4: aktuelles Vorkommen ersetzen. Umschalt+Eingabe / Umschalt+F4: alle ersetzen. Mit regulärem Ausdruck: $1..$9 fügen Gruppen ein, \\n Zeilenumbruch, \\t Tabulator.
 de|T|LineEditor.ReplaceOne|Ersetzen
+de|T|LineEditor.SplitAsk|Der Inhalt hat %d Zeilen.\r\n\r\nJa = als einzelne Zeilen ab Zeile %d speichern. Die Zeilen darunter rücken nach unten.\r\nNein = alles zu einer Zeile verbinden.\r\nAbbrechen = weiter bearbeiten.
 de|T|LineEditor.Undo|Rückgängig
 de|T|LineEditor.UndoHint|Macht die letzte Inhaltsänderung rückgängig (Eingabe, Einfügen, Leeren, Ersetzen, Zeile übernehmen).
 de|T|lines|Zeilen
@@ -20604,6 +20624,7 @@ it|T|FilterBar.RecentHint|Apri l'elenco degli ultimi 20 filtri.
 it|T|FilterBar.RecentMore|Mostra altro
 it|T|FilterBar.RecentMoreHint|Mostra i filtri recenti restanti
 it|T|FilterBar.ResizeHint|Trascina per ridimensionare il filtro. Doppio clic: altezza predefinita o metà finestra.
+it|T|FilterBar.RestartHint|Torna alla prima riga filtrata
 it|T|FilterBar.Status.Idle|Digita un modello e premi Applica (Invio)
 it|T|Filtering|Filtro in corso
 it|T|Filtering (stream)...|Filtraggio (flusso)...
@@ -20659,6 +20680,8 @@ it|T|FindOcc.RecentHint|Apri l'elenco delle ultime 20 ricerche.
 it|T|FindOcc.RecentMore|Mostra altro
 it|T|FindOcc.RecentMoreHint|Mostra le ricerche recenti restanti
 it|T|FindOcc.ResizeHint|Trascina per ridimensionare l'elenco. Doppio clic: altezza predefinita o metà finestra.
+it|T|FindOcc.Restart|Torna all'inizio
+it|T|FindOcc.RestartHint|Ricomincia dalla prima corrispondenza del file
 it|T|FindOcc.SearchHint|Digita il testo da cercare (come Ctrl+F), poi Invio
 it|T|FindOcc.ShowList|Mostra elenco
 it|T|FindOcc.ShowListHint|Mostra l'elenco dei risultati
@@ -21311,6 +21334,7 @@ it|T|LineEditor.ReplacedMsg: %d|%d occorrenza/e sostituita/e.
 it|T|LineEditor.ReplaceEmptyConfirm: %d %s|Il testo sostitutivo è vuoto: %d occorrenza/e di "%s" verranno eliminate.\r\n\r\nVuoi davvero continuare?
 it|T|LineEditor.ReplaceHint|Invio / F4: sostituisce l'occorrenza corrente. Maiusc+Invio / Maiusc+F4: sostituisce tutte. Con espressione regolare: $1..$9 inseriscono i gruppi, \\n a capo, \\t tabulazione.
 it|T|LineEditor.ReplaceOne|Sostituisci
+it|T|LineEditor.SplitAsk|Il contenuto ha %d righe.\r\n\r\nSi = salvarle come righe separate, a partire dalla riga %d. Le righe sottostanti scendono.\r\nNo = unire tutto in una sola riga.\r\nAnnulla = continuare a modificare.
 it|T|LineEditor.Undo|Annulla
 it|T|LineEditor.UndoHint|Annulla l'ultima modifica del contenuto (digitazione, incolla, cancella, sostituisci, riprendi riga).
 it|T|lines|righe
@@ -24428,6 +24452,7 @@ pl|T|FilterBar.RecentHint|Otwórz listę ostatnich 20 filtrów.
 pl|T|FilterBar.RecentMore|Pokaż więcej
 pl|T|FilterBar.RecentMoreHint|Pokaż pozostałe ostatnie filtry
 pl|T|FilterBar.ResizeHint|Przeciągnij, aby zmienić filtr. Dwuklik: wysokość domyślna lub połowa okna.
+pl|T|FilterBar.RestartHint|Wróć do pierwszego przefiltrowanego wiersza
 pl|T|FilterBar.Status.Idle|Wpisz wzorzec i naciśnij Zastosuj (Enter)
 pl|T|Filtering|Filtrowanie
 pl|T|Filtering (stream)...|Filtrowanie (strumień)...
@@ -24482,6 +24507,8 @@ pl|T|FindOcc.RecentHint|Otwórz listę ostatnich 20 wyszukiwań.
 pl|T|FindOcc.RecentMore|Pokaż więcej
 pl|T|FindOcc.RecentMoreHint|Pokaż pozostałe ostatnie wyszukiwania
 pl|T|FindOcc.ResizeHint|Przeciągnij, aby zmienić listę wystąpień. Dwuklik: wysokość domyślna lub połowa okna.
+pl|T|FindOcc.Restart|Wróć na początek
+pl|T|FindOcc.RestartHint|Zacznij od nowa od pierwszego trafienia w pliku
 pl|T|FindOcc.SearchHint|Wpisz tekst do znalezienia (jak Ctrl+F), potem Enter
 pl|T|FindOcc.ShowList|Pokaż listę
 pl|T|FindOcc.ShowListHint|Pokaż listę wyników
@@ -25137,6 +25164,7 @@ pl|T|LineEditor.ReplacedMsg: %d|Zastąpiono wystąpień: %d.
 pl|T|LineEditor.ReplaceEmptyConfirm: %d %s|Tekst zastępczy jest pusty: %d wystąpień "%s" zostanie usuniętych.\r\n\r\nCzy na pewno chcesz kontynuować?
 pl|T|LineEditor.ReplaceHint|Enter / F4: zamienia bieżące wystąpienie. Shift+Enter / Shift+F4: zamienia wszystkie. Z wyrażeniem regularnym: $1..$9 wstawiają grupy, \\n nowy wiersz, \\t tabulator.
 pl|T|LineEditor.ReplaceOne|Zamień
+pl|T|LineEditor.SplitAsk|Liczba wierszy w treści: %d.\r\n\r\nTak = zapisz jako osobne wiersze, od wiersza %d. Wiersze poniżej przesuną się w dół.\r\nNie = połącz wszystko w jeden wiersz.\r\nAnuluj = kontynuuj edycję.
 pl|T|LineEditor.Undo|Cofnij
 pl|T|LineEditor.UndoHint|Cofa ostatnią zmianę treści (pisanie, wklejanie, czyszczenie, zamiana, pobranie wiersza).
 pl|T|lines|linii
@@ -28246,6 +28274,7 @@ pt-PT|T|FilterBar.RecentHint|Abra a lista dos últimos 20 filtros.
 pt-PT|T|FilterBar.RecentMore|Mostrar mais
 pt-PT|T|FilterBar.RecentMoreHint|Mostrar os restantes filtros recentes
 pt-PT|T|FilterBar.ResizeHint|Arraste para redimensionar o filtro. Duplo clique alterna a altura predefinida e metade da janela.
+pt-PT|T|FilterBar.RestartHint|Voltar à primeira linha filtrada
 pt-PT|T|FilterBar.Status.Idle|Introduza o padrão e prima Aplicar (Enter)
 pt-PT|T|Filtering|A filtrar
 pt-PT|T|Filtering (stream)...|A filtrar (fluxo)...
@@ -28300,6 +28329,8 @@ pt-PT|T|FindOcc.RecentHint|Abra a lista das últimas 20 pesquisas.
 pt-PT|T|FindOcc.RecentMore|Mostrar mais
 pt-PT|T|FindOcc.RecentMoreHint|Mostrar as restantes pesquisas recentes
 pt-PT|T|FindOcc.ResizeHint|Arraste para redimensionar a lista de ocorrências. Duplo clique alterna a altura predefinida e metade da janela.
+pt-PT|T|FindOcc.Restart|Voltar ao início
+pt-PT|T|FindOcc.RestartHint|Recomeçar a pesquisa a partir da primeira ocorrência do ficheiro
 pt-PT|T|FindOcc.SearchHint|Digite o texto a pesquisar (igual a Ctrl+F) e prima Enter
 pt-PT|T|FindOcc.ShowList|Mostrar lista
 pt-PT|T|FindOcc.ShowListHint|Mostrar a lista de ocorrências
@@ -28955,6 +28986,7 @@ pt-PT|T|LineEditor.ReplacedMsg: %d|%d ocorrência(s) substituída(s).
 pt-PT|T|LineEditor.ReplaceEmptyConfirm: %d %s|O texto de substituição está vazio: %d ocorrência(s) de "%s" será(ão) apagada(s).\r\n\r\nPretende realmente continuar?
 pt-PT|T|LineEditor.ReplaceHint|Enter / F4: substitui a ocorrência atual. Shift+Enter / Shift+F4: substitui todas. Com expressão regular: $1..$9 inserem grupos, \\n quebra de linha, \\t tabulação.
 pt-PT|T|LineEditor.ReplaceOne|Substituir
+pt-PT|T|LineEditor.SplitAsk|O conteúdo tem %d linhas.\r\n\r\nSim = guardar como linhas separadas, a partir da linha %d. As linhas abaixo descem.\r\nNão = juntar tudo numa única linha.\r\nCancelar = continuar a editar.
 pt-PT|T|LineEditor.Undo|Anular
 pt-PT|T|LineEditor.UndoHint|Anula a última alteração do conteúdo (escrita, colar, limpar, substituir, trazer linha).
 pt-PT|T|lines|linhas
@@ -32066,6 +32098,7 @@ ro|T|FilterBar.RecentHint|Deschideţi lista ultimelor 20 filtre.
 ro|T|FilterBar.RecentMore|Afişează mai multe
 ro|T|FilterBar.RecentMoreHint|Afişează celelalte filtre recente
 ro|T|FilterBar.ResizeHint|Trageţi pentru a redimensiona filtrul. Dublu-clic: înălţime implicită sau jumătate din fereastră.
+ro|T|FilterBar.RestartHint|Înapoi la prima linie filtrată
 ro|T|FilterBar.Status.Idle|Introduceți modelul si apasati Aplicare (Enter)
 ro|T|Filtering|Filtrare
 ro|T|Filtering (stream)...|Se filtrează (flux)...
@@ -32120,6 +32153,8 @@ ro|T|FindOcc.RecentHint|Deschideţi lista ultimelor 20 căutări.
 ro|T|FindOcc.RecentMore|Afişează mai multe
 ro|T|FindOcc.RecentMoreHint|Afişează celelalte căutări recente
 ro|T|FindOcc.ResizeHint|Trageţi pentru a redimensiona lista. Dublu-clic: înălţime implicită sau jumătate din fereastră.
+ro|T|FindOcc.Restart|Înapoi la început
+ro|T|FindOcc.RestartHint|Reia căutarea de la prima potrivire din fișier
 ro|T|FindOcc.SearchHint|Introduceți textul de căutat (ca Ctrl+F), apoi Enter
 ro|T|FindOcc.ShowList|Afișează lista
 ro|T|FindOcc.ShowListHint|Afișează lista de rezultate
@@ -32775,6 +32810,7 @@ ro|T|LineEditor.ReplacedMsg: %d|%d apariție(i) înlocuită(e).
 ro|T|LineEditor.ReplaceEmptyConfirm: %d %s|Textul de înlocuire este gol: %d apariție(i) ale „%s” vor fi șterse.\r\n\r\nSigur doriți să continuați?
 ro|T|LineEditor.ReplaceHint|Enter / F4: înlocuiește apariția curentă. Shift+Enter / Shift+F4: înlocuiește tot. Cu expresie regulată: $1..$9 inserează grupuri, \\n linie nouă, \\t tab.
 ro|T|LineEditor.ReplaceOne|Înlocuiește
+ro|T|LineEditor.SplitAsk|Conținutul are %d linii.\r\n\r\nDa = salvați-le ca linii separate, începând cu linia %d. Liniile de mai jos coboară.\r\nNu = uniți totul într-o singură linie.\r\nAnulare = continuați editarea.
 ro|T|LineEditor.Undo|Anulează
 ro|T|LineEditor.UndoHint|Anulează ultima modificare a conținutului (tastare, lipire, golire, înlocuire, preluare linie).
 ro|T|lines|linii
@@ -35889,6 +35925,7 @@ hu|T|FilterBar.RecentHint|Nyissa meg az utolsó 20 szűrő listáját.
 hu|T|FilterBar.RecentMore|Több megjelenítése
 hu|T|FilterBar.RecentMoreHint|További legutóbbi szűrők megjelenítése
 hu|T|FilterBar.ResizeHint|Húzza a szűrő méretéhez. Dupla kattintás: alapmagasság vagy az ablak fele.
+hu|T|FilterBar.RestartHint|Vissza az első szűrt sorhoz
 hu|T|FilterBar.Status.Idle|Írja be a mintát es nyomja meg Alkalmaz (Enter)
 hu|T|Filtering|Szűrés
 hu|T|Filtering (stream)...|Szűrés (folyam)...
@@ -35943,6 +35980,8 @@ hu|T|FindOcc.RecentHint|Nyissa meg az utolsó 20 keresés listáját.
 hu|T|FindOcc.RecentMore|Több megjelenítése
 hu|T|FindOcc.RecentMoreHint|További legutóbbi keresések megjelenítése
 hu|T|FindOcc.ResizeHint|Húzza a találati lista méretéhez. Dupla kattintás: alapmagasság vagy az ablak fele.
+hu|T|FindOcc.Restart|Vissza az elejére
+hu|T|FindOcc.RestartHint|Újrakezdés a fájl első találatától
 hu|T|FindOcc.SearchHint|Írja be a keresendő szöveget (mint Ctrl+F), majd Enter
 hu|T|FindOcc.ShowList|Lista megjelenítése
 hu|T|FindOcc.ShowListHint|Találati lista megjelenítése
@@ -36598,6 +36637,7 @@ hu|T|LineEditor.ReplacedMsg: %d|%d előfordulás lecserélve.
 hu|T|LineEditor.ReplaceEmptyConfirm: %d %s|A csereszöveg üres: a(z) "%1:s" %0:d előfordulása törlődik.\r\n\r\nBiztosan folytatja?
 hu|T|LineEditor.ReplaceHint|Enter / F4: az aktuális előfordulás cseréje. Shift+Enter / Shift+F4: összes cseréje. Reguláris kifejezéssel: $1..$9 csoportokat szúr be, \\n sortörés, \\t tabulátor.
 hu|T|LineEditor.ReplaceOne|Csere
+hu|T|LineEditor.SplitAsk|A tartalom %d sorból áll.\r\n\r\nIgen = mentés külön sorokként, a(z) %d. sortól kezdve. Az alatta lévő sorok lejjebb kerülnek.\r\nNem = minden összevonása egyetlen sorba.\r\nMégsem = szerkesztés folytatása.
 hu|T|LineEditor.Undo|Visszavonás
 hu|T|LineEditor.UndoHint|Visszavonja a tartalom utolsó módosítását (gépelés, beillesztés, törlés, csere, sor átvétele).
 hu|T|lines|sorok
@@ -39712,6 +39752,7 @@ cs|T|FilterBar.RecentHint|Otevřete seznam posledních 20 filtrů.
 cs|T|FilterBar.RecentMore|Zobrazit více
 cs|T|FilterBar.RecentMoreHint|Zobrazit zbývající nedávné filtry
 cs|T|FilterBar.ResizeHint|Táhněte pro změnu filtru. Poklepání: výchozí výška nebo polovina okna.
+cs|T|FilterBar.RestartHint|Zpět na první vyfiltrovaný řádek
 cs|T|FilterBar.Status.Idle|Zadejte vzor a stiskněte Použít (Enter)
 cs|T|Filtering|Filtrování
 cs|T|Filtering (stream)...|Filtrování (proud)...
@@ -39766,6 +39807,8 @@ cs|T|FindOcc.RecentHint|Otevřete seznam posledních 20 hledání.
 cs|T|FindOcc.RecentMore|Zobrazit více
 cs|T|FindOcc.RecentMoreHint|Zobrazit zbývající nedávná hledání
 cs|T|FindOcc.ResizeHint|Táhněte pro změnu výšky seznamu. Poklepání: výchozí výška nebo polovina okna.
+cs|T|FindOcc.Restart|Zpět na začátek
+cs|T|FindOcc.RestartHint|Začít znovu od prvního výskytu v souboru
 cs|T|FindOcc.SearchHint|Zadejte text k vyhledání (jako Ctrl+F) a stiskněte Enter
 cs|T|FindOcc.ShowList|Zobrazit seznam
 cs|T|FindOcc.ShowListHint|Zobrazit seznam výsledků
@@ -40421,6 +40464,7 @@ cs|T|LineEditor.ReplacedMsg: %d|Nahrazeno výskytů: %d.
 cs|T|LineEditor.ReplaceEmptyConfirm: %d %s|Náhradní text je prázdný: %d výskyt(ů) „%s“ bude odstraněno.\r\n\r\nOpravdu chcete pokračovat?
 cs|T|LineEditor.ReplaceHint|Enter / F4: nahradí aktuální výskyt. Shift+Enter / Shift+F4: nahradí vše. S regulárním výrazem: $1..$9 vkládají skupiny, \\n nový řádek, \\t tabulátor.
 cs|T|LineEditor.ReplaceOne|Nahradit
+cs|T|LineEditor.SplitAsk|Počet řádků v obsahu: %d.\r\n\r\nAno = uložit jako samostatné řádky od řádku %d. Řádky pod nimi se posunou dolů.\r\nNe = spojit vše do jednoho řádku.\r\nZrušit = pokračovat v úpravách.
 cs|T|LineEditor.Undo|Zpět
 cs|T|LineEditor.UndoHint|Vrátí poslední změnu obsahu (psaní, vložení, vymazání, nahrazení, převzetí řádku).
 cs|T|lines|radku
@@ -43502,6 +43546,7 @@ ja|T|FilterBar.RecentHint|最後の20個のフィルターのドロップダウ�
 ja|T|FilterBar.RecentMore|もっと表示
 ja|T|FilterBar.RecentMoreHint|残りの最近のフィルターを表示
 ja|T|FilterBar.ResizeHint|ドラッグでフィルターの高さを変更。ダブルクリックで標準の高さと画面の半分を切り替えます。
+ja|T|FilterBar.RestartHint|フィルター結果の最初の行に戻ります
 ja|T|FilterBar.Status.Idle|フィルターバー.ステータス.アイドル
 ja|T|Filtering|フィルタリング
 ja|T|Filtering (stream)...|フィルター処理中（ストリーム）...
@@ -43556,6 +43601,8 @@ ja|T|FindOcc.RecentHint|最後の20件の検索のドロップダウンを開き
 ja|T|FindOcc.RecentMore|もっと表示
 ja|T|FindOcc.RecentMoreHint|残りの最近の検索を表示
 ja|T|FindOcc.ResizeHint|ドラッグで検索結果の高さを変更。ダブルクリックで標準の高さと画面の半分を切り替えます。
+ja|T|FindOcc.Restart|先頭に戻る
+ja|T|FindOcc.RestartHint|ファイル内の最初の一致から検索をやり直します
 ja|T|FindOcc.SearchHint|検索文字列を入力（Ctrl+F と同じ）して Enter
 ja|T|FindOcc.ShowList|一覧を表示
 ja|T|FindOcc.ShowListHint|ヒット一覧を表示
@@ -44206,6 +44253,7 @@ ja|T|LineEditor.ReplacedMsg: %d|%d 件を置換しました。
 ja|T|LineEditor.ReplaceEmptyConfirm: %d %s|置換後のテキストが空です。「%1:s」の %0:d 件の出現箇所が削除されます。\r\n\r\n本当に続行しますか?
 ja|T|LineEditor.ReplaceHint|Enter / F4: 現在の出現箇所を置換。Shift+Enter / Shift+F4: すべて置換。正規表現使用時: $1..$9 でグループを挿入、\\n で改行、\\t でタブ。
 ja|T|LineEditor.ReplaceOne|置換
+ja|T|LineEditor.SplitAsk|内容は %d 行あります。\r\n\r\nはい = %d 行目から別々の行として保存します。以降の行は下に移動します。\r\nいいえ = すべてを 1 行に結合します。\r\nキャンセル = 編集を続けます。
 ja|T|LineEditor.Undo|元に戻す
 ja|T|LineEditor.UndoHint|内容の最後の変更を元に戻します (入力、貼り付け、クリア、置換、行の取り込み)。
 ja|T|lines|線
@@ -47337,6 +47385,7 @@ zh-CN|T|FilterBar.RecentHint|打开最后 20 个筛选器的下拉菜单。
 zh-CN|T|FilterBar.RecentMore|显示更多
 zh-CN|T|FilterBar.RecentMoreHint|显示剩余的最近筛选
 zh-CN|T|FilterBar.ResizeHint|拖动以调整筛选高度。双击在默认高度和窗口一半之间切换。
+zh-CN|T|FilterBar.RestartHint|回到第一个筛选出的行
 zh-CN|T|FilterBar.Status.Idle|筛选栏.状态.空闲
 zh-CN|T|Filtering|过滤
 zh-CN|T|Filtering (stream)...|正在过滤（流式）...
@@ -47392,6 +47441,8 @@ zh-CN|T|FindOcc.RecentHint|打开最后 20 次搜索的下拉菜单。
 zh-CN|T|FindOcc.RecentMore|显示更多
 zh-CN|T|FindOcc.RecentMoreHint|显示剩余的最近搜索
 zh-CN|T|FindOcc.ResizeHint|拖动以调整匹配列表高度。双击在默认高度和窗口一半之间切换。
+zh-CN|T|FindOcc.Restart|回到开头
+zh-CN|T|FindOcc.RestartHint|从文件中的第一个匹配项重新开始
 zh-CN|T|FindOcc.SearchHint|输入要查找的文本（同 Ctrl+F），然后按 Enter
 zh-CN|T|FindOcc.ShowList|显示列表
 zh-CN|T|FindOcc.ShowListHint|显示匹配列表
@@ -48044,6 +48095,7 @@ zh-CN|T|LineEditor.ReplacedMsg: %d|已替换 %d 处。
 zh-CN|T|LineEditor.ReplaceEmptyConfirm: %d %s|替换文本为空：将删除 "%1:s" 的 %0:d 处匹配项。\r\n\r\n确定要继续吗？
 zh-CN|T|LineEditor.ReplaceHint|Enter / F4:替换当前匹配项。Shift+Enter / Shift+F4:全部替换。使用正则表达式时:$1..$9 插入分组,\\n 换行,\\t 制表符。
 zh-CN|T|LineEditor.ReplaceOne|替换
+zh-CN|T|LineEditor.SplitAsk|内容有 %d 行。\r\n\r\n是 = 从第 %d 行开始保存为单独的行，下面的行将下移。\r\n不 = 全部合并为一行。\r\n取消 = 继续编辑。
 zh-CN|T|LineEditor.Undo|撤销
 zh-CN|T|LineEditor.UndoHint|撤销对内容的最后一次更改（输入、粘贴、清空、替换、带入行）。
 zh-CN|T|lines|线
@@ -51185,6 +51237,7 @@ zh-TW|T|FilterBar.RecentHint|打開最後 20 個篩選器的下拉選單。
 zh-TW|T|FilterBar.RecentMore|顯示更多
 zh-TW|T|FilterBar.RecentMoreHint|顯示剩餘的最近過濾器
 zh-TW|T|FilterBar.ResizeHint|拖動以調整篩選高度。雙擊在預設高度與視窗一半之間切換。
+zh-TW|T|FilterBar.RestartHint|回到第一個篩選出的列
 zh-TW|T|FilterBar.Status.Idle|篩選列.狀態.閒置
 zh-TW|T|Filtering|過濾
 zh-TW|T|Filtering (stream)...|正在篩選（串流）...
@@ -51240,6 +51293,8 @@ zh-TW|T|FindOcc.RecentHint|打開最後 20 次搜尋的下拉選單。
 zh-TW|T|FindOcc.RecentMore|顯示更多
 zh-TW|T|FindOcc.RecentMoreHint|顯示剩餘的最近搜尋
 zh-TW|T|FindOcc.ResizeHint|拖動以調整相符清單高度。雙擊在預設高度與視窗一半之間切換。
+zh-TW|T|FindOcc.Restart|回到開頭
+zh-TW|T|FindOcc.RestartHint|從檔案中的第一個相符項目重新開始
 zh-TW|T|FindOcc.SearchHint|輸入要尋找的文字（同 Ctrl+F），然後按 Enter
 zh-TW|T|FindOcc.ShowList|顯示清單
 zh-TW|T|FindOcc.ShowListHint|顯示符合清單
@@ -51892,6 +51947,7 @@ zh-TW|T|LineEditor.ReplacedMsg: %d|已取代 %d 處。
 zh-TW|T|LineEditor.ReplaceEmptyConfirm: %d %s|取代文字為空白：將刪除「%1:s」的 %0:d 處相符項目。\r\n\r\n確定要繼續嗎？
 zh-TW|T|LineEditor.ReplaceHint|Enter / F4:取代目前相符項目。Shift+Enter / Shift+F4:全部取代。使用規則運算式時:$1..$9 插入群組,\\n 換行,\\t 定位字元。
 zh-TW|T|LineEditor.ReplaceOne|取代
+zh-TW|T|LineEditor.SplitAsk|內容有 %d 列。\r\n\r\n是 = 從第 %d 列開始儲存為個別的列，下方的列會往下移。\r\n不 = 全部合併為一列。\r\n取消 = 繼續編輯。
 zh-TW|T|LineEditor.Undo|復原
 zh-TW|T|LineEditor.UndoHint|復原對內容的最後一次變更（輸入、貼上、清除、取代、帶入行）。
 zh-TW|T|lines|線條
@@ -55028,6 +55084,7 @@ ar|T|FilterBar.RecentHint|افتح القائمة المنسدلة للـ 20 م�
 ar|T|FilterBar.RecentMore|عرض المزيد
 ar|T|FilterBar.RecentMoreHint|إظهار المرشحات الحديثة المتبقية
 ar|T|FilterBar.ResizeHint|اسحب لتغيير حجم الفلتر. انقر نقرا مزدوجا لتبديل الارتفاع الافتراضي ونصف النافذة.
+ar|T|FilterBar.RestartHint|العودة إلى أول سطر تمت تصفيته
 ar|T|FilterBar.Status.Idle|اكتب نمطا واضغط على تطبيق (أدخل)
 ar|T|Filtering|تصفية
 ar|T|Filtering (stream)...|تصفية (تيار)...
@@ -55083,6 +55140,8 @@ ar|T|FindOcc.RecentHint|افتح القائمة المنسدلة لآخر 20 ع�
 ar|T|FindOcc.RecentMore|عرض المزيد
 ar|T|FindOcc.RecentMoreHint|إظهار عمليات البحث الحديثة المتبقية
 ar|T|FindOcc.ResizeHint|اسحب لتغيير حجم قائمة الحالات. النقر المزدوج يبدل الارتفاع الافتراضي ونصف النافذة.
+ar|T|FindOcc.Restart|العودة إلى البداية
+ar|T|FindOcc.RestartHint|البدء من جديد من أول تطابق في الملف
 ar|T|FindOcc.SearchHint|اكتب نصا للبحث عنه (مثل Ctrl+F)، ثم أدخل
 ar|T|FindOcc.ShowList|إظهار القائمة
 ar|T|FindOcc.ShowListHint|إظهار قائمة النتائج
@@ -55737,6 +55796,7 @@ ar|T|LineEditor.ReplacedMsg: %d|تم استبدال %d من التكرارات.
 ar|T|LineEditor.ReplaceEmptyConfirm: %d %s|النص البديل فارغ: سيتم حذف %d من التكرارات لـ "%s".\r\n\r\nهل تريد حقا الاستمرار؟
 ar|T|LineEditor.ReplaceHint|أدخل / F4: استبدال التكرار الحالي. Shift+Enter / Shift+F4: استبدال الكل. باستخدام التعبير العادي: $1..$9 إدراج مجموعات، \\n فاصل أسطر، \\t علامة التبويب.
 ar|T|LineEditor.ReplaceOne|استبدال
+ar|T|LineEditor.SplitAsk|يحتوي المحتوى على %d من الأسطر.\r\n\r\nنعم = الحفظ كأسطر منفصلة بدءًا من السطر %d. تنتقل الأسطر التالية إلى أسفل.\r\nلا = دمج الكل في سطر واحد.\r\nإلغاء = متابعة التحرير.
 ar|T|LineEditor.Undo|تراجع
 ar|T|LineEditor.UndoHint|التراجع عن آخر تغيير في المحتوى (كتابة، لصق، مسح، استبدال، إحضار سطر).
 ar|T|lines|خطوط
@@ -58875,6 +58935,7 @@ he|T|FilterBar.RecentHint|פתח את התפריט הנפתח עבור 20 המס
 he|T|FilterBar.RecentMore|הצג עוד
 he|T|FilterBar.RecentMoreHint|הצג את המסננים האחרונים שנשארו
 he|T|FilterBar.ResizeHint|גרור כדי לשנות את גודל המסנן. לחיצה כפולה מחליפה את גובה ברירת המחדל ואת חצי החלון.
+he|T|FilterBar.RestartHint|חזרה לשורה המסוננת הראשונה
 he|T|FilterBar.Status.Idle|הקלד דפוס ולחץ על החל (Enter)
 he|T|Filtering|סינון
 he|T|Filtering (stream)...|סינון (זרם)...
@@ -58930,6 +58991,8 @@ he|T|FindOcc.RecentHint|פתח את התפריט הנפתח עבור 20 החיפ
 he|T|FindOcc.RecentMore|הצג עוד
 he|T|FindOcc.RecentMoreHint|הצג את החיפושים האחרונים שנותרו
 he|T|FindOcc.ResizeHint|גרור כדי לשנות את גודל רשימת ההתרחשויות. לחיצה כפולה מחליפה את גובה ברירת המחדל ואת חצי החלון.
+he|T|FindOcc.Restart|חזרה להתחלה
+he|T|FindOcc.RestartHint|התחלה מחדש מההתאמה הראשונה בקובץ
 he|T|FindOcc.SearchHint|הקלד טקסט לחיפוש (זהה ל-Ctrl+F), ולאחר מכן Enter
 he|T|FindOcc.ShowList|הצג רשימה
 he|T|FindOcc.ShowListHint|הצגת רשימת התוצאות
@@ -59584,6 +59647,7 @@ he|T|LineEditor.ReplacedMsg: %d|%d מקרה(ים) הוחלפו.
 he|T|LineEditor.ReplaceEmptyConfirm: %d %s|הטקסט החלופי ריק: %d מופעים של "%s" יימחקו.\r\n\r\nאתה באמת רוצה להמשיך?
 he|T|LineEditor.ReplaceHint|Enter / F4: החלף את המופע הנוכחי. Shift+Enter / Shift+F4: החלף הכל. עם ביטוי רגולרי: $1..$9 הוספת קבוצות, \\n מעבר שורה, \\t tab.
 he|T|LineEditor.ReplaceOne|החלפה
+he|T|LineEditor.SplitAsk|התוכן כולל %d שורות.\r\n\r\nכן = שמירה כשורות נפרדות, החל משורה %d. השורות שמתחת יירדו למטה.\r\nלא = איחוד הכול לשורה אחת.\r\nביטול = המשך עריכה.
 he|T|LineEditor.Undo|ביטול פעולה
 he|T|LineEditor.UndoHint|בטל את השינוי האחרון בתוכן (הקלדה, הדבקה, מחיקה, החלפה, הבאת שורה).
 he|T|lines|קווים
@@ -62729,6 +62793,7 @@ hi|T|FilterBar.RecentHint|आख़िरी 20 फ़िल्टर के ल
 hi|T|FilterBar.RecentMore|और दिखाएँ
 hi|T|FilterBar.RecentMoreHint|बाकी हाल के फ़िल्टर दिखाएँ
 hi|T|FilterBar.ResizeHint|फ़िल्टर का आकार बदलने के लिए खींचें। डिफ़ॉल्ट ऊँचाई और आधी विंडो के बीच बदलने के लिए डबल-क्लिक करें।
+hi|T|FilterBar.RestartHint|पहली फ़िल्टर की गई पंक्ति पर वापस जाएँ
 hi|T|FilterBar.Status.Idle|पैटर्न टाइप करें और लागू करें दबाएँ (Enter)
 hi|T|Filtering|फ़िल्टर हो रहा है
 hi|T|Filtering (stream)...|फ़िल्टर हो रहा है (स्ट्रीम)...
@@ -62784,6 +62849,8 @@ hi|T|FindOcc.RecentHint|पिछली 20 खोजों की सूची �
 hi|T|FindOcc.RecentMore|और दिखाएँ
 hi|T|FindOcc.RecentMoreHint|बाकी हाल की खोजें दिखाएँ
 hi|T|FindOcc.ResizeHint|मेल सूची का आकार बदलने के लिए खींचें। डिफ़ॉल्ट ऊँचाई और आधी विंडो के बीच बदलने के लिए डबल-क्लिक करें।
+hi|T|FindOcc.Restart|शुरुआत पर जाएँ
+hi|T|FindOcc.RestartHint|फ़ाइल के पहले मिलान से खोज दोबारा शुरू करें
 hi|T|FindOcc.SearchHint|खोजने के लिए पाठ टाइप करें (Ctrl+F जैसा), फिर Enter दबाएँ
 hi|T|FindOcc.ShowList|सूची दिखाएँ
 hi|T|FindOcc.ShowListHint|मेल सूची दिखाएँ
@@ -63440,6 +63507,7 @@ hi|T|LineEditor.ReplacedMsg: %d|%d मेल बदले गए।
 hi|T|LineEditor.ReplaceEmptyConfirm: %d %s|प्रतिस्थापन पाठ खाली है: %d मेल ("%s") हटाए जाएँगे।\r\n\r\nक्या आप वाकई जारी रखना चाहते हैं?
 hi|T|LineEditor.ReplaceHint|Enter / F4: मौजूदा मेल बदलें। Shift+Enter / Shift+F4: सभी बदलें। रेगुलर एक्सप्रेशन के साथ: समूह डालने के लिए $1..$9, पंक्ति-विराम के लिए \\n, टैब के लिए \\t।
 hi|T|LineEditor.ReplaceOne|बदलें
+hi|T|LineEditor.SplitAsk|सामग्री में %d पंक्तियाँ हैं।\r\n\r\nहाँ = पंक्ति %d से शुरू करके अलग-अलग पंक्तियों के रूप में सहेजें। नीचे की पंक्तियाँ और नीचे खिसकेंगी।\r\nनहीं = सब कुछ एक ही पंक्ति में जोड़ें।\r\nरद्द करें = संपादन जारी रखें।
 hi|T|LineEditor.Undo|पूर्ववत करें
 hi|T|LineEditor.UndoHint|सामग्री का आख़िरी बदलाव पूर्ववत करें (टाइप करना, पेस्ट, साफ़ करना, बदलना, पंक्ति लाना)।
 hi|T|lines|पंक्तियाँ
@@ -66587,6 +66655,7 @@ ru|T|FilterBar.RecentHint|Откройте список последних 20 ф
 ru|T|FilterBar.RecentMore|Показать еще
 ru|T|FilterBar.RecentMoreHint|Показать остальные недавние фильтры
 ru|T|FilterBar.ResizeHint|Перетащите, чтобы изменить размер фильтра. Двойной щелчок переключает высоту по умолчанию и половину окна.
+ru|T|FilterBar.RestartHint|Вернуться к первой отфильтрованной строке
 ru|T|FilterBar.Status.Idle|Введите шаблон и нажмите «Применить» (Enter)
 ru|T|Filtering|Фильтрация
 ru|T|Filtering (stream)...|Фильтрация (поток)...
@@ -66642,6 +66711,8 @@ ru|T|FindOcc.RecentHint|Откройте список последних 20 по
 ru|T|FindOcc.RecentMore|Показать еще
 ru|T|FindOcc.RecentMoreHint|Показать остальные недавние поиски
 ru|T|FindOcc.ResizeHint|Перетащите, чтобы изменить размер списка вхождений. Двойной щелчок переключает высоту по умолчанию и половину окна.
+ru|T|FindOcc.Restart|К началу
+ru|T|FindOcc.RestartHint|Начать поиск заново с первого совпадения в файле
 ru|T|FindOcc.SearchHint|Введите текст для поиска (то же, что Ctrl+F), затем нажмите Enter
 ru|T|FindOcc.ShowList|Показать список
 ru|T|FindOcc.ShowListHint|Показать список совпадений
@@ -67298,6 +67369,7 @@ ru|T|LineEditor.ReplacedMsg: %d|Заменено вхождений: %d.
 ru|T|LineEditor.ReplaceEmptyConfirm: %d %s|Текст замены пуст: будет удалено вхождений: %d («%s»).\r\n\r\nПродолжить?
 ru|T|LineEditor.ReplaceHint|Enter / F4: заменить текущее вхождение. Shift+Enter / Shift+F4: заменить все. В регулярных выражениях: $1..$9 вставляют группы, \\n — разрыв строки, \\t — табуляцию.
 ru|T|LineEditor.ReplaceOne|Заменить
+ru|T|LineEditor.SplitAsk|Строк в тексте: %d.\r\n\r\nДа = сохранить как отдельные строки, начиная со строки %d. Строки ниже сдвинутся вниз.\r\nНет = объединить всё в одну строку.\r\nОтмена = продолжить редактирование.
 ru|T|LineEditor.Undo|Отменить
 ru|T|LineEditor.UndoHint|Отменить последнее изменение содержимого (ввод, вставка, очистка, замена, вставка строки).
 ru|T|lines|строки
@@ -70445,6 +70517,7 @@ ko|T|FilterBar.RecentHint|최근 필터 20개의 드롭다운을 엽니다.
 ko|T|FilterBar.RecentMore|더 보기
 ko|T|FilterBar.RecentMoreHint|나머지 최근 필터 표시
 ko|T|FilterBar.ResizeHint|끌어서 필터 크기를 조정합니다. 두 번 클릭하면 기본 높이와 창 높이의 절반 사이를 전환합니다.
+ko|T|FilterBar.RestartHint|필터링된 첫 번째 줄로 돌아갑니다
 ko|T|FilterBar.Status.Idle|패턴을 입력하고 적용(Enter)을 누르세요
 ko|T|Filtering|필터링
 ko|T|Filtering (stream)...|필터링 중(스트림)...
@@ -70500,6 +70573,8 @@ ko|T|FindOcc.RecentHint|최근 검색 20개의 드롭다운을 엽니다.
 ko|T|FindOcc.RecentMore|더 보기
 ko|T|FindOcc.RecentMoreHint|나머지 최근 검색 표시
 ko|T|FindOcc.ResizeHint|끌어서 일치 항목 목록 크기를 조정합니다. 두 번 클릭하면 기본 높이와 창 높이의 절반 사이를 전환합니다.
+ko|T|FindOcc.Restart|처음으로 이동
+ko|T|FindOcc.RestartHint|파일의 첫 번째 일치 항목부터 다시 시작합니다
 ko|T|FindOcc.SearchHint|찾을 텍스트를 입력하고(Ctrl+F와 동일) Enter 누르기
 ko|T|FindOcc.ShowList|목록 표시
 ko|T|FindOcc.ShowListHint|일치 목록 표시
@@ -71156,6 +71231,7 @@ ko|T|LineEditor.ReplacedMsg: %d|일치 항목 %d개를 바꿨습니다.
 ko|T|LineEditor.ReplaceEmptyConfirm: %d %s|바꿀 텍스트가 비어 있습니다. 일치 항목 %d개를 삭제합니다. 대상: "%s".\r\n\r\n계속하시겠습니까?
 ko|T|LineEditor.ReplaceHint|Enter / F4: 현재 일치 항목 바꾸기. Shift+Enter / Shift+F4: 모두 바꾸기. 정규식 사용 시: $1..$9 그룹 삽입, \\n 줄 바꿈, \\t 탭.
 ko|T|LineEditor.ReplaceOne|바꾸기
+ko|T|LineEditor.SplitAsk|내용이 %d줄입니다.\r\n\r\n예 = %d번째 줄부터 별도의 줄로 저장합니다. 아래 줄은 뒤로 밀립니다.\r\n아니요 = 모두 한 줄로 합칩니다.\r\n취소 = 계속 편집합니다.
 ko|T|LineEditor.Undo|실행 취소
 ko|T|LineEditor.UndoHint|마지막 내용 변경을 실행 취소합니다(입력, 붙여넣기, 지우기, 바꾸기, 줄 가져오기).
 ko|T|lines|줄
@@ -74303,6 +74379,7 @@ nl|T|FilterBar.RecentHint|Open de keuzelijst voor de laatste 20 filters.
 nl|T|FilterBar.RecentMore|Meer tonen
 nl|T|FilterBar.RecentMoreHint|De resterende recente filters tonen
 nl|T|FilterBar.ResizeHint|Sleep om de filtergrootte te wijzigen. Dubbelklik wisselt tussen standaardhoogte en de helft van het venster.
+nl|T|FilterBar.RestartHint|Terug naar de eerste gefilterde regel
 nl|T|FilterBar.Status.Idle|Typ een patroon en druk op Toepassen (Enter)
 nl|T|Filtering|Filteren
 nl|T|Filtering (stream)...|Filteren (stroom)...
@@ -74358,6 +74435,8 @@ nl|T|FindOcc.RecentHint|Open de keuzelijst met de laatste 20 zoekopdrachten.
 nl|T|FindOcc.RecentMore|Meer tonen
 nl|T|FindOcc.RecentMoreHint|Toon de overige recente zoekopdrachten
 nl|T|FindOcc.ResizeHint|Sleep om de grootte van de trefferlijst te wijzigen. Dubbelklik wisselt tussen standaardhoogte en de helft van het venster.
+nl|T|FindOcc.Restart|Naar het begin
+nl|T|FindOcc.RestartHint|Opnieuw beginnen vanaf de eerste treffer in het bestand
 nl|T|FindOcc.SearchHint|Typ te zoeken tekst (zelfde als Ctrl+F) en druk op Enter
 nl|T|FindOcc.ShowList|Lijst tonen
 nl|T|FindOcc.ShowListHint|Trefferlijst tonen
@@ -75014,6 +75093,7 @@ nl|T|LineEditor.ReplacedMsg: %d|%d treffer(s) vervangen.
 nl|T|LineEditor.ReplaceEmptyConfirm: %d %s|De vervangingstekst is leeg: %d treffer(s) van "%s" worden verwijderd.\r\n\r\nWilt u echt doorgaan?
 nl|T|LineEditor.ReplaceHint|Enter / F4: huidige treffer vervangen. Shift+Enter / Shift+F4: alles vervangen. Met reguliere expressie: $1..$9 voegen groepen in, \\n regeleinde, \\t tab.
 nl|T|LineEditor.ReplaceOne|Vervangen
+nl|T|LineEditor.SplitAsk|De inhoud heeft %d regels.\r\n\r\nJa = opslaan als aparte regels, vanaf regel %d. De regels eronder schuiven omlaag.\r\nNee = alles samenvoegen tot één regel.\r\nAnnuleren = verder bewerken.
 nl|T|LineEditor.Undo|Ongedaan maken
 nl|T|LineEditor.UndoHint|De laatste inhoudswijziging ongedaan maken (typen, plakken, wissen, vervangen, regel ophalen).
 nl|T|lines|regels
@@ -78161,6 +78241,7 @@ tr|T|FilterBar.RecentHint|Son kullanılan 20 filtreyi görmek için açılır li
 tr|T|FilterBar.RecentMore|Daha fazlasını göster
 tr|T|FilterBar.RecentMoreHint|Kalan son kullanılan filtreleri göster
 tr|T|FilterBar.ResizeHint|Filtreyi yeniden boyutlandırmak için sürükleyin. Varsayılan yükseklik ile pencere yüksekliğinin yarısı arasında geçiş yapmak için çift tıklayın.
+tr|T|FilterBar.RestartHint|Filtrelenen ilk satıra dön
 tr|T|FilterBar.Status.Idle|Bir desen yazıp Uygula'ya basın (Enter)
 tr|T|Filtering|Filtreleniyor
 tr|T|Filtering (stream)...|Filtreleniyor (akış)...
@@ -78216,6 +78297,8 @@ tr|T|FindOcc.RecentHint|Son 20 aramanın açılır listesini açın.
 tr|T|FindOcc.RecentMore|Daha fazlasını göster
 tr|T|FindOcc.RecentMoreHint|Kalan son aramaları göster
 tr|T|FindOcc.ResizeHint|Oluşum listesini yeniden boyutlandırmak için sürükleyin. Varsayılan yükseklik ile pencere yüksekliğinin yarısı arasında geçiş yapmak için çift tıklayın.
+tr|T|FindOcc.Restart|Başa dön
+tr|T|FindOcc.RestartHint|Aramaya dosyadaki ilk eşleşmeden yeniden başla
 tr|T|FindOcc.SearchHint|Bulunacak metni yazın (Ctrl+F ile aynı), ardından Enter'a basın
 tr|T|FindOcc.ShowList|Listeyi göster
 tr|T|FindOcc.ShowListHint|Eşleşme listesini göster
@@ -78872,6 +78955,7 @@ tr|T|LineEditor.ReplacedMsg: %d|%d oluşum değiştirildi.
 tr|T|LineEditor.ReplaceEmptyConfirm: %d %s|Değiştirme metni boş: %d oluşum "%s" metninin silinecek.\r\n\r\nDevam etmek istiyor musunuz?
 tr|T|LineEditor.ReplaceHint|Enter / F4: geçerli oluşumu değiştir. Shift+Enter / Shift+F4: tümünü değiştir. Düzenli ifadede: grupları eklemek için $1..$9, satır sonu için \\n, sekme için \\t kullanın.
 tr|T|LineEditor.ReplaceOne|Değiştir
+tr|T|LineEditor.SplitAsk|İçerikte %d satır var.\r\n\r\nEvet = ayrı satırlar olarak kaydet, başlangıç satırı: %d. Alttaki satırlar aşağı kayar.\r\nHayır = hepsini tek satırda birleştir.\r\nİptal = düzenlemeye devam et.
 tr|T|LineEditor.Undo|Geri al
 tr|T|LineEditor.UndoHint|Son içerik değişikliğini geri al (yazma, yapıştırma, temizleme, değiştirme, satır getirme).
 tr|T|lines|satır
@@ -82019,6 +82103,7 @@ uk|T|FilterBar.RecentHint|Відкрити список останніх 20 фі
 uk|T|FilterBar.RecentMore|Показати більше
 uk|T|FilterBar.RecentMoreHint|Показати решту нещодавніх фільтрів
 uk|T|FilterBar.ResizeHint|Перетягніть для зміни розміру фільтра. Подвійне клацання перемикає типову висоту й половину вікна.
+uk|T|FilterBar.RestartHint|Повернутися до першого відфільтрованого рядка
 uk|T|FilterBar.Status.Idle|Введіть шаблон і натисніть «Застосувати» (Enter)
 uk|T|Filtering|Фільтрування
 uk|T|Filtering (stream)...|Фільтрування (потік)...
@@ -82074,6 +82159,8 @@ uk|T|FindOcc.RecentHint|Відкрийте список останніх 20 по
 uk|T|FindOcc.RecentMore|Показати більше
 uk|T|FindOcc.RecentMoreHint|Показати решту недавніх пошуків
 uk|T|FindOcc.ResizeHint|Перетягніть для зміни розміру списку збігів. Подвійне клацання перемикає типову висоту й половину вікна.
+uk|T|FindOcc.Restart|На початок
+uk|T|FindOcc.RestartHint|Почати пошук заново з першого збігу у файлі
 uk|T|FindOcc.SearchHint|Введіть текст пошуку (як Ctrl+F), потім Enter
 uk|T|FindOcc.ShowList|Показати список
 uk|T|FindOcc.ShowListHint|Показати список збігів
@@ -82730,6 +82817,7 @@ uk|T|LineEditor.ReplacedMsg: %d|Замінено %d входжень.
 uk|T|LineEditor.ReplaceEmptyConfirm: %d %s|Текст заміни порожній: %d входжень «%s» буде видалено.\r\n\r\nСправді продовжити?
 uk|T|LineEditor.ReplaceHint|Enter / F4: замінити поточний збіг. Shift+Enter / Shift+F4: замінити все. З регулярним виразом: $1..$9 вставляють групи, \\n розрив рядка, \\t табуляцію.
 uk|T|LineEditor.ReplaceOne|Замінити
+uk|T|LineEditor.SplitAsk|Рядків у тексті: %d.\r\n\r\nТак = зберегти як окремі рядки, починаючи з рядка %d. Рядки нижче зсунуться вниз.\r\nНі = об'єднати все в один рядок.\r\nСкасувати = продовжити редагування.
 uk|T|LineEditor.Undo|Скасувати
 uk|T|LineEditor.UndoHint|Скасувати останню зміну вмісту (введення, вставлення, очищення, заміна, завантаження рядка).
 uk|T|lines|рядків
@@ -85877,6 +85965,7 @@ th|T|FilterBar.RecentHint|เปิดรายการดึงลงของ
 th|T|FilterBar.RecentMore|แสดงเพิ่ม
 th|T|FilterBar.RecentMoreHint|แสดงตัวกรองล่าสุดที่เหลือ
 th|T|FilterBar.ResizeHint|ลากเพื่อปรับขนาดตัวกรอง. ดับเบิลคลิกสลับความสูงเริ่มต้นกับครึ่งหน้าต่าง.
+th|T|FilterBar.RestartHint|กลับไปที่บรรทัดแรกที่กรองแล้ว
 th|T|FilterBar.Status.Idle|พิมพ์รูปแบบแล้วกดนำไปใช้ (Enter)
 th|T|Filtering|กำลังกรอง
 th|T|Filtering (stream)...|กำลังกรอง (สตรีม)...
@@ -85932,6 +86021,8 @@ th|T|FindOcc.RecentHint|เปิดรายการแบบเลื่อ�
 th|T|FindOcc.RecentMore|แสดงเพิ่ม
 th|T|FindOcc.RecentMoreHint|แสดงการค้นหาล่าสุดที่เหลือ
 th|T|FindOcc.ResizeHint|ลากเพื่อปรับขนาดรายการที่พบ. ดับเบิลคลิกสลับความสูงเริ่มต้นกับครึ่งหน้าต่าง.
+th|T|FindOcc.Restart|กลับไปที่จุดเริ่มต้น
+th|T|FindOcc.RestartHint|เริ่มค้นหาใหม่จากรายการแรกที่พบในไฟล์
 th|T|FindOcc.SearchHint|พิมพ์ข้อความที่จะค้นหา (เหมือน Ctrl+F) แล้วกด Enter
 th|T|FindOcc.ShowList|แสดงรายการ
 th|T|FindOcc.ShowListHint|แสดงรายการที่ตรง
@@ -86588,6 +86679,7 @@ th|T|LineEditor.ReplacedMsg: %d|แทนที่ %d ตำแหน่งแ�
 th|T|LineEditor.ReplaceEmptyConfirm: %d %s|ข้อความแทนที่ว่างเปล่า: %d ตำแหน่งของ "%s" จะถูกลบ\r\n\r\nต้องการดำเนินการต่อจริงหรือไม่?
 th|T|LineEditor.ReplaceHint|Enter / F4: แทนที่ตำแหน่งปัจจุบัน Shift+Enter / Shift+F4: แทนที่ทั้งหมด ด้วยนิพจน์ปกติ: $1..$9 แทรกกลุ่ม, \\n ขึ้นบรรทัดใหม่, \\t แท็บ.
 th|T|LineEditor.ReplaceOne|แทนที่
+th|T|LineEditor.SplitAsk|เนื้อหามี %d บรรทัด\r\n\r\nใช่ = บันทึกเป็นบรรทัดแยกกัน เริ่มที่บรรทัด %d บรรทัดด้านล่างจะเลื่อนลง\r\nไม่ = รวมทั้งหมดเป็นบรรทัดเดียว\r\nยกเลิก = แก้ไขต่อ
 th|T|LineEditor.Undo|เลิกทำ
 th|T|LineEditor.UndoHint|เลิกทำการเปลี่ยนแปลงเนื้อหาล่าสุด (พิมพ์ วาง ล้าง แทนที่ ดึงบรรทัด).
 th|T|lines|บรรทัด
@@ -89735,6 +89827,7 @@ el|T|FilterBar.RecentHint|Ανοίξτε την αναπτυσσόμενη λί�
 el|T|FilterBar.RecentMore|Εμφάνιση περισσότερων
 el|T|FilterBar.RecentMoreHint|Εμφάνιση των υπόλοιπων πρόσφατων φίλτρων
 el|T|FilterBar.ResizeHint|Σύρετε για αλλαγή μεγέθους του φίλτρου. Το διπλό κλικ εναλλάσσει το προεπιλεγμένο ύψος και το μισό παράθυρο.
+el|T|FilterBar.RestartHint|Επιστροφή στην πρώτη φιλτραρισμένη γραμμή
 el|T|FilterBar.Status.Idle|Πληκτρολογήστε μοτίβο και πατήστε Εφαρμογή (Enter)
 el|T|Filtering|Φιλτράρισμα
 el|T|Filtering (stream)...|Φιλτράρισμα (ροή)...
@@ -89790,6 +89883,8 @@ el|T|FindOcc.RecentHint|Ανοίξτε το αναδυόμενο μενού με
 el|T|FindOcc.RecentMore|Εμφάνιση περισσότερων
 el|T|FindOcc.RecentMoreHint|Εμφάνιση των υπόλοιπων πρόσφατων αναζητήσεων
 el|T|FindOcc.ResizeHint|Σύρετε για αλλαγή μεγέθους της λίστας εμφανίσεων. Το διπλό κλικ εναλλάσσει το προεπιλεγμένο ύψος και το μισό παράθυρο.
+el|T|FindOcc.Restart|Μετάβαση στην αρχή
+el|T|FindOcc.RestartHint|Νέα εκκίνηση από την πρώτη αντιστοιχία του αρχείου
 el|T|FindOcc.SearchHint|Πληκτρολογήστε κείμενο προς εύρεση (όπως το Ctrl+F) και έπειτα Enter
 el|T|FindOcc.ShowList|Εμφάνιση λίστας
 el|T|FindOcc.ShowListHint|Εμφάνιση της λίστας αποτελεσμάτων
@@ -90446,6 +90541,7 @@ el|T|LineEditor.ReplacedMsg: %d|%d εμφάνιση(εις) αντικαταστ
 el|T|LineEditor.ReplaceEmptyConfirm: %d %s|Το κείμενο αντικατάστασης είναι κενό: %d εμφάνιση(εις) του "%s" θα διαγραφούν.\r\n\r\nΘέλετε πραγματικά να συνεχίσετε;
 el|T|LineEditor.ReplaceHint|Enter / F4: αντικατάσταση της τρέχουσας εμφάνισης. Shift+Enter / Shift+F4: αντικατάσταση όλων. Με κανονική έκφραση: $1..$9 εισάγουν ομάδες, \\n αλλαγή γραμμής, \\t στηλοθέτης.
 el|T|LineEditor.ReplaceOne|Αντικατάσταση
+el|T|LineEditor.SplitAsk|Το περιεχόμενο έχει %d γραμμές.\r\n\r\nΝαι = αποθήκευση ως ξεχωριστές γραμμές, από τη γραμμή %d. Οι επόμενες γραμμές μετακινούνται προς τα κάτω.\r\nΌχι = ένωση όλων σε μία γραμμή.\r\nΆκυρο = συνέχεια επεξεργασίας.
 el|T|LineEditor.Undo|Αναίρεση
 el|T|LineEditor.UndoHint|Αναίρεση της τελευταίας αλλαγής περιεχομένου (πληκτρολόγηση, επικόλληση, εκκαθάριση, αντικατάσταση, μεταφορά γραμμής).
 el|T|lines|γραμμές
@@ -93593,6 +93689,7 @@ nb|T|FilterBar.RecentHint|Åpne nedtrekkslisten for de siste 20 filtrene.
 nb|T|FilterBar.RecentMore|Vis mer
 nb|T|FilterBar.RecentMoreHint|Vis de resterende nylige filtrene
 nb|T|FilterBar.ResizeHint|Dra for å endre størrelsen på filteret. Dobbeltklikk veksler mellom standardhøyde og halve vinduet.
+nb|T|FilterBar.RestartHint|Gå tilbake til den første filtrerte linjen
 nb|T|FilterBar.Status.Idle|Skriv et mønster, og trykk Bruk (Enter)
 nb|T|Filtering|Filtrerer
 nb|T|Filtering (stream)...|Filtrerer (strøm)...
@@ -93648,6 +93745,8 @@ nb|T|FindOcc.RecentHint|Åpne nedtrekkslisten for de 20 siste søkene.
 nb|T|FindOcc.RecentMore|Vis mer
 nb|T|FindOcc.RecentMoreHint|Vis de resterende nylige søkene
 nb|T|FindOcc.ResizeHint|Dra for å endre størrelsen på forekomstlisten. Dobbeltklikk veksler mellom standardhøyde og halve vinduet.
+nb|T|FindOcc.Restart|Gå til begynnelsen
+nb|T|FindOcc.RestartHint|Start på nytt fra det første treffet i filen
 nb|T|FindOcc.SearchHint|Skriv tekst som skal finnes (samme som Ctrl+F), og trykk deretter Enter
 nb|T|FindOcc.ShowList|Vis liste
 nb|T|FindOcc.ShowListHint|Vis trefflisten
@@ -94304,6 +94403,7 @@ nb|T|LineEditor.ReplacedMsg: %d|%d forekomst(er) erstattet.
 nb|T|LineEditor.ReplaceEmptyConfirm: %d %s|Erstatningsteksten er tom: %d forekomst(er) av "%s" blir slettet.\r\n\r\nVil du virkelig fortsette?
 nb|T|LineEditor.ReplaceHint|Enter / F4: erstatt gjeldende forekomst. Shift+Enter / Shift+F4: erstatt alle. Med regulært uttrykk: $1..$9 setter inn grupper, \\n linjeskift, \\t tabulator.
 nb|T|LineEditor.ReplaceOne|Erstatt
+nb|T|LineEditor.SplitAsk|Innholdet har %d linjer.\r\n\r\nJa = lagre som egne linjer, fra linje %d. Linjene under flyttes ned.\r\nNei = slå sammen alt til én linje.\r\nAvbryt = fortsett å redigere.
 nb|T|LineEditor.Undo|Angre
 nb|T|LineEditor.UndoHint|Angre siste innholdsendring (skriving, lim inn, tøm, erstatt, hent linje).
 nb|T|lines|linjer
@@ -97451,6 +97551,7 @@ sv|T|FilterBar.RecentHint|Öppna listan för de senaste 20 filtren.
 sv|T|FilterBar.RecentMore|Visa mer
 sv|T|FilterBar.RecentMoreHint|Visa de återstående senaste filtren
 sv|T|FilterBar.ResizeHint|Dra för att ändra storlek på filtret. Dubbelklick växlar mellan standardhöjd och halva fönstret.
+sv|T|FilterBar.RestartHint|Gå tillbaka till den första filtrerade raden
 sv|T|FilterBar.Status.Idle|Skriv ett mönster och tryck på Verkställ (Enter)
 sv|T|Filtering|Filtrerar
 sv|T|Filtering (stream)...|Filtrerar (ström)...
@@ -97506,6 +97607,8 @@ sv|T|FindOcc.RecentHint|Öppna listrutan för de 20 senaste sökningarna.
 sv|T|FindOcc.RecentMore|Visa mer
 sv|T|FindOcc.RecentMoreHint|Visa återstående senaste sökningar
 sv|T|FindOcc.ResizeHint|Dra för att ändra storlek på förekomstlistan. Dubbelklick växlar mellan standardhöjd och halva fönstret.
+sv|T|FindOcc.Restart|Gå till början
+sv|T|FindOcc.RestartHint|Börja om från den första träffen i filen
 sv|T|FindOcc.SearchHint|Skriv text att söka (samma som Ctrl+F) och tryck sedan på Enter
 sv|T|FindOcc.ShowList|Visa lista
 sv|T|FindOcc.ShowListHint|Visa träfflistan
@@ -98162,6 +98265,7 @@ sv|T|LineEditor.ReplacedMsg: %d|%d förekomst(er) ersattes.
 sv|T|LineEditor.ReplaceEmptyConfirm: %d %s|Ersättningstexten är tom: %d förekomst(er) av "%s" kommer att tas bort.\r\n\r\nVill du verkligen fortsätta?
 sv|T|LineEditor.ReplaceHint|Enter / F4: ersätt den aktuella förekomsten. Shift+Enter / Shift+F4: ersätt alla. Med reguljärt uttryck: $1..$9 infogar grupper, \\n radbrytning, \\t tabb.
 sv|T|LineEditor.ReplaceOne|Ersätt
+sv|T|LineEditor.SplitAsk|Innehållet har %d rader.\r\n\r\nJa = spara som separata rader, från rad %d. Raderna nedanför flyttas ned.\r\nNej = slå ihop allt till en enda rad.\r\nAvbryt = fortsätt redigera.
 sv|T|LineEditor.Undo|Ångra
 sv|T|LineEditor.UndoHint|Ångra den senaste innehållsändringen (skrivning, klistra in, rensa, ersätt, hämta rad).
 sv|T|lines|rader
@@ -101309,6 +101413,7 @@ da|T|FilterBar.RecentHint|Åbn rullelisten for de seneste 20 filtre.
 da|T|FilterBar.RecentMore|Vis mere
 da|T|FilterBar.RecentMoreHint|Vis de resterende seneste filtre
 da|T|FilterBar.ResizeHint|Træk for at ændre størrelsen på filteret. Dobbeltklik skifter mellem standardhøjden og halvdelen af vinduet.
+da|T|FilterBar.RestartHint|Gå tilbage til den første filtrerede linje
 da|T|FilterBar.Status.Idle|Skriv et mønster, og tryk på Anvend (Enter)
 da|T|Filtering|Filtrerer
 da|T|Filtering (stream)...|Filtrerer (strøm)...
@@ -101364,6 +101469,8 @@ da|T|FindOcc.RecentHint|Åbn rullelisten for de 20 seneste søgninger.
 da|T|FindOcc.RecentMore|Vis mere
 da|T|FindOcc.RecentMoreHint|Vis de resterende seneste søgninger
 da|T|FindOcc.ResizeHint|Træk for at ændre størrelsen på forekomstlisten. Dobbeltklik skifter mellem standardhøjden og halvdelen af vinduet.
+da|T|FindOcc.Restart|Gå til begyndelsen
+da|T|FindOcc.RestartHint|Start forfra fra det første fund i filen
 da|T|FindOcc.SearchHint|Skriv tekst, der skal findes (samme som Ctrl+F), og tryk derefter på Enter
 da|T|FindOcc.ShowList|Vis liste
 da|T|FindOcc.ShowListHint|Vis træfferlisten
@@ -102020,6 +102127,7 @@ da|T|LineEditor.ReplacedMsg: %d|%d forekomst(er) erstattet.
 da|T|LineEditor.ReplaceEmptyConfirm: %d %s|Erstatningsteksten er tom: %d forekomst(er) af "%s" slettes.\r\n\r\nVil du virkelig fortsætte?
 da|T|LineEditor.ReplaceHint|Enter / F4: erstat den aktuelle forekomst. Shift+Enter / Shift+F4: erstat alle. Med regulært udtryk: $1..$9 indsætter grupper, \\n linjeskift, \\t tabulator.
 da|T|LineEditor.ReplaceOne|Erstat
+da|T|LineEditor.SplitAsk|Indholdet har %d linjer.\r\n\r\nJa = gem som separate linjer, fra linje %d. Linjerne nedenunder rykker ned.\r\nNej = saml alt på én linje.\r\nAnnuller = fortsæt redigeringen.
 da|T|LineEditor.Undo|Fortryd
 da|T|LineEditor.UndoHint|Fortryd den seneste indholdsændring (indtastning, indsæt, ryd, erstat, hent linje).
 da|T|lines|linjer
@@ -105167,6 +105275,7 @@ is|T|FilterBar.RecentHint|Opnaðu fellilistann fyrir síðustu 20 síurnar.
 is|T|FilterBar.RecentMore|Sýna meira
 is|T|FilterBar.RecentMoreHint|Sýna nýlegu síurnar sem eftir eru
 is|T|FilterBar.ResizeHint|Dragðu til að breyta stærð síunnar. Tvísmellur víxlar sjálfgefinni hæð og hálfum glugganum.
+is|T|FilterBar.RestartHint|Fara aftur í fyrstu síuðu línuna
 is|T|FilterBar.Status.Idle|Sláðu inn mynstur og ýttu á Nota (Enter)
 is|T|Filtering|Síi
 is|T|Filtering (stream)...|Síi (straumur)...
@@ -105222,6 +105331,8 @@ is|T|FindOcc.RecentHint|Opnaðu fellilistann fyrir síðustu 20 leitir.
 is|T|FindOcc.RecentMore|Sýna meira
 is|T|FindOcc.RecentMoreHint|Sýna restina af nýlegum leitum
 is|T|FindOcc.ResizeHint|Dragðu til að breyta stærð tilvikalistans. Tvísmellur víxlar sjálfgefinni hæð og hálfum glugganum.
+is|T|FindOcc.Restart|Fara á byrjun
+is|T|FindOcc.RestartHint|Byrja aftur á fyrstu samsvörun í skránni
 is|T|FindOcc.SearchHint|Sláðu inn texta til að finna (sama og Ctrl+F) og ýttu svo á Enter
 is|T|FindOcc.ShowList|Sýna lista
 is|T|FindOcc.ShowListHint|Sýna niðurstöðulistann
@@ -105878,6 +105989,7 @@ is|T|LineEditor.ReplacedMsg: %d|%d tilvikum skipt út.
 is|T|LineEditor.ReplaceEmptyConfirm: %d %s|Útskiptingartextinn er tómur: %d tilvikum af „%s“ verður eytt.\r\n\r\nViltu halda áfram?
 is|T|LineEditor.ReplaceHint|Enter / F4: skipta út núverandi samsvörun. Shift+Enter / Shift+F4: skipta öllu út. Með reglulegri segð: $1..$9 setja inn hópa, \\n línuskil, \\t dálk.
 is|T|LineEditor.ReplaceOne|Skipta út
+is|T|LineEditor.SplitAsk|Innihaldið er %d línur.\r\n\r\nJá = vista sem aðskildar línur, frá línu %d. Línurnar fyrir neðan færast niður.\r\nNei = sameina allt í eina línu.\r\nHætta við = halda áfram að breyta.
 is|T|LineEditor.Undo|Afturkalla
 is|T|LineEditor.UndoHint|Afturkalla síðustu efnisbreytingu (innsláttur, líming, hreinsun, útskipti, sækja línu).
 is|T|lines|línur
@@ -109025,6 +109137,7 @@ fi|T|FilterBar.RecentHint|Avaa pudotusvalikko 20 viimeisimmälle suodattimelle.
 fi|T|FilterBar.RecentMore|Näytä lisää
 fi|T|FilterBar.RecentMoreHint|Näytä loput viimeisimmät suodattimet
 fi|T|FilterBar.ResizeHint|Vedä muuttaaksesi suodattimen kokoa. Kaksoisnapsautus vaihtaa oletuskorkeuden ja puolen ikkunan välillä.
+fi|T|FilterBar.RestartHint|Palaa ensimmäiselle suodatetulle riville
 fi|T|FilterBar.Status.Idle|Kirjoita malli ja paina Käytä (Enter)
 fi|T|Filtering|Suodatetaan
 fi|T|Filtering (stream)...|Suodatetaan (suoratoisto)...
@@ -109080,6 +109193,8 @@ fi|T|FindOcc.RecentHint|Avaa 20 viimeisimmän haun avattava luettelo.
 fi|T|FindOcc.RecentMore|Näytä lisää
 fi|T|FindOcc.RecentMoreHint|Näytä loput viimeisimmät haut
 fi|T|FindOcc.ResizeHint|Vedä muuttaaksesi esiintymäluettelon kokoa. Kaksoisnapsautus vaihtaa oletuskorkeuden ja puolen ikkunan välillä.
+fi|T|FindOcc.Restart|Siirry alkuun
+fi|T|FindOcc.RestartHint|Aloita uudelleen tiedoston ensimmäisestä osumasta
 fi|T|FindOcc.SearchHint|Kirjoita etsittävä teksti (sama kuin Ctrl+F) ja paina Enter
 fi|T|FindOcc.ShowList|Näytä luettelo
 fi|T|FindOcc.ShowListHint|Näytä osumaluettelo
@@ -109736,6 +109851,7 @@ fi|T|LineEditor.ReplacedMsg: %d|%d esiintymä(ä) korvattu.
 fi|T|LineEditor.ReplaceEmptyConfirm: %d %s|Korvaava teksti on tyhjä: %d esiintymä(ä) merkkijonosta "%s" poistetaan.\r\n\r\nHaluatko varmasti jatkaa?
 fi|T|LineEditor.ReplaceHint|Enter / F4: korvaa nykyinen esiintymä. Shift+Enter / Shift+F4: korvaa kaikki. Säännöllisellä lausekkeella: $1..$9 lisää ryhmät, \\n rivinvaihto, \\t sarkain.
 fi|T|LineEditor.ReplaceOne|Korvaa
+fi|T|LineEditor.SplitAsk|Sisällössä on %d riviä.\r\n\r\nKyllä = tallenna erillisinä riveinä alkaen riviltä %d. Alla olevat rivit siirtyvät alaspäin.\r\nEi = yhdistä kaikki yhdeksi riviksi.\r\nPeruuta = jatka muokkausta.
 fi|T|LineEditor.Undo|Kumoa
 fi|T|LineEditor.UndoHint|Kumoa viimeisin sisällön muutos (kirjoitus, liittäminen, tyhjennys, korvaus, rivin tuonti).
 fi|T|lines|rivit
@@ -112883,6 +112999,7 @@ vi|T|FilterBar.RecentHint|Mở danh sách thả xuống 20 bộ lọc gần nh�
 vi|T|FilterBar.RecentMore|Hiện thêm
 vi|T|FilterBar.RecentMoreHint|Hiện các bộ lọc gần đây còn lại
 vi|T|FilterBar.ResizeHint|Kéo để đổi kích thước bộ lọc. Nhấp đúp chuyển giữa chiều cao mặc định và nửa cửa sổ.
+vi|T|FilterBar.RestartHint|Quay lại dòng được lọc đầu tiên
 vi|T|FilterBar.Status.Idle|Nhập mẫu và nhấn Áp dụng (Enter)
 vi|T|Filtering|Đang lọc
 vi|T|Filtering (stream)...|Đang lọc (luồng)...
@@ -112938,6 +113055,8 @@ vi|T|FindOcc.RecentHint|Mở danh sách thả xuống 20 tìm kiếm gần đây
 vi|T|FindOcc.RecentMore|Hiện thêm
 vi|T|FindOcc.RecentMoreHint|Hiện các tìm kiếm gần đây còn lại
 vi|T|FindOcc.ResizeHint|Kéo để đổi kích thước danh sách lần xuất hiện. Nhấp đúp chuyển giữa chiều cao mặc định và nửa cửa sổ.
+vi|T|FindOcc.Restart|Về đầu
+vi|T|FindOcc.RestartHint|Bắt đầu lại từ kết quả khớp đầu tiên trong tệp
 vi|T|FindOcc.SearchHint|Gõ văn bản để tìm (giống Ctrl+F), rồi Enter
 vi|T|FindOcc.ShowList|Hiện danh sách
 vi|T|FindOcc.ShowListHint|Hiện danh sách kết quả
@@ -113594,6 +113713,7 @@ vi|T|LineEditor.ReplacedMsg: %d|Đã thay thế %d lần xuất hiện.
 vi|T|LineEditor.ReplaceEmptyConfirm: %d %s|Văn bản thay thế trống: %d lần xuất hiện của "%s" sẽ bị xóa.\r\n\r\nBạn có thật sự muốn tiếp tục?
 vi|T|LineEditor.ReplaceHint|Enter / F4: thay thế lần xuất hiện hiện tại. Shift+Enter / Shift+F4: thay thế tất cả. Với biểu thức chính quy: $1..$9 chèn nhóm, \\n xuống dòng, \\t tab.
 vi|T|LineEditor.ReplaceOne|Thay thế
+vi|T|LineEditor.SplitAsk|Nội dung có %d dòng.\r\n\r\nCó = lưu thành các dòng riêng, bắt đầu từ dòng %d. Các dòng bên dưới sẽ dịch xuống.\r\nKhông = ghép tất cả thành một dòng.\r\nHủy = tiếp tục chỉnh sửa.
 vi|T|LineEditor.Undo|Hoàn tác
 vi|T|LineEditor.UndoHint|Hoàn tác thay đổi nội dung cuối (gõ, dán, xóa sạch, thay thế, mang dòng).
 vi|T|lines|dòng

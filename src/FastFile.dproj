@@ -120,6 +120,7 @@ $(PostBuildEvent)]]></PostBuildEvent>
         <DCCReference Include="uFastMergeUI.pas"/>
         <DCCReference Include="uMainToolbar.pas"/>
         <DCCReference Include="uToolbarOrder.pas"/>
+        <DCCReference Include="uWrapRows.pas"/>
         <DCCReference Include="uCompareMergeUI.pas">
             <Form>frmCompareMerge</Form>
         </DCCReference>

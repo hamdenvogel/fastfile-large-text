@@ -20,10 +20,12 @@ unit uFastLineSearch;
 interface
 
 uses
-  Windows, SysUtils, Classes, uTextEncoding,
+  Windows, SysUtils, Classes, StrUtils, Math, uTextEncoding,
   uPosBMH;
 
 type
+  TIntegerDynArray = array of Integer;
+
   TFastLineMatcher = class
   private
     FNeedleText: string;
@@ -32,6 +34,7 @@ type
     FPrefix: Boolean;
     FByteMode: Boolean;
     FWideEncoding: Boolean;
+    FScanKind: TEncodedLineScanKind;
     FAnchor: array of Byte;
     FAnchorLen: Integer;
     FFold: array[0..255] of Byte;
@@ -51,7 +54,13 @@ type
     function FindRiskByte(P: PByte; ALen: Integer): Integer;
     function UnicodeLineMatch(P: PByte; ALen: Integer): Boolean;
     { Semantica completa (igual a UnicodeLineMatches). }
-    function LineMatches(P: PByte; ALen: Integer): Boolean;
+    function LineMatches(P: PByte; ALen: Integer): Boolean; virtual;
+    { Offsets in bytes of every occurrence in one line, overlapping ones too
+      (same steps as Find next). For lines that need the Unicode comparison. }
+    procedure UnicodeMatchOffsets(P: PByte; ALen: Integer; var AOffsets: TIntegerDynArray;
+      out ACount: Integer);
+    { True = the occurrences of this line are exactly those of FindInBuffer. }
+    function ByteExact(P: PByte; ALen: Integer): Boolean;
     { Forca verificacao Unicode extra nesses bytes (nao altera o resultado; usado em testes). }
     procedure AddRiskBytes(AFrom, ATo: Byte);
     property ByteMode: Boolean read FByteMode;
@@ -59,10 +68,14 @@ type
     property HasRisk: Boolean read FHasRisk;
     property Prefix: Boolean read FPrefix;
     property WideEncoding: Boolean read FWideEncoding;
+    property ScanKind: TEncodedLineScanKind read FScanKind;
+    property Encoding: string read FEncoding;
   end;
 
   { False = parar a varredura (limite de hits ou cancelamento). }
   TFastLineHitFunc = reference to function(const ALineNum, ALineStartByte: Int64): Boolean;
+  { One call per occurrence; AMatchByte is 0-based in the file. }
+  TFastMatchHitFunc = reference to function(const ALineNum, ALineStartByte, AMatchByte: Int64): Boolean;
   TFastScanProgressFunc = reference to function(const ABytesDone: Int64): Boolean;
 
   TSequentialReadStream = class(THandleStream)
@@ -77,10 +90,12 @@ function FastFindLastByte(P: PByte; ALen: Integer; AByte: Byte): Integer;
 function FastFileSize(const AFileName: string): Int64;
 
 { Varre o arquivo a partir de AStartByte (inicio de linha) / AStartLine.
+  Com AOnMatch, chama uma vez por ocorrencia (no lugar de AOnHit, por linha).
   Retorna True se chegou ao fim do arquivo; False se OnHit/OnProgress pediu parada. }
 function FastScanFileLines(const AFileName: string; AMatcher: TFastLineMatcher;
   ATermByte: Byte; AStartByte, AStartLine: Int64; ABufSize: Integer;
-  const AOnHit: TFastLineHitFunc; const AOnProgress: TFastScanProgressFunc): Boolean;
+  const AOnHit: TFastLineHitFunc; const AOnProgress: TFastScanProgressFunc;
+  const AOnMatch: TFastMatchHitFunc = nil): Boolean;
 
 implementation
 
@@ -211,6 +226,7 @@ begin
   FEncoding := AEncoding;
   FCaseSensitive := ACaseSensitive;
   FPrefix := APrefix;
+  FScanKind := EncodedLineScanKindOf(AEncoding);
   FWideEncoding := IsUtf16LEEncoding(AEncoding) or IsUtf16BEEncoding(AEncoding) or
     IsUtf32LEEncoding(AEncoding) or IsUtf32BEEncoding(AEncoding);
   for I := 0 to 255 do
@@ -469,6 +485,53 @@ begin
     Result := UnicodeLineMatch(P, ALen);
 end;
 
+function TFastLineMatcher.ByteExact(P: PByte; ALen: Integer): Boolean;
+begin
+  Result := FByteMode and (not FPrefix) and
+    ((not FHasRisk) or (FindRiskByte(P, ALen) < 0));
+end;
+
+procedure TFastLineMatcher.UnicodeMatchOffsets(P: PByte; ALen: Integer;
+  var AOffsets: TIntegerDynArray; out ACount: Integer);
+var
+  Raw: AnsiString;
+  Txt, Hay, Need: string;
+  At, Prev, Base: Integer;
+begin
+  ACount := 0;
+  if (ALen <= 0) or (FNeedleText = '') then Exit;
+  SetString(Raw, PAnsiChar(P), ALen);
+  Txt := FileBytesToUnicodeText(Raw, FEncoding);
+  Base := 0;
+  { The decoder drops the UTF-8 BOM of the first line. }
+  if (ALen >= 3) and (P[0] = $EF) and (P[1] = $BB) and (P[2] = $BF) and
+     ((Txt = '') or (Txt[1] <> #$FEFF)) then
+    Base := 3;
+  if FCaseSensitive then
+  begin
+    Hay := Txt;
+    Need := FNeedleText;
+  end
+  else
+  begin
+    Hay := UnicodeUpperCaseW(Txt);
+    Need := UnicodeUpperCaseW(FNeedleText);
+  end;
+  Prev := 1;
+  At := PosEx(Need, Hay, 1);
+  while At > 0 do
+  begin
+    Inc(Base, Length(UnicodeTextToFileBytes(Copy(Txt, Prev, At - Prev), FEncoding)));
+    Prev := At;
+    if ACount = Length(AOffsets) then
+      SetLength(AOffsets, Max(16, ACount * 2));
+    { Bytes that do not decode can shift the count: stay inside the line. }
+    AOffsets[ACount] := Min(Base, ALen - 1);
+    Inc(ACount);
+    At := PosEx(Need, Hay, At + 1);
+  end;
+end;
+
 procedure TFastLineMatcher.AddRiskBytes(AFrom, ATo: Byte);
 var
   I: Integer;
@@ -481,17 +544,56 @@ end;
 
 function FastScanFileLines(const AFileName: string; AMatcher: TFastLineMatcher;
   ATermByte: Byte; AStartByte, AStartLine: Int64; ABufSize: Integer;
-  const AOnHit: TFastLineHitFunc; const AOnProgress: TFastScanProgressFunc): Boolean;
+  const AOnHit: TFastLineHitFunc; const AOnProgress: TFastScanProgressFunc;
+  const AOnMatch: TFastMatchHitFunc): Boolean;
 var
+  Offs: TIntegerDynArray;
   Src: TSequentialReadStream;
   Buf: array of Byte;
   BufCap, Carry, ReadN, DataLen, ProcEnd, LastT: Integer;
   FileSize, FilePos, BasePos, LineNum: Int64;
-  AtEof, Stop, SearchMode, AnchorExact: Boolean;
+  AtEof, Stop, SearchMode, AnchorExact, Wide: Boolean;
+  WideNext: Integer;
 
-  function Hit(ALineStart: Integer): Boolean;
+  function HitMatches(ALineStart, ALineEnd: Integer): Boolean;
+  var
+    I, N, Len: Integer;
+    LineByte: Int64;
   begin
-    Result := AOnHit(LineNum, BasePos + ALineStart);
+    Result := True;
+    LineByte := BasePos + ALineStart;
+    Len := ALineEnd - ALineStart;
+    N := 0;
+    if AMatcher.ByteExact(@Buf[ALineStart], Len) then
+    begin
+      I := AMatcher.FindInBuffer(@Buf[ALineStart], 0, Len);
+      while Result and (I >= 0) do
+      begin
+        Inc(N);
+        Result := AOnMatch(LineNum, LineByte, LineByte + I);
+        I := AMatcher.FindInBuffer(@Buf[ALineStart], I + 1, Len);
+      end;
+    end
+    else
+    begin
+      AMatcher.UnicodeMatchOffsets(@Buf[ALineStart], Len, Offs, N);
+      for I := 0 to N - 1 do
+      begin
+        Result := AOnMatch(LineNum, LineByte, LineByte + Offs[I]);
+        if not Result then Break;
+      end;
+    end;
+    { The line matched: never lose it. }
+    if N = 0 then
+      Result := AOnMatch(LineNum, LineByte, LineByte);
+  end;
+
+  function Hit(ALineStart, ALineEnd: Integer): Boolean;
+  begin
+    if Assigned(AOnMatch) then
+      Result := HitMatches(ALineStart, ALineEnd)
+    else
+      Result := AOnHit(LineNum, BasePos + ALineStart);
     if not Result then Stop := True;
   end;
 
@@ -499,6 +601,19 @@ var
   function BomSkip(ALineStart, ALineEnd: Integer): Integer;
   begin
     Result := 0;
+    if Wide then
+    begin
+      if not (AMatcher.Prefix and (BasePos + ALineStart = 0)) then Exit;
+      case AMatcher.ScanKind of
+        elskUtf16LE, elskUtf16BE:
+          if (ALineEnd - ALineStart >= 2) and ((PWord(@Buf[ALineStart])^ = $FEFF) or
+             (PWord(@Buf[ALineStart])^ = $FFFE)) then Result := 2;
+        elskUtf32LE, elskUtf32BE:
+          if (ALineEnd - ALineStart >= 4) and ((PCardinal(@Buf[ALineStart])^ = $0000FEFF) or
+             (PCardinal(@Buf[ALineStart])^ = $FFFE0000)) then Result := 4;
+      end;
+      Exit;
+    end;
     if AMatcher.Prefix and (BasePos + ALineStart = 0) and (ALineEnd - ALineStart >= 3) and
        (Buf[ALineStart] = $EF) and (Buf[ALineStart + 1] = $BB) and (Buf[ALineStart + 2] = $BF) then
       Result := 3;
@@ -546,7 +661,7 @@ var
       E := R + E;
       S := BomSkip(LS, E);
       if AMatcher.UnicodeLineMatch(@Buf[LS + S], E - LS - S) then
-        if not Hit(LS) then Exit(False);
+        if not Hit(LS, E) then Exit(False);
       Inc(LineNum);
       P := E + 1;
     end;
@@ -582,7 +697,7 @@ var
       else
         E := M + E;
       if AnchorExact or CheckAnchoredLine(LS, E) then
-        if not Hit(LS) then Exit;
+        if not Hit(LS, E) then Exit;
       Inc(LineNum);
       P := E + 1;
     end;
@@ -598,15 +713,70 @@ var
       E := FastFindByte(@Buf[P], ProcEnd - P, ATermByte);
       if E < 0 then E := ProcEnd - P;
       if CheckLine(P, P + E) then
-        if not Hit(P) then Exit;
+        if not Hit(P, P + E) then Exit;
       Inc(LineNum);
       P := P + E + 1;
     end;
   end;
 
+  { UTF-16 / UTF-32: a quebra e' uma unidade inteira, nao um byte 10 qualquer. }
+  function WideTermAt(ARel: Integer; out ANext: Integer): Boolean;
+  var
+    TermLen: Integer;
+  begin
+    Result := IsEncodedLineTermAt(@Buf[0], ARel, BasePos + ARel, DataLen,
+      AMatcher.ScanKind, ATermByte, TermLen);
+    ANext := ARel + TermLen;
+  end;
+
+  { Fim (exclusivo) da ultima quebra completa do bloco, ou -1. }
+  function LastWideTermEnd: Integer;
+  var
+    N: Integer;
+  begin
+    N := DataLen;
+    repeat
+      N := FastFindLastByte(@Buf[0], N, ATermByte);
+      if N < 0 then Exit(-1);
+    until WideTermAt(N, Result);
+  end;
+
+  procedure ScanWide;
+  var
+    P, R, E, LineEnd: Integer;
+  begin
+    P := 0;
+    while P < ProcEnd do
+    begin
+      R := P;
+      LineEnd := ProcEnd;
+      WideNext := ProcEnd;
+      while R < ProcEnd do
+      begin
+        E := FastFindByte(@Buf[R], ProcEnd - R, ATermByte);
+        if E < 0 then Break;
+        Inc(R, E);
+        if WideTermAt(R, WideNext) then
+        begin
+          LineEnd := WideNext - EncodedLineUnitBytes(AMatcher.ScanKind);
+          Break;
+        end;
+        WideNext := ProcEnd;
+        Inc(R);
+      end;
+      E := WideNext;
+      if CheckLine(P, LineEnd) then
+        if not Hit(P, LineEnd) then Exit;
+      Inc(LineNum);
+      P := E;
+    end;
+  end;
+
   procedure ProcessBlock;
   begin
-    if SearchMode then
+    if Wide then
+      ScanWide
+    else if SearchMode then
       ScanSearch
     else
       ScanPerLine;
@@ -618,6 +788,7 @@ begin
   SearchMode := (AMatcher.AnchorLen > 0) and
     not (AMatcher.ByteMode and AMatcher.Prefix);
   AnchorExact := AMatcher.ByteMode and (not AMatcher.Prefix);
+  Wide := AMatcher.ScanKind <> elskByte;
   if ABufSize < 64 * 1024 then
     ABufSize := 64 * 1024;
   Src := TSequentialReadStream.Create(AFileName);
@@ -654,7 +825,7 @@ begin
       if AtEof then
       begin
         { Ultima linha sem quebra: terminador virtual. }
-        if Buf[DataLen - 1] <> ATermByte then
+        if (not Wide) and (Buf[DataLen - 1] <> ATermByte) then
         begin
           Buf[DataLen] := ATermByte;
           Inc(DataLen);
@@ -663,7 +834,10 @@ begin
       end
       else
       begin
-        LastT := FastFindLastByte(@Buf[0], DataLen, ATermByte);
+        if Wide then
+          LastT := LastWideTermEnd - 1
+        else
+          LastT := FastFindLastByte(@Buf[0], DataLen, ATermByte);
         if LastT < 0 then
         begin
           Carry := DataLen;
@@ -685,7 +859,7 @@ begin
     begin
       BasePos := FilePos - Carry;
       Buf[Carry] := ATermByte;
-      DataLen := Carry + 1;
+      DataLen := Carry + Ord(not Wide);
       ProcEnd := DataLen;
       ProcessBlock;
       if Stop then Exit;

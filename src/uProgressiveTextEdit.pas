@@ -23,10 +23,50 @@ function PrepareProgressiveDeleteRanges(const AIndex: TProgressiveLineIndex;
   const AEncoding: string; const ALine0List: TArray<Int64>;
   out AIdentity: TByHandleFileInformation): TFastByteRanges;
 
+{ Linhas que o editor grava para S (CR, LF ou CRLF separam; quebra no fim nao conta).
+  Mesma regra de TEditFileThread, para gravar e desfazer com a mesma contagem. }
+function EditTextLineCount(const S: string): Integer;
+function EditTextWithEol(const S, AEol: string): string;
+
 implementation
 
 uses
   uTextEncoding;
+
+function EditTextLineCount(const S: string): Integer;
+var
+  L: TStringList;
+begin
+  if (Pos(#10, S) = 0) and (Pos(#13, S) = 0) then Exit(1);
+  L := TStringList.Create;
+  try
+    L.Text := S;
+    Result := L.Count;
+    if Result < 1 then Result := 1;
+  finally
+    L.Free;
+  end;
+end;
+
+function EditTextWithEol(const S, AEol: string): string;
+var
+  L: TStringList;
+  I: Integer;
+begin
+  if (Pos(#10, S) = 0) and (Pos(#13, S) = 0) then Exit(S);
+  Result := '';
+  L := TStringList.Create;
+  try
+    L.Text := S;
+    for I := 0 to L.Count - 1 do
+    begin
+      if I > 0 then Result := Result + AEol;
+      Result := Result + L[I];
+    end;
+  finally
+    L.Free;
+  end;
+end;
 
 function SameSource(const A, B: TByHandleFileInformation): Boolean;
 begin

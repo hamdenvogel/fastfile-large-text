@@ -9,7 +9,7 @@ uses
   uPosBMH,
   uFastLineSearch,
   uLogSeverity,
-  uLogJsonPreview, uProgressiveLineIndex, uLineLocator, uProgressiveTextEdit, uZeroScanExactCount,
+  uLogJsonPreview, uProgressiveLineIndex, uLineLocator, uProgressiveTextEdit, uWrapRows, uZeroScanExactCount,
   uAgentPrefs,
   Windows, Messages, SysUtils, Classes, Graphics, Controls, Forms, Dialogs, ExtCtrls, ExtDlgs, ComCtrls, StdCtrls,
   FileCtrl, ImgList, Buttons, Menus, Mask, ActnList, StdActns, ToolWin, CheckLst, StopWatch, CommCtrl, Math, ClipBrd, ShellAPI, // XPMan,
@@ -62,6 +62,10 @@ type
   // Enum to define the icon position
   // "ia" prefix stands for Icon Alignment
   TIconAlignment = (iaLeft, iaRight);
+
+const
+  { TUndoRecord.BatchKind com Op=1: a edicao gravou varias linhas (NewContent). }
+  UNDO_KIND_SPLIT_EDIT = 7;
 
 type
   TFFByteArray = array[0..$7FFFFFF] of Byte;
@@ -1319,6 +1323,16 @@ type
     FJsonRowMapCount, FJsonRowMapHeight: Integer;
     FJsonRowMapValid, FJsonRowMapBuilding: Boolean;
     FJsonSeenExpanded, FJsonScrollSyncQueued: Boolean;
+    { Word wrap: the same row map gives each file line the rows its text needs. }
+    FWrapRowText: TArray<string>;
+    FWrapRowStart: TArray<Integer>;      { 0-based index of the row in the line }
+    FWrapRowLast, FWrapRowCut: TArray<Boolean>;
+    FWrapMapWidth, FWrapTextHeight: Integer;
+    FWrapNormalizing: Boolean;
+    FWrapTailExtent, FWrapTailOffset, FWrapTailSeenOffset: Int64;
+    FWrapTailRows, FWrapTailWidth, FWrapTailUnit: Integer;
+    FWrapTailFilter: string;
+    FLvWrapRealY: Integer;
     FJsonFmtCache: TDictionary<Int64, string>;
     FJsonSrcCache: TDictionary<Int64, string>;
     FToolsExtrasReadOnly: TMenuItem;
@@ -1518,6 +1532,8 @@ type
     FFilterHitsList: TInt64DynArray;
     FFilterUseHitsFile: Boolean;     // Zero Scan: hits em temp_filter_hits.bin
     FFilterHitsFileStream: TFileStream;
+    FFindOccPosStream: TFileStream;  { byte position of each occurrence }
+    FFindOccLineCount: Int64;        { lines that have the occurrences }
     FFilterThread: TThread;
     FFilterText: String;
     FFilterBar: TFastFileFilterBar;
@@ -1592,6 +1608,12 @@ type
     FFilterStreamResumeLine: Int64;
     FFilterStreamCaseSensitive: Boolean;
     FFilterStreamMatchMode: TFilterMatchMode;
+    { "Continue": hits on screen before the next page is loaded. -1 = go to the top. }
+    FFilterKeepTop: Int64;
+    FFilterKeepSel: Int64;
+    { Filter to run again when the index of an edited file is ready. }
+    FRefilterAfterEdit: Boolean;
+    FRefilterLine: Int64;
     FFindByteOnlyActive: Boolean;    // Find sem indice (linha estimada / byte)
     { Find Occurrences bar (Ctrl+F offer → collect on demand via Filter). }
     FFindOccBar: TFastFileFindOccBar;
@@ -2308,6 +2330,46 @@ type
     procedure ToggleLogJsonPreviewClick(Sender: TObject);
     procedure DrawLogJsonOverlay;
     function JsonPreviewEligible: Boolean;
+    function WrapRowsActive: Boolean;
+    function WrapChecked: Boolean;
+    function WrapMeasured: Boolean;
+    function ListIsPaged: Boolean;
+    function ListPageRows: Integer;
+    function FileLineOfView(const AView: Int64): Int64;
+    function CheckListPageCount: Integer;
+    procedure ApplyCheckListStyle;
+    procedure ApplyCheckListWrapHeights;
+    function CheckListContentLeft: Integer;
+    procedure PaintWrapCheckItem(CLB: TCheckListBox; AIndex: Integer;
+      const ARect: TRect; const ALineIdx: Int64; ASelected: Boolean);
+    procedure PaintWrapSegment(ACanvas: TCanvas; const ACell: TRect; const AText: string;
+      AStart: Integer; ACut, APending: Boolean; const ALineIdx: Int64; Bk, Fg: TColor);
+    procedure CopyWrapCheckBlock;
+    procedure ShowViewLine(const AView: Int64; AAnchor: Integer);
+    function RowMapActive: Boolean;
+    function WrapRowHeightPx: Integer;
+    function WrapActualRowHeight: Integer;
+    function WrapVisibleRows(AClientH: Integer): Integer;
+    function WrapContentCellRect(ARow: Integer; out R: TRect): Boolean;
+    function WrapTextWidth: Integer;
+    function WrapSegmentsOfLine(const ALineIdx: Int64; AMaxRows: Integer;
+      out AText: string; out ACut: Boolean): TWrapSegs;
+    function WrapRowsOfViewLine(const AView: Int64; AMaxRows: Integer): Integer;
+    function WrapTailExact: Boolean;
+    function WrapTailMaxOffset(const AExtent: Int64): Int64;
+    function WrapPageLinesDown: Int64;
+    function WrapPageLinesUp: Int64;
+    function WrapOffsetToShow(const AView: Int64; AMaxAbove: Integer): Int64;
+    function ListRowFirst(ARow: Integer): Integer;
+    function ListRowPart(ARow: Integer): Integer;
+    function ListRowSelected(ARow: Integer): Boolean;
+    function ViewDeltaToListRow(const ADelta: Int64): Integer;
+    procedure NormalizeWrapSelection;
+    procedure RefreshWrapMapBeforePaint;
+    procedure MoveWrapSelection(ADown, AExtend: Boolean);
+    procedure PaintWrapListRow(ACanvas: TCanvas; Item: TListItem;
+      const ALineIdx: Int64; const ACell: TRect);
+    procedure DrawWrapRowGrid(ACanvas: TCanvas; Item: TListItem);
     function JsonRowSkipFor(const RowIdx: Integer): Integer;
     function JsonFormattedForLine(const LineIdx: Int64): string;
     procedure EnsureJsonRowMap;
@@ -3157,6 +3219,10 @@ type
     procedure FilterBarApply(Sender: TObject; const APattern: string);
     procedure FilterBarClear(Sender: TObject);
     procedure FilterBarContinue(Sender: TObject);
+    procedure FilterBarFirst(Sender: TObject);
+    procedure ShowFilterHit(const ATop, ASel: Int64);
+    function FilterTopHit: Int64;
+    procedure RunFilterWhenProgressiveReady;
     procedure FilterBarHide(Sender: TObject);
     procedure FilterBarFloat(Sender: TObject);
     procedure FilterBarExport(Sender: TObject);
@@ -3195,6 +3261,7 @@ type
     procedure OpenSearchCommand(Sender: TObject; const ACommand: string);
     procedure FindOccPrev(Sender: TObject);
     procedure FindOccNext(Sender: TObject);
+    procedure FindOccFirst(Sender: TObject);
     procedure FindOccContinue(Sender: TObject);
     procedure FindOccExport(Sender: TObject);
     procedure FindOccCopy(Sender: TObject);
@@ -3206,6 +3273,9 @@ type
     procedure FindOccListPagePrev(Sender: TObject);
     procedure FindOccListPageNext(Sender: TObject);
     function FindOccHitRealLine(AHitIndex: Int64): Int64;
+    function FindOccHitBytePos(AHitIndex: Int64): Int64;
+    function FindOccCharCount(const AFromByte, AToByte: Int64): Integer;
+    function FindOccColOk(const ALineTxt: string; ACol: Integer): Boolean;
     procedure FillFindOccHitPage;
     procedure OfferAssistantAfterFind;
     procedure OfferAssistantAfterFilter;
@@ -4853,6 +4923,8 @@ begin
 end;
 
 procedure TfrmMain.chkWordWrapClick(Sender: TObject);
+var
+  TopHit: Int64;
 begin
   if not Assigned(ListView1) then Exit;
   if FCsvMode and Assigned(chkWordWrap) and chkWordWrap.Checked then
@@ -4860,12 +4932,34 @@ begin
     chkWordWrap.Checked := False;
     Exit;
   end;
+  TopHit := -1;
+  if FFilterActive and (not isChecked) and ListView1.HandleAllocated then
+  begin
+    if WrapRowsActive then
+      TopHit := Offset
+    else
+      TopHit := ListView_GetTopIndex(ListView1.Handle);
+  end;
   { Word wrap VISUAL: nao reindexa o arquivo (FastWordWrapAtivo permanece False). }
   FFastVisualWordWrap := chkWordWrap.Checked;
   FastWordWrapAtivo := False;
+  if TopHit >= 0 then
+  begin
+    { The page of hits moves by Offset; the native list has them all. }
+    if ListIsPaged then
+      Offset := TopHit
+    else
+      Offset := 0;
+    { The native list keeps its own scroll after Count changes: the rows of
+      the page would stay above the client area. }
+    if ListView1.Items.Count > 0 then
+      ListView_EnsureVisible(ListView1.Handle, 0, False);
+    ListView1.Items.Count := 0;
+  end;
   { Resetar contador para que RecalcDynWrapRowHeight avalie o viewport actual. }
   if FFastVisualWordWrap then
     FWrapAutoRowCount := 2;
+    FLvWrapRealY := -1;
   UpdateListViewWordWrapUi;
   if FFastVisualWordWrap and (not isChecked) and Assigned(ListView1) and ListView1.Visible then
     RecalcDynWrapRowHeight;
@@ -4886,6 +4980,17 @@ begin
     ListView1.Invalidate;
   end;
   SyncScrollBarsForFilterMode;
+  if TopHit >= 0 then
+  begin
+    if ListIsPaged then
+      ShowViewLine(TopHit, 0)
+    else if TopHit < ListView1.Items.Count then
+    begin
+      ListView_EnsureVisible(ListView1.Handle, ListView1.Items.Count - 1, False);
+      ListView_EnsureVisible(ListView1.Handle, Integer(TopHit), False);
+      SelectListViewItem(Integer(TopHit));
+    end;
+  end;
   if Assigned(FToolsExtrasWordWrap) then
     FToolsExtrasWordWrap.Checked := Assigned(chkWordWrap) and chkWordWrap.Checked;
   UpdateInfoPanels;
@@ -7100,6 +7205,14 @@ type
     FAbortMsg: string;
     FHitBuffer: TInt64DynArray;
     FHitBufferCount: Integer;
+    { Find occurrences: one hit per occurrence, not per line. }
+    FOccurrences: Boolean;
+    FPosDisk: TFileStream;
+    FPosTempPath: string;
+    FPosBuffer: TInt64DynArray;
+    FSkipToByte: Int64;
+    FLineCount: Int64;
+    FLastHitLine: Int64;
     FHitsCap: Integer;
     FLastProgTick: DWORD;
     procedure NotifyOwner;
@@ -7107,8 +7220,10 @@ type
     procedure SyncFilterFailed;
     procedure SyncHitLimitNote;
     procedure FlushHitBuffer;
-    function TryAddHit(const ALineNum: Int64): Boolean;
+    function TryAddHit(const ALineNum: Int64; const AMatchByte: Int64 = -1): Boolean;
     function ScanHit(const ALineNum, ALineStartByte: Int64): Boolean;
+    function ScanMatch(const ALineNum, ALineStartByte, AMatchByte: Int64): Boolean;
+    procedure OpenPositions(var AStartCount: Int64);
     function ScanProgress(const ABytesDone: Int64): Boolean;
   protected
     procedure Execute; override;
@@ -7117,6 +7232,16 @@ type
       const ANeedle: string; ACaseSensitive: Boolean; AMatchMode: TFilterMatchMode;
       AMaxHits: Int64 = 0; AResumeBytePos: Int64 = 0; AResumeLineNum: Int64 = 0;
       AAppendMode: Boolean = False);
+  end;
+
+  { Regex filter without a line index: one test per line of the sequential scan. }
+  TRegexLineMatcher = class(TFastLineMatcher)
+  private
+    FReg: OleVariant;
+  public
+    constructor Create(const APattern, AEncoding: string; ACaseSensitive: Boolean;
+      ATermByte: Byte);
+    function LineMatches(P: PByte; ALen: Integer): Boolean; override;
   end;
 
   TFilterThread = class(TThread)
@@ -15537,7 +15662,7 @@ begin
         SelIdx := ListView_GetNextItem(ListView1.Handle, SelIdx, LVNI_SELECTED);
         if SelIdx = -1 then Break;
         if FFilterActive then
-          Line1Based := FilteredIndexToReal(SelIdx) + 1
+          Line1Based := ListRowToFileLine1(SelIdx)
         else
           Line1Based := ListRowToFileLine1(SelIdx);
         if (Line1Based > 0) and (MergedSet.IndexOf(Line1Based) = -1) then
@@ -20403,6 +20528,7 @@ begin
 
     FWordWrapRowImages := nil;
     FWrapAutoRowCount := 2;
+    FLvWrapRealY := -1;
     FFastVisualWordWrap := False;
     FDeferredListViewRecreateForRowHeight := False;
     FChecklistRefreshPending := False;
@@ -20565,6 +20691,10 @@ begin
   FFindOccListPage := 0;
   FFindOccKeepHits := False;
   FFindOccPendingJumpLine := -1;
+  FFilterKeepTop := -1;
+  FFilterKeepSel := -1;
+  FRefilterAfterEdit := False;
+  FRefilterLine := -1;
   FFindOccSeedLine := -1;
   FFindOccSeedText := '';
   FFilterSplitter := nil;
@@ -21496,9 +21626,15 @@ begin
 end;
 
 function TfrmMain.JsonPreviewEligible: Boolean;
+const
+  { The filter list has all its hits and the map reads each one of them from the
+    disk: with 200 thousand hits every change took half a minute. Above this
+    number a hit takes one row, as it is in the file. }
+  MAX_FILTER_HITS = 5000;
 begin
   Result := PrefShowJsonPreview and Assigned(ListView1) and ListView1.HandleAllocated and
-    ListView1.Visible and (not isChecked) and (not FCsvMode) and (not FFastVisualWordWrap);
+    ListView1.Visible and (not isChecked) and (not FCsvMode) and (not FFastVisualWordWrap) and
+    not (FFilterActive and (FFilteredCount > MAX_FILTER_HITS));
 end;
 
 function TfrmMain.JsonFormattedForLine(const LineIdx: Int64): string;
@@ -21580,23 +21716,37 @@ end;
   before r are continuation rows (so file view line = Offset + r - skip). }
 procedure TfrmMain.EnsureJsonRowMap;
 var
-  Cnt, R, K, Span, J, MaxSpan, UnitH: Integer;
+  Cnt, R, K, Span, J, MaxSpan, UnitH, W: Integer;
   L: Int64;
-  Fmt: string;
+  Fmt, Txt: string;
   Lines: TStringList;
   ItemR: TRect;
+  Wrap, Cut: Boolean;
+  Segs: TWrapSegs;
 begin
   if FJsonRowMapBuilding then Exit;
   Cnt := ListView1.Items.Count;
+  Wrap := WrapRowsActive;
+  W := 0;
+  if Wrap then
+    W := WrapTextWidth;
   if FJsonRowMapValid and (FJsonRowMapOffset = Offset) and (FJsonRowMapCount = Cnt) and
-     (FJsonRowMapHeight = ListView1.ClientHeight) then Exit;
+     (FJsonRowMapHeight = ListView1.ClientHeight) and (FWrapMapWidth = W) then Exit;
   FJsonRowMapBuilding := True;
-  EnsureLineCacheForPage;
+  if not (Wrap and FFilterActive) then
+    EnsureLineCacheForPage;
   Lines := TStringList.Create;
   try
     SetLength(FJsonRowSkip, Cnt);
     SetLength(FJsonRowPart, Cnt);
     SetLength(FJsonRowSpan, Cnt);
+    if Wrap then
+    begin
+      SetLength(FWrapRowText, Cnt);
+      SetLength(FWrapRowStart, Cnt);
+      SetLength(FWrapRowLast, Cnt);
+      SetLength(FWrapRowCut, Cnt);
+    end;
     UnitH := 0;
     if (Cnt > 0) and ListView_GetItemRect(ListView1.Handle, 0, ItemR, LVIR_BOUNDS) then
       UnitH := ItemR.Bottom - ItemR.Top;
@@ -21607,15 +21757,26 @@ begin
     while R < Cnt do
     begin
       Span := 1;
+      Segs := nil;
+      Txt := '';
+      Cut := False;
       L := RawFileLineIndexFromListRow(K);
       if (L >= 0) and (FFilterActive or (L < ItemCount)) then
       begin
-        Fmt := JsonFormattedForLine(L);
-        if Fmt <> '' then
+        if Wrap then
         begin
-          Lines.Text := Fmt;
-          if Lines.Count >= 2 then
-            Span := Min(Min(Lines.Count, MaxSpan), Cnt - R);
+          Segs := WrapSegmentsOfLine(L, Cnt, Txt, Cut);
+          Span := Min(Length(Segs), Cnt - R);
+        end
+        else
+        begin
+          Fmt := JsonFormattedForLine(L);
+          if Fmt <> '' then
+          begin
+            Lines.Text := Fmt;
+            if Lines.Count >= 2 then
+              Span := Min(Min(Lines.Count, MaxSpan), Cnt - R);
+          end;
         end;
       end;
       if Span < 2 then Span := 1;
@@ -21624,6 +21785,18 @@ begin
         FJsonRowSkip[R + J] := R + J - K;
         FJsonRowPart[R + J] := J;
         FJsonRowSpan[R + J] := 0;
+        if Wrap then
+        begin
+          FWrapRowText[R + J] := '';
+          FWrapRowStart[R + J] := 0;
+          if J < Length(Segs) then
+          begin
+            FWrapRowText[R + J] := Copy(Txt, Segs[J].Start, Segs[J].Len);
+            FWrapRowStart[R + J] := Segs[J].Start - 1;
+          end;
+          FWrapRowLast[R + J] := J >= Length(Segs) - 1;
+          FWrapRowCut[R + J] := Cut and (J = Length(Segs) - 1);
+        end;
       end;
       FJsonRowSpan[R] := Span;
       Inc(R, Span);
@@ -21632,11 +21805,902 @@ begin
     FJsonRowMapOffset := Offset;
     FJsonRowMapCount := Cnt;
     FJsonRowMapHeight := ListView1.ClientHeight;
+    FWrapMapWidth := W;
     FJsonRowMapValid := True;
     UpdateJsonSeenExpanded;
   finally
     Lines.Free;
     FJsonRowMapBuilding := False;
+  end;
+end;
+
+{ ---------------------------------------------------------------------------
+  Word wrap in the main list. comctl32 has one height for every row, so a row
+  is one line of text and each file line takes as many rows as it needs.
+  The filter uses the same page (Offset = index in the hits). Select mode is a
+  list box: one item per line, each with its own height. CSV has no wrap.
+  --------------------------------------------------------------------------- }
+
+function TfrmMain.WrapRowsActive: Boolean;
+begin
+  Result := FFastVisualWordWrap and (not isChecked) and
+    (not FCsvMode) and Assigned(ListView1) and ListView1.HandleAllocated and
+    ListView1.Visible;
+end;
+
+{ Select mode with word wrap on. }
+function TfrmMain.WrapChecked: Boolean;
+begin
+  Result := FFastVisualWordWrap and isChecked and (not FCsvMode) and
+    Assigned(FCheckListBox) and FCheckListBox.HandleAllocated;
+end;
+
+function TfrmMain.WrapMeasured: Boolean;
+begin
+  Result := WrapRowsActive or WrapChecked;
+end;
+
+{ The list has only the rows of the page and moves by Offset. The filter
+  without word wrap has all the hits and scrolls by itself. }
+function TfrmMain.ListIsPaged: Boolean;
+begin
+  Result := (not isChecked) and ((not FFilterActive) or WrapRowsActive);
+end;
+
+{ Rows of the paged list; none when the filter found nothing. }
+function TfrmMain.ListPageRows: Integer;
+begin
+  if FFilterActive and (FFilteredCount < 1) then
+    Result := 0
+  else
+    Result := Max(1, Integer(VisibleItems));
+end;
+
+function TfrmMain.FileLineOfView(const AView: Int64): Int64;
+begin
+  if FFilterActive then
+    Result := FilteredIndexToReal(AView)
+  else
+    Result := FileLine0AtView(AView);
+end;
+
+function TfrmMain.RowMapActive: Boolean;
+begin
+  Result := WrapRowsActive or JsonPreviewEligible;
+end;
+
+function TfrmMain.WrapRowHeightPx: Integer;
+begin
+  if WrapMeasured then
+  begin
+    if FWrapTextHeight < 1 then
+      CalculateFontMetrics;
+    { 20: the Edit/Delete icons of the line column are 16 px high. }
+    Result := Max(20, FWrapTextHeight + 5);
+  end
+  else
+    Result := Max(48, (Abs(FLineHeight) + 2) * Max(2, FWrapAutoRowCount));
+end;
+
+{ comctl32 may add a pixel to the image height; the page must use the real one. }
+function TfrmMain.WrapActualRowHeight: Integer;
+var
+  R: TRect;
+begin
+  Result := WrapRowHeightPx;
+  if WrapRowsActive and Assigned(FWordWrapRowImages) and
+     (FWordWrapRowImages.Height = Result) and (ListView1.Items.Count > 0) and
+     ListView_GetItemRect(ListView1.Handle, 0, R, LVIR_BOUNDS) and
+     (R.Bottom - R.Top >= Result) and (R.Bottom - R.Top <= Result + 4) then
+    Result := R.Bottom - R.Top;
+end;
+
+{ Rows that fit whole below the column header. }
+function TfrmMain.WrapVisibleRows(AClientH: Integer): Integer;
+var
+  Hdr: HWND;
+  R: TRect;
+begin
+  Hdr := ListView_GetHeader(ListView1.Handle);
+  if (Hdr <> 0) and IsWindowVisible(Hdr) and GetWindowRect(Hdr, R) then
+    Dec(AClientH, R.Bottom - R.Top);
+  Result := Max(1, AClientH div Max(1, WrapActualRowHeight));
+end;
+
+function TfrmMain.WrapContentCellRect(ARow: Integer; out R: TRect): Boolean;
+var
+  Col0W: Integer;
+begin
+  Result := False;
+  SetRectEmpty(R);
+  if ListView1.Columns.Count < 2 then Exit;
+  if not RtlListViewColumnRect(ListView1, ARow, 1, R) then
+    if not ListView_GetSubItemRect(ListView1.Handle, ARow, 1, LVIR_LABEL, @R) then
+    begin
+      if not ListView_GetItemRect(ListView1.Handle, ARow, R, LVIR_BOUNDS) then Exit;
+      Col0W := ListView1.Columns[0].Width;
+      R.Left := Col0W + 1;
+      R.Right := R.Left + ListView1.Columns[1].Width - 2;
+    end;
+  if R.Left < 0 then R.Left := 0;
+  if R.Right > ListView1.ClientWidth - 1 then
+    R.Right := ListView1.ClientWidth - 1;
+  Result := R.Right > R.Left + 4;
+end;
+
+function TfrmMain.WrapTextWidth: Integer;
+var
+  R: TRect;
+begin
+  if WrapChecked then
+    Result := FCheckListBox.ClientWidth - CheckListContentLeft - 6
+  else if (ListView1.Items.Count > 0) and WrapContentCellRect(0, R) then
+    Result := R.Right - R.Left - 6
+  else
+    Result := WrapColAvailWidth;
+  if Result < 50 then Result := 50;
+end;
+
+function TfrmMain.WrapSegmentsOfLine(const ALineIdx: Int64; AMaxRows: Integer;
+  out AText: string; out ACut: Boolean): TWrapSegs;
+var
+  Bmp: TBitmap;
+  All: TWrapSegs;
+  Row, First: Integer;
+
+  function Segments(ARows: Integer): TWrapSegs;
+  begin
+    if FShowWhitespaceMarks then
+      Result := WrapLineSegments(Bmp.Canvas, AText, WrapTextWidth, ARows,
+        function(const C: Char): string
+        begin
+          Result := WhitespaceMarkGlyph(C);
+        end, ACut)
+    else
+      Result := WrapLineSegments(Bmp.Canvas, AText, WrapTextWidth, ARows,
+        nil, ACut);
+  end;
+
+begin
+  if FShowWhitespaceMarks then
+    AText := BuildLineTextForMarksDisplay(ALineIdx)
+  else
+  begin
+    AText := getLineContentsFromLineIndex(ALineIdx);
+    if (AText = '') and (FFindOccSeedLine = ALineIdx) then
+      AText := FFindOccSeedText;
+  end;
+  Bmp := TBitmap.Create;
+  try
+    Bmp.Canvas.Font.Assign(ListView1.Font);
+    Result := Segments(AMaxRows);
+    { Line taller than the page and the match is in the hidden part: show the
+      rows around the match instead of the first ones. }
+    if ACut and (ALineIdx = FLastFoundLine) and (FLastFoundMatchLen > 0) and
+       (Length(Result) > 0) and
+       (FLastFoundCol + FLastFoundMatchLen >
+        Result[High(Result)].Start - 1 + Result[High(Result)].Len) and
+       (FLastFoundCol < Length(AText)) then
+    begin
+      All := Segments(Length(AText));
+      Row := 0;
+      while (Row < High(All)) and
+            (FLastFoundCol >= All[Row].Start - 1 + All[Row].Len) do
+        Inc(Row);
+      First := Max(0, Min(Row - AMaxRows div 2, Length(All) - AMaxRows));
+      Result := Copy(All, First, AMaxRows);
+      ACut := First + Length(Result) < Length(All);
+    end;
+  finally
+    Bmp.Free;
+  end;
+end;
+
+function TfrmMain.WrapRowsOfViewLine(const AView: Int64; AMaxRows: Integer): Integer;
+var
+  L: Int64;
+  Txt: string;
+  Cut: Boolean;
+begin
+  Result := 1;
+  if (AView < 0) or (AView >= ListViewScrollExtent) then Exit;
+  L := FileLineOfView(AView);
+  if L < 0 then Exit;
+  { A list box item cannot be higher than 255 px. }
+  if isChecked then
+    AMaxRows := Max(1, Min(AMaxRows, 255 div WrapRowHeightPx));
+  Result := Max(1, Length(WrapSegmentsOfLine(L, AMaxRows, Txt, Cut)));
+end;
+
+{ The end of the file is known: the last page can be measured. }
+function TfrmMain.WrapTailExact: Boolean;
+begin
+  Result := WrapMeasured and (FFilterActive or
+    ((not UsesProportionalZeroScanScroll) and
+     ((not Assigned(FProgressiveIndex)) or FProgressiveCountFinished)));
+end;
+
+{ First line of the last page, so that the last line is shown whole. }
+function TfrmMain.WrapTailMaxOffset(const AExtent: Int64): Int64;
+var
+  Used, S, W: Integer;
+begin
+  Result := 0;
+  if AExtent < 1 then Exit;
+  W := WrapTextWidth;
+  if (FWrapTailExtent = AExtent) and (FWrapTailRows = VisibleItems) and
+     (FWrapTailFilter = IfThen(FFilterActive, 'F' + FFilterText)) and
+     (FWrapTailWidth = W) and (FWrapTailUnit = WrapRowHeightPx) then
+    Exit(FWrapTailOffset);
+  Used := 0;
+  Result := AExtent;
+  while Result > 0 do
+  begin
+    S := WrapRowsOfViewLine(Result - 1, Max(1, Integer(VisibleItems)));
+    if Used + S > VisibleItems then Break;
+    Inc(Used, S);
+    Dec(Result);
+  end;
+  if Result >= AExtent then
+    Result := AExtent - 1;
+  FWrapTailExtent := AExtent;
+  FWrapTailRows := Integer(VisibleItems);
+  FWrapTailWidth := W;
+  FWrapTailFilter := IfThen(FFilterActive, 'F' + FFilterText);
+  FWrapTailUnit := WrapRowHeightPx;
+  FWrapTailOffset := Result;
+end;
+
+{ Lines shown whole on this page: PgDn starts at the first one cut by the bottom. }
+function TfrmMain.WrapPageLinesDown: Int64;
+var
+  R, S: Integer;
+begin
+  Result := 0;
+  if WrapChecked then
+  begin
+    R := 0;
+    while Offset + Result < ListViewScrollExtent do
+    begin
+      S := WrapRowsOfViewLine(Offset + Result, Integer(VisibleItems));
+      if R + S > VisibleItems then Break;
+      Inc(R, S);
+      Inc(Result);
+    end;
+    if Result < 1 then Result := 1;
+    Exit;
+  end;
+  EnsureJsonRowMap;
+  for R := 0 to Min(High(FJsonRowSpan), High(FWrapRowLast)) do
+    if FWrapRowLast[R] then
+      Inc(Result);
+  if Result < 1 then Result := 1;
+end;
+
+function TfrmMain.WrapPageLinesUp: Int64;
+begin
+  Result := Offset - WrapOffsetToShow(Offset - 1, MaxInt);
+  if Result < 1 then Result := 1;
+end;
+
+{ Lowest page start (at most AMaxAbove lines above) that shows AView whole. }
+function TfrmMain.WrapOffsetToShow(const AView: Int64; AMaxAbove: Integer): Int64;
+var
+  Used, S, Cap: Integer;
+begin
+  Result := AView;
+  if Result <= 0 then Exit(0);
+  Cap := Max(1, Integer(VisibleItems));
+  Used := WrapRowsOfViewLine(AView, Cap);
+  while (Result > 0) and (AView - Result < AMaxAbove) do
+  begin
+    S := WrapRowsOfViewLine(Result - 1, Cap);
+    if Used + S > Cap then Break;
+    Inc(Used, S);
+    Dec(Result);
+  end;
+end;
+
+function TfrmMain.ListRowPart(ARow: Integer): Integer;
+begin
+  Result := 0;
+  if (ARow < 0) or FJsonRowMapBuilding or (not WrapRowsActive) then Exit;
+  EnsureJsonRowMap;
+  if ARow < Length(FJsonRowPart) then
+    Result := FJsonRowPart[ARow];
+end;
+
+function TfrmMain.ListRowFirst(ARow: Integer): Integer;
+begin
+  Result := ARow - ListRowPart(ARow);
+end;
+
+function TfrmMain.ListRowSelected(ARow: Integer): Boolean;
+var
+  F, I: Integer;
+begin
+  F := ListRowFirst(ARow);
+  Result := ListViewItemIndexIsSelected(ListView1, F);
+  if Result or (not WrapRowsActive) or (F < 0) or (F >= Length(FJsonRowSpan)) then Exit;
+  for I := F + 1 to F + FJsonRowSpan[F] - 1 do
+    if ListViewItemIndexIsSelected(ListView1, I) then
+      Exit(True);
+end;
+
+{ ADelta = lines below the first line of the page. -1 when it is not on it. }
+function TfrmMain.ViewDeltaToListRow(const ADelta: Int64): Integer;
+var
+  R: Integer;
+begin
+  Result := -1;
+  if (ADelta < 0) or (ADelta >= ListView1.Items.Count) then Exit;
+  if FJsonRowMapBuilding or (not RowMapActive) then
+    Exit(Integer(ADelta));
+  EnsureJsonRowMap;
+  for R := Integer(ADelta) to High(FJsonRowSkip) do
+    if (R - FJsonRowSkip[R] = ADelta) and (FJsonRowPart[R] = 0) then
+      Exit(R);
+end;
+
+{ The native selection stays on the first row of a line: copy, delete and
+  counters see each selected line once. }
+procedure TfrmMain.NormalizeWrapSelection;
+var
+  Row, F, Foc: Integer;
+begin
+  if FWrapNormalizing or (not WrapRowsActive) then Exit;
+  FWrapNormalizing := True;
+  try
+    Foc := ListView_GetNextItem(ListView1.Handle, -1, LVNI_FOCUSED);
+    Row := ListView_GetNextItem(ListView1.Handle, -1, LVNI_SELECTED);
+    while Row >= 0 do
+    begin
+      F := ListRowFirst(Row);
+      if F <> Row then
+      begin
+        ListView_SetItemState(ListView1.Handle, Row, 0, LVIS_SELECTED);
+        ListView_SetItemState(ListView1.Handle, F, LVIS_SELECTED, LVIS_SELECTED);
+      end;
+      Row := ListView_GetNextItem(ListView1.Handle, Row, LVNI_SELECTED);
+    end;
+    if (Foc >= 0) and (ListRowFirst(Foc) <> Foc) then
+      ListView_SetItemState(ListView1.Handle, ListRowFirst(Foc), LVIS_FOCUSED, LVIS_FOCUSED);
+    if FListViewAnchorIndex >= 0 then
+      FListViewAnchorIndex := ListRowFirst(FListViewAnchorIndex);
+  finally
+    FWrapNormalizing := False;
+  end;
+end;
+
+{ Text may have changed (edit, index still running): when the map changes the
+  whole list is repainted, not only the invalid part. }
+procedure TfrmMain.RefreshWrapMapBeforePaint;
+var
+  Old: TArray<Integer>;
+  I: Integer;
+  Same: Boolean;
+begin
+  if FJsonRowMapBuilding or (not WrapRowsActive) then Exit;
+  Old := Copy(FJsonRowSkip);
+  FJsonRowMapValid := False;
+  EnsureJsonRowMap;
+  Same := Length(Old) = Length(FJsonRowSkip);
+  if Same then
+    for I := 0 to High(Old) do
+      if Old[I] <> FJsonRowSkip[I] then
+      begin
+        Same := False;
+        Break;
+      end;
+  if not Same then
+    InvalidateRect(ListView1.Handle, nil, False);
+end;
+
+procedure TfrmMain.MoveWrapSelection(ADown, AExtend: Boolean);
+var
+  Cur, Next: Integer;
+  View, NewOffset, MaxOff: Int64;
+
+  procedure ScrollTo(const AOffset: Int64);
+  begin
+    if AOffset = Offset then Exit;
+    Offset := AOffset;
+    InvalidateLineCache;
+    MaxOff := VerticalScrollMaxOffset(ListViewScrollExtent);
+    fScrollPos := VerticalBarPosFromOffset(Offset, MaxOff);
+    FSuppressScrollBarChange := True;
+    try
+      SafeSetScrollBarPosition(ScrollBarVertical, fScrollPos);
+    finally
+      FSuppressScrollBarChange := False;
+    end;
+    RecalcDynWrapRowHeight;
+    ListView1.Invalidate;
+  end;
+
+begin
+  if ListviewIsEmpty then Exit;
+  Cur := ListRowFirst(ListView1.ItemIndex);
+  if Cur < 0 then
+    Next := 0
+  else if ADown then
+  begin
+    EnsureJsonRowMap;
+    if Cur >= Length(FJsonRowSkip) then Exit;
+    View := Offset + Cur - FJsonRowSkip[Cur] + 1;
+    if View >= ListViewScrollExtent then Exit;
+    Next := Cur + Max(1, FJsonRowSpan[Cur]);
+    if (Next >= Length(FJsonRowSpan)) or
+       (not FWrapRowLast[Next + Max(1, FJsonRowSpan[Next]) - 1]) then
+    begin
+      if AExtend then
+      begin
+        if Next >= Length(FJsonRowSpan) then Exit;
+      end
+      else
+      begin
+        NewOffset := WrapOffsetToShow(View, MaxInt);
+        if NewOffset > Offset then
+          ScrollTo(NewOffset);
+        Next := ViewDeltaToListRow(View - Offset);
+      end;
+    end;
+  end
+  else if Cur > 0 then
+    Next := ListRowFirst(Cur - 1)
+  else
+  begin
+    if AExtend or (Offset <= 0) then Exit;
+    ScrollTo(Offset - 1);
+    Next := 0;
+  end;
+  if (Next < 0) or ListRowIsPastFileEof(Next) then Exit;
+  if AExtend then
+    ApplyListViewShiftRange(Next)
+  else
+    SelectListViewItem(Next);
+  UpdateInfoPanels;
+  UpdateListViewLineToolsEnabled;
+end;
+
+{ One visual row of a line: text, find highlight, whitespace marks. }
+procedure TfrmMain.PaintWrapSegment(ACanvas: TCanvas; const ACell: TRect; const AText: string;
+  AStart: Integer; ACut, APending: Boolean; const ALineIdx: Int64; Bk, Fg: TColor);
+var
+  X, Y, TH, I, W, MatchA, MatchB, A, B: Integer;
+  D, G: string;
+  BaseBk, HlBk, NormalFg: TColor;
+  R: TRect;
+  Flags: UINT;
+  OldMode: Integer;
+begin
+  MatchA := -1;
+  MatchB := -1;
+  HlBk := clInfoBk;
+  if (not APending) and (FLastFoundMatchLen > 0) and (ALineIdx = FLastFoundLine) then
+  begin
+    MatchA := FLastFoundCol;
+    if (MatchA < 0) and (FFindText <> '') then
+      MatchA := AlignMatchColInLineText(getLineContentsFromLineIndex(ALineIdx), FFindText, 1, FFindCaseSensitive);
+    if MatchA >= 0 then
+      MatchB := MatchA + FLastFoundMatchLen;
+    GetFindMatchHighlightColors(ALineIdx, BaseBk, HlBk, NormalFg);
+  end;
+
+  ACanvas.Font.Assign(ListView1.Font);
+  ACanvas.Font.Color := Fg;
+  ACanvas.Brush.Style := bsSolid;
+  ACanvas.Brush.Color := Bk;
+  ACanvas.FillRect(ACell);
+  if AText = '' then Exit;
+  TH := ACanvas.TextHeight('Wg');
+  Y := ACell.Top + Max(0, (ACell.Bottom - ACell.Top - TH) div 2);
+  OldMode := SetBkMode(ACanvas.Handle, TRANSPARENT);
+  try
+    if FShowWhitespaceMarks and (not APending) then
+    begin
+      X := ACell.Left + 3;
+      for I := 1 to Length(AText) do
+      begin
+        G := WhitespaceMarkGlyph(AText[I]);
+        W := ACanvas.TextWidth(G);
+        if (AStart + I - 1 >= MatchA) and (AStart + I - 1 < MatchB) then
+        begin
+          ACanvas.Brush.Style := bsSolid;
+          ACanvas.Brush.Color := HlBk;
+          ACanvas.FillRect(Rect(X, Y, X + W, Y + TH));
+        end;
+        SetBkMode(ACanvas.Handle, TRANSPARENT);
+        SetTextColor(ACanvas.Handle, ColorToRGB(WhitespaceMarkColor(AText[I], Fg)));
+        Windows.TextOut(ACanvas.Handle, X, Y, PChar(G), Length(G));
+        Inc(X, W);
+      end;
+      Exit;
+    end;
+
+    D := WrapDisplayText(AText);
+    A := Max(MatchA, AStart) - AStart;
+    B := Min(MatchB, AStart + Length(D)) - AStart;
+    R := Rect(ACell.Left + 3, Y, ACell.Right - 2, Y + TH);
+    if (MatchA >= 0) and (B > A) then
+    begin
+      { Highlight under the text, so widths stay the ones used to wrap. }
+      X := R.Left + ACanvas.TextWidth(Copy(D, 1, A));
+      W := ACanvas.TextWidth(Copy(D, 1, B)) - ACanvas.TextWidth(Copy(D, 1, A));
+      ACanvas.Brush.Color := HlBk;
+      ACanvas.FillRect(Rect(X, Y, Min(X + W, R.Right), Y + TH));
+      Flags := DT_LEFT or DT_TOP or DT_SINGLELINE or DT_NOPREFIX;
+    end
+    else
+      Flags := UINT(ListView1.DrawTextBiDiModeFlags(
+        DT_LEFT or DT_TOP or DT_SINGLELINE or DT_NOPREFIX));
+    if ACut then
+    begin
+      { Longer than the whole page. }
+      D := D + ' ' + #$2026;
+      Flags := Flags or DT_END_ELLIPSIS;
+    end;
+    SetBkMode(ACanvas.Handle, TRANSPARENT);
+    Windows.DrawText(ACanvas.Handle, PChar(D), Length(D), R, Flags);
+  finally
+    SetBkMode(ACanvas.Handle, OldMode);
+  end;
+end;
+
+procedure TfrmMain.PaintWrapListRow(ACanvas: TCanvas; Item: TListItem;
+  const ALineIdx: Int64; const ACell: TRect);
+var
+  Row, Start: Integer;
+  T, Line: string;
+  IsSel, Pending: Boolean;
+  Bk, Fg: TColor;
+begin
+  Row := Item.Index;
+  EnsureJsonRowMap;
+  if Row >= Length(FWrapRowText) then Exit;
+  T := FWrapRowText[Row];
+  Start := FWrapRowStart[Row];
+  Line := '';
+  if (ALineIdx >= 0) and (not ListRowIsPastFileEof(Row)) then
+    Line := getLineContentsFromLineIndex(ALineIdx);
+  Pending := False;
+  { No text yet (index still running): the "pending" message set by OnData. }
+  if (T = '') and (FJsonRowPart[Row] = 0) and (Item.SubItems.Count > 0) then
+  begin
+    T := Item.SubItems[0];
+    Pending := T <> '';
+  end;
+
+  IsSel := ListRowSelected(Row) and (not ListRowIsPastFileEof(Row));
+  if FFindMatchSelection and (ALineIdx = FLastFoundLine) then
+    IsSel := False;
+  Bk := clWindow;
+  Fg := clWindowText;
+  if IsBookmarked(ALineIdx) then
+  begin
+    Bk := FF_BOOKMARK_ROW_BG;
+    Fg := FF_BOOKMARK_ROW_FG;
+  end
+  else if FTailActive and (FTailHighlightFromLine > 0) and
+    (ALineIdx >= FTailHighlightFromLine) then
+    Bk := FF_TAIL_NEW_ROW_BG
+  else if IsSel then
+    Bk := FF_ROW_SEL_BG
+  else
+    LogSeverityColors(Line, ALineIdx, IsSel, Bk, Fg);
+
+  PaintWrapSegment(ACanvas, ACell, T, Start, FWrapRowCut[Row], Pending, ALineIdx, Bk, Fg);
+end;
+
+{ --- Select mode --- }
+
+function TfrmMain.CheckListContentLeft: Integer;
+begin
+  Result := CheckListTextStartX + FCheckListLinePrefixPx + 2;
+end;
+
+{ Lines on the page, the last one maybe cut by the bottom. }
+function TfrmMain.CheckListPageCount: Integer;
+var
+  Used, CH, H: Integer;
+  Extent: Int64;
+begin
+  if not WrapChecked then
+    Exit(Integer(VisibleItems));
+  Result := 0;
+  Used := 0;
+  H := WrapRowHeightPx;
+  CH := FCheckListBox.ClientHeight;
+  Extent := ListViewScrollExtent;
+  { Less than 4 px of a line is not worth an item. }
+  while (Offset + Result < Extent) and ((Result = 0) or (Used + 4 <= CH)) do
+  begin
+    Inc(Used, H * WrapRowsOfViewLine(Offset + Result, Max(1, Integer(VisibleItems))));
+    Inc(Result);
+  end;
+end;
+
+procedure TfrmMain.ApplyCheckListStyle;
+var
+  NewStyle: TListBoxStyle;
+begin
+  if FFastVisualWordWrap and (not FCsvMode) then
+    NewStyle := lbOwnerDrawVariable
+  else
+    NewStyle := lbOwnerDrawFixed;
+  FCheckListBox.OnMeasureItem := nil;
+  if FCheckListBox.Style <> NewStyle then
+  begin
+    { The window is created again: the page is filled again anyway. }
+    FCheckListBox.Items.Clear;
+    FCheckListBox.Style := NewStyle;
+    FCheckListBox.HandleNeeded;
+  end;
+end;
+
+{ The last item is cut at the bottom, so the list box never scrolls by itself. }
+procedure TfrmMain.ApplyCheckListWrapHeights;
+var
+  I, H, Left: Integer;
+begin
+  if (not WrapChecked) or (FCheckListBox.Style <> lbOwnerDrawVariable) then Exit;
+  Left := FCheckListBox.ClientHeight;
+  for I := 0 to FCheckListBox.Items.Count - 1 do
+  begin
+    H := WrapRowHeightPx * WrapRowsOfViewLine(Offset + I, Max(1, Integer(VisibleItems)));
+    H := Max(1, Min(Min(H, 255), Left));
+    if SendMessage(FCheckListBox.Handle, LB_GETITEMHEIGHT, I, 0) <> H then
+      SendMessage(FCheckListBox.Handle, LB_SETITEMHEIGHT, I, H);
+    Dec(Left, H);
+  end;
+  FCheckListVisualRowHeight := WrapRowHeightPx;
+  if FCheckListBox.TopIndex <> 0 then
+    FCheckListBox.TopIndex := 0;
+  FCheckListBox.Invalidate;
+end;
+
+procedure TfrmMain.PaintWrapCheckItem(CLB: TCheckListBox; AIndex: Integer;
+  const ARect: TRect; const ALineIdx: Int64; ASelected: Boolean);
+var
+  C: TCanvas;
+  Bk, Fg: TColor;
+  Unit_, CheckW, CheckH, I, ContentL, Saved: Integer;
+  R, CheckR, Sel: TRect;
+  Flags: UINT;
+  Segs: TWrapSegs;
+  Txt, Prefix: string;
+  Cut: Boolean;
+begin
+  C := CLB.Canvas;
+  Unit_ := WrapRowHeightPx;
+  Bk := clWindow;
+  Fg := clWindowText;
+  if ASelected then
+    Bk := FF_ROW_SEL_BG
+  else if (ALineIdx >= 0) and IsBookmarked(ALineIdx) then
+  begin
+    Bk := FF_BOOKMARK_ROW_BG;
+    Fg := FF_BOOKMARK_ROW_FG;
+  end;
+  C.Brush.Style := bsSolid;
+  C.Brush.Color := Bk;
+  C.FillRect(Rect(0, ARect.Top, CLB.ClientWidth, ARect.Bottom));
+
+  CheckW := Max(9, (GetSystemMetrics(SM_CXMENUCHECK) * CHECKBOX_SCALE_PCT) div 100);
+  CheckH := Max(9, (GetSystemMetrics(SM_CYMENUCHECK) * CHECKBOX_SCALE_PCT) div 100);
+  CheckR.Left := CHECKBOX_LEFT_PAD;
+  CheckR.Top := ARect.Top + Max(0, (Unit_ - CheckH) div 2);
+  CheckR.Right := CheckR.Left + CheckW;
+  CheckR.Bottom := CheckR.Top + CheckH;
+  Flags := DFCS_BUTTONCHECK;
+  if CLB.Checked[AIndex] then
+    Flags := Flags or DFCS_CHECKED;
+  if not CLB.Enabled then
+    Flags := Flags or DFCS_INACTIVE;
+  DrawFrameControl(C.Handle, CheckR, DFC_BUTTON, Flags);
+  if (not ASelected) and (ALineIdx >= 0) and IsBookmarked(ALineIdx) then
+  begin
+    C.Brush.Color := FF_BOOKMARK_STRIPE;
+    C.FillRect(Rect(CheckR.Right + 2, ARect.Top, CheckR.Right + 6, ARect.Bottom));
+  end;
+  if ALineIdx < 0 then Exit;
+
+  ContentL := CheckListContentLeft;
+  Prefix := BuildCheckListLinePrefix(ALineIdx + 1);
+  C.Font.Color := Fg;
+  C.Brush.Color := Bk;
+  R := Rect(CheckListTextStartX, ARect.Top, ContentL - 2, ARect.Top + Unit_);
+  Windows.DrawText(C.Handle, PChar(Prefix), Length(Prefix), R,
+    UINT(DrawTextBiDiModeFlags(DT_SINGLELINE or DT_VCENTER or DT_NOPREFIX or DT_LEFT)));
+
+  Segs := WrapSegmentsOfLine(ALineIdx,
+    Max(1, Min(Integer(VisibleItems), 255 div Unit_)), Txt, Cut);
+  for I := 0 to High(Segs) do
+  begin
+    R := Rect(ContentL - 3, ARect.Top + I * Unit_, CLB.ClientWidth - 1,
+      ARect.Top + (I + 1) * Unit_);
+    if R.Top >= ARect.Bottom then Break;
+    PaintWrapSegment(C, R, Copy(Txt, Segs[I].Start, Segs[I].Len), Segs[I].Start - 1,
+      Cut and (I = High(Segs)), False, ALineIdx, Bk, Fg);
+  end;
+  if ARect.Bottom - ARect.Top >= Unit_ * Length(Segs) then
+  begin
+    C.Pen.Style := psSolid;
+    C.Pen.Width := 1;
+    C.Pen.Color := FF_WRAP_GRID;
+    C.MoveTo(0, ARect.Bottom - 1);
+    C.LineTo(CLB.ClientWidth, ARect.Bottom - 1);
+  end;
+
+  if FHasSelection then
+  begin
+    Sel := Rect(Min(FBlockStartPoint.X, FBlockEndPoint.X),
+      Min(FBlockStartPoint.Y, FBlockEndPoint.Y),
+      Max(FBlockStartPoint.X, FBlockEndPoint.X),
+      Max(FBlockStartPoint.Y, FBlockEndPoint.Y));
+    { The whole frame, cut to this item: it has no lines between the items. }
+    Saved := SaveDC(C.Handle);
+    try
+      IntersectClipRect(C.Handle, 0, ARect.Top, CLB.ClientWidth, ARect.Bottom);
+      if FFindMatchSelection then
+        DrawFindMatchSelectionFrame(C, Sel)
+      else
+      begin
+        C.Brush.Style := bsClear;
+        C.Pen.Color := clHighlight;
+        C.Rectangle(Sel.Left, Sel.Top, Sel.Right, Sel.Bottom);
+      end;
+    finally
+      RestoreDC(C.Handle, Saved);
+      C.Refresh;
+    end;
+  end;
+  { New blank lines go after the last row of this one. }
+  DrawCheckListLineAutofillPreview(CLB, AIndex,
+    Rect(0, Max(ARect.Top, ARect.Bottom - Unit_), CLB.ClientWidth, ARect.Bottom));
+end;
+
+{ Block (Ctrl/Alt + drag): each visual row gives the piece under the block. }
+procedure TfrmMain.CopyWrapCheckBlock;
+var
+  Sel, R: TRect;
+  I, K, C, Unit_, X, W, First, Last: Integer;
+  L, L1, L2: Int64;
+  Segs: TWrapSegs;
+  Txt, T, Piece, Clip: string;
+  Cut, Any: Boolean;
+  Bmp: TBitmap;
+begin
+  Sel := Rect(Min(FBlockStartPoint.X, FBlockEndPoint.X),
+    Max(0, Min(FBlockStartPoint.Y, FBlockEndPoint.Y)),
+    Max(FBlockStartPoint.X, FBlockEndPoint.X),
+    Min(FCheckListBox.ClientHeight, Max(FBlockStartPoint.Y, FBlockEndPoint.Y)));
+  if Sel.Bottom <= Sel.Top then Sel.Bottom := Sel.Top + 1;
+  Unit_ := WrapRowHeightPx;
+  Any := False;
+  Clip := '';
+  L1 := 0;
+  L2 := 0;
+  Bmp := TBitmap.Create;
+  try
+    Bmp.Canvas.Font.Assign(ListView1.Font);
+    for I := 0 to FCheckListBox.Items.Count - 1 do
+    begin
+      R := FCheckListBox.ItemRect(I);
+      if (R.Bottom <= Sel.Top) or (R.Top >= Sel.Bottom) then Continue;
+      L := NativeInt(FCheckListBox.Items.Objects[I]);
+      if L <= 0 then Continue;
+      Segs := WrapSegmentsOfLine(L - 1,
+        Max(1, Min(Integer(VisibleItems), 255 div Unit_)), Txt, Cut);
+      for K := 0 to High(Segs) do
+      begin
+        if (R.Top + (K + 1) * Unit_ <= Sel.Top) or (R.Top + K * Unit_ >= Sel.Bottom) or
+           (R.Top + K * Unit_ >= R.Bottom) then Continue;
+        T := TrimRight(WrapDisplayText(Copy(Txt, Segs[K].Start, Segs[K].Len)));
+        First := 0;
+        Last := 0;
+        X := CheckListContentLeft;
+        for C := 1 to Length(T) do
+        begin
+          W := Bmp.Canvas.TextWidth(T[C]);
+          { A character counts when its middle is inside the block. }
+          if (X + W div 2 >= Sel.Left) and (X + W div 2 < Sel.Right) then
+          begin
+            if First = 0 then First := C;
+            Last := C;
+          end;
+          Inc(X, W);
+        end;
+        Piece := '';
+        if First > 0 then
+          Piece := Copy(Txt, Segs[K].Start + First - 1, Last - First + 1);
+        if Any then
+          Clip := Clip + #13#10;
+        Clip := Clip + StringReplace(Piece, #0, '', [rfReplaceAll]);
+        if not Any then L1 := L;
+        L2 := L;
+        Any := True;
+      end;
+    end;
+  finally
+    Bmp.Free;
+  end;
+  if (not Any) or (Clip = '') then Exit;
+  ClipboardSetUnicodeText(Clip);
+  if L1 = L2 then
+    ShowAppMessage(Format(
+      'A selecao vertical (linha %d) foi copiada para a '#$E1'rea de transfer'#$EA'ncia.', [L1]))
+  else
+    ShowAppMessage(Format(
+      'Selecao vertical: linhas %d-%d copiadas para a '#$E1'rea de transfer'#$EA'ncia.', [L1, L2]));
+end;
+
+{ Scrolls to a line of the page order (index in the hits with the filter on)
+  and selects it. }
+procedure TfrmMain.ShowViewLine(const AView: Int64; AAnchor: Integer);
+var
+  MaxOff: Int64;
+begin
+  if VisibleItems < 1 then VisibleItems := 1;
+  if WrapRowsActive then
+    RecalcDynWrapRowHeight;
+  if WrapMeasured then
+    Offset := WrapOffsetToShow(AView, AAnchor)
+  else
+    Offset := Max(0, AView - Min(AAnchor, Integer(VisibleItems) - 1));
+  MaxOff := VerticalScrollMaxOffset(ListViewScrollExtent);
+  if Offset > MaxOff then Offset := MaxOff;
+  FSuppressScrollBarChange := True;
+  try
+    DoSyncVerticalScrollBarRange;
+    fScrollPos := VerticalBarPosFromOffset(Offset, MaxOff);
+    SafeSetScrollBarPosition(ScrollBarVertical, fScrollPos);
+  finally
+    FSuppressScrollBarChange := False;
+  end;
+  InvalidateLineCache;
+  if isChecked then
+  begin
+    showChecked;
+    if Assigned(FCheckListBox) and (AView - Offset < FCheckListBox.Items.Count) then
+      FCheckListBox.ItemIndex := Integer(AView - Offset);
+  end
+  else
+  begin
+    if WrapRowsActive then
+      RecalcDynWrapRowHeight;
+    ForceListViewOwnerDataRepaint;
+    SelectListViewItem(ViewDeltaToListRow(AView - Offset));
+  end;
+end;
+
+{ Replaces the native grid lines, which would cut a line between its rows. }
+procedure TfrmMain.DrawWrapRowGrid(ACanvas: TCanvas; Item: TListItem);
+var
+  B: TRect;
+  X, W: Integer;
+begin
+  if not ListView1.GridLines then Exit;
+  B := Item.DisplayRect(drBounds);
+  ACanvas.Pen.Style := psSolid;
+  ACanvas.Pen.Width := 1;
+  ACanvas.Pen.Color := FF_WRAP_GRID;
+  if BidiIsRtl then
+  begin
+    if not ReadListViewHeaderColumnX(ListView1, 0, X, W) then X := -1;
+  end
+  else
+    X := ListView1.Columns[0].Width - 1 - GetScrollPos(ListView1.Handle, SB_HORZ);
+  if X > 0 then
+  begin
+    ACanvas.MoveTo(X, B.Top);
+    ACanvas.LineTo(X, B.Bottom);
+  end;
+  if (Item.Index < Length(FWrapRowLast)) and FWrapRowLast[Item.Index] and
+     (not ListRowIsPastFileEof(Item.Index)) then
+  begin
+    ACanvas.MoveTo(0, B.Bottom - 1);
+    ACanvas.LineTo(ListView1.ClientWidth, B.Bottom - 1);
   end;
 end;
 
@@ -24570,7 +25634,8 @@ begin
     ShowAppMessage(TrText('EmEditor.NeedLine'));
     Exit;
   end;
-  LineIdx0 := ListView1.ItemIndex;
+  LineIdx0 := FileLineIndexFromListRow(ListView1.ItemIndex);
+  if LineIdx0 < 0 then Exit;
   LineIdx1 := LineIdx0 + 1;
   LineText := GetLineContent(LineIdx0);
   ByteOff1 := PhysicalByteOffset1BasedForPhysicalLine1Based(LineIdx1);
@@ -27796,6 +28861,8 @@ begin
   St.CaseSensitive := ACaseSensitive;
   if AssistantCbTryDeferUntilLoaded(St) then Exit;
   ReleaseFindOccFilterDriver;
+  FRefilterAfterEdit := False;
+  FRefilterLine := -1;
   FFilterText := S;
   if not HasLineSearchIndex then
   begin
@@ -27805,8 +28872,12 @@ begin
     if TryStartAutoIndexForSearch(False) then Exit;
     FDeferredFilterAfterIndex := False;
     FAssistantDeferredFilter := False;
-    FAssistantPendingExportFiltered := False;
-    FAssistantPendingExportToFile := False;
+    { Instant Open: the lines are exact, a pending export goes on. }
+    if not Assigned(FProgressiveIndex) then
+    begin
+      FAssistantPendingExportFiltered := False;
+      FAssistantPendingExportToFile := False;
+    end;
   end;
   Needle := S;
   Mode := AssistantEffectiveFilterMatchMode(S);
@@ -27833,8 +28904,10 @@ end;
 
 function TfrmMain.CanStreamExportFilteredLines: Boolean;
 begin
-  { TLineLocator le pelos dois indices; sem nenhum, as linhas da tela sao estimadas. }
-  Result := HasLineSearchIndex;
+  { TLineLocator le pelos dois indices ou, sem eles, desde o inicio do arquivo; so nao
+    serve quando as linhas da tela sao estimadas. }
+  Result := HasLineSearchIndex or
+    (Assigned(FProgressiveIndex) and FProgressiveCountFinished);
 end;
 
 function TfrmMain.SuggestAssistantFilteredExportPath(const APattern: string): string;
@@ -27897,7 +28970,7 @@ begin
   TExportFilteredLinesThread.Create(Self, CurrentEffectiveFilePath, OutFile,
     FFilteredCount, FFilterUseHitsFile, HitsCopy, FFilterBits, FFilterBitsSize,
     FFilterJumpTable, FFilterTotalLines, CanStreamExportFilteredLines,
-    FFilterText, ACaseSensitive, Mode, True);
+    FFilterText, ACaseSensitive, Mode, Mode <> fmmRegex);
   UpdateStatusBar(Format(TrText('Assistant.Status.ExportLinesDetail'),
     [APattern, OutFile]), iaRight);
   AssistantHostNotifyGeneratedFile(OutFile);
@@ -30410,6 +31483,10 @@ begin
 {$IFDEF DELPHI_XE2}
   NewStyle := NewStyle or LVS_EX_DOUBLEBUFFER;
 {$ENDIF}
+  if WrapRowsActive then
+    NewStyle := NewStyle and not LVS_EX_GRIDLINES
+  else if ListView1.GridLines then
+    NewStyle := NewStyle or LVS_EX_GRIDLINES;
   if Style <> NewStyle then
     ListView_SetExtendedListViewStyle(ListView1.Handle, NewStyle);
 end;
@@ -36283,7 +37360,7 @@ begin
     end;
     Exit;
   end;
-  if FFilterActive and (not isChecked) then Exit;
+  if FFilterActive and (not isChecked) and (not ListIsPaged) then Exit;
   { Evitar SyncVerticalScrollBarRange a cada tick do thumb (caro). }
   if not FLvScrollThumbDragging then
     SyncVerticalScrollBarRange;
@@ -36315,9 +37392,16 @@ end;
 
 function TfrmMain.VerticalScrollMaxOffset(const AScrollExtent: Int64): Int64;
 begin
+  if WrapTailExact then
+  begin
+    { With the filter on some callers still pass the size of the file. }
+    if FFilterActive then
+      Exit(WrapTailMaxOffset(ListViewScrollExtent));
+    Exit(WrapTailMaxOffset(AScrollExtent));
+  end;
   Result := AScrollExtent - VisibleItems;
   { Linhas JSON expandidas ocupam varias linhas da lista: permitir rolar ate a ultima linha. }
-  if FJsonSeenExpanded and (Offset >= Result) and JsonPreviewEligible then
+  if FJsonSeenExpanded and (Offset >= Result) and RowMapActive then
     Result := AScrollExtent - 1;
   if Result < 0 then Result := 0;
 end;
@@ -36540,7 +37624,7 @@ begin
   { First/Last/goto podem deixar o flag de thumb preso e o cache do chip invalido. }
   FLvScrollThumbDragging := False;
   FLvLineActionPaintCacheValid := False;
-  if FFilterActive then
+  if not ListIsPaged then
   begin
     N := ListView1.Items.Count;
     if N < 0 then N := 0;
@@ -36549,8 +37633,7 @@ begin
   begin
     if VisibleItems < 1 then
       ListView1Resize(ListView1);
-    N := Integer(VisibleItems);
-    if N < 1 then N := 1;
+    N := ListPageRows;
   end;
     { Toggle Count: unico jeito fiavel de forçar LVN_GETDISPINFO em OwnerData+skin.
       O chamador de navegacao ja desligou WM_SETREDRAW para isto nao piscar. }
@@ -36581,9 +37664,9 @@ begin
     Exit;
   end;
   ListView1Resize(ListView1);
-  if (not FFilterActive) and (VisibleItems > 0) and
+  if ListIsPaged and (VisibleItems > 0) and
      (ListView1.Items.Count <> Integer(VisibleItems)) then
-    ListView1.Items.Count := Integer(VisibleItems);
+    ListView1.Items.Count := ListPageRows;
   ForceListViewOwnerDataRepaint;
   ListView1.Invalidate;
 end;
@@ -36606,9 +37689,8 @@ begin
   if not Assigned(ListView1.OnData) then
     ListView1.OnData := ListView1Data;
   CalculateFontMetrics;
-  if FFastVisualWordWrap and Assigned(FWordWrapRowImages) and
-     (FWordWrapRowImages.Height > 0) then
-    RH := FWordWrapRowImages.Height
+  if FFastVisualWordWrap then
+    RH := WrapActualRowHeight
   else
     RH := Max(16, Abs(FLineHeight) + 2);
   if RH < 1 then RH := 18;
@@ -36629,12 +37711,14 @@ begin
   if CH < 40 then
     CH := 120;
   VI := CH div RH;
+  if WrapRowsActive then
+    VI := WrapVisibleRows(CH);
   if VI < 1 then VI := 1;
   VisibleItems := VI;
-  if (not isChecked) and (not FFilterActive) then
+  if ListIsPaged then
   begin
-    if ListView1.Items.Count <> VI then
-      ListView1.Items.Count := VI;
+    if ListView1.Items.Count <> ListPageRows then
+      ListView1.Items.Count := ListPageRows;
   end;
 end;
 
@@ -36652,7 +37736,7 @@ begin
   if AOwner.IsBookmarked(ALineIdx) then Exit;
   if AOwner.FTailActive and (AOwner.FTailHighlightFromLine > 0) and
      (ALineIdx >= AOwner.FTailHighlightFromLine) then Exit;
-  if not AOwner.ListViewItemIndexIsSelected(AOwner.ListView1, Item.Index) then Exit;
+  if not AOwner.ListRowSelected(Item.Index) then Exit;
   Bk := FF_ROW_SEL_BG;
   Fg := clWindowText;
   Result := True;
@@ -36753,7 +37837,7 @@ end;
 procedure TfrmMain.PaintListViewLineCaptionForced(ACanvas: TCanvas; Item: TListItem;
   const ALineIdx: Int64);
 var
-  R, REdit, RDel, RChip: TRect;
+  R, FullR, REdit, RDel, RChip: TRect;
   Cap, LinePrefix: string;
   DrawFlags: UINT;
   ItemR: TRect;
@@ -36768,7 +37852,11 @@ begin
   if R.Right <= R.Left + 2 then Exit;
   { Keep the line label clear of the Edit/Delete chip. LTR: chip on the right.
     RTL: chip on the inner edge (toward the file text). }
-  if ClipLineActionItemRect(Item.DisplayRect(drBounds), ItemR) and
+  FullR := R;
+  if not BidiIsRtl then
+    FullR.Left := 0;
+  if (ListRowPart(Item.Index) = 0) and
+     ClipLineActionItemRect(Item.DisplayRect(drBounds), ItemR) and
      GetLineActionButtonRects(ItemR, REdit, RDel, RChip) then
   begin
     if BidiIsRtl then
@@ -36791,7 +37879,9 @@ begin
     Exit;
   end;
   Cap := Item.Caption;
-  if Trim(Cap) = '' then
+  if ListRowPart(Item.Index) > 0 then
+    Cap := ''
+  else if Trim(Cap) = '' then
     Cap := LinePrefix + ' ' + FormatFloat('#,', ALineIdx + 1);
   ACanvas.Font.Assign(ListView1.Font);
   ACanvas.Font.Color := clWindowText;
@@ -36811,6 +37901,9 @@ begin
   end;
   if BidiIsRtl and (ItemR.Right > ItemR.Left) then
     ACanvas.FillRect(ItemR);
+  { Word wrap: one color for all the rows of the line, also under the icons. }
+  if WrapRowsActive then
+    ACanvas.FillRect(FullR);
   ACanvas.FillRect(R);
   InflateRect(R, -2, -1);
   DrawFlags := DT_LEFT or DT_VCENTER or DT_SINGLELINE or DT_NOPREFIX or DT_END_ELLIPSIS;
@@ -36854,7 +37947,7 @@ begin
   if (not FFilterActive) and (not UsesProportionalZeroScanScroll) and
      (totalLines > 0) and (ItemCount <> totalLines) then
     ItemCount := totalLines;
-  if (not FFilterActive) and (not isChecked) then
+  if ListIsPaged then
   begin
     { First/Last repetidos: nao chamar ListView1Resize a cada clique (SyncRange+cache+colunas). }
     if (VisibleItems < 1) or (not ListView1.HandleAllocated) or
@@ -36866,7 +37959,7 @@ begin
     if VisibleItems < 1 then VisibleItems := 1;
     if ListView1.Items.Count <> Integer(VisibleItems) then
     begin
-      ListView1.Items.Count := Integer(VisibleItems);
+      ListView1.Items.Count := ListPageRows;
       NeedHardRepaint := True;
     end;
   end;
@@ -36882,13 +37975,13 @@ begin
     NeedHardRepaint := True;
   end;
   PageCount := ListView1.Items.Count;
-  if (not FFilterActive) then
+  if ListIsPaged then
   begin
     if VisibleItems < 1 then VisibleItems := 1;
     if (PageCount <> Integer(VisibleItems)) or (Int64(PageCount) > VisibleItems) then
     begin
       { Defesa: Count nunca deve ser totalLines no modo pagina. }
-      ListView1.Items.Count := Integer(VisibleItems);
+      ListView1.Items.Count := ListPageRows;
       PageCount := Integer(VisibleItems);
       NeedHardRepaint := True;
     end;
@@ -36903,14 +37996,22 @@ begin
   begin
     SelIdx := PageCount - 1;
     if SelIdx < 0 then SelIdx := 0;
+    if WrapRowsActive then
+      while (SelIdx > 0) and ListRowIsPastFileEof(SelIdx) do
+        Dec(SelIdx);
     SelectListViewItem(SelIdx);
-    if totalLines > 0 then
+    if FFilterActive then
+      goToLineSelected := ListRowToFileLine1(ListView1.ItemIndex)
+    else if totalLines > 0 then
       goToLineSelected := totalLines;
   end
   else if PageCount > 0 then
   begin
     SelectListViewItem(0);
-    goToLineSelected := 1;
+    if FFilterActive then
+      goToLineSelected := ListRowToFileLine1(0)
+    else
+      goToLineSelected := 1;
   end
   else
     SelectListViewItem(-1);
@@ -36931,7 +38032,7 @@ begin
   if ADirection = 0 then Exit;
 
   { Select / filtro: manter o caminho da barra (checklist / remap). }
-  if isChecked or FFilterActive then
+  if not ListIsPaged then
   begin
     if not Assigned(ScrollBarVertical) then Exit;
     fScrollPos := ScrollBarVertical.Position;
@@ -36950,6 +38051,13 @@ begin
   ScrollExtent := ListViewScrollExtent;
   MaxOffset := VerticalScrollMaxOffset(ScrollExtent);
   PageStep := VisibleItems;
+  if WrapRowsActive then
+  begin
+    if ADirection < 0 then
+      PageStep := WrapPageLinesUp
+    else
+      PageStep := WrapPageLinesDown;
+  end;
   if PageStep < 1 then PageStep := 1;
   if ADirection < 0 then
   begin
@@ -37012,26 +38120,26 @@ begin
   if ListView1.HandleAllocated then
     ListView1.Perform(WM_SETREDRAW, 0, 0);
   try
-    if (not FFilterActive) and (not isChecked) then
+    if ListIsPaged then
       EnsureLineCacheForPage;
     if not FReadContentColumnExpanded then
       UpdateListViewLineColumnAutoWidth;
     if FFastVisualWordWrap and (not isChecked) and ListView1.Visible then
       RecalcDynWrapRowHeight;
-    if (not FFilterActive) and (not isChecked) then
+    if ListIsPaged then
     begin
       if VisibleItems < 1 then VisibleItems := 1;
       if (VisibleItems < 2) or
          (ListView1.Items.Count <> Integer(VisibleItems)) then
         ListView1Resize(ListView1);
       if ListView1.Items.Count <> Integer(VisibleItems) then
-        ListView1.Items.Count := Integer(VisibleItems);
+        ListView1.Items.Count := ListPageRows;
     end;
     { Redraw esta desligado: o toggle de Count atualiza o OwnerData sem o flash branco. }
     ForceListViewOwnerDataRepaint;
     { Count grande (abaixo de 10M) deixa o scroll nativo no fim. A pagina usa
       so Offset + item 0..N-1; sem isto First/PgUp continuam no ultimo bloco. }
-    if (not FFilterActive) and (not isChecked) and ListView1.HandleAllocated and
+    if ListIsPaged and ListView1.HandleAllocated and
        (ListView_GetTopIndex(ListView1.Handle) > 0) then
       ListView_EnsureVisible(ListView1.Handle, 0, False);
     PageCount := ListView1.Items.Count;
@@ -37039,14 +38147,22 @@ begin
     begin
       SelIdx := PageCount - 1;
       if SelIdx < 0 then SelIdx := 0;
+      if WrapRowsActive then
+        while (SelIdx > 0) and ListRowIsPastFileEof(SelIdx) do
+          Dec(SelIdx);
       SelectListViewItem(SelIdx);
-      if totalLines > 0 then
+      if FFilterActive then
+        goToLineSelected := ListRowToFileLine1(ListView1.ItemIndex)
+      else if totalLines > 0 then
         goToLineSelected := totalLines;
     end
     else if PageCount > 0 then
     begin
       SelectListViewItem(0);
-      goToLineSelected := Offset + 1;
+      if FFilterActive then
+        goToLineSelected := ListRowToFileLine1(0)
+      else
+        goToLineSelected := Offset + 1;
     end;
   finally
     FKeepLineCacheOnResize := False;
@@ -37146,7 +38262,7 @@ end;
 procedure TfrmMain.ScrollBarVerticalScroll(Sender: TObject;
   ScrollCode: TScrollCode; var ScrollPos: Integer);
 var
-  MaxOffset, OldOffset: Int64;
+  MaxOffset, OldOffset, PageStep: Int64;
   ScrollExtent: Int64;
   Tracking: Boolean;
 begin
@@ -37157,7 +38273,7 @@ begin
     Exit;
   end;
   { Filtro + ListView: barra vertical externa nao move a lista (desativada em SyncScrollBarsForFilterMode). }
-  if FFilterActive and (not isChecked) then
+  if FFilterActive and (not isChecked) and (not ListIsPaged) then
   begin
     SyncSelectModeListViewHeader;
     showChecked;
@@ -37184,6 +38300,14 @@ begin
     MaxOffset := VerticalScrollMaxOffset(ScrollExtent);
   end;
   OldOffset := Offset;
+  PageStep := VisibleItems;
+  if WrapMeasured then
+  begin
+    if ScrollCode = scPageUp then
+      PageStep := WrapPageLinesUp
+    else if ScrollCode = scPageDown then
+      PageStep := WrapPageLinesDown;
+  end;
   case ScrollCode of
     scLineUp: begin
       if Offset > 0 then
@@ -37194,14 +38318,14 @@ begin
         Offset := Offset + 1;
     end;
     scPageUp: begin
-      if Offset > VisibleItems then
-        Offset := Offset - VisibleItems
+      if Offset > PageStep then
+        Offset := Offset - PageStep
       else
         Offset := 0;
     end;
     scPageDown: begin
-      if (MaxOffset - Offset) > VisibleItems then
-        Offset := Offset + VisibleItems
+      if (MaxOffset - Offset) > PageStep then
+        Offset := Offset + PageStep
       else
         Offset := MaxOffset;
     end;
@@ -37241,7 +38365,7 @@ begin
   else if Assigned(ListView1) and ListView1.HandleAllocated and ListView1.Visible then
   begin
     { Apos expandir Occurrences, Count pode ficar em 1–2 → zona branca no scroll. }
-    if (not FFilterActive) and
+    if ListIsPaged and
        ((VisibleItems < 2) or (ListView1.Items.Count <> Integer(VisibleItems)) or
         ((ListView1.ClientHeight > 80) and
          (ListView1.Items.Count * Max(1, Abs(FLineHeight)) <
@@ -37260,7 +38384,7 @@ begin
       UpdateListViewLineColumnAutoWidth;
     if Assigned(ListView1) and ListView1.HandleAllocated and ListView1.Visible then
     begin
-      if (not FFilterActive) and (not isChecked) and
+      if ListIsPaged and
          (ListView1.Items.Count <> Integer(Max(1, VisibleItems))) then
         ForceListViewOwnerDataRepaint
       else
@@ -37384,10 +38508,7 @@ begin
   CalculateFontMetrics;
   if FFastVisualWordWrap then
   begin
-    if Assigned(FWordWrapRowImages) and (FWordWrapRowImages.Height > 0) then
-      RH := FWordWrapRowImages.Height
-    else
-      RH := Max(48, (Abs(FLineHeight) + 2) * MinWrapRows);
+    RH := WrapActualRowHeight;
   end
   else
     RH := Max(16, Abs(FLineHeight) + 2);
@@ -37409,6 +38530,8 @@ begin
     if Assigned(FFindOccBar) and FFindOccBar.Visible and (CH > 0) and
        (VI < Max(2, CH div Max(RH, 1))) then
       VI := Max(VI, CH div RH);
+    if WrapRowsActive then
+      VI := WrapVisibleRows(CH);
     if VI < 1 then VI := 1;
   end
   else
@@ -37426,7 +38549,7 @@ begin
     if ListView1.Items.Count <> 0 then
       ListView1.Items.Count := 0;
   end
-  else if FFilterActive then
+  else if not ListIsPaged then
   begin
     if FFilteredCount < 1 then
       ItemCount := 0
@@ -37437,15 +38560,28 @@ begin
     if ListView1.Items.Count <> ItemCount then
       ListView1.Items.Count := ItemCount;
   end
-  else if ListView1.Items.Count <> VisibleItems then
-    ListView1.Items.Count := VisibleItems;
+  else
+  begin
+    { Left over from the native scroll of the filter: the page starts at row 0. }
+    if ListView1.HandleAllocated and (ListView1.Items.Count > 0) and
+       (ListView_GetTopIndex(ListView1.Handle) > 0) then
+      ListView_EnsureVisible(ListView1.Handle, 0, False);
+    if ListView1.Items.Count <> ListPageRows then
+      ListView1.Items.Count := ListPageRows;
+  end;
   SyncVerticalScrollBarRange;
   if not FKeepLineCacheOnResize then
     InvalidateLineCache;
   { CheckListBox alClient: ao redimensionar, remede alturas com word wrap (largura muda). }
   if isChecked and Assigned(FCheckListBox) and (FListViewZoomBatchDepth = 0) then
   begin
-    if (VisibleItems <> OldVisibleItems) or (FCheckListBox.Items.Count <> VisibleItems) then
+    if WrapChecked then
+    begin
+      { Another width gives other heights. }
+      FCheckListDisplayOffset := -1;
+      RefreshCheckListViewport(False);
+    end
+    else if (VisibleItems <> OldVisibleItems) or (FCheckListBox.Items.Count <> VisibleItems) then
     begin
       FCheckListDisplayOffset := -1;
       RefreshCheckListViewport(True);
@@ -38644,20 +39780,23 @@ var
   DispIdx: Int64;
   LinePrefix: string;
   UseInPlace: Boolean;
+  PageCount: Integer;
 begin
   if not isChecked or not Assigned(FCheckListBox) then Exit;
   if (not AForceFull) and (FCheckListDisplayOffset = Offset) and
-     (FCheckListBox.Items.Count = VisibleItems) then Exit;
+     (FCheckListBox.Items.Count = CheckListPageCount) then Exit;
 
   if FListViewZoomBatchDepth = 0 then
   begin
     FCheckListBox.OnDrawItem := CheckListBox1DrawItem;
-    FCheckListBox.Style := lbOwnerDrawFixed;
-    FCheckListBox.OnMeasureItem := nil;
+    ApplyCheckListStyle;
     SetCheckListVisualRowHeight(ListViewVisualRowHeight);
   end;
 
-  UseInPlace := (not AForceFull) and (FCheckListBox.Items.Count = VisibleItems);
+  PageCount := CheckListPageCount;
+  { Heights change the number of items at every step: reuse the ones there. }
+  UseInPlace := WrapChecked or
+    ((not AForceFull) and (FCheckListBox.Items.Count = PageCount));
   if not AForceFull then
     FCheckListFastScrollPaint := True;
   if (FListViewZoomBatchDepth = 0) and UseInPlace and FCheckListBox.HandleAllocated then
@@ -38668,13 +39807,16 @@ begin
     begin
       if FCheckListBox.Items.Count > 0 then
         FCheckListBox.Clear;
-    end;
+    end
+    else
+      while FCheckListBox.Items.Count > PageCount do
+        FCheckListBox.Items.Delete(FCheckListBox.Items.Count - 1);
     LinePrefix := FTrLinePrefix;
     if LinePrefix = '' then
       LinePrefix := TrText('Line:');
     if (not FFilterActive) and Assigned(FSourceFileStream) then
       EnsureLineCacheForPage;
-    for i := 0 to VisibleItems - 1 do
+    for i := 0 to PageCount - 1 do
     begin
       if not Assigned(FSourceFileStream) then Break;
       if FFilterActive then
@@ -38691,9 +39833,10 @@ begin
         str := LinePrefix + ' ' + FormatFloat('#,', DispIdx) + '  ' +
           getLineContentsFromLineIndex(DispIdx - 1);
       end;
-      if UseInPlace then
+      if UseInPlace and (i < FCheckListBox.Items.Count) then
       begin
-        FCheckListBox.Items[i] := str;
+        if FCheckListBox.Items[i] <> str then
+          FCheckListBox.Items[i] := str;
         FCheckListBox.Items.Objects[i] := TObject(NativeInt(DispIdx));
       end
       else
@@ -38717,6 +39860,7 @@ begin
       for i := 0 to FCheckListBox.Items.Count - 1 do
         FCheckListBox.Checked[i] := False;
     end;
+    ApplyCheckListWrapHeights;
     if FListViewZoomBatchDepth = 0 then
       ShowScrollBar(FCheckListBox.Handle, SB_VERT, False);
   finally
@@ -38744,6 +39888,12 @@ var
   LinePrefix: string;
 begin
   if not isChecked or not Assigned(FCheckListBox) then Exit;
+  if WrapChecked then
+  begin
+    FCheckListDisplayOffset := -1;
+    RefreshCheckListViewport(False);
+    Exit;
+  end;
   SetCheckListVisualRowHeight(ListViewVisualRowHeight);
   if (OldVisibleItems = VisibleItems) and (FCheckListBox.Items.Count = VisibleItems) then
     Exit;
@@ -38878,8 +40028,7 @@ begin
       FCheckListBox.OnDrawItem := CheckListBox1DrawItem;
       FCheckListBox.PopupMenu := popupmenuListView;
       FCheckListBox.OnContextPopup := ListView1ContextPopup;
-      FCheckListBox.Style := lbOwnerDrawFixed;
-      FCheckListBox.OnMeasureItem := nil;
+      ApplyCheckListStyle;
       FCheckListBox.TabStop := True;
       FCheckListBox.ShowHint := True;
       FCheckListBox.ParentShowHint := False;
@@ -39175,6 +40324,13 @@ begin
         PChar(TrText('Ir para linha')), MB_OK or MB_ICONINFORMATION);
       Exit;
     end;
+    if ListIsPaged or isChecked then
+    begin
+      ShowViewLine(FIdx, AAnchorFromTop);
+      goToLineSelected := iLine + 1;
+      UpdateInfoPanels;
+      Exit;
+    end;
     Offset := 0;
     fScrollPos := 0;
     FSuppressScrollBarChange := True;
@@ -39264,6 +40420,14 @@ begin
   if Assigned(ListView1) and ListView1.Visible and (not isChecked) then
     ListView1Resize(ListView1);
 
+  if WrapChecked then
+  begin
+    ShowViewLine(NavLine, AAnchorFromTop);
+    goToLineSelected := iLine + 1;
+    UpdateInfoPanels;
+    Exit;
+  end;
+
   AnchorFromTop := AAnchorFromTop;
   if VisibleItems <= 0 then
     VisibleItems := 1;
@@ -39299,7 +40463,9 @@ begin
       VisibleItems := 1;
     if AnchorFromTop > Integer(VisibleItems - 1) then
       AnchorFromTop := Integer(VisibleItems - 1);
-    if NavLine > AnchorFromTop then
+    if WrapRowsActive then
+      Offset := WrapOffsetToShow(NavLine, AAnchorFromTop)
+    else if NavLine > AnchorFromTop then
       Offset := NavLine - AnchorFromTop
     else
       Offset := 0;
@@ -39321,7 +40487,10 @@ begin
     UpdateListViewLineColumnAutoWidth;
   ForceListViewOwnerDataRepaint;
   // Select the target line
-  TargetVisibleIdx := Integer(NavLine - Offset);
+  if isChecked then
+    TargetVisibleIdx := Integer(NavLine - Offset)
+  else
+    TargetVisibleIdx := ViewDeltaToListRow(NavLine - Offset);
   if (TargetVisibleIdx >= 0) and (TargetVisibleIdx < ListView1.Items.Count) then
     SelectListViewItem(TargetVisibleIdx)
   else
@@ -39486,6 +40655,13 @@ begin
     RealLineIdx := pageNumber - 1;
     if foundLineExists(RealLineIdx) then
       CLB.Canvas.Font.Style := CLB.Canvas.Font.Style + [fsBold];
+  end;
+
+  if WrapChecked then
+  begin
+    CLB.Canvas.Font.Style := CLB.Font.Style;
+    PaintWrapCheckItem(CLB, Index, Rect, RealLineIdx, odSelected in DrawState);
+    Exit;
   end;
 
   IsFindRow := FFindMatchSelection and (FLastFoundMatchLen > 0) and
@@ -40164,7 +41340,7 @@ begin
         if SelIdx = -1 then Break;
 
         if FFilterActive then
-          Line1Based := FilteredIndexToReal(SelIdx) + 1
+          Line1Based := ListRowToFileLine1(SelIdx)
         else
           Line1Based := ListRowToFileLine1(SelIdx);
 
@@ -40522,6 +41698,8 @@ end;
 
 procedure TfrmMain.CheckListBox1KeyDown(Sender: TObject; var Key: Word;
   Shift: TShiftState);
+var
+  View: Int64;
 begin
   if Key = VK_DELETE then begin
     ActionDelete.Execute;
@@ -40531,6 +41709,28 @@ begin
   { Navegacao nos limites da janela visivel: rolar Offset como faz a ListView virtual.
     A checklist carrega apenas VisibleItems itens; setas/PgUp/PgDn no limite precisam
     atualizar Offset e reconstruir a janela via showChecked. }
+  if WrapChecked and (Shift * [ssShift, ssCtrl, ssAlt] = []) and
+     ((Key = VK_DOWN) or (Key = VK_UP)) then
+  begin
+    { Always one line; the page moves only when that line is not whole on it. }
+    View := Offset + FCheckListBox.ItemIndex;
+    if FCheckListBox.ItemIndex < 0 then
+      View := Offset
+    else if Key = VK_DOWN then
+      Inc(View)
+    else
+      Dec(View);
+    Key := 0;
+    if (View < 0) or (View >= ListViewScrollExtent) then Exit;
+    if View < Offset then
+      ShowViewLine(View, 0)
+    else if View >= Offset + WrapPageLinesDown then
+      ShowViewLine(View, MaxInt)
+    else
+      FCheckListBox.ItemIndex := Integer(View - Offset);
+    UpdateInfoPanels;
+    Exit;
+  end;
   if Assigned(FCheckListBox) and (Key in [VK_DOWN, VK_UP, VK_NEXT, VK_PRIOR]) then
   begin
     case Key of
@@ -41761,6 +42961,11 @@ end; *)
 
 procedure TfrmMain.SelectListViewItem(const Idx: Integer);
 begin
+  if ListRowPart(Idx) > 0 then
+  begin
+    SelectListViewItem(ListRowFirst(Idx));
+    Exit;
+  end;
   if not Assigned(ListView1) then Exit;
   if (not ListView1.RowSelect) then
     ListView1.RowSelect := True;
@@ -41773,7 +42978,7 @@ begin
     FListViewAnchorIndex := Idx;
     { Filtro: lista nativa longa precisa de EnsureVisible. Modo pagina (Count=VisibleItems):
       EnsureVisible e no-op util; se Count estiver errado (=totalLines) destrói o paint. }
-    if FFilterActive then
+    if FFilterActive and (not ListIsPaged) then
       ListView_EnsureVisible(ListView1.Handle, Idx, False);
   end
   else
@@ -41808,7 +43013,7 @@ begin
   ListView_SetItemState(ListView1.Handle, -1, 0, LVIS_SELECTED or LVIS_FOCUSED);
   for I := A to B do
   begin
-    if ListRowIsPastFileEof(I) then
+    if ListRowIsPastFileEof(I) or (ListRowPart(I) > 0) then
       Continue;
     ListView_SetItemState(ListView1.Handle, I, LVIS_SELECTED, LVIS_SELECTED);
   end;
@@ -41963,6 +43168,11 @@ end;
 procedure TfrmMain.InvalidateLineCache;
 begin
   FCacheCount := 0;
+  FJsonRowMapValid := False;
+  { Not a scroll: the text itself may have changed. }
+  if FWrapTailSeenOffset = Offset then
+    FWrapTailExtent := -1;
+  FWrapTailSeenOffset := Offset;
 end;
 
 procedure TfrmMain.EnsureLineCacheForPage;
@@ -42315,7 +43525,7 @@ begin
     UpdateInfoPanels;
     Exit;
   end;
-  if FFilterActive then
+  if FFilterActive and (not ListIsPaged) then
   begin
     Offset := 0;
     fScrollPos := 0;
@@ -42336,7 +43546,7 @@ begin
     UpdateInfoPanels;
     Exit;
   end;
-  if ItemCount <= VisibleItems then
+  if (ItemCount <= VisibleItems) and (not WrapRowsActive) then
   begin
     SelectListViewItem(Integer(ItemCount) - 1);
     if ListView1.CanFocus then ListView1.SetFocus;
@@ -46379,10 +47589,7 @@ begin
         CH := 400;
       if FFastVisualWordWrap then
       begin
-        if Assigned(FWordWrapRowImages) and (FWordWrapRowImages.Height > 0) then
-          RH := FWordWrapRowImages.Height
-        else
-          RH := Max(48, (Abs(FLineHeight) + 2) * MinWrapRows);
+        RH := WrapActualRowHeight;
       end
       else
         RH := Max(16, Abs(FLineHeight) + 2);
@@ -47189,6 +48396,7 @@ end;
 procedure TfrmMain.finishFileNameRead(const timer: string; const LineCount: Int64; const CharactersCount: Int64);
 var
   EffectiveLineCount: Int64;
+  KeepFind, KeepFilter, KeepExport, KeepExportToFile: Boolean;
 begin
   EffectiveLineCount := LineCount;
   FFileReloadInProgress := False;
@@ -47207,7 +48415,19 @@ begin
   SyncReadFileF5Button;
   FZeroScanMode := FForceZeroScan or (EffectiveLineCount >= 2000000000);
   { Instant / Force ZS: nao abrir temp.txt/ckpt (offsets errados => coluna Conteudo vazia). }
+  { Opening closes the streams first, and that drops what waits for the index:
+    a find or filter asked for before this read is still wanted. }
+  KeepFind := FDeferredFindAfterIndex;
+  KeepFilter := FDeferredFilterAfterIndex;
+  KeepExport := FAssistantPendingExportFiltered;
+  KeepExportToFile := FAssistantPendingExportToFile;
+  if KeepExport then
+    FAssistantPendingExportFiltered := False;
   OpenFileStreams(fFileName, (not FForceZeroScan) and (EffectiveLineCount < 2000000000));
+  FDeferredFindAfterIndex := KeepFind;
+  FDeferredFilterAfterIndex := KeepFilter;
+  FAssistantPendingExportFiltered := KeepExport;
+  FAssistantPendingExportToFile := KeepExportToFile;
   if CharactersCount > 0 then
     FSourceFileSize := CharactersCount;
   { Instant Open em ficheiros pequenos: contar linhas reais e sair do ZS virtual.
@@ -47366,6 +48586,7 @@ begin
   FProgressiveBackgroundOnly := False;
   FDeferredFindAfterIndex := False;
   FDeferredFilterAfterIndex := False;
+  FRefilterAfterEdit := False;
   if FAssistantPendingExportFiltered then
     AgentLog('file closed: pending export dropped');
   FAssistantPendingExportFiltered := False;
@@ -47640,6 +48861,7 @@ begin
         UpdateStatusBar(Tr('status.system_ready', 'System Ready'), iaRight);
       if Assigned(ListView1) and ListView1.HandleAllocated then
         InvalidateRect(ListView1.Handle, nil, False);
+      RunFilterWhenProgressiveReady;
     end
     else
       RefreshZeroScanLoadingStatusBar;
@@ -47748,6 +48970,25 @@ begin
     CaptureOpenFileDiskSnapshot;
     ApplyPostEditLineRestoreIfPending;
   end;
+  if JustFinished then
+    RunFilterWhenProgressiveReady;
+end;
+
+{ Filter asked for while the lines were being counted, or cleared by an edit. }
+procedure TfrmMain.RunFilterWhenProgressiveReady;
+begin
+  if FRefilterAfterEdit then
+  begin
+    FRefilterAfterEdit := False;
+    FDeferredFilterAfterIndex := False;
+    if Trim(FFilterText) <> '' then
+    begin
+      StartFilterStream(FFilterText, FFilterStreamCaseSensitive, FFilterStreamMatchMode);
+      RefreshFilterBarState;
+    end;
+  end
+  else
+    RunDeferredFilterAfterIndexIfNeeded;
 end;
 
 procedure TfrmMain.FinishProgressiveEdit(const AFileName: string; const ALine: Int64;
@@ -47763,6 +49004,14 @@ begin
     ReopenFileStreamsOnly(AFileName, False);
     if not Assigned(FSourceFileStream) then
       raise EReadError.Create('Unable to reopen the edited file');
+    { Line numbers and bytes changed: the hits are of the file before the edit. }
+    if FFilterActive then
+    begin
+      ClearFilter;
+      FRefilterAfterEdit := True;
+      FRefilterLine := ALine - 1;
+      RefreshFilterBarState;
+    end;
     SchedulePostEditLineRestore(AOp, ALine);
     if AOp = otDelete then
     begin
@@ -48590,6 +49839,18 @@ begin
   if LinePrefix = '' then
     LinePrefix := TrText('Line:');
 
+  if WrapRowsActive and (ListRowPart(Item.Index) > 0) then
+  begin
+    { Next rows of a wrapped line: drawn from the row map. }
+    Item.Caption := '';
+    if Item.SubItems.Count = 0 then
+      Item.SubItems.Add('')
+    else
+      Item.SubItems[0] := '';
+    Item.ImageIndex := -1;
+    Exit;
+  end;
+
   if ProgressiveIndexReadyForUi then
   begin
     { Mesmo mapa JSON que edit/delete/status (FileLineIndexFromListRow): sem o
@@ -48642,8 +49903,18 @@ begin
 
   if FFilterActive then
   begin
-    RealLine := FilteredIndexToReal(Item.Index);
-    if RealLine < 0 then Exit;
+    if WrapRowsActive then
+      RealLine := FileLineIndexFromListRow(Item.Index)
+    else
+      RealLine := FilteredIndexToReal(Item.Index);
+    if RealLine < 0 then
+    begin
+      Item.Caption := '';
+      if Item.SubItems.Count > 0 then
+        Item.SubItems[0] := '';
+      Item.ImageIndex := -1;
+      Exit;
+    end;
     Index := RealLine + 1;
   end
   else
@@ -48836,7 +50107,7 @@ begin
     SBCode := SB_LINEUP;
   end;
   { Filtro + ListView: Items.Count = hits; barra externa esta desligada — rolar a ListView nativa. }
-  if FFilterActive and (not isChecked) then
+  if FFilterActive and (not isChecked) and (not ListIsPaged) then
   begin
     if not ListView1.HandleAllocated then Exit;
     for i := 1 to 3 do
@@ -48984,6 +50255,7 @@ begin
     Bmp.Canvas.Font.Assign(ListView1.Font);
     FCharWidth := Bmp.Canvas.TextWidth('W');
     FLineHeight := Abs(Bmp.Canvas.Font.Height);
+    FWrapTextHeight := Bmp.Canvas.TextHeight('Wg');
     
     // Ajuste de margem (padding) do ListView padrao do Windows
     if FLineHeight < 14 then FLineHeight := 14; 
@@ -49004,13 +50276,8 @@ begin
   if FFastVisualWordWrap then
   begin
     { Mesma logica que ApplyWordWrapRowHeight (SmallImages.Height na ListView). }
-    if Assigned(FWordWrapRowImages) and (FWordWrapRowImages.Height > 0) then
-      Result := FWordWrapRowImages.Height
-    else
-    begin
-      CalculateFontMetrics;
-      Result := Max(48, (FLineHeight + 2) * MinWrapRows);
-    end;
+    CalculateFontMetrics;
+    Result := WrapActualRowHeight;
   end
   else
   begin
@@ -49019,6 +50286,7 @@ begin
   end;
   FH := Abs(ListView1.Font.Height);
   if FH <= 0 then FH := 16;
+  if WrapRowsActive then Exit;
   { Garantir espaco minimo para checkbox + texto numa linha. }
   Result := Max(Result, FH + 6);
 end;
@@ -49028,6 +50296,11 @@ var
   H: Integer;
 begin
   if not Assigned(FCheckListBox) then Exit;
+  if WrapChecked then
+  begin
+    ApplyCheckListWrapHeights;
+    Exit;
+  end;
   H := Max(1, AHeight);
   FCheckListVisualRowHeight := H;
   if FCheckListBox.HandleAllocated then
@@ -49054,7 +50327,10 @@ begin
   if FFilterActive then
   begin
     NavLine := FilteredIndexForRealLine(FileLineIdx);
-    if (NavLine >= 0) and (NavLine < ListView1.Items.Count) then
+    if NavLine < 0 then Exit;
+    if WrapRowsActive then
+      Result := ViewDeltaToListRow(NavLine - Offset)
+    else if NavLine < ListView1.Items.Count then
       Result := Integer(NavLine);
     Exit;
   end;
@@ -49066,8 +50342,7 @@ begin
     Exit;
   end;
   NavLine := FileLineIdx - Int64(CsvDataStartLine) - Offset;
-  if (NavLine >= 0) and (NavLine < ListView1.Items.Count) then
-    Result := Integer(NavLine);
+  Result := ViewDeltaToListRow(NavLine);
 end;
 
 function TfrmMain.AlignMatchColInLineText(const LineTxt, Needle: string;
@@ -49109,6 +50384,8 @@ begin
       BestDist := D;
       BestP := P - 1;
     end;
+    { Past the hint each match is farther than the one before. }
+    if P - 1 >= HintByte0 then Break;
     SearchFrom := P + 1;
   until SearchFrom > Ln - Lnd + 1;
   if BestP >= 0 then
@@ -49190,7 +50467,12 @@ end;
 
 procedure TfrmMain.ApplyFindMatchSelection;
 begin
+  { The frame of the previous match must not stay when this one is not on screen. }
+  if FFindMatchSelection then
+    FHasSelection := False;
   FFindMatchSelection := False;
+  if FFastVisualWordWrap then
+    FJsonRowMapValid := False;
   if (FLastFoundLine < 0) or (FLastFoundMatchLen <= 0) then Exit;
   if isChecked then
     ApplyFindMatchSelectionCheckList
@@ -49200,7 +50482,7 @@ end;
 
 function TfrmMain.UpdateFindMatchSelectionRectsListView: Boolean;
 var
-  RowIdx, Rel0, Skip, MatchStart, MatchLen: Integer;
+  FirstRow, RowIdx, Rel0, Skip, MatchStart, MatchLen: Integer;
   R: TRect;
   Vis, Prefix, MatchText: string;
   XLeft, XRight, YTop, YBot, TH: Integer;
@@ -49210,7 +50492,7 @@ begin
   Result := False;
   if not Assigned(ListView1) or ListviewIsEmpty then Exit;
   if (FLastFoundLine < 0) or (FLastFoundMatchLen <= 0) then Exit;
-  if FFastVisualWordWrap and (not LineFitsSingleListWrapVisualRow(FLastFoundLine)) then Exit;
+  if FFastVisualWordWrap and (not WrapRowsActive) and (not LineFitsSingleListWrapVisualRow(FLastFoundLine)) then Exit;
 
   RowIdx := ListRowIndexFromFileLine(FLastFoundLine);
   if RowIdx < 0 then Exit;
@@ -49230,6 +50512,21 @@ begin
   if MatchStart + MatchLen > Length(Vis) then
     MatchLen := Length(Vis) - MatchStart;
   if MatchLen <= 0 then Exit;
+  if WrapRowsActive then
+  begin
+    { The row of the line that has the match. Split in two rows: no frame,
+      the colored text already shows it. }
+    FirstRow := RowIdx;
+    while (RowIdx < Length(FWrapRowText)) and
+          (RowIdx - FirstRow < FJsonRowSpan[FirstRow]) and
+          (MatchStart >= FWrapRowStart[RowIdx] + Length(FWrapRowText[RowIdx])) do
+      Inc(RowIdx);
+    if (RowIdx >= Length(FWrapRowText)) or
+       (RowIdx - FirstRow >= FJsonRowSpan[FirstRow]) then Exit;
+    Vis := WrapDisplayText(FWrapRowText[RowIdx]);
+    Dec(MatchStart, FWrapRowStart[RowIdx]);
+    if (MatchStart < 0) or (MatchStart + MatchLen > Length(Vis)) then Exit;
+  end;
 
   R := Rect(0, 0, 0, 0);
   if not RtlListViewColumnRect(ListView1, RowIdx, 1, R) then
@@ -49260,7 +50557,7 @@ begin
     TH := Bmp.Canvas.TextHeight('Wg');
     if TH < 1 then TH := 1;
     if TH > (R.Bottom - R.Top) then TH := Max(1, R.Bottom - R.Top - 2);
-    XLeft := R.Left + COL1_PAD + Bmp.Canvas.TextWidth(Prefix);
+    XLeft := R.Left + COL1_PAD + Ord(WrapRowsActive) + Bmp.Canvas.TextWidth(Prefix);
     XRight := XLeft + Bmp.Canvas.TextWidth(MatchText);
     YTop := R.Top + Max(0, ((R.Bottom - R.Top) - TH) div 2);
     YBot := YTop + TH;
@@ -49296,10 +50593,44 @@ var
   XLeft, XRight, YTop, YBot, TH: Integer;
   OriginXBase, PrefixPx: Integer;
   Bmp: TBitmap;
+  Segs: TWrapSegs;
+  Cut: Boolean;
 begin
   Result := False;
   if not Assigned(FCheckListBox) or (FCheckListBox.Items.Count = 0) then Exit;
   if (FLastFoundLine < 0) or (FLastFoundMatchLen <= 0) then Exit;
+  if WrapChecked then
+  begin
+    CheckIdx := CheckListIndexFromFileLine(FLastFoundLine);
+    if (CheckIdx < 0) or (FLastFoundCol < 0) then Exit;
+    ItemRect := FCheckListBox.ItemRect(CheckIdx);
+    Segs := WrapSegmentsOfLine(FLastFoundLine,
+      Max(1, Min(Integer(VisibleItems), 255 div WrapRowHeightPx)), LineS, Cut);
+    for Rel0 := 0 to High(Segs) do
+    begin
+      MatchStart := FLastFoundCol + 1 - Segs[Rel0].Start;
+      if (MatchStart < 0) or (MatchStart >= Segs[Rel0].Len) then Continue;
+      { Split in two rows: the colored text already shows it. }
+      if MatchStart + FLastFoundMatchLen > Segs[Rel0].Len then Exit;
+      YTop := ItemRect.Top + Rel0 * WrapRowHeightPx;
+      if YTop + WrapRowHeightPx > ItemRect.Bottom then Exit;
+      Vis := WrapDisplayText(Copy(LineS, Segs[Rel0].Start, Segs[Rel0].Len));
+      Bmp := TBitmap.Create;
+      try
+        Bmp.Canvas.Font.Assign(ListView1.Font);
+        XLeft := CheckListContentLeft + Bmp.Canvas.TextWidth(Copy(Vis, 1, MatchStart));
+        XRight := XLeft + Bmp.Canvas.TextWidth(Copy(Vis, MatchStart + 1, FLastFoundMatchLen));
+        TH := Bmp.Canvas.TextHeight('Wg');
+      finally
+        Bmp.Free;
+      end;
+      Inc(YTop, Max(0, (WrapRowHeightPx - TH) div 2));
+      FBlockStartPoint := Point(XLeft, YTop);
+      FBlockEndPoint := Point(XRight, YTop + TH);
+      Exit(True);
+    end;
+    Exit;
+  end;
   if FFastVisualWordWrap then
   begin
     TextR := CheckListBoxWordWrapTextRect(FCheckListBox,
@@ -49382,6 +50713,11 @@ begin
   if CheckIdx >= 0 then
   begin
     FCheckListBox.ItemIndex := CheckIdx;
+    if WrapChecked then
+    begin
+      FCheckListBox.Invalidate;
+      Exit;
+    end;
     VisCount := FCheckListBox.ClientHeight div Max(1, CheckListEffectiveRowHeight);
     if VisCount < 1 then VisCount := 1;
     if CheckIdx < FCheckListBox.TopIndex then
@@ -49586,7 +50922,16 @@ begin
         LineS := ''
       else
       begin
-        LineS := GetLineContent(TmpIdx);
+        { Word wrap: only the piece of the line drawn on this row. }
+        if WrapRowsActive then
+        begin
+          EnsureJsonRowMap;
+          LineS := '';
+          if i < Length(FWrapRowText) then
+            LineS := TrimRight(FWrapRowText[i]);
+        end
+        else
+          LineS := GetLineContent(TmpIdx);
         j := 1;
         while j <= Length(LineS) do
           if LineS[j] = #0 then
@@ -49986,6 +51331,9 @@ var
   CtrlDown: Boolean;
   pnm: PNMHdr;
   ScreenPt: TPoint;
+  Row, First: Integer;
+  RowR: TRect;
+  WrapSelChanged: Boolean;
 begin
   { Do not let VCL/comctl fill native INFOTIP text (LABELTIP is cleared via styles). }
   if (Message.Msg = CN_NOTIFY) and (Message.LParam <> 0) then
@@ -49997,6 +51345,37 @@ begin
       Exit;
     end;
   end;
+
+  WrapSelChanged := False;
+  FLvWrapRealY := -1;
+  if (Message.Msg = WM_LBUTTONDOWN) or (Message.Msg = WM_LBUTTONDBLCLK) or
+     (Message.Msg = WM_RBUTTONDOWN) then
+  begin
+    { A click on any row of a wrapped line acts on the line (its first row).
+      Top + 1 is above the Edit/Delete icons. }
+    if WrapRowsActive then
+    begin
+      Row := GetRowIndexAt(TWMMouse(Message).XPos, TWMMouse(Message).YPos);
+      First := ListRowFirst(Row);
+      if (First <> Row) and
+         ListView_GetItemRect(ListView1.Handle, First, RowR, LVIR_BOUNDS) then
+      begin
+        FLvWrapRealY := TWMMouse(Message).YPos;
+        TWMMouse(Message).YPos := RowR.Top + 1;
+      end;
+    end;
+  end
+  else if (Message.Msg = WM_KEYDOWN) and
+    ((Message.WParam = VK_UP) or (Message.WParam = VK_DOWN)) and
+    (GetKeyState(VK_CONTROL) >= 0) and (GetKeyState(VK_MENU) >= 0) and WrapRowsActive then
+  begin
+    MoveWrapSelection(Message.WParam = VK_DOWN, GetKeyState(VK_SHIFT) < 0);
+    Message.Result := 0;
+    Exit;
+  end
+  else if (Message.Msg = CN_NOTIFY) and (Message.LParam <> 0) then
+    WrapSelChanged := (PNMHdr(Message.LParam)^.code = LVN_ITEMCHANGED) or
+      (PNMHdr(Message.LParam)^.code = LVN_ODSTATECHANGED);
 
   if (Message.Msg = CM_MOUSELEAVE) or (Message.Msg = WM_MOUSELEAVE) then
     ClearLineActionHover;
@@ -50041,10 +51420,25 @@ begin
 
   { VCL can replace extended styles after font, theme or view changes. }
   if Message.Msg = WM_PAINT then
+  begin
     ApplyListViewNativeStyles;
+    RefreshWrapMapBeforePaint;
+  end;
 
   if Assigned(FOldListViewWndProc) then
     FOldListViewWndProc(Message);
+  FLvWrapRealY := -1;
+  { Selection is painted here for the whole line; the native one (and the focus
+    frame) would mark only its first row. }
+  if (Message.Msg = CN_NOTIFY) and (Message.LParam <> 0) and
+     (PNMHdr(Message.LParam)^.code = NM_CUSTOMDRAW) and
+     (PNMHdr(Message.LParam)^.hwndFrom = ListView1.Handle) and
+     (PNMCustomDraw(Message.LParam)^.dwDrawStage = CDDS_ITEMPREPAINT) and WrapRowsActive then
+    with PNMCustomDraw(Message.LParam)^ do
+      uItemState := uItemState and not (CDIS_FOCUS or CDIS_SELECTED);
+  { The native list repaints only the row that changed, not the whole line. }
+  if WrapSelChanged and WrapRowsActive then
+    InvalidateRect(ListView1.Handle, nil, False);
 
   if (Message.Msg = CM_RECREATEWND) or (Message.Msg = WM_CREATE) then
     ApplyListViewNativeStyles
@@ -50228,6 +51622,8 @@ procedure TfrmMain.ListView1MouseDown(Sender: TObject;
 var
   HitRow, HitBtn: Integer;
 begin
+  if FLvWrapRealY >= 0 then
+    Y := FLvWrapRealY;
   FLineAutofillDeferCtrl := False;
   FLineAutofillDeferShiftRange := False;
   FLvShiftRangePending := False;
@@ -50261,7 +51657,7 @@ begin
     if (FListViewAnchorIndex < 0) and (ListView1.ItemIndex >= 0) and
        (not ListRowIsPastFileEof(ListView1.ItemIndex)) then
       FListViewAnchorIndex := ListView1.ItemIndex;
-    HitRow := GetRowIndexAt(X, Y);
+    HitRow := ListRowFirst(GetRowIndexAt(X, Y));
     if (HitRow >= 0) and (not ListRowIsPastFileEof(HitRow)) then
     begin
       if IsClickInFirstColumn(X) and CanStartLineAutofill then
@@ -50286,7 +51682,7 @@ begin
   if (Button = mbLeft) and (not (ssAlt in Shift)) and IsClickInFirstColumn(X)
      and CanStartLineAutofill then
   begin
-    HitRow := GetRowIndexAt(X, Y);
+    HitRow := ListRowFirst(GetRowIndexAt(X, Y));
     if (HitRow >= 0) and (not ListRowIsPastFileEof(HitRow)) then
     begin
       if ssCtrl in Shift then
@@ -50354,7 +51750,7 @@ begin
     { Clique simples: ancora para o proximo Shift+intervalo. }
     if (Button = mbLeft) and not (ssCtrl in Shift) and not (ssAlt in Shift) then
     begin
-      HitRow := GetRowIndexAt(X, Y);
+      HitRow := ListRowFirst(GetRowIndexAt(X, Y));
       if (HitRow >= 0) and (not ListRowIsPastFileEof(HitRow)) then
         FListViewAnchorIndex := HitRow;
     end;
@@ -52311,13 +53707,7 @@ begin
     else if ProgressiveEdit then
     begin
       if not TfrmLineEditor.Execute(Op, LineNum, CurrentContent, True,
-        nil, nil, nil, False, FindSelStart, FindSelLen) then Exit;
-      if (PosBMH(#13, CurrentContent) > 0) or (PosBMH(#10, CurrentContent) > 0) then
-      begin
-        FastFileMessageBox(PChar(TrText('Editing multiple lines is not available yet.')),
-          APPLICATION_NAME, MB_OK or MB_ICONINFORMATION);
-        Exit;
-      end;
+        nil, nil, nil, False, FindSelStart, FindSelLen, True) then Exit;
     end
     else if not TfrmLineEditor.Execute(Op, LineNum, CurrentContent, False,
       LineEditorProvideLine, LineEditorProvideCount, MergeDeletes, InsertAfter,
@@ -52739,7 +54129,7 @@ end;
 function TfrmMain.JsonRowSkipFor(const RowIdx: Integer): Integer;
 begin
   Result := 0;
-  if (RowIdx >= 0) and (not FJsonRowMapBuilding) and JsonPreviewEligible then
+  if (RowIdx >= 0) and (not FJsonRowMapBuilding) and RowMapActive then
   begin
     EnsureJsonRowMap;
     if RowIdx < Length(FJsonRowSkip) then
@@ -52760,7 +54150,10 @@ begin
   if RowIdx < 0 then Exit;
   if FFilterActive then
   begin
-    R := FilteredIndexToReal(RowIdx);
+    if WrapRowsActive then
+      R := FilteredIndexToReal(Offset + RowIdx)
+    else
+      R := FilteredIndexToReal(RowIdx);
     if R < 0 then Exit;
     Result := R;
   end
@@ -52856,6 +54249,11 @@ begin
 
   { Mapeamento estrito da faixa vertical para linhas visiveis:
     TopIndex + Y div ItemHeight (faixa [Top,Bottom) evita incluir linha de cima na borda). }
+  if WrapChecked then
+  begin
+    CopyWrapCheckBlock;
+    Exit;
+  end;
   ItemH := Max(1, CheckListEffectiveRowHeight);
   TopIdx := FCheckListBox.TopIndex;
   SelTopY := Min(FBlockStartPoint.Y, FBlockEndPoint.Y);
@@ -53289,6 +54687,8 @@ begin
     Result := True;
     Exit;
   end;
+  if FFilterActive and WrapRowsActive then
+    Exit(FileLineIndexFromListRow(ARow) < 0);
   { Zero Scan proportional scroll may not know the true last line yet. }
   if UsesProportionalZeroScanScroll then Exit;
   if FFilterActive then Exit;
@@ -53326,7 +54726,7 @@ begin
   if not IsClickInFirstColumn(X) then Exit;
   ARow := GetRowIndexAt(X, Y);
   if ARow < 0 then Exit;
-  if ListRowIsPastFileEof(ARow) then
+  if ListRowIsPastFileEof(ARow) or (ListRowPart(ARow) > 0) then
   begin
     ARow := -1;
     Exit;
@@ -53488,6 +54888,13 @@ begin
   if Y < 0 then Y := 0;
   if Y >= FCheckListBox.ClientHeight then
     Y := FCheckListBox.ClientHeight - 1;
+  if WrapChecked then
+  begin
+    Result := FCheckListBox.ItemAtPos(Point(4, Y), True);
+    if Result < 0 then
+      Result := FCheckListBox.Items.Count - 1;
+    Exit;
+  end;
   Result := FCheckListBox.TopIndex + (Y div ItemH);
   if Result >= FCheckListBox.Items.Count then
     Result := FCheckListBox.Items.Count - 1;
@@ -53633,6 +55040,12 @@ begin
   if Col0W < 8 then Exit;
 
   ListView_GetItemRect(ListView1.Handle, FLineAutofillStartRow, AnchorRect, LVIR_BOUNDS);
+  if WrapRowsActive then
+  begin
+    EnsureJsonRowMap;
+    if FLineAutofillStartRow < Length(FJsonRowSpan) then
+      OffsetRect(AnchorRect, 0, Max(0, FJsonRowSpan[FLineAutofillStartRow] - 1) * RowH);
+  end;
   AnchorIdx := FileLineIndexFromListRow(FLineAutofillStartRow);
   if AnchorIdx < 0 then Exit;
 
@@ -55280,6 +56693,14 @@ begin
   FEncoding := ResolveTextEncoding(AFileName, FEncoding);
   FCaseSensitive := ACaseSensitive;
   SetLength(FHitBuffer, 8192);
+  FOccurrences := Assigned(AOwner) and AOwner.FFindOccDroveFilter;
+  FPosDisk := nil;
+  FPosTempPath := '';
+  if FOccurrences then
+    SetLength(FPosBuffer, Length(FHitBuffer));
+  FSkipToByte := 0;
+  FLineCount := 0;
+  FLastHitLine := -1;
   FHitBufferCount := 0;
   FHitsCap := 0;
   SetLength(FHits, 0);
@@ -55301,16 +56722,52 @@ begin
   Resume;
 end;
 
+{ TRegexLineMatcher }
+
+constructor TRegexLineMatcher.Create(const APattern, AEncoding: string;
+  ACaseSensitive: Boolean; ATermByte: Byte);
+begin
+  { No needle: every line comes to LineMatches. }
+  inherited Create('', AEncoding, ACaseSensitive, False, ATermByte);
+  FReg := CreateOleObject('VBScript.RegExp');
+  FReg.Pattern := APattern;
+  FReg.Global := False;
+  FReg.IgnoreCase := not ACaseSensitive;
+  FReg.Multiline := True;
+  { An invalid pattern only fails when it is used. }
+  FReg.Test('');
+end;
+
+function TRegexLineMatcher.LineMatches(P: PByte; ALen: Integer): Boolean;
+var
+  Raw: AnsiString;
+  Txt: WideString;
+begin
+  if ALen > MAX_LINE_LEN_DISPLAY then ALen := MAX_LINE_LEN_DISPLAY;
+  if ALen > 0 then
+    SetString(Raw, PAnsiChar(P), ALen)
+  else
+    Raw := '';
+  Txt := FileBytesToUnicodeText(Raw, Encoding);
+  if (Txt <> '') and (Txt[Length(Txt)] = #13) then
+    SetLength(Txt, Length(Txt) - 1);
+  if (Txt <> '') and (Txt[1] = #$FEFF) then
+    Delete(Txt, 1, 1);
+  Result := FReg.Test(Txt);
+end;
+
 procedure TFilterStreamThread.FlushHitBuffer;
 begin
   if (FHitBufferCount > 0) and Assigned(FHitsDisk) then
   begin
     FHitsDisk.WriteBuffer(FHitBuffer[0], FHitBufferCount * SizeOf(Int64));
+    if Assigned(FPosDisk) then
+      FPosDisk.WriteBuffer(FPosBuffer[0], FHitBufferCount * SizeOf(Int64));
     FHitBufferCount := 0;
   end;
 end;
 
-function TFilterStreamThread.TryAddHit(const ALineNum: Int64): Boolean;
+function TFilterStreamThread.TryAddHit(const ALineNum: Int64; const AMatchByte: Int64): Boolean;
 begin
   { False = page full; caller must NOT advance past this line. }
   Result := False;
@@ -55322,6 +56779,8 @@ begin
   if Assigned(FHitsDisk) then
   begin
     FHitBuffer[FHitBufferCount] := ALineNum;
+    if FOccurrences then
+      FPosBuffer[FHitBufferCount] := AMatchByte;
     Inc(FHitBufferCount);
     if FHitBufferCount = Length(FHitBuffer) then
       FlushHitBuffer;
@@ -55338,6 +56797,11 @@ begin
     end;
     FHits[FFilteredCount] := ALineNum;
   end;
+  if ALineNum <> FLastHitLine then
+  begin
+    FLastHitLine := ALineNum;
+    Inc(FLineCount);
+  end;
   Inc(FFilteredCount);
   Result := True;
 end;
@@ -55350,6 +56814,45 @@ begin
     FSavedResumeByte := ALineStartByte;
     FSavedResumeLine := ALineNum;
   end;
+end;
+
+function TFilterStreamThread.ScanMatch(const ALineNum, ALineStartByte, AMatchByte: Int64): Boolean;
+begin
+  { "Load more" restarts at the line of the last hit: skip the ones on the list. }
+  if AMatchByte < FSkipToByte then
+    Exit(True);
+  Result := TryAddHit(ALineNum, AMatchByte);
+  if not Result then
+  begin
+    FSavedResumeByte := ALineStartByte;
+    FSavedResumeLine := ALineNum;
+  end;
+end;
+
+{ Companion file of the hits. When appending, both files must have the same
+  number of records. }
+procedure TFilterStreamThread.OpenPositions(var AStartCount: Int64);
+var
+  N: Int64;
+begin
+  if not FAppendMode then
+  begin
+    FPosDisk := ZeroScanCreateFilterHitsWriter(FPosTempPath, True);
+    Exit;
+  end;
+  FPosDisk := ZeroScanOpenFilterHitsAppender(N, True);
+  if not Assigned(FPosDisk) then Exit;
+  AStartCount := Min(AStartCount, N);
+  FHitsDisk.Size := 16 + AStartCount * SizeOf(Int64);
+  FPosDisk.Size := 16 + AStartCount * SizeOf(Int64);
+  if AStartCount > 0 then
+  begin
+    FSkipToByte := ZeroScanReadFilterHit(FPosDisk, AStartCount - 1) + 1;
+    FLastHitLine := ZeroScanReadFilterHit(FHitsDisk, AStartCount - 1);
+  end;
+  FHitsDisk.Seek(0, soFromEnd);
+  FPosDisk.Seek(0, soFromEnd);
+  FLineCount := FOwner.FFindOccLineCount;
 end;
 
 function TFilterStreamThread.ScanProgress(const ABytesDone: Int64): Boolean;
@@ -55398,8 +56901,18 @@ end;
 
 procedure TFilterStreamThread.NotifyOwner;
 var
-  HitCnt: Int64;
+  HitCnt, PosCnt: Int64;
 begin
+  FreeAndNil(FOwner.FFindOccPosStream);
+  if Assigned(FPosDisk) then
+  begin
+    FreeAndNil(FPosDisk);
+    if not FAppendMode then
+      ZeroScanFinalizeFilterHitsTemp(FPosTempPath, True);
+    FPosTempPath := '';
+    FOwner.FFindOccPosStream := ZeroScanOpenFilterHitsReader(PosCnt, True);
+  end;
+  FOwner.FFindOccLineCount := FLineCount;
   if Assigned(FHitsDisk) then
   begin
     if FAppendMode then
@@ -55454,6 +56967,7 @@ var
   StartCount: Int64;
   TermCh: AnsiChar;
   Matcher: TFastLineMatcher;
+  ComReady: Boolean;
 begin
   FHitsDisk := nil;
   FHitsDiskTempPath := '';
@@ -55468,30 +56982,50 @@ begin
       Synchronize(SyncFilterFailed);
       Exit;
     end;
+    if FOccurrences then
+    begin
+      OpenPositions(StartCount);
+      if not Assigned(FPosDisk) then
+      begin
+        FreeAndNil(FHitsDisk);
+        FAbortMsg := TrText('Filter hit file missing; restart the filter.');
+        Synchronize(SyncFilterFailed);
+        Exit;
+      end;
+    end;
     FFilteredCount := StartCount;
   end
   else
   begin
     ZeroScanDeleteFilterHits;
     FHitsDisk := ZeroScanCreateFilterHitsWriter(FHitsDiskTempPath);
+    if FOccurrences then
+      OpenPositions(StartCount);
     FFilteredCount := 0;
   end;
-  if FMatchMode = fmmRegex then
-  begin
-    FAbortMsg := TrText('Regex filter requires a line index. Choose YES to index first, or use plain text.');
-    Synchronize(SyncFilterFailed);
-    Exit;
-  end;
   Matcher := nil;
+  ComReady := (FMatchMode = fmmRegex) and Succeeded(CoInitialize(nil));
   try
     TermCh := LineTermCharForFile(FFileName);
     FProgTotal := FastFileSize(FFileName);
     FProgBytes := 0;
-    Matcher := TFastLineMatcher.Create(FNeedleText, FEncoding, FCaseSensitive,
-      FMatchMode = fmmPrefix, Byte(TermCh));
+    if FMatchMode = fmmRegex then
+    try
+      Matcher := TRegexLineMatcher.Create(FNeedleText, FEncoding, FCaseSensitive, Byte(TermCh));
+    except
+      raise Exception.Create(
+        TrText('VBScript.RegExp is not available (invalid pattern or missing component).'));
+    end
+    else
+      Matcher := TFastLineMatcher.Create(FNeedleText, FEncoding, FCaseSensitive,
+        FMatchMode = fmmPrefix, Byte(TermCh));
     FLastProgTick := GetTickCount;
-    FastScanFileLines(FFileName, Matcher, Byte(TermCh), FResumeBytePos,
-      FResumeLineNum, FILTER_STREAM_BUF_SIZE, ScanHit, ScanProgress);
+    if FOccurrences then
+      FastScanFileLines(FFileName, Matcher, Byte(TermCh), FResumeBytePos,
+        FResumeLineNum, FILTER_STREAM_BUF_SIZE, ScanHit, ScanProgress, ScanMatch)
+    else
+      FastScanFileLines(FFileName, Matcher, Byte(TermCh), FResumeBytePos,
+        FResumeLineNum, FILTER_STREAM_BUF_SIZE, ScanHit, ScanProgress);
     if (not Assigned(FHitsDisk)) and (Length(FHits) <> FFilteredCount) then
       SetLength(FHits, FFilteredCount);
     if (FAbortMsg = '') and (not Terminated) then
@@ -55509,6 +57043,11 @@ begin
     end;
   end;
   Matcher.Free;
+  if ComReady then
+    CoUninitialize;
+  FreeAndNil(FPosDisk);
+  if (not FAppendMode) and (FPosTempPath <> '') then
+    SysUtils.DeleteFile(FPosTempPath);
   if Assigned(FHitsDisk) then
   begin
     FHitsDisk.Free;
@@ -55573,6 +57112,10 @@ end;
 procedure TFilterThread.NotifyOwner;
 begin
   // Transfer ownership of bitset and jump table to owner
+  { Hits left by a stream search would be read instead of the bitset. }
+  FOwner.FFilterUseHitsFile := False;
+  FreeAndNil(FOwner.FFilterHitsFileStream);
+  FreeAndNil(FOwner.FFindOccPosStream);
   FOwner.FFilterUseHitsList := False;
   SetLength(FOwner.FFilterHitsList, 0);
   FOwner.FFilterBits := FBits;
@@ -55844,7 +57387,7 @@ end;
 
 procedure TExportFilteredLinesThread.ExecuteStreamExport;
 var
-  Idx, RealIdx, Done: Int64;
+  Idx, RealIdx, LastIdx, Done: Int64;
   Loc: TLineLocator;
   Writer: TLineTextWriter;
   LineAnsi: AnsiString;
@@ -55857,10 +57400,19 @@ begin
     Writer := TLineTextWriter.Create(FOutputFile, FSourceFile);
     Done := 0;
     Idx := 0;
+    LastIdx := -1;
     while Idx < FFilteredCount do
     begin
       if Terminated or TfrmSmoothLoading.CancelRequested then Break;
       RealIdx := FilteredIdxToReal(Idx);
+      { Several occurrences in one line: the line goes once. }
+      if (RealIdx >= 0) and (RealIdx = LastIdx) then
+      begin
+        Inc(Done);
+        Inc(Idx);
+        Continue;
+      end;
+      LastIdx := RealIdx;
       if (RealIdx < 0) or
          (not Loc.ReadLine(RealIdx + 1, MAX_LINE_LEN, LineAnsi, HadCR)) then
       begin
@@ -55896,7 +57448,7 @@ end;
 
 procedure TExportFilteredLinesThread.ExecuteOwnerLineExport;
 var
-  Idx, Done: Int64;
+  Idx, RealIdx, LastIdx, Done: Int64;
   DestWriter: TBufferedTextWriter;
 begin
   DestWriter := nil;
@@ -55905,9 +57457,19 @@ begin
     DestWriter.LineBreak := OutputEolForFile(FSourceFile);
     Done := 0;
     Idx := 0;
+    LastIdx := -1;
     while Idx < FFilteredCount do
     begin
       if Terminated or TfrmSmoothLoading.CancelRequested then Break;
+      RealIdx := FilteredIdxToReal(Idx);
+      { Several occurrences in one line: the line goes once. }
+      if (RealIdx >= 0) and (RealIdx = LastIdx) then
+      begin
+        Inc(Done);
+        Inc(Idx);
+        Continue;
+      end;
+      LastIdx := RealIdx;
       FSyncFilteredIdx := Idx;
       Synchronize(SyncReadOneLine);
       if FErrorMessage <> '' then
@@ -57458,6 +59020,7 @@ begin
   FProgressiveBackgroundOnly := False;
   FDeferredFindAfterIndex := False;
   FDeferredFilterAfterIndex := False;
+  FRefilterAfterEdit := False;
   if AppUiUpdatesAllowed then
   try
     ApplySessionReadOnlyUi;
@@ -57643,6 +59206,8 @@ function TfrmMain.ListViewScrollExtent: Int64;
 var
   MaxLineIdx: Int64;
 begin
+  if FFilterActive and (isChecked or WrapRowsActive) then
+    Exit(Max(1, FFilteredCount));
   Result := ItemCount;
   if (not UsesProportionalZeroScanScroll) or (Result < 1) then
     Exit;
@@ -57892,6 +59457,7 @@ function TfrmMain.TryStartAutoIndexForSearch(const AContinueFindWhenDone: Boolea
 var
   Sz: Int64;
   Choice: Integer;
+  KeepExport, KeepExportToFile: Boolean;
 begin
   { True = caller deve sair (indexacao iniciada, cancelado ou impossivel).
     False = continuar (ja tem indice, ou busca por bytes sem indexar). }
@@ -57900,11 +59466,10 @@ begin
     Result := True;
     if not FProgressiveCountFinished then
       UpdateStatusBar(TrText('Updating line index...'), iaRight)
-    else if AContinueFindWhenDone then
-      Result := False
     else
-      FastFileMessageBox(PChar(TrText('Filter is not available with the progressive index yet.')),
-        PChar(TrText('Filter')), MB_OK or MB_ICONINFORMATION);
+      { Find and filter read the bytes; the line numbers here are exact. A filter asked for
+        while the lines are counted runs when they are ready. }
+      Result := False;
     Exit;
   end;
   if HasLineSearchIndex then
@@ -57935,7 +59500,16 @@ begin
       PChar(TrText('Search / index')), MB_YESNOCANCEL or MB_ICONQUESTION);
     if Choice = IDYES then
     begin
+      KeepExport := FAssistantPendingExportFiltered;
+      KeepExportToFile := FAssistantPendingExportToFile;
       BeginOnDemandLineIndex(AContinueFindWhenDone);
+      { Closing the streams above cleared the request that asked for this index. }
+      if not AContinueFindWhenDone then
+      begin
+        FDeferredFilterAfterIndex := True;
+        FAssistantPendingExportFiltered := KeepExport;
+        FAssistantPendingExportToFile := KeepExportToFile;
+      end;
       Result := True;
       Exit;
     end;
@@ -57944,13 +59518,29 @@ begin
       Result := False;
       Exit;
     end;
+    { Cancelled: no index is coming, so nothing may stay waiting for it. }
+    if not AContinueFindWhenDone then
+    begin
+      FDeferredFilterAfterIndex := False;
+      FAssistantDeferredFilter := False;
+      FAssistantPendingExportFiltered := False;
+      FAssistantPendingExportToFile := False;
+    end;
     Result := True;
     Exit;
   end;
   Result := True;
+  KeepExport := FAssistantPendingExportFiltered;
+  KeepExportToFile := FAssistantPendingExportToFile;
   BeginRead;
   if AContinueFindWhenDone then
-    FDeferredFindAfterIndex := True;
+    FDeferredFindAfterIndex := True
+  else
+  begin
+    FDeferredFilterAfterIndex := True;
+    FAssistantPendingExportFiltered := KeepExport;
+    FAssistantPendingExportToFile := KeepExportToFile;
+  end;
   UpdateStatusBar(TrText('Updating line index...'), iaRight);
 end;
 
@@ -58747,12 +60337,41 @@ var
   W, MaxRows, Rows, I: Integer;
   StartIdx: Int64;
   S: string;
+
+  { With the filter on the list has the hits and scrolls by itself. }
+  function LineAt(ARow: Integer): Int64;
+  begin
+    if FFilterActive then
+      Result := FilteredIndexToReal(ListView_GetTopIndex(ListView1.Handle) + ARow)
+    else
+      Result := FileLine0AtView(StartIdx + ARow);
+  end;
+
 begin
   if not FFastVisualWordWrap then Exit;
   if not Assigned(ListView1) then Exit;
   if isChecked then Exit;
   if not ListView1.Visible then Exit;
   CalculateFontMetrics;
+  if WrapRowsActive then
+  begin
+    { Fixed row = one line of text; the map gives each file line its rows. }
+    FJsonRowMapValid := False;
+    if (FWordWrapRowImages = nil) or (FWordWrapRowImages.Height <> WrapRowHeightPx) then
+    begin
+      ApplyWordWrapRowHeight;
+      ListView1Resize(ListView1);
+    end;
+    EnsureJsonRowMap;
+    MaxRows := MinAutoWrapRows;
+    for I := 0 to High(FJsonRowSpan) do
+      if FJsonRowSpan[I] > MaxRows then
+        MaxRows := FJsonRowSpan[I];
+    { Still used by the uniform height (JSON preview, before the map is on). }
+    FWrapAutoRowCount := Min(MaxRows, MaxAutoWrapRows);
+    NormalizeWrapSelection;
+    Exit;
+  end;
   W := WrapColAvailWidth;
   MaxRows := MinAutoWrapRows;
   StartIdx := Offset;
@@ -58760,10 +60379,11 @@ begin
     EnsureLineCacheForPage;
   for I := 0 to VisibleItems - 1 do
   begin
+    if LineAt(I) < 0 then Break;
     if FShowWhitespaceMarks then
-      S := BuildLineTextForMarksDisplay(FileLine0AtView(StartIdx + I))
+      S := BuildLineTextForMarksDisplay(LineAt(I))
     else
-      S := getLineContentsFromLineIndex(FileLine0AtView(StartIdx + I));
+      S := getLineContentsFromLineIndex(LineAt(I));
     Rows := EstimateWrapRowsForLine(S, W);
     if Rows > MaxRows then
       MaxRows := Rows;
@@ -58775,9 +60395,11 @@ begin
   end;
   if FShowWhitespaceMarks and (MaxRows < MaxAutoWrapRows) then
     Inc(MaxRows);
-  if MaxRows <> FWrapAutoRowCount then
+  I := FWrapAutoRowCount;
+  FWrapAutoRowCount := MaxRows;
+  if (MaxRows <> I) or (FWordWrapRowImages = nil) or
+     (FWordWrapRowImages.Height <> WrapRowHeightPx) then
   begin
-    FWrapAutoRowCount := MaxRows;
     ApplyWordWrapRowHeight;
     { VisibleItems muda com a nova altura de linha - recalcular. }
     ListView1Resize(ListView1);
@@ -58788,16 +60410,13 @@ procedure TfrmMain.ApplyWordWrapRowHeight;
 var
   H: Integer;
   B: TBitmap;
-  RowCount: Integer;
 begin
   if not Assigned(ListView1) then Exit;
   if FFastVisualWordWrap then
   begin
     FDeferredListViewRecreateForRowHeight := False;
     CalculateFontMetrics;
-    RowCount := FWrapAutoRowCount;
-    if RowCount < 2 then RowCount := 2;
-    H := Max(48, (Abs(FLineHeight) + 2) * RowCount);
+    H := WrapRowHeightPx;
     if FWordWrapRowImages = nil then
       FWordWrapRowImages := TImageList.Create(Self);
     if (FWordWrapRowImages.Height <> H) or (FWordWrapRowImages.Count = 0) then
@@ -59089,6 +60708,16 @@ begin
 
   if Stage <> cdPrePaint then Exit;
 
+  if WrapRowsActive then
+  begin
+    if WrapContentCellRect(Item.Index, R) then
+    begin
+      DefaultDraw := False;
+      PaintWrapListRow(Sender.Canvas, Item, FileLineIndexFromListRow(Item.Index), R);
+    end;
+    Exit;
+  end;
+
   if FFastVisualWordWrap then
   begin
     { Retangulo real da subcelula (como no highlight). DisplayRect+Columns[1].Width
@@ -59214,6 +60843,16 @@ begin
   if Stage = cdPostPaint then
   begin
     RealLine := FileLineIndexFromListRow(Item.Index);
+    if WrapRowsActive then
+    begin
+      if RealLine >= 0 then
+        PaintListViewLineCaptionForced(Sender.Canvas, Item, RealLine);
+      if ListRowPart(Item.Index) = 0 then
+        DrawLineActionButtons(Sender.Canvas, Item.Index, ListRowSelected(Item.Index),
+          Item.DisplayRect(drBounds));
+      DrawWrapRowGrid(Sender.Canvas, Item);
+      Exit;
+    end;
     { Viewport padding past EOF: no invented Line # and no Edit/Delete chips. }
     if ListRowIsPastFileEof(Item.Index) then
     begin
@@ -62994,8 +64633,12 @@ begin
       FreeAndNil(FPendingBatchInsertLines);
     end
     else
+    begin
       RecordForUndo(FPendingEditUndoOp, FPendingEditUndoLine,
         FPendingEditUndoOld, FPendingEditUndoNew);
+      if (FPendingEditUndoOp = otEdit) and (EditTextLineCount(FPendingEditUndoNew) > 1) then
+        PUndoRecord(FUndoStack[FUndoStack.Count - 1])^.BatchKind := UNDO_KIND_SPLIT_EDIT;
+    end;
   end
   else
     FreeAndNil(FPendingBatchInsertLines);
@@ -63095,7 +64738,7 @@ var
   DelLines: TArray<Int64>;
   Params: TProgressiveEditParams;
   Raw, RoundTrip: RawByteString;
-  FileName, DisplayEncoding: string;
+  FileName, DisplayEncoding, Eol: string;
   ComboIdx: Integer;
 begin
   { Edicao assincrona (TEditFileThread): evita RunEditWait na UI thread, que congelava
@@ -63150,7 +64793,14 @@ begin
     begin
       SetLength(Edits, 1);
       Edits[0].Line0 := ALine - 1;
-      Edits[0].Text := ANewContent;
+      { Varias linhas: so entre elas entra a quebra do arquivo; a da linha original fica. }
+      case EolKindForFile(CurrentEffectiveFilePath) of
+        lekWindows: Eol := #13#10;
+        lekMac: Eol := #13;
+      else
+        Eol := #10;
+      end;
+      Edits[0].Text := EditTextWithEol(ANewContent, Eol);
       Params.Ranges := PrepareProgressiveTextEdits(FProgressiveIndex,
         FDetectedEncoding, Edits, Params.Identity);
       if Params.Ranges[0].End0 - Params.Ranges[0].Start0 > MAX_LINE_LEN_DISPLAY then
@@ -63327,7 +64977,10 @@ begin
        end;
     1: begin
          R^.OldContent := P^.OldContent;
-         R^.NewContent := CurLine;
+         if P^.BatchKind = UNDO_KIND_SPLIT_EDIT then
+           R^.NewContent := P^.NewContent
+         else
+           R^.NewContent := CurLine;
        end;
     2: begin
          R^.OldContent := P^.OldContent;
@@ -63357,6 +65010,9 @@ begin
          StatusMsg := TrText('Undo: delete line ') + IntToStr(UndoLine);
        end;
     1: begin UndoOp := otEdit; UndoLine := P^.Line; UndoContent := P^.OldContent;
+         { A linha virou varias: a original volta no lugar de todas. }
+         if P^.BatchKind = UNDO_KIND_SPLIT_EDIT then
+           PasteLineCount := EditTextLineCount(P^.NewContent);
          StatusMsg := TrText('Undo: restore line ') + IntToStr(UndoLine);
        end;
     2: begin UndoOp := otInsert; UndoLine := P^.Line; UndoContent := P^.OldContent;
@@ -63368,11 +65024,8 @@ begin
     Exit;
   end;
 
-  if P^.Op = 3 then
-    StartAsyncUndoRedo(purUndo, UndoOp, UndoLine, UndoContent, R, P, StatusMsg,
-      nil, PasteLineCount)
-  else
-    StartAsyncUndoRedo(purUndo, UndoOp, UndoLine, UndoContent, R, P, StatusMsg);
+  StartAsyncUndoRedo(purUndo, UndoOp, UndoLine, UndoContent, R, P, StatusMsg,
+    nil, PasteLineCount);
 end;
 
 procedure TfrmMain.DoRedo;
@@ -63816,6 +65469,7 @@ begin
   FFilterBar.OnAskAI := FilterRegexAskAI;
   FFilterBar.OnClear := FilterBarClear;
   FFilterBar.OnContinue := FilterBarContinue;
+  FFilterBar.OnFirst := FilterBarFirst;
   FFilterBar.OnExport := FilterBarExport;
   FFilterBar.OnCopy := FilterBarCopy;
   FFilterBar.OnHide := FilterBarHide;
@@ -65235,7 +66889,7 @@ begin
       SelIdx := ListView_GetNextItem(ListView1.Handle, SelIdx, LVNI_SELECTED);
       if SelIdx = -1 then Break;
       if FFilterActive then
-        Line1Based := FilteredIndexToReal(SelIdx) + 1
+        Line1Based := ListRowToFileLine1(SelIdx)
       else
         Line1Based := ListRowToFileLine1(SelIdx);
       if Line1Based > 0 then
@@ -66301,6 +67955,8 @@ begin
   FFilterBar.SetModeHint(FilterBarModeHintText(Pat), Hover);
   if Busy then
     Status := TrText('Filtering...')
+  else if FDeferredFilterAfterIndex or FRefilterAfterEdit then
+    Status := TrText('Updating line index...')
   else if FFilterActive then
   begin
     if FFilterStreamPartial then
@@ -66362,6 +68018,8 @@ begin
     Apply reuses StartFilterStream; without clearing that flag, FilterThreadDone
     treats the run as Find Occurrences and jumps to the Find panel. }
   ReleaseFindOccFilterDriver;
+  FRefilterAfterEdit := False;
+  FRefilterLine := -1;
   FAssistantPendingExportFiltered := False;
   FAssistantPendingExportToFile := False;
   FAssistantPendingFilterCaseSensitive := False;
@@ -66406,6 +68064,8 @@ end;
 
 procedure TfrmMain.FilterBarClear(Sender: TObject);
 begin
+  FDeferredFilterAfterIndex := False;
+  FRefilterAfterEdit := False;
   if Assigned(FFilterThread) or FFilterActive then
   begin
     ClearFilter;
@@ -66428,6 +68088,49 @@ begin
   RefreshFilterBarState;
 end;
 
+{ Hit at the top of the page. }
+function TfrmMain.FilterTopHit: Int64;
+begin
+  if isChecked or ListIsPaged or (not Assigned(ListView1)) then
+    Result := Offset
+  else
+    Result := ListView_GetTopIndex(ListView1.Handle);
+end;
+
+procedure TfrmMain.ShowFilterHit(const ATop, ASel: Int64);
+var
+  Row: Integer;
+begin
+  if (not FFilterActive) or (ATop < 0) or (ATop >= FFilteredCount) then Exit;
+  if isChecked or ListIsPaged then
+  begin
+    ShowViewLine(ATop, 0);
+    if (not isChecked) and (ASel > ATop) then
+    begin
+      Row := ViewDeltaToListRow(ASel - Offset);
+      if (Row >= 0) and (Row < ListView1.Items.Count) then
+        SelectListViewItem(Row);
+    end;
+  end
+  else if Assigned(ListView1) and (ATop < ListView1.Items.Count) then
+  begin
+    { The native list only scrolls as needed: from the end, the line stops at the top. }
+    ListView_EnsureVisible(ListView1.Handle, ListView1.Items.Count - 1, False);
+    ListView_EnsureVisible(ListView1.Handle, Integer(ATop), False);
+    if (ASel >= ATop) and (ASel < ATop + VisibleItems) then
+      SelectListViewItem(Integer(ASel))
+    else
+      SelectListViewItem(Integer(ATop));
+  end;
+  UpdateInfoPanels;
+end;
+
+procedure TfrmMain.FilterBarFirst(Sender: TObject);
+begin
+  if Assigned(FFilterThread) then Exit;
+  ShowFilterHit(0, 0);
+end;
+
 procedure TfrmMain.FilterBarHide(Sender: TObject);
 begin
   HideFilterBarFrame;
@@ -66445,6 +68148,7 @@ end;
 
 procedure TfrmMain.ExportOrCopyFilterResults(AToClipboard: Boolean; AAllNoPrompt: Boolean);
 var
+  HitLines, CopyChars, LastIdx: Int64;
   SelOnly: Boolean;
   SelCount, I, OutCount: Integer;
   RealIdx: Int64;
@@ -66529,6 +68233,11 @@ begin
     Exit;
   end;
 
+  { Find occurrences: several hits can be in one line. }
+  HitLines := FFilteredCount;
+  if FFindOccKeepHits and (not FFilterActive) and (FFindOccLineCount > 0) then
+    HitLines := FFindOccLineCount;
+
   UseChecks := isChecked and Assigned(FCheckListBox);
   SelCount := 0;
   if UseChecks then
@@ -66545,11 +68254,11 @@ begin
   begin
     if UseChecks then
       Ans := MessageDlg(
-        Format(TrText('FilterBar.AskCheckedOrAll'), [SelCount, FFilteredCount]),
+        Format(TrText('FilterBar.AskCheckedOrAll'), [SelCount, HitLines]),
         mtConfirmation, [mbYes, mbNo, mbCancel], 0)
     else
       Ans := MessageDlg(
-        Format(TrText('FilterBar.AskSelectedOrAll'), [SelCount, FFilteredCount]),
+        Format(TrText('FilterBar.AskSelectedOrAll'), [SelCount, HitLines]),
         mtConfirmation, [mbYes, mbNo, mbCancel], 0);
     if Ans = mrCancel then Exit;
     SelOnly := (Ans = mrYes);
@@ -66558,11 +68267,11 @@ begin
   begin
     if AToClipboard then
       Ans := MessageDlg(
-        Format(TrText('FilterBar.ConfirmCopyAll'), [FFilteredCount]),
+        Format(TrText('FilterBar.ConfirmCopyAll'), [HitLines]),
         mtConfirmation, [mbYes, mbNo], 0)
     else
       Ans := MessageDlg(
-        Format(TrText('FilterBar.ConfirmExportAll'), [FFilteredCount]),
+        Format(TrText('FilterBar.ConfirmExportAll'), [HitLines]),
         mtConfirmation, [mbYes, mbNo], 0);
     if Ans <> mrYes then Exit;
   end;
@@ -66619,7 +68328,9 @@ begin
   CopyCancelled := False;
   CopyStart := GetTickCount;
   CopyLastPaint := 0;
-  if SelOnly then CopyTotal := SelCount else CopyTotal := FFilteredCount;
+  CopyChars := 0;
+  LastIdx := -1;
+  if SelOnly then CopyTotal := SelCount else CopyTotal := HitLines;
   SL := TStringList.Create;
   try
     SL.BeginUpdate;
@@ -66658,8 +68369,22 @@ begin
         for I := 0 to Integer(FFilteredCount) - 1 do
         begin
           RealIdx := FilteredIndexToReal(I);
-          if RealIdx < 0 then Continue;
+          if (RealIdx < 0) or (RealIdx = LastIdx) then Continue;
+          LastIdx := RealIdx;
           SL.Add(CleanLine(GetLineContent(RealIdx)));
+          Inc(CopyChars, Length(SL[SL.Count - 1]) + 2);
+          if CopyChars > FILTER_COPY_MAX_CHARS then
+          begin
+            { Would need several copies of all this text in memory. }
+            if CopyShown then
+            begin
+              CopyShown := False;
+              TfrmSmoothLoading.HideLoading;
+            end;
+            ShowAppMessage(Format(TrText('Too many lines to export to the clipboard (%d; max %d). Reduce the range or save to a text file.'),
+              [HitLines, SL.Count - 1]));
+            Exit;
+          end;
           if CopyTick(SL.Count) then Break;
         end;
       end;
@@ -66717,6 +68442,7 @@ begin
   StopOwnedBackgroundThread(FFilterThread);
   if Assigned(FFilterBits) then begin FreeMem(FFilterBits); FFilterBits := nil; end;
   FFilterUseHitsFile := False;
+  FreeAndNil(FFindOccPosStream);
   if Assigned(FFilterHitsFileStream) then
   begin
     FFilterHitsFileStream.Free;
@@ -66730,6 +68456,7 @@ begin
   FFilterStreamPartial := False;
   FFilterStreamResumeByte := 0;
   FFilterStreamResumeLine := 0;
+  FFilterKeepTop := -1;
   FFilterText := AText;
   FFilterStreamCaseSensitive := ACaseSensitive;
   FFilterStreamMatchMode := AMatchMode;
@@ -66773,8 +68500,9 @@ begin
     ShowAppMessage(TrText('Please read the file first.'));
     Exit;
   end;
-  { Keep current hits file open until the worker reopens for append. }
-  if Assigned(FFilterHitsFileStream) then
+  FreeAndNil(FFindOccPosStream);
+  { With the filter on the list still paints from this file while it grows. }
+  if (not FFilterActive) and Assigned(FFilterHitsFileStream) then
   begin
     FFilterHitsFileStream.Free;
     FFilterHitsFileStream := nil;
@@ -66793,6 +68521,15 @@ begin
     RefreshFindOccBarState;
     Exit;
   end;
+  if FFilterActive then
+  begin
+    FFilterKeepTop := FilterTopHit;
+    FFilterKeepSel := -1;
+    if (not isChecked) and Assigned(ListView1) and (ListView1.ItemIndex >= 0) then
+      FFilterKeepSel := FilteredIndexForRealLine(FileLineIndexFromListRow(ListView1.ItemIndex));
+  end
+  else
+    FFilterKeepTop := FFindOccListPage;
   UpdateStatusBar(TrText('Filtering (stream)...'), iaRight);
   FFilterThread := TFilterStreamThread.Create(Self, CurrentEffectiveFilePath, FFilterText,
     FFilterStreamCaseSensitive, FFilterStreamMatchMode, MaxHits,
@@ -66811,10 +68548,18 @@ begin
   if not HasLineSearchIndex then Exit;
   StopOwnedBackgroundThread(FFilterThread);
   if Assigned(FFilterBits) then begin FreeMem(FFilterBits); FFilterBits := nil; end;
+  { Offset was an index in the hits. }
+  if FFilterActive and ListIsPaged then
+  begin
+    Offset := 0;
+    fScrollPos := 0;
+    SafeSetScrollBarPosition(ScrollBarVertical, 0);
+  end;
   FFilterActive := False;
   FFilteredCount := 0;
   SetLength(FFilterJumpTable, 0);
   FFilterStreamPartial := False;
+  FFilterKeepTop := -1;
   FFilterStreamCaseSensitive := ACaseSensitive;
   FFilterStreamMatchMode := AMatchMode;
   IndexPath := FastFileExeDirPath(TEMPFILE);
@@ -66879,6 +68624,13 @@ begin
   end;
   FFilterUseHitsList := False;
   SetLength(FFilterHitsList, 0);
+  { Offset was an index in the hits. }
+  if FFilterActive and ListIsPaged then
+  begin
+    Offset := 0;
+    fScrollPos := 0;
+    SafeSetScrollBarPosition(ScrollBarVertical, 0);
+  end;
   FFilterActive := False;
   FFilterStreamPartial := False;
   FFilterStreamResumeByte := 0;
@@ -66916,8 +68668,10 @@ end;
 
 procedure TfrmMain.FilterThreadDone;
 var
-  SavedLine: Int64;
+  SavedLine, KeepTop: Int64;
 begin
+  KeepTop := FFilterKeepTop;
+  FFilterKeepTop := -1;
   BgLoadEnd;
   FFilterThread := nil;
 
@@ -66942,7 +68696,8 @@ begin
         Format(TrText('FindOcc.Status.Ready'), [FFilteredCount, FFindText]),
         iaRight);
     UpdateInfoPanels;
-    FFindOccListPage := 0;
+    { "Load more" stays on the page of the list. }
+    FFindOccListPage := Integer(Max(0, KeepTop));
     { One layout batch: show + expand hit list + refresh (nested ShowFindOccBar is OK). }
     BeginCenterToolLayout;
     try
@@ -67020,6 +68775,16 @@ begin
       SelectListViewItem(0);
     end;
   end;
+  if FRefilterLine >= 0 then
+  begin
+    { Same line as before the edit, or the next one that still matches. }
+    if (KeepTop < 0) and (FilteredIndexForRealLine(FRefilterLine) >= 0) then
+      KeepTop := FilteredIndexForRealLine(FRefilterLine);
+    FRefilterLine := -1;
+    FFilterKeepSel := KeepTop;
+  end;
+  if KeepTop > 0 then
+    ShowFilterHit(KeepTop, FFilterKeepSel);
   if FFilterStreamPartial then
     UpdateStatusBar(
       Format(TrText('Filter: %d hits (partial) - Continue for more'), [FFilteredCount]),
@@ -67056,11 +68821,20 @@ end;
 
 procedure TfrmMain.ClearFilter;
 begin
+  FRefilterAfterEdit := False;
+  FRefilterLine := -1;
   if FBgLoadKind = 1 then
     BgLoadEnd;
   { Must WaitFor: FreeOnTerminate thread may still Synchronize(NotifyOwner)
     and hand FBits to FFilterBits after we FreeMem below. }
   StopOwnedBackgroundThread(FFilterThread);
+  { Offset was an index in the hits. }
+  if FFilterActive and ListIsPaged then
+  begin
+    Offset := 0;
+    fScrollPos := 0;
+    SafeSetScrollBarPosition(ScrollBarVertical, 0);
+  end;
   FFilterActive := False;
   FFindOccDroveFilter := False;
   FFindOccKeepHits := False;
@@ -67068,6 +68842,7 @@ begin
   FFilterStreamResumeByte := 0;
   FFilterStreamResumeLine := 0;
   FFilterUseHitsFile := False;
+  FreeAndNil(FFindOccPosStream);
   if Assigned(FFilterHitsFileStream) then
   begin
     FFilterHitsFileStream.Free;
@@ -67121,6 +68896,7 @@ begin
   FFindOccBar.OnCommand := OpenSearchCommand;
   FFindOccBar.OnPrev := FindOccPrev;
   FFindOccBar.OnNext := FindOccNext;
+  FFindOccBar.OnFirst := FindOccFirst;
   FFindOccBar.OnLoadMore := FindOccContinue;
   FFindOccBar.OnExport := FindOccExport;
   FFindOccBar.OnCopy := FindOccCopy;
@@ -67368,6 +69144,9 @@ begin
   FFindCancelPending := False;
   FFindByteOnlyActive := False;
 
+  { A filter still waiting for the line index would run with this text. }
+  FDeferredFilterAfterIndex := False;
+  FRefilterAfterEdit := False;
   FFindOccDroveFilter := True;
   FFindOccFilterOffered := False;
   FFindOccListPage := 0;
@@ -67647,6 +69426,36 @@ begin
   StartFindFromPos(StartPos, +1);
 end;
 
+{ Starts over from the first occurrence of the file. The list, if any, is kept. }
+procedure TfrmMain.FindOccFirst(Sender: TObject);
+begin
+  if not Assigned(FFindOccBar) then Exit;
+  { Another text in the box: a new search, which begins at the top anyway. }
+  if (Trim(FFindOccBar.GetSearchText) = '') or
+     (Trim(FFindOccBar.GetSearchText) <> Trim(FFindText)) then
+  begin
+    FindOccSearch(Sender);
+    Exit;
+  end;
+  if Assigned(FFilterThread) then Exit;
+  if FFindOccDroveFilter and FFindOccKeepHits and (FFilteredCount > 0) then
+  begin
+    FFindOccListPage := 0;
+    FillFindOccHitPage;
+    FFindOccBar.MarkHitRow(0);
+    FindOccHitClick(Sender, 0);
+    RefreshFindOccBarState;
+    Exit;
+  end;
+  FLastFoundLine := -1;
+  FLastFoundFilePos := 0;
+  FLastFoundCol := 0;
+  FLastFoundMatchLen := 0;
+  FFindMatchSelection := False;
+  FHasSelection := False;
+  StartFindFromPos(0, +1);
+end;
+
 procedure TfrmMain.FindOccContinue(Sender: TObject);
 begin
   if not FFindOccDroveFilter then Exit;
@@ -67686,12 +69495,63 @@ begin
   Result := FilteredIndexToReal(AHitIndex);
 end;
 
+{ 0-based byte of the occurrence in the file; -1 = not known. }
+function TfrmMain.FindOccHitBytePos(AHitIndex: Int64): Int64;
+begin
+  Result := -1;
+  if FFindOccKeepHits and Assigned(FFindOccPosStream) then
+    Result := ZeroScanReadFilterHit(FFindOccPosStream, AHitIndex);
+end;
+
+{ Characters shown for a range of bytes of one line; -1 = beyond the part of
+  the line that is displayed. }
+function TfrmMain.FindOccCharCount(const AFromByte, AToByte: Int64): Integer;
+var
+  Raw: AnsiString;
+  Txt: string;
+  ComboIdx: Integer;
+begin
+  Result := -1;
+  if (AFromByte < 0) or (AToByte < AFromByte) or (not Assigned(FSourceFileStream)) or
+     (AToByte - AFromByte > MAX_LINE_LEN_DISPLAY) then Exit;
+  if AToByte = AFromByte then Exit(0);
+  SetLength(Raw, Integer(AToByte - AFromByte));
+  FileStreamSeek64(FSourceFileStream, AFromByte, Word(soFromBeginning));
+  if FSourceFileStream.Read(Raw[1], Length(Raw)) <> Length(Raw) then Exit;
+  ComboIdx := 0;
+  if Assigned(comboViewEncoding) then
+    ComboIdx := comboViewEncoding.ItemIndex;
+  Txt := FileBytesToUnicodeText(Raw, ResolveLineDisplayEncoding(EffectiveDisplayEncoding,
+    FDetectedEncoding, ComboIdx));
+  Result := Length(Txt);
+  if (Txt <> '') and (Txt[1] = #$FEFF) then
+    Dec(Result);
+end;
+
+function TfrmMain.FindOccColOk(const ALineTxt: string; ACol: Integer): Boolean;
+var
+  S: string;
+begin
+  Result := False;
+  if (ACol < 0) or (FFindText = '') then Exit;
+  S := Copy(ALineTxt, ACol + 1, Length(FFindText));
+  if FFindCaseSensitive then
+    Result := S = FFindText
+  else
+    Result := UnicodeUpperCaseW(S) = UnicodeUpperCaseW(FFindText);
+end;
+
 procedure TfrmMain.FillFindOccHitPage;
+const
+  CTX_BEFORE = 12;
+  PREVIEW_MAX = 120;
 var
   SL: TStringList;
   PageSize, PageCount, I: Integer;
   Base, HitIdx, RealLine: Int64;
   Preview, LineTxt: string;
+  LastLine, LineStart, BytePos, PrevByte: Int64;
+  Col, PrevCol, N: Integer;
 begin
   if not Assigned(FFindOccBar) then Exit;
   if (not FFindOccKeepHits) or (FFilteredCount <= 0) then
@@ -67707,6 +69567,10 @@ begin
   if FFindOccListPage < 0 then FFindOccListPage := 0;
   if FFindOccListPage >= PageCount then FFindOccListPage := PageCount - 1;
   Base := Int64(FFindOccListPage) * PageSize;
+  LastLine := -1;
+  LineStart := 0;
+  PrevByte := 0;
+  PrevCol := 0;
   SL := TStringList.Create;
   try
     for I := 0 to PageSize - 1 do
@@ -67715,10 +69579,47 @@ begin
       if HitIdx >= FFilteredCount then Break;
       RealLine := FindOccHitRealLine(HitIdx);
       if RealLine < 0 then Continue;
-      LineTxt := GetLineContent(RealLine);
+      { Hits of the same line come together: read it once. }
+      if RealLine <> LastLine then
+      begin
+        LastLine := RealLine;
+        LineTxt := GetLineContent(RealLine);
+        LineStart := GetLineStartOffset(RealLine);
+        PrevByte := LineStart - 1;
+        PrevCol := 0;
+      end;
+      BytePos := FindOccHitBytePos(HitIdx);
+      Col := -1;
+      if (LineStart > 0) and (BytePos >= PrevByte) and (PrevCol >= 0) then
+      begin
+        N := FindOccCharCount(PrevByte, BytePos);
+        if N >= 0 then
+          Col := PrevCol + N;
+        if not FindOccColOk(LineTxt, Col) then
+          Col := -1
+        else
+        begin
+          PrevByte := BytePos;
+          PrevCol := Col;
+        end;
+      end;
+      if Col >= 0 then
+      begin
+        { The text around this occurrence, so rows of one line differ. }
+        N := Max(1, Col + 1 - CTX_BEFORE);
+        Preview := Copy(LineTxt, N, PREVIEW_MAX);
+        if N + PREVIEW_MAX - 1 < Length(LineTxt) then
+          Preview := Preview + '...';
+        if N > 1 then
+          Preview := '...' + Preview
+        else
+          Preview := TrimLeft(Preview);
+        SL.Add(Format(TrText('Line: %d  Col: %d'), [RealLine + 1, Col + 1]) + '  ' + Preview);
+        Continue;
+      end;
       Preview := Trim(LineTxt);
-      if Length(Preview) > 120 then
-        Preview := Copy(Preview, 1, 117) + '...';
+      if Length(Preview) > PREVIEW_MAX then
+        Preview := Copy(Preview, 1, PREVIEW_MAX - 3) + '...';
       SL.Add(Format(TrText('FindOcc.HitLineFmt'), [RealLine + 1, Preview]));
     end;
     FFindOccBar.SetHitListPage(SL, Base, FFindOccListPage + 1, PageCount,
@@ -67732,7 +69633,8 @@ end;
 procedure TfrmMain.FindOccHitClick(Sender: TObject; AHitIndex: Int64);
 var
   RealLine: Int64;
-  LineStart: Int64;
+  LineStart, BytePos: Int64;
+  Col: Integer;
   MatchStart: Integer;
   LineTxt: string;
   RowIdx, CacheIdx: Integer;
@@ -67765,8 +69667,31 @@ begin
   FFindOccSeedText := LineTxt;
   if (Length(FFindText) > 0) and (LineTxt <> '') then
   begin
-    MatchStart := PosBMH(FFindText, LineTxt);
-    if (not FFindCaseSensitive) and (MatchStart <= 0) then
+    BytePos := FindOccHitBytePos(AHitIndex);
+    Col := -1;
+    if (LineStart > 0) and (BytePos >= LineStart - 1) then
+    begin
+      { Next / Previous go on from this occurrence. }
+      FLastFoundFilePos := BytePos;
+      Col := FindOccCharCount(LineStart - 1, BytePos);
+      if not FindOccColOk(LineTxt, Col) then
+      begin
+        { Past the displayed part of a very long line: nothing to highlight. }
+        if Col >= 0 then
+          Col := AlignMatchColInLineText(LineTxt, FFindText, Col, FFindCaseSensitive);
+        if not FindOccColOk(LineTxt, Col) then
+          Col := -1;
+      end;
+    end;
+    if Col >= 0 then
+    begin
+      FLastFoundCol := Col;
+      FLastFoundMatchLen := Length(FFindText);
+    end;
+    MatchStart := 0;
+    if BytePos < 0 then
+      MatchStart := PosBMH(FFindText, LineTxt);
+    if (BytePos < 0) and (not FFindCaseSensitive) and (MatchStart <= 0) then
       MatchStart := PosBMH(UpperCase(FFindText), UpperCase(LineTxt));
     if MatchStart > 0 then
     begin
@@ -67875,6 +69800,7 @@ begin
     if Base + I >= FFilteredCount then Break;
     RealLine := FindOccHitRealLine(Base + I);
     if RealLine < 0 then Continue;
+    if (N > 0) and (Lines[N - 1] = RealLine) then Continue;
     Lines[N] := RealLine;
     Inc(N);
   end;
@@ -68020,10 +69946,13 @@ procedure TfrmMain.SyncScrollBarsForFilterMode;
 begin
   if not Assigned(ScrollBarVertical) then Exit;
   { Com filtro na ListView, a barra vertical externa nao esta ligada ao deslocamento (lista rola por si). }
-  if FFilterActive and (not isChecked) then
+  FWrapTailExtent := -1;
+  if FFilterActive and (not isChecked) and (not ListIsPaged) then
     ScrollBarVertical.Enabled := False
   else
     ScrollBarVertical.Enabled := True;
+  if FFastVisualWordWrap then
+    RecalcDynWrapRowHeight;
 end;
 
 function TfrmMain.FilteredIndexToReal(FilteredIdx: Int64): Int64;
@@ -68328,7 +70257,7 @@ begin
       CurByte := Start1
     else
     begin
-      CurByte := GetLineStartOffset(Offset + CurIdx);
+      CurByte := GetLineStartOffset(Offset + CurIdx - JsonRowSkipFor(Integer(CurIdx)));
       if CurByte < 1 then CurByte := 1;
     end;
     for I := 0 to High(FBookmarkBytes) do
@@ -68348,7 +70277,8 @@ begin
   if FFilterActive then
   begin
     if CurIdx >= 0 then
-      RealLine := FilteredIndexToReal(CurIdx)
+      RealLine := IfThen(isChecked, FilteredIndexToReal(CurIdx),
+        FileLineIndexFromListRow(Integer(CurIdx)))
     else
       RealLine := -1;
     for I := 0 to FBookmarks.Count - 1 do
@@ -68370,6 +70300,17 @@ begin
     end;
     FIdx := FilteredIndexForRealLine(BkLine);
     if FIdx < 0 then Exit;
+    if ListIsPaged or WrapChecked then
+    begin
+      ShowViewLine(FIdx, Integer(VisibleItems div 2));
+      if isChecked then
+      begin
+        if FCheckListBox.CanFocus then FCheckListBox.SetFocus;
+      end
+      else if ListView1.CanFocus then
+        ListView1.SetFocus;
+      Exit;
+    end;
     if isChecked and Assigned(FCheckListBox) then
     begin
       if VisibleItems <= 0 then
@@ -68405,7 +70346,7 @@ begin
     Exit;
   end;
   if CurIdx < 0 then CurIdx := -1;
-  RealLine := Offset + CurIdx;
+  RealLine := Offset + CurIdx - JsonRowSkipFor(Integer(CurIdx));
   for I := 0 to FBookmarks.Count - 1 do
     if NativeInt(FBookmarks[I]) > RealLine then begin BkLine := NativeInt(FBookmarks[I]); Break; end;
   if BkLine < 0 then BkLine := NativeInt(FBookmarks[0]);
@@ -68451,7 +70392,7 @@ begin
       CurByte := Start1
     else
     begin
-      CurByte := GetLineStartOffset(Offset + CurIdx);
+      CurByte := GetLineStartOffset(Offset + CurIdx - JsonRowSkipFor(Integer(CurIdx)));
       if CurByte < 1 then CurByte := 1;
     end;
     for I := High(FBookmarkBytes) downto 0 do
@@ -68471,7 +70412,8 @@ begin
   if FFilterActive then
   begin
     if CurIdx >= 0 then
-      RealLine := FilteredIndexToReal(CurIdx)
+      RealLine := IfThen(isChecked, FilteredIndexToReal(CurIdx),
+        FileLineIndexFromListRow(Integer(CurIdx)))
     else
       RealLine := MaxInt;
     for I := FBookmarks.Count - 1 downto 0 do
@@ -68493,6 +70435,17 @@ begin
     end;
     FIdx := FilteredIndexForRealLine(BkLine);
     if FIdx < 0 then Exit;
+    if ListIsPaged or WrapChecked then
+    begin
+      ShowViewLine(FIdx, Integer(VisibleItems div 2));
+      if isChecked then
+      begin
+        if FCheckListBox.CanFocus then FCheckListBox.SetFocus;
+      end
+      else if ListView1.CanFocus then
+        ListView1.SetFocus;
+      Exit;
+    end;
     if isChecked and Assigned(FCheckListBox) then
     begin
       if VisibleItems <= 0 then
@@ -68530,7 +70483,7 @@ begin
   if CurIdx < 0 then
     RealLine := High(Int64)
   else
-    RealLine := Offset + CurIdx;
+    RealLine := Offset + CurIdx - JsonRowSkipFor(Integer(CurIdx));
   for I := FBookmarks.Count - 1 downto 0 do
     if NativeInt(FBookmarks[I]) < RealLine then begin BkLine := NativeInt(FBookmarks[I]); Break; end;
   if BkLine < 0 then BkLine := NativeInt(FBookmarks[FBookmarks.Count - 1]);
@@ -72434,7 +74387,7 @@ end;
 procedure TfrmMain.WMCheckListLayout(var Msg: TMessage);
 begin
   SyncCheckListLayoutAfterSelectMode;
-  if Assigned(FCheckListBox) and (FCheckListBox.Items.Count <> VisibleItems) then
+  if Assigned(FCheckListBox) and (FCheckListBox.Items.Count <> CheckListPageCount) then
   begin
     FCheckListDisplayOffset := -1;
     RefreshCheckListViewport(True);

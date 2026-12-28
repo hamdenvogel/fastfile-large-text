@@ -1175,6 +1175,9 @@ function CleanupFastFileLineIndexFiles: Integer;
     P := IncludeTrailingPathDelimiter(ADir) + TEMP_FILTER_HITS_FILE;
     if FileExists(P) and UnUtils.TryDeleteFileWithRetry(P, 12, 80) then
       Inc(Result);
+    P := IncludeTrailingPathDelimiter(ADir) + TEMP_FIND_POS_FILE;
+    if FileExists(P) and UnUtils.TryDeleteFileWithRetry(P, 12, 80) then
+      Inc(Result);
     P := IncludeTrailingPathDelimiter(ADir) + TEMP_INDEX_META;
     if FileExists(P) and UnUtils.TryDeleteFileWithRetry(P, 12, 80) then
       Inc(Result);

@@ -1,5 +1,5 @@
 {
-  "sha256": "9a9030523092ea87a4f3b05206f4313933301bc965b6c142ad08d85ee05c371c",
+  "sha256": "c5f3ec6c7328e8a6bed153bc2f3b31322ea74d86cf44b6a86a19aa308d579fd1",
   "unchanged": {
     "2": "Version is the same word in this Swedish product title.",
     "28": "A single hyphen has no translatable text.",
@@ -3940,6 +3940,10 @@
     "3858": "Lås knapparnas placering",
     "3864": "Återställ standardfältet...",
     "3865": "Vill du återställa standardfältet? Alla knappar visas igen, i ursprunglig ordning och olåsta.",
-    "3856": "Huvudverktygsfält: dra en knapp för att flytta den. Högerklicka för att flytta, dölja, låsa eller återställa standard."
+    "3856": "Huvudverktygsfält: dra en knapp för att flytta den. Högerklicka för att flytta, dölja, låsa eller återställa standard.",
+    "3866": "Innehållet har %d rader.\r\n\r\nJa = spara som separata rader, från rad %d. Raderna nedanför flyttas ned.\r\nNej = slå ihop allt till en enda rad.\r\nAvbryt = fortsätt redigera.",
+    "3868": "Gå till början",
+    "3869": "Börja om från den första träffen i filen",
+    "3867": "Gå tillbaka till den första filtrerade raden"
   }
 }
