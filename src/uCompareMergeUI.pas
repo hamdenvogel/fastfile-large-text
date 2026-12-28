@@ -231,6 +231,10 @@ type
     { Seleciona o 1.o registo das linhas alteradas (e o evento no historico) na
       primeira carga do diario, se ainda nada estiver selecionado. }
     FChgAutoSelPending: Boolean;
+    { Rearmado a cada recarga; FChgReselFirst = voltar ao primeiro registo (recarga
+      pedida pelo utilizador) em vez de manter a linha ja' selecionada. }
+    FChgReselPending: Boolean;
+    FChgReselFirst: Boolean;
     FpmChgCtx: TPopupMenu;
     FpmJrnCtx: TPopupMenu;
     FJrnPopRow: Integer;
@@ -338,6 +342,8 @@ type
     FHistPaged: TFFPagedLineSource;
     FHistPagedTimer: TTimer;
     FHistPagedShownCount: Int64;
+    { Linha a mostrar logo que a indexacao da pre-visualizacao la' chegue (-1 = nenhuma). }
+    FHistPagedJumpIdx: Integer;
     { Barra "Exportar" por cor da legenda (abaixo do preview). }
     FHistExportBar: TsPanel;
     FHistExportLbl: TLabel;
@@ -400,6 +406,7 @@ type
     function HistExportLastStatusText: string;
     function HistPreviewDataCount: Integer;
     procedure HistPreviewJumpToDataRow(const DataIdx: Integer);
+    procedure SetHistGridRowCount(ACount: Integer);
     procedure ClearHistPreviewListView;
     procedure ApplyHistPreviewToListView(const APreview: TStringList;
       const ALineKinds: array of Byte; AClearOnly: Boolean);
@@ -455,6 +462,7 @@ type
     function ChgSelectLine(ALine: Integer; ANearest: Boolean): Boolean;
     procedure ChgPagerClick(Sender: TObject);
     procedure ChgTryAutoSelectFirst;
+    procedure ChgShowLine(ALine: Integer);
     procedure ChgWheelScroll(WheelDelta: Integer);
     function ChgLinesText(AOnlyChecked: Boolean): string;
     procedure ChgCtxPopup(Sender: TObject);
@@ -4719,8 +4727,7 @@ begin
   FChgEvtLine := 0;
   if (SelLn = 0) or not ChgSelectLine(SelLn, False) then
     RefreshChangedLinesView;
-  if SelLn = 0 then
-    ChgTryAutoSelectFirst;
+  ChgTryAutoSelectFirst;
   if FChgDirty then
   begin
     FChgDirty := False;
@@ -4859,22 +4866,38 @@ begin
 end;
 
 procedure TfrmCompareMerge.ChgTryAutoSelectFirst;
+var
+  Initial, GoFirst: Boolean;
+  R: THciRec;
 begin
-  if not FChgAutoSelPending or FClosing or not Assigned(FlbChangedLines) then Exit;
+  if not (FChgAutoSelPending or FChgReselPending) or FClosing or
+     not Assigned(FlbChangedLines) then Exit;
   if not Assigned(FChgIdx) or Assigned(FChgBuilder) or (ChgViewCount < 1) then Exit;
   { Com o diario ainda a carregar o evento nao teria onde ser mostrado: tenta-se no fim da carga. }
   if Assigned(FHistoryReloadThread) then Exit;
+  Initial := FChgAutoSelPending;
+  GoFirst := Initial or FChgReselFirst or (FlbChangedLines.ItemIndex < 0);
   FChgAutoSelPending := False;
-  if FlbChangedLines.ItemIndex >= 0 then Exit;
-  if FChgPage <> 0 then
+  FChgReselPending := False;
+  FChgReselFirst := False;
+  { A carga limpa o realce: se ja' ha' um, o utilizador escolheu uma linha entretanto. }
+  if FJournalPreviewHiliteIdx >= 0 then Exit;
+  if GoFirst then
   begin
-    FChgPage := 0;
-    RefreshChangedLinesView;
+    if FChgPage <> 0 then
+    begin
+      FChgPage := 0;
+      RefreshChangedLinesView;
+    end;
+    if FlbChangedLines.Count < 1 then Exit;
+    FlbChangedLines.ItemIndex := 0;
+    FlbChangedLines.TopIndex := 0;
   end;
-  if FlbChangedLines.Count < 1 then Exit;
-  FlbChangedLines.ItemIndex := 0;
-  FlbChangedLines.TopIndex := 0;
-  lbChangedLinesClick(FlbChangedLines);
+  { Numa recarga nao se desliga "Mostrar todo o historico" nem o periodo da direita. }
+  if Initial and not FHistShowAllJournal then
+    lbChangedLinesClick(FlbChangedLines)
+  else if ChgRecAt(FlbChangedLines.ItemIndex, R) and (R.Ln0 >= 1) then
+    ChgShowLine(R.Ln0);
 end;
 
 procedure TfrmCompareMerge.ChgWheelScroll(WheelDelta: Integer);
@@ -6249,6 +6272,10 @@ begin
       FJournalPreviewHiliteIdx := -1;
       FreeAndNil(FChgEvtRaw);
       FChgEvtLine := 0;
+      { A linha saiu do periodo: passar para o primeiro registo da lista filtrada. }
+      FChgReselPending := True;
+      FChgReselFirst := True;
+      ChgTryAutoSelectFirst;
     end;
     RequestApplyJournalDisplayMode;
   end
@@ -7094,13 +7121,22 @@ begin
     FJournalPreviewHiliteIdx := Ln0 - 1;
     FchkHistShowAll.Checked := False;
   end;
-  if (Ln0 - 1) < HistPreviewDataCount then
-    HistPreviewJumpToDataRow(Ln0 - 1)
+  ChgShowLine(Ln0);
+end;
+
+procedure TfrmCompareMerge.ChgShowLine(ALine: Integer);
+begin
+  FHistPagedJumpIdx := -1;
+  if (ALine - 1) < HistPreviewDataCount then
+    HistPreviewJumpToDataRow(ALine - 1)
   else
   begin
-    FJournalPreviewHiliteIdx := Ln0 - 1;
+    FJournalPreviewHiliteIdx := ALine - 1;
+    if Assigned(FHistPaged) then
+      FHistPagedJumpIdx := ALine - 1;
     if Assigned(FsgHist) then FsgHist.Invalidate;
-    RequestApplyJournalDisplayMode;
+    if not FHistShowAllJournal then
+      RequestApplyJournalDisplayMode;
   end;
 end;
 
@@ -8708,6 +8744,18 @@ begin
     RequestApplyJournalDisplayMode;
 end;
 
+procedure TfrmCompareMerge.SetHistGridRowCount(ACount: Integer);
+begin
+  { Mudar RowCount pode disparar OnSelectCell para a linha 1, o que nao e' uma escolha
+    do utilizador: trocava o realce e mostrava "Eventos da linha 1 (0)". }
+  FsgHist.OnSelectCell := nil;
+  try
+    FsgHist.RowCount := ACount;
+  finally
+    FsgHist.OnSelectCell := sgHistSelectCell;
+  end;
+end;
+
 procedure TfrmCompareMerge.ClearHistPreviewListView;
 var
   EmptyKinds: array of Byte;
@@ -8741,7 +8789,7 @@ begin
     SetLength(FHistLineKinds, 0);
     if Assigned(FsgHist) then
     begin
-      FsgHist.RowCount := 2;
+      SetHistGridRowCount(2);
       FsgHist.Invalidate;
     end;
     Exit;
@@ -8758,7 +8806,7 @@ begin
 
   if Assigned(FsgHist) then
   begin
-    FsgHist.RowCount := maxL + 1;
+    SetHistGridRowCount(maxL + 1);
     FsgHist.Invalidate;
   end;
 end;
@@ -8786,6 +8834,7 @@ begin
   if Assigned(FHistPagedTimer) then
     FHistPagedTimer.Enabled := False;
   FHistPagedShownCount := 0;
+  FHistPagedJumpIdx := -1;
   FreeAndNil(FHistPaged);
 end;
 
@@ -8808,6 +8857,7 @@ const
   cMaxGridDataRows = MaxInt - 2;
 var
   Total, Shown: Int64;
+  JumpIdx: Integer;
   Cap: string;
 begin
   if (not Assigned(FHistPaged)) or (not Assigned(FsgHist)) then Exit;
@@ -8819,12 +8869,20 @@ begin
   begin
     FHistPagedShownCount := Shown;
     if Shown < 1 then
-      FsgHist.RowCount := 2
+      SetHistGridRowCount(2)
     else
-      FsgHist.RowCount := Integer(Shown) + 1;
+      SetHistGridRowCount(Integer(Shown) + 1);
     if Assigned(TabSheetHistory) and
        (FsgHist.Canvas.TextWidth(IntToStr(Max(Int64(1), Shown))) + 16 > FsgHist.ColWidths[0]) then
       TabSheetHistoryResize(TabSheetHistory);
+  end;
+  if (FHistPagedJumpIdx >= 0) and (FHistPagedJumpIdx < Shown) then
+  begin
+    JumpIdx := FHistPagedJumpIdx;
+    FHistPagedJumpIdx := -1;
+    { So' se o utilizador nao escolheu outra linha entretanto. }
+    if JumpIdx = FJournalPreviewHiliteIdx then
+      HistPreviewJumpToDataRow(JumpIdx);
   end;
   FsgHist.Invalidate;
 
@@ -10329,6 +10387,9 @@ begin
   FChgBuilder := nil;
   FChgDirty := False;
   FChgAutoSelPending := True;
+  FChgReselPending := False;
+  FChgReselFirst := False;
+  FHistPagedJumpIdx := -1;
   FChgBuildPct := -1;
   FChgPage := 0;
   FChgEvtScan := nil;
@@ -10972,6 +11033,9 @@ begin
     Exit;
   end;
 
+  FChgReselPending := True;
+  { Recarga silenciosa (apos uma edicao, troca de idioma): manter a linha selecionada. }
+  FChgReselFirst := not ANoSmoothLoading;
   FHistReloadDeferredFinish := ADelayedTimerFinish;
   FHistReloadWasTmrSync := tmrSync.Enabled;
   tmrSync.Enabled := False;
