@@ -22,11 +22,11 @@ uses
   sDialogs, sMemo, sLabel, sComboBoxes, acTitleBar, sMaskEdit, sCustomComboEdit, sTooledit, acPageScroller, acntTypes, sTrackBar,
   sEdit, acMagn, sListBox, sComboEdit, acProgressBar, sButton, acAlphaImageList, acAlphaHints, acPNG, sPageControl, sSplitter, sGroupBox, acFloatCtrls,
   SyncObjs, UnitInt64List, IniFiles,
-  UntFields, FindFile, MruHelper, UnConsts, uFileOpenPolicy, uUserPrefs, uPrefsDialog, UnConsumerDialog, uSmoothLoading, uFastLineEdit, uDeltaEditor, uLineEditor, uExportDialog,
+  UntFields, FindFile, MruHelper, UnConsts, uFileOpenPolicy, uUserPrefs, uPrefsDialog, UnConsumerDialog, uSmoothLoading, uFastLineEdit, uMergeLinesTab, uLineEditor, uExportDialog,
   uTailExportDialog,
   uFindReplace, sListView, RichEdit, uFastFilePaths, uFileFormatConvert, uEolPolicy,
   uFastFileAssistantHost, uFilterBar, uFindOccurrencesBar, uBookmarkBar, uFastFileNotice, uFastFileMsgDlg, uFastFileFloatHost, uFastFileAppGuard, uFastFileWatchdog, System.ImageList, System.Actions,
-  uAnonymize, uAnonymizeDialog, uBidiLayout, System.Generics.Collections;
+  uAnonymize, uAnonymizeDialog, uBidiLayout, uFileParts, uToolTabUi, uFilePartsTabs, uMruFileOps, System.Generics.Collections;
 
 type
   PAnsiCharMap = ^TAnsiCharMap;
@@ -883,6 +883,12 @@ type
     procedure btnReadClick(Sender: TObject);
     procedure edtFileNameKeyPress(Sender: TObject; var Key: Char);
     procedure edtFileNameChange(Sender: TObject);
+    procedure edtFileNameExit(Sender: TObject);
+    procedure edtFileNameAfterDialog(Sender: TObject; var Name: string; var Action: Boolean);
+    procedure TypedFileTimerTick(Sender: TObject);
+    function TypedFileName: string;
+    function CanOfferTypedFile: Boolean;
+    procedure NormalizeTypedFileName;
     procedure btnClearFileNameClick(Sender: TObject);
     procedure SyncClearFileNameButton;
     procedure edtFileNameMouseDown(Sender: TObject; Button: TMouseButton;
@@ -1679,6 +1685,15 @@ type
     { Recent Files }
     FRecentFiles: TStringList;
     FRecentFilesLastOpened: TStringList;
+    FRecentPinned: TStringList;
+    FMruAction: TMruFileAction;
+    FMruActionPath: string;
+    FMruOpBusy: Boolean;
+    FPrevShowHint: TShowHintEvent;
+    { Path typed or pasted in edtFileName: checked on disk by a thread after a pause. }
+    FTypedFileTimer: TTimer;
+    FTypedFileToken: Integer;
+    FTypedFileOffered: string;
     FOpenTabsMru: TStringList;
     FRestoringOpenTabs: Boolean;
     { Tabs restored from the last session whose content is built on first activation. }
@@ -2277,9 +2292,12 @@ type
     procedure MergeLinesTabCancel(Sender: TObject);
     procedure MergeFilesTabConfirm(Sender: TObject);
     procedure MergeFilesAskAIClick(Sender: TObject);
-    procedure MergeFilesSelfMergeToggleClick(Sender: TObject);
-    procedure MergeFilesLineRangeToggleClick(Sender: TObject);
-    procedure MergeFilesModeClick(Sender: TObject);
+    procedure HostToolTab(AForm: TToolTabForm; ASheet: TsTabSheet; AConfirm: TNotifyEvent);
+    procedure ToolTabAskAIClick(Sender: TObject);
+    function ReadablePathOfReadTab: string;
+    function ExactOpenLineCount: Int64;
+    function MergeLinesReadLine(const ALine: Int64; out AText: string): Boolean;
+    function ConfirmToolOutput(const AOutput: string; const AInputs: array of string): Boolean;
     procedure SplitByPatternTabConfirm(Sender: TObject);
     procedure SplitByPatternTabPreviewClick(Sender: TObject);
     procedure SplitPatternComboModeChange(Sender: TObject);
@@ -2296,11 +2314,11 @@ type
     { ESC nos forms embutidos no pgMain: foco fica no filho, KeyPreview do frmMain nao corre }
     procedure HostedEmbeddedTabKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
     function DoMergeFilesFromDialog(const DestFileName, SourceFileName: String;
-      const MergeMode: TMergeFilesMode; const InsertAfterLine, FromLine, ToLine: Int64): Boolean;
-    function TryParseEqualSplitPartPath(const APath: string;
-      out ADir, AStem, AExt: string; out APartNum: Integer): Boolean;
-    function SuggestJoinPartsDestPath(const ADir, AStem, AExt: string): string;
-    function DoJoinEqualSplitParts(const ADestPath, ADir, AStem, AExt: string): Boolean;
+      const MergeMode: TMergeFilesMode; const InsertAfterLine, FromLine, ToLine: Int64;
+      const OutputFile: string; const SkipFirstLine, FixBreaks: Boolean): Boolean;
+    function DoJoinEqualSplitParts(const ADestPath, AWhole: string;
+      ASkipFirstLine: Boolean): Boolean;
+    function DoSplitParts(const SourceFile: String; const AOptions: TPartOptions): Boolean;
     function DoSplitByPatternFromDialog(const SourceFile, Pattern: String; const IsRegex: Boolean;
       const HeaderStr, FooterStr: String; const UseEqualParts: Boolean; const EqualPartsCount: Integer;
       const RegexOp: TRegexOp; const Replacement: String): Boolean;
@@ -3191,6 +3209,9 @@ type
     procedure WMReleaseListOffset(var Msg: TMessage); message WM_USER + 446;
     procedure WMCloseMainTab(var Msg: TMessage); message WM_USER + 447;
     procedure WMAfterTabCloseUi(var Msg: TMessage); message WM_USER + 448;
+    procedure WMOfferChosenFile(var Msg: TMessage); message WM_USER + 449;
+    procedure WMTypedFileChecked(var Msg: TMessage); message WM_USER + 450;
+    procedure WMMruFileAction(var Msg: TMessage); message WM_USER + 451;
     procedure LvOverflowBtnClick(Sender: TObject);
     procedure LvOverflowItemClick(Sender: TObject);
     procedure ListViewLineTranslateClick(Sender: TObject);
@@ -3462,7 +3483,23 @@ type
     procedure RecentMruListPick(Sender: TObject; const AValue: string; AIndex: Integer);
     procedure RecentMruShowProperties(Sender: TObject; const APath: string);
     procedure RecentMruRemoveFromList(Sender: TObject; const APath: string);
+    procedure RecentMruOpenFolder(Sender: TObject; const APath: string);
+    procedure RecentMruTogglePin(Sender: TObject; const APath: string);
     procedure RecentMruClearAll(Sender: TObject);
+    procedure RecentMruFileAction(Sender: TObject; AAction: TMruFileAction; const APath: string);
+    procedure DoMruFileAction(AAction: TMruFileAction; const APath, ATopic: string);
+    function RunMruFileOp(AAction: TMruFileAction; const APath, ANewName: string;
+      out ANewPath, AError: string; out AReload: Boolean): Boolean;
+    function CopyFileWithProgress(const ASource, ADest: string; out AError: string): Boolean;
+    function RenameFileOnDisk(const AOld, ANew: string; out AError: string;
+      out AReload: Boolean): Boolean;
+    procedure RenameByDialog(const APath: string);
+    procedure ReplaceRecentPath(const AOld, ANew: string);
+    procedure OpenHistoryFor(const APath: string);
+    procedure OpenFastMergeFor(const APath: string);
+    procedure OpenSplitPartsFor(const APath: string);
+    procedure AskAgentAboutFile(const APath, ATopic: string);
+    procedure AppShowHint(var HintStr: string; var CanShow: Boolean; var HintInfo: THintInfo);
     procedure RecentMruBrowseNewFile(Sender: TObject);
     procedure OpenRecentFileFromMru(const AFilePath: string);
     procedure RecentFileClick(Sender: TObject);
@@ -3588,7 +3625,8 @@ type
     function foundLineExists(const ifoundLine: Int64): Boolean;
     procedure changeBidiMode;
     procedure DoRead;
-    { Apos OpenDialog preencher edtFileName: pergunta se deve ler/carregar ja. }
+    { Arquivo escolhido (dialogo, lista de recentes ou caminho digitado): pergunta se
+      deve ler ja, ou le direto se o usuario desligou a pergunta. }
     procedure OfferReadAfterBrowsePick(const APath: string);
     procedure splitFirstFile(const fFileName: string; const position: Int64);
     procedure addNewContentsFromPositionStringStream(const fFileName: string; const text: string; const position: Int64);
@@ -3824,7 +3862,7 @@ uses
   uZeroScanBlockIndex, uDiskSpaceCheck, uEmEditorFeatures, uExportDoneDlg,
   uFastFileAssistant, uFastFileAssistantCatalog, uAssistantPostAction, uAssistantPipelineStore,
   uFastFileExternalExe, UnBufferedTextWriter,
-  uMruFind, UnitPopupMruList, uFastFileScale, uInt64Scale, uAgentWorkspace, uAgentHubWorkspace,
+  uMruFind, UnitPopupMruList, uMruFileChat, uHugeDiff, uDiffVersions, uFastFileScale, uInt64Scale, uAgentWorkspace, uAgentHubWorkspace,
   uSourceLabWorkspace,
   uAgentLoop, uAgentBridge, uAgentActions, uSearchCommands,
   uSearchCommandDialog, uDelimOrder;
@@ -4481,6 +4519,15 @@ begin
     edtFileName.MaxLength := 0;
     edtFileName.CheckOnExit := False;
     edtFileName.OnMouseDown := edtFileNameMouseDown;
+    edtFileName.OnExit := edtFileNameExit;
+    edtFileName.OnAfterDialog := edtFileNameAfterDialog;
+    if not Assigned(FTypedFileTimer) then
+    begin
+      FTypedFileTimer := TTimer.Create(Self);
+      FTypedFileTimer.Enabled := False;
+      FTypedFileTimer.Interval := 900;
+      FTypedFileTimer.OnTimer := TypedFileTimerTick;
+    end;
     try
       edtFileName.BoundLabel.Active := False;
     except
@@ -4652,6 +4699,116 @@ begin
   SyncReadFileF5Button;
   SyncClearFileNameButton;
   UpdateFileNameEditHint;
+  if not Assigned(FTypedFileTimer) then Exit;
+  Inc(FTypedFileToken); { a check still running is about the previous text }
+  FTypedFileTimer.Enabled := False;
+  if not SameText(TypedFileName, FTypedFileOffered) then
+    FTypedFileOffered := '';
+  FTypedFileTimer.Enabled := edtFileName.HandleAllocated and edtFileName.Focused;
+end;
+
+procedure TfrmMain.edtFileNameExit(Sender: TObject);
+begin
+  if Assigned(FTypedFileTimer) and edtFileName.Modified then
+    FTypedFileTimer.Enabled := True;
+end;
+
+{ Folder button inside the field: the text is only set after this event. }
+procedure TfrmMain.edtFileNameAfterDialog(Sender: TObject; var Name: string; var Action: Boolean);
+begin
+  if Action and (Trim(Name) <> '') then
+    PostMessage(Handle, WM_USER + 449, 0, 0);
+end;
+
+procedure TfrmMain.WMOfferChosenFile(var Msg: TMessage);
+begin
+  if csDestroying in ComponentState then Exit;
+  OfferReadAfterBrowsePick(CurrentEffectiveFilePath);
+end;
+
+{ Text of the field without the quotes that "Copy as path" of Windows adds. }
+function TfrmMain.TypedFileName: string;
+begin
+  Result := StripSessionReadOnlyCaptionSuffix(Trim(edtFileName.Text));
+  if (Length(Result) >= 2) and (Result[1] = '"') and (Result[Length(Result)] = '"') then
+    Result := Trim(Copy(Result, 2, Length(Result) - 2));
+end;
+
+procedure TfrmMain.NormalizeTypedFileName;
+begin
+  if (Pos('"', edtFileName.Text) > 0) and (TypedFileName <> '') then
+    edtFileName.Text := TypedFileName;
+end;
+
+function TfrmMain.CanOfferTypedFile: Boolean;
+begin
+  Result := Application.Active and (Application.ModalLevel = 0) and
+    IsWindowEnabled(Handle) and (not FFileReloadInProgress) and (not FProgressiveWriteActive) and
+    not (Assigned(FormPopupMruList) and FormPopupMruList.Visible);
+end;
+
+procedure TfrmMain.TypedFileTimerTick(Sender: TObject);
+var
+  P: string;
+  Wnd: HWND;
+  Token: Integer;
+begin
+  if csDestroying in ComponentState then Exit;
+  { Modified: only what the user typed or pasted, never a path set by the program. }
+  P := '';
+  if edtFileName.HandleAllocated and edtFileName.Modified then
+    P := TypedFileName;
+  if (Length(P) < 4) or (LastDelimiter('*?"<>|', P) > 0) or SameText(P, FTypedFileOffered) or
+     not (((P[2] = ':') and (P[3] = '\')) or ((P[1] = '\') and (P[2] = '\'))) then
+  begin
+    FTypedFileTimer.Enabled := False;
+    Exit;
+  end;
+  if not CanOfferTypedFile then Exit; { tries again on the next tick }
+  FTypedFileTimer.Enabled := False;
+  Inc(FTypedFileToken);
+  Token := FTypedFileToken;
+  Wnd := Handle;
+  { In a thread: a network path that is down takes seconds to answer. }
+  TThread.CreateAnonymousThread(
+    procedure
+    var
+      SR: TSearchRec;
+      Found: Integer;
+    begin
+      if not FileExists(P) then Exit;
+      Found := 1;
+      { "data" also starts "data.csv": the user may still be typing. }
+      if FindFirst(P + '*', faAnyFile, SR) = 0 then
+      try
+        repeat
+          if Length(SR.Name) > Length(ExtractFileName(P)) then
+            Found := 2;
+        until (Found = 2) or (FindNext(SR) <> 0);
+      finally
+        FindClose(SR);
+      end;
+      PostMessage(Wnd, WM_USER + 450, WPARAM(Token), LPARAM(Found));
+    end).Start;
+end;
+
+procedure TfrmMain.WMTypedFileChecked(var Msg: TMessage);
+var
+  P: string;
+begin
+  if (csDestroying in ComponentState) or (Integer(Msg.WParam) <> FTypedFileToken) then Exit;
+  if not edtFileName.HandleAllocated or not edtFileName.Modified then Exit;
+  { Another file has a longer name with the same start: wait for Enter or for leaving the field. }
+  if (Msg.LParam = 2) and edtFileName.Focused then Exit;
+  P := TypedFileName;
+  if (totalLines > 0) and (fFileName <> '') and SameText(P, fFileName) then Exit;
+  if not CanOfferTypedFile then
+  begin
+    FTypedFileTimer.Enabled := True;
+    Exit;
+  end;
+  FTypedFileOffered := P;
+  OfferReadAfterBrowsePick(P);
 end;
 
 procedure TfrmMain.edtFileNameMouseDown(Sender: TObject; Button: TMouseButton;
@@ -4659,10 +4816,17 @@ procedure TfrmMain.edtFileNameMouseDown(Sender: TObject; Button: TMouseButton;
 begin
   if Button <> mbLeft then Exit;
   if ssDouble in Shift then Exit;
+  { Right after a reading a timer still sends the focus to the file view: the user is
+    already on this tab and chose this field. }
+  ReleaseKeepReadTab;
   { Segundo clique no campo fecha a lista. O botão de procurar não chega aqui. }
   if Assigned(FormPopupMruList) and FormPopupMruList.Visible then
   begin
     FormPopupMruList.ClosePopup(False);
+    { Closing gives the focus back to whatever had it before the list: the user
+      clicked here to type. }
+    if edtFileName.CanFocus then
+      edtFileName.SetFocus;
     Exit;
   end;
   { Clique simples: mostrar MRU tambem com caminho ja preenchido. }
@@ -16752,16 +16916,22 @@ begin
       inactive hosts share the PageControl screen rect with Read File ListView. }
     if Assigned(pgMain) and Assigned(pgMain.ActivePage) then
     begin
+      if (pgMain.ActivePage = tabMergeLines) and (FDeltaEditorHosted is TToolTabForm) and
+         TToolTabForm(FDeltaEditorHosted).TryScrollWheelAt(ScreenPt, WheelDelta) then
+      begin
+        Handled := True;
+        Exit;
+      end;
       if (pgMain.ActivePage = tabMergeFiles) and Assigned(FMergeFilesHosted) and
-         (FMergeFilesHosted is TMergeFilesDialogForm) and
-         TMergeFilesDialogForm(FMergeFilesHosted).TryScrollWheelAt(ScreenPt, WheelDelta) then
+         (FMergeFilesHosted is TToolTabForm) and
+         TToolTabForm(FMergeFilesHosted).TryScrollWheelAt(ScreenPt, WheelDelta) then
       begin
         Handled := True;
         Exit;
       end;
       if (pgMain.ActivePage = tabSplitEqualPartsTab) and Assigned(FSplitEqualPartsHosted) and
-         (FSplitEqualPartsHosted is TMergeFilesDialogForm) and
-         TMergeFilesDialogForm(FSplitEqualPartsHosted).TryScrollWheelAt(ScreenPt, WheelDelta) then
+         (FSplitEqualPartsHosted is TToolTabForm) and
+         TToolTabForm(FSplitEqualPartsHosted).TryScrollWheelAt(ScreenPt, WheelDelta) then
       begin
         Handled := True;
         Exit;
@@ -20219,6 +20389,9 @@ begin
     Icon.Assign(Application.Icon);
   PopupScalingSkinData := sSkinProvider1.SkinData;
   PopupScalingAlphaHints := sAlphaHints1;
+  { sAlphaHints1 already took this event when it was loaded. }
+  FPrevShowHint := Application.OnShowHint;
+  Application.OnShowHint := AppShowHint;
   PopupScalingSpeedBtnPPI := SpeedBtnPPI;
   PopupScalingAppAnimated := Animated;
   PopupScalingCaptionChanged := SkinScaleChanged;
@@ -20784,6 +20957,7 @@ begin
   FRecentFilesIni := ExtractFilePath(Application.ExeName) + MRU_FILES_INI;
   FRecentFiles := TStringList.Create;
   FRecentFilesLastOpened := TStringList.Create;
+  FRecentPinned := TStringList.Create;
   FRecentFilesTabWired := False;
   FRecentFilesChromeReady := False;
   FRecentFilesVisualReady := False;
@@ -23508,60 +23682,8 @@ end;
 
 function TMergeFilesDialogForm.TryScrollWheelAt(const ScreenPt: TPoint;
   WheelDelta: Integer): Boolean;
-var
-  C: TWinControl;
-  Steps, Lines, I, StepPx: Integer;
-  SB: TScrollBox;
 begin
-  Result := False;
-  { IsWindowVisible: aba inactiva mantem Visible=True mas HWND oculto — sem isto
-    ScreenToClient no ScrollBox (mesmo rect do PageControl) rouba a roda da ListView. }
-  if (WheelDelta = 0) or not HandleAllocated or not IsWindowVisible(Handle) then Exit;
-  if (GetKeyState(VK_CONTROL) and $8000) <> 0 then Exit;
-
-  SB := FStackSB;
-  if not Assigned(SB) or not SB.HandleAllocated or not IsWindowVisible(SB.Handle) then Exit;
-
-  C := FindVCLWindow(ScreenPt);
-  if (C = nil) or not ContainsControl(C) then Exit;
-
-  { Prefer an inner control that already has its own vertical scrollbar. }
-  while Assigned(C) and (C <> Self) do
-  begin
-    if (C <> SB) and C.HandleAllocated and
-       ((GetWindowLong(C.Handle, GWL_STYLE) and WS_VSCROLL) <> 0) then
-    begin
-      Steps := Abs(WheelDelta) div WHEEL_DELTA;
-      if Steps < 1 then Steps := 1;
-      if C is TCustomMemo then
-      begin
-        if WheelDelta > 0 then
-          SendMessage(C.Handle, EM_LINESCROLL, 0, -Steps * 3)
-        else
-          SendMessage(C.Handle, EM_LINESCROLL, 0, Steps * 3);
-      end
-      else
-      begin
-        for I := 1 to Steps * 3 do
-          if WheelDelta > 0 then
-            C.Perform(WM_VSCROLL, SB_LINEUP, 0)
-          else
-            C.Perform(WM_VSCROLL, SB_LINEDOWN, 0);
-      end;
-      Result := True;
-      Exit;
-    end;
-    C := C.Parent;
-  end;
-
-  if SB.VertScrollBar.Range <= SB.ClientHeight then Exit;
-  Lines := Mouse.WheelScrollLines;
-  if (Lines < 1) or (DWORD(Lines) = WHEEL_PAGESCROLL) then
-    Lines := 3;
-  StepPx := WheelDelta * Lines * FfPx(24) div WHEEL_DELTA;
-  if StepPx = 0 then Exit;
-  SB.VertScrollBar.Position := SB.VertScrollBar.Position - StepPx;
-  Result := True;
+  Result := ScrollTabWheelAt(Self, FStackSB, ScreenPt, WheelDelta);
 end;
 
 procedure TMergeFilesDialogForm.HostedGuidePaint(Sender: TObject);
@@ -25408,65 +25530,31 @@ end;
 procedure TfrmMain.OpenMergeFilesTab(const AHintPath: string; AMergeMode: Integer;
   AAfterLine: Integer);
 var
-  Cur, DestFileName, SrcPrefill, HintPath, Part1: String;
-  Dir, Stem, Ext: string;
+  Dest, Src, Hint, Whole, Part1: string;
   PartNum: Integer;
-  Frm: TMergeFilesDialogForm;
+  Frm: TMergeFilesTab;
 begin
   EnsureReadTabVisible;
-
-  HintPath := Trim(AHintPath);
-  Cur := '';
-  if Assigned(edtFileName) and (not FileNameEditIsBlank) then
+  Hint := Trim(AHintPath);
+  Src := '';
+  if Hint = '' then
+    { Dest = Read File path exactly: split leftovers beside the file must not make the tab
+      show another name. Join-parts suggestions stay on the explicit hint below. }
+    Dest := ReadablePathOfReadTab
+  else if ParsePartPath(Hint, Whole, PartNum) then
   begin
-    Cur := StripSessionReadOnlyCaptionSuffix(Trim(edtFileName.Text));
-    if (Cur = '') or SameText(Cur, SELECTTEXT) or (not FileExists(Cur)) then
-      Cur := ''
-    else
-    try
-      { Same gate as EnsureMergeFilesTab: must be openable for read. }
-      with TFileStream.Create(Cur, fmOpenRead or fmShareDenyNone) do
-        Free;
-    except
-      Cur := '';
-    end;
-  end;
-
-  DestFileName := '';
-  SrcPrefill := '';
-
-  if HintPath <> '' then
-  begin
-    if TryParseEqualSplitPartPath(HintPath, Dir, Stem, Ext, PartNum) then
-    begin
-      SrcPrefill := ExpandFileName(HintPath);
-      DestFileName := SuggestJoinPartsDestPath(Dir, Stem, Ext);
-    end
-    else
-    begin
-      Dir := IncludeTrailingPathDelimiter(ExtractFilePath(ExpandFileName(HintPath)));
-      if Dir = '\' then
-        Dir := IncludeTrailingPathDelimiter(ExtractFilePath(HintPath));
-      Stem := ChangeFileExt(ExtractFileName(HintPath), '');
-      Ext := ExtractFileExt(HintPath);
-      Part1 := Dir + Stem + Format('.part%.3d', [1]) + Ext;
-      if FileExists(Part1) then
-      begin
-        SrcPrefill := Part1;
-        DestFileName := SuggestJoinPartsDestPath(Dir, Stem, Ext);
-      end
-      else
-        DestFileName := ExpandFileName(HintPath);
-    end;
+    Src := ExpandFileName(Hint);
+    Dest := JoinedPath(Whole);
   end
-  else if Cur <> '' then
+  else
   begin
-    { Toolbar / normal open: Dest = Read File path exactly. Do NOT rewrite to
-      *_merged / .part001 just because split leftovers exist beside the file —
-      that made Merge show a different filename than edtFileName. Join-parts
-      suggestions stay on the AHintPath branch (explicit part / hint). }
-    DestFileName := Cur;
-    SrcPrefill := '';
+    Dest := ExpandFileName(Hint);
+    Part1 := PartFileName(Dest, '', 1);
+    if FileExists(Part1) then
+    begin
+      Src := Part1;
+      Dest := JoinedPath(Dest);
+    end;
   end;
 
   { Build the hosted form while the tab is still off-screen, then show the tab.
@@ -25474,31 +25562,14 @@ begin
   EnsureMergeFilesTab;
   ShowTab(tabMergeFiles);
   if not Assigned(FMergeFilesHosted) then Exit;
-  Frm := TMergeFilesDialogForm(FMergeFilesHosted);
-  { Tab is visible now — clamp widths that were measured while ClientWidth was 0. }
-  Frm.ReflowStack;
-  Frm.Hint := DestFileName;
-  if Assigned(Frm.EdtDest) then
-    Frm.EdtDest.Text := DestFileName;
-  if Assigned(Frm.ChkSelfMerge) then
-  begin
-    Frm.ChkSelfMerge.Checked := SrcPrefill = '';
-    MergeFilesSelfMergeToggleClick(Frm.ChkSelfMerge);
-  end;
-  if (SrcPrefill <> '') and Assigned(Frm.EdtSource) then
-    Frm.EdtSource.Text := SrcPrefill;
-  if (AMergeMode >= 0) and (AMergeMode <= 2) and Assigned(Frm.RgMode) then
-    Frm.RgMode.ItemIndex := AMergeMode;
-  if Assigned(Frm.SpnLine) then
-  begin
-    if AAfterLine < 1 then
-      AAfterLine := 1;
-    if AAfterLine > Frm.SpnLine.MaxValue then
-      Frm.SpnLine.MaxValue := AAfterLine;
-    Frm.SpnLine.Value := AAfterLine;
-  end;
-  MergeFilesModeClick(Frm.RgMode);
-  Frm.ReflowStack;
+  Frm := TMergeFilesTab(FMergeFilesHosted);
+  Frm.DestPath := Dest;
+  { Empty source = the file into itself. }
+  Frm.SourcePath := Src;
+  if (AMergeMode >= 0) and (AMergeMode <= 2) then
+    Frm.InsertMode := AMergeMode;
+  Frm.AfterLine := AAfterLine;
+  Frm.Relocalize;
 end;
 
 procedure TfrmMain.miMergeFilesClick(Sender: TObject);
@@ -31419,6 +31490,8 @@ begin
   Want := CanShowUiHints;
   Application.ShowHint := Want;
   ShowHint := Want;
+  { With only the line hints off, the recent list explains its icons with its own card. }
+  MruIconTipsAllowed := not (Assigned(ActionHintsDisable) and ActionHintsDisable.Checked);
   if Assigned(sAlphaHints1) then
   begin
     if not Want then
@@ -31708,6 +31781,21 @@ procedure TfrmMain.ListView1InfoTip(Sender: TObject; Item: TListItem; var InfoTi
 begin
   { Sempre vazio: comctl32 nao deve pintar o tip nativo da linha inteira. }
   InfoTip := '';
+end;
+
+{ AutoAlignment puts the hint under the whole control. In a list, a grid or a memo that is far
+  from the row under the mouse, so tall controls keep the position next to the pointer. }
+procedure TfrmMain.AppShowHint(var HintStr: string; var CanShow: Boolean; var HintInfo: THintInfo);
+const
+  TALL_CONTROL = 100;
+var
+  Near: Boolean;
+begin
+  Near := Assigned(HintInfo.HintControl) and (HintInfo.HintControl.Height > FfPx(TALL_CONTROL));
+  if sAlphaHints1.AutoAlignment = Near then
+    sAlphaHints1.AutoAlignment := not Near;
+  if Assigned(FPrevShowHint) then
+    FPrevShowHint(HintStr, CanShow, HintInfo);
 end;
 
 procedure TfrmMain.sAlphaHints1ShowHint(var HintStr: string; var CanShow: Boolean; var HintInfo: THintInfo; var Frame: TFrame);
@@ -34114,9 +34202,8 @@ procedure TfrmMain.EnsureMergeLinesTab;
 var
   DeltaFile: String;
   AList: TStringList;
-  frm: TfrmDeltaEditor;
-  i, P: Integer;
-  item: TListItem;
+  frm: TMergeLinesTab;
+  Ignored: Integer;
 begin
   if CurrentEffectiveFilePath = '' then
   begin
@@ -34136,64 +34223,123 @@ begin
     Exit;
   end;
 
-  if Assigned(FDeltaEditorHosted) then
-    FreeAndNil(FDeltaEditorHosted);
+  ReleaseEmbeddedHostedForm(FDeltaEditorHosted);
 
   if Assigned(tabMergeLines) then
     tabMergeLines.Caption := TrText('Merge lines');
 
-  frm := TfrmDeltaEditor.Create(Self);
+  frm := TMergeLinesTab.CreateTool(Self);
   FDeltaEditorHosted := frm;
-  ApplyTranslationsToForm(frm);
-  frm.BorderStyle := Forms.bsNone;
-  frm.Parent := tabMergeLines;
-  frm.Align := alClient;
-  frm.Color := clBtnFace;
-  frm.KeyPreview := True;
-  frm.OnKeyDown := HostedEmbeddedTabKeyDown;
-  frm.OnEscapeEmbedded := HostedTabCancel;
-  frm.Visible := True;
-
-  frm.btnConfirm.OnClick := MergeLinesTabConfirm;
-  frm.btnCancel.OnClick := MergeLinesTabCancel;
-  frm.ApplyUiLanguage;
+  frm.FilePath := CurrentEffectiveFilePath;
+  frm.OnReadLine := MergeLinesReadLine;
+  frm.TotalLines := ExactOpenLineCount;
+  HostToolTab(frm, tabMergeLines, MergeLinesTabConfirm);
+  frm.OnCancelTab := MergeLinesTabCancel;
 
   DeltaFile := FastFileTempPath(ChangeFileExt(ExtractFileName(edtFileName.Text), FASTFILE_DELTA_EXT));
-  AList := TStringList.Create;
-  try
-    if FileExists(DeltaFile) then
-      AList.LoadFromFile(DeltaFile);
-    frm.lvDelta.Items.BeginUpdate;
+  if FileExists(DeltaFile) then
+  begin
+    AList := TStringList.Create;
     try
-      for i := 0 to AList.Count - 1 do
-      begin
-        P := PosBMH(': ', AList[i]);
-        if P > 0 then
-        begin
-          item := frm.InsertSortedItem(StrToInt64Def(Trim(Copy(AList[i], 1, P - 1)), -1));
-          if Assigned(item) then
-          begin
-            if item.SubItems.Count = 0 then
-              item.SubItems.Add(Copy(AList[i], P + 2, Length(AList[i])))
-            else
-              item.SubItems[0] := Copy(AList[i], P + 2, Length(AList[i]));
-          end;
-        end;
-      end;
+      AList.LoadFromFile(DeltaFile);
+      frm.AddLines(AList, Ignored);
     finally
-      frm.lvDelta.Items.EndUpdate;
+      AList.Free;
     end;
-  finally
-    AList.Free;
   end;
+  frm.FlushFacts;
+  frm.FocusFirst;
+end;
 
-  frm.BringToFront;
-  if Assigned(frm.OnResize) then
-    frm.OnResize(frm);
-  if frm.edtLineNum.CanFocus then
-    frm.edtLineNum.SetFocus
-  else if frm.CanFocus then
-    frm.SetFocus;
+function TfrmMain.ExactOpenLineCount: Int64;
+begin
+  Result := 0;
+  if not Assigned(FSourceFileStream) then Exit;
+  if not FZeroScanMode then
+    Result := totalLines
+  else if not FZeroScanEstimatedLines then
+    Result := FZeroScanPhysicalLineCount;
+end;
+
+function TfrmMain.MergeLinesReadLine(const ALine: Int64; out AText: string): Boolean;
+begin
+  { Sem indice o numero da linha e' so' uma estimativa: melhor nao mostrar do que mostrar outra. }
+  Result := (ALine > 0) and Assigned(FSourceFileStream) and not UsesProportionalZeroScanScroll;
+  if Result then
+    AText := GetLineContent(ALine - 1);
+end;
+
+procedure TfrmMain.HostToolTab(AForm: TToolTabForm; ASheet: TsTabSheet; AConfirm: TNotifyEvent);
+begin
+  PrepareEmbeddedHostedForm(AForm, ASheet);
+  AForm.OnCancelTab := HostedTabCancel;
+  AForm.OnConfirmTab := AConfirm;
+  AForm.OnAskAITab := ToolTabAskAIClick;
+  AForm.Visible := True;
+  AForm.BringToFront;
+  AForm.Relayout;
+end;
+
+{ Path of the Read tab when it exists and can be opened; otherwise empty. }
+function TfrmMain.ReadablePathOfReadTab: string;
+var
+  P: string;
+begin
+  Result := '';
+  if not Assigned(edtFileName) or FileNameEditIsBlank then Exit;
+  P := StripSessionReadOnlyCaptionSuffix(Trim(edtFileName.Text));
+  if (P = '') or SameText(P, SELECTTEXT) or (not FileExists(P)) then Exit;
+  try
+    TFileStream.Create(P, fmOpenRead or fmShareDenyNone).Free;
+    Result := P;
+  except
+    { Preso por outro programa: a aba abre sem caminho. }
+  end;
+end;
+
+{ New file chosen in "Where to save": named, not one of the inputs, overwrite confirmed. }
+function TfrmMain.ConfirmToolOutput(const AOutput: string; const AInputs: array of string): Boolean;
+var
+  S: string;
+begin
+  Result := False;
+  if AOutput = '' then
+  begin
+    ShowAppMessage(TrText('Please specify an output filename.'));
+    Exit;
+  end;
+  for S in AInputs do
+    if (S <> '') and SameText(ExpandFileName(S), ExpandFileName(AOutput)) then
+    begin
+      ShowAppMessage(TrText('SplitByLines.Error.SameOutput'));
+      Exit;
+    end;
+  if not DirectoryExists(ExtractFilePath(ExpandFileName(AOutput))) then
+  begin
+    ShowAppMessage(TrText('ToolTab.NoFolder') + #13#10 + ExtractFilePath(ExpandFileName(AOutput)));
+    Exit;
+  end;
+  { O arquivo aberto continuaria mostrando o conteudo antigo. }
+  if Assigned(FSourceFileStream) and
+     SameText(ExpandFileName(CurrentEffectiveFilePath), ExpandFileName(AOutput)) then
+  begin
+    ShowAppMessage(TrText('SplitByLines.Error.SameOutput'));
+    Exit;
+  end;
+  Result := not FileExists(AOutput) or
+    (FastFileMessageBox(PChar(Format(TrText('MergeFiles.Join.OverwriteConfirm'), [AOutput])),
+      PChar(TrText('ToolTab.WhereToSave')), MB_YESNO or MB_ICONWARNING) = IDYES);
+end;
+
+procedure TfrmMain.ToolTabAskAIClick(Sender: TObject);
+var
+  F: TToolTabForm;
+begin
+  { So' opcoes e contagens: nenhum conteudo do arquivo vai para a IA. }
+  F := TToolTabForm(Sender);
+  CreateFastFileAssistantPanel;
+  AssistantPrefillQuestion(Format(TrText('AI.Context.ToolSetup'), [F.Caption, F.SummaryText]));
+  AssistantSubmitQuestion;
 end;
 
 procedure TfrmMain.MergeLinesTabCancel(Sender: TObject);
@@ -34203,46 +34349,62 @@ end;
 
 procedure TfrmMain.MergeLinesTabConfirm(Sender: TObject);
 var
-  frm: TfrmDeltaEditor;
-  DeltaFile: String;
+  frm: TMergeLinesTab;
+  DeltaFile, Path, OutFile: String;
   AList: TStringList;
-  i: Integer;
 begin
   if not Assigned(FDeltaEditorHosted) then Exit;
-  frm := TfrmDeltaEditor(FDeltaEditorHosted);
+  frm := TMergeLinesTab(FDeltaEditorHosted);
 
   { Include unsaved edit fields so Merge does not drop the draft row. }
-  frm.FlushDraftToList;
+  frm.FlushDraft;
+  if frm.Count = 0 then
+  begin
+    ShowAppMessage(TrText('No lines entered. Operation cancelled.'));
+    Exit;
+  end;
+  if frm.Count > PrefMergeMaxLines then
+  begin
+    ShowAppMessage(Format(TrText('ListView.SelLimitExceeded'), [frm.Count, PrefMergeMaxLines]));
+    Exit;
+  end;
+  { A lista e' do arquivo que estava aberto quando a aba abriu. }
+  Path := CurrentEffectiveFilePath;
+  if not SameText(Path, frm.FilePath) then
+  begin
+    ShowAppMessage(TrText('File not found.') + #13#10 + frm.FilePath);
+    Exit;
+  end;
+  OutFile := '';
+  if frm.SaveToNew then
+  begin
+    OutFile := frm.OutputPath;
+    if not ConfirmToolOutput(OutFile, [Path]) then Exit;
+  end;
+  if (frm.BeyondCount > 0) and
+     (FastFileMessageBox(PChar(Format(TrText('MergeLines.Beyond'),
+        [frm.BeyondCount, UnUtils.FormatNumber(frm.TotalLines)]) + #13#10#13#10 + TrText('Continue?')),
+        PChar(TrText('Merge lines')), MB_YESNO or MB_ICONWARNING) <> IDYES) then
+    Exit;
 
   AList := TStringList.Create;
   try
-    for i := 0 to frm.lvDelta.Items.Count - 1 do
-      if frm.lvDelta.Items[i].SubItems.Count > 0 then
-        AList.Add(frm.lvDelta.Items[i].Caption + ': ' + frm.lvDelta.Items[i].SubItems[0]);
-
-    if AList.Count = 0 then
-    begin
-      ShowAppMessage(TrText('No lines entered. Operation cancelled.'));
-      Exit;
-    end;
-    if AList.Count > PrefMergeMaxLines then
-    begin
-      ShowAppMessage(Format(TrText('ListView.SelLimitExceeded'),
-        [AList.Count, PrefMergeMaxLines]));
-      Exit;
-    end;
-
+    frm.SaveTo(AList);
     DeltaFile := FastFileTempPath(ChangeFileExt(ExtractFileName(edtFileName.Text), FASTFILE_DELTA_EXT));
     AList.SaveToFile(DeltaFile, TEncoding.UTF8);
 
     if not EnsureOpenFileNotStaleForMutate then Exit;
-
-    if not ConfirmDiskSpaceForMergeLines(edtFileName.Text) then
+    if OutFile = '' then
+    begin
+      if not ConfirmDiskSpaceForMergeLines(Path) then Exit;
+      PrepareMergeDeltaUndo(AList);
+      CloseFileStreams;
+    end
+    else if not ConfirmDiskSpaceForPaths(TrText('DiskSpace.Op.MergeLines'), OutFile,
+      UnUtils.GetFileSize(Path)) then
       Exit;
-
-    PrepareMergeDeltaUndo(AList);
-    CloseFileStreams;
-    TMergeDeltaThread.Create(edtFileName.Text, DeltaFile);
+    frm.RememberOptions;
+    TMergeDeltaThread.Create(Path, DeltaFile, True, True, OutFile);
     CloseMergeLinesTab;
   finally
     AList.Free;
@@ -34281,684 +34443,118 @@ end;
 
 procedure TfrmMain.EnsureMergeFilesTab;
 var
-  Frm: TMergeFilesDialogForm;
-  PnlBottom, PnlBtn, PnlGuide, PnlTopLine, HostFiles: TPanel;
-  PbGuide: TPaintBox;
-  LblDest, LblSource: TLabel;
-  EdtDest: TsFilenameEdit;
-  SB: TScrollBox;
-  GrpFiles, GrpInsert: TsGroupBox;
-  Gap, YBtn, XBtn, WAsk, WOk, WCancel, M, Inner, Y, W, YIn, EditH, CW: Integer;
-  SeedPath: string;
-
-  function SeedPathFromReadFileEdit: string;
-  var
-    P: string;
-    Fs: TFileStream;
-  begin
-    { Prefill Dest/Source only from Read File when the path is present, not a
-      placeholder, exists on disk, and can be opened for read. }
-    Result := '';
-    if not Assigned(edtFileName) or FileNameEditIsBlank then Exit;
-    P := StripSessionReadOnlyCaptionSuffix(Trim(edtFileName.Text));
-    if (P = '') or SameText(P, SELECTTEXT) or (not FileExists(P)) then Exit;
-    try
-      Fs := TFileStream.Create(P, fmOpenRead or fmShareDenyNone);
-      Fs.Free;
-    except
-      Exit;
-    end;
-    Result := P;
-  end;
-
-  procedure ClearMergeTabChildren;
-  begin
-    if not Assigned(tabMergeFiles) then Exit;
-    while tabMergeFiles.ControlCount > 0 do
-      tabMergeFiles.Controls[0].Free;
-  end;
-
-  procedure StyleLbl(L: TLabel; Bold: Boolean = False);
-  begin
-    L.Transparent := True;
-    L.ParentFont := False;
-    L.Font.Name := FONT_SEGOE_UI;
-    L.Font.Size := 9;
-    if Bold then
-      L.Font.Style := [fsBold]
-    else
-      L.Font.Style := [];
-  end;
-
-  procedure StyleGrp(G: TsGroupBox);
-  begin
-    G.ParentFont := False;
-    G.Font.Name := FONT_SEGOE_UI;
-    G.Font.Size := 9;
-    G.Font.Style := [fsBold];
-  end;
-
-  procedure LayoutMergeFooterButtons;
-  begin
-    { Right-to-left placement with measured captions so Talk to AI / Confirm /
-      Cancel never sit on top of each other. }
-    Gap := FfPx(10);
-    YBtn := Max(FfPx(10), (PnlBtn.ClientHeight - FfPx(28)) div 2);
-    WAsk := Max(FfPx(120),
-      FFMeasureTextWidth(Frm.BtnAskAI.Font, Frm.BtnAskAI.Caption) + FfPx(36));
-    WOk := Max(FfPx(84),
-      FFMeasureTextWidth(Frm.BtnOk.Font, Frm.BtnOk.Caption) + FfPx(36));
-    WCancel := Max(FfPx(84),
-      FFMeasureTextWidth(Frm.BtnCancel.Font, Frm.BtnCancel.Caption) + FfPx(36));
-    PnlBtn.Width := FfPx(8) + WAsk + Gap + WOk + Gap + WCancel + FfPx(8);
-    XBtn := PnlBtn.ClientWidth - FfPx(8);
-    Dec(XBtn, WCancel);
-    Frm.BtnCancel.SetBounds(XBtn, YBtn, WCancel, FfPx(28));
-    Dec(XBtn, Gap + WOk);
-    Frm.BtnOk.SetBounds(XBtn, YBtn, WOk, FfPx(28));
-    Dec(XBtn, Gap + WAsk);
-    Frm.BtnAskAI.SetBounds(XBtn, YBtn, WAsk, FfPx(28));
-  end;
+  Frm: TMergeFilesTab;
 begin
   ReleaseEmbeddedHostedForm(FMergeFilesHosted);
-  ClearMergeTabChildren;
-
   if Assigned(tabMergeFiles) then
     tabMergeFiles.Caption := TrText('Merge files');
-
-  Frm := TMergeFilesDialogForm.CreateNew(Self);
+  Frm := TMergeFilesTab.CreateTool(Self);
   FMergeFilesHosted := Frm;
-  Frm.Kind := mdkMergeFiles;
-  Frm.Caption := TrText('Merge files');
-  PrepareEmbeddedHostedForm(Frm, tabMergeFiles);
-  Frm.KeyPreview := True;
-  Frm.OnKeyDown := HostedEmbeddedTabKeyDown;
-  Frm.Font.Name := FONT_SEGOE_UI;
-  Frm.Font.Size := 9;
-
-  M := FfPx(16);
-  Inner := FfPx(12);
-
-  PnlBottom := TPanel.Create(Frm);
-  PnlBottom.Parent := Frm;
-  PnlBottom.Align := alBottom;
-  PnlBottom.Height := FfPx(56);
-  PnlBottom.BevelOuter := bvNone;
-  PnlBottom.Caption := '';
-  PnlBottom.ParentBackground := False;
-  PnlBottom.Color := $00F7F5F2;
-  PnlBottom.HelpKeyword := 'ff-nofit';
-
-  PnlTopLine := TPanel.Create(PnlBottom);
-  PnlTopLine.Parent := PnlBottom;
-  PnlTopLine.Align := alTop;
-  PnlTopLine.Height := 1;
-  PnlTopLine.BevelOuter := bvNone;
-  PnlTopLine.Caption := '';
-  PnlTopLine.ParentBackground := False;
-  PnlTopLine.Color := $00D8D0C8;
-
-  PnlBtn := TPanel.Create(PnlBottom);
-  PnlBtn.Parent := PnlBottom;
-  PnlBtn.Align := alRight;
-  PnlBtn.Width := FfPx(340);
-  PnlBtn.BevelOuter := bvNone;
-  PnlBtn.Caption := '';
-  PnlBtn.ParentBackground := False;
-  PnlBtn.Color := PnlBottom.Color;
-  PnlBtn.HelpKeyword := 'ff-nofit';
-
-  Frm.BtnAskAI := TButton.Create(PnlBtn);
-  Frm.BtnAskAI.Parent := PnlBtn;
-  Frm.BtnAskAI.Caption := TrText('MergeFiles.TalkToAI');
-  Frm.BtnAskAI.OnClick := MergeFilesAskAIClick;
-  Frm.BtnAskAI.HelpKeyword := 'ff-nofit';
-
-  Frm.BtnOk := TButton.Create(PnlBtn);
-  Frm.BtnOk.Parent := PnlBtn;
-  Frm.BtnOk.Caption := TrText('Confirm');
-  Frm.BtnOk.OnClick := MergeFilesTabConfirm;
-  Frm.BtnOk.Default := True;
-  Frm.BtnOk.HelpKeyword := 'ff-nofit';
-
-  Frm.BtnCancel := TButton.Create(PnlBtn);
-  Frm.BtnCancel.Parent := PnlBtn;
-  Frm.BtnCancel.Caption := TrText('Cancel');
-  Frm.BtnCancel.OnClick := HostedTabCancel;
-  Frm.BtnCancel.Cancel := True;
-  Frm.BtnCancel.HelpKeyword := 'ff-nofit';
-
-  LayoutMergeFooterButtons;
-
-  PnlGuide := TPanel.Create(Frm);
-  PnlGuide.Parent := Frm;
-  PnlGuide.Align := alTop;
-  PnlGuide.Height := FfPx(48);
-  PnlGuide.BevelOuter := bvNone;
-  PnlGuide.Caption := '';
-  PnlGuide.ParentBackground := False;
-
-  PbGuide := TPaintBox.Create(PnlGuide);
-  PbGuide.Parent := PnlGuide;
-  PbGuide.Align := alClient;
-  PbGuide.OnPaint := Frm.HostedGuidePaint;
-
-  Frm.LblGuide := TLabel.Create(PnlGuide);
-  Frm.LblGuide.Parent := PnlGuide;
-  Frm.LblGuide.AlignWithMargins := True;
-  Frm.LblGuide.Margins.SetBounds(M, FfPx(8), M, FfPx(6));
-  Frm.LblGuide.Align := alClient;
-  Frm.LblGuide.WordWrap := True;
-  StyleLbl(Frm.LblGuide, True);
-  Frm.LblGuide.Caption := TrText('MergeFiles.Guide');
-
-  SB := TScrollBox.Create(Frm);
-  SB.Parent := Frm;
-  SB.Align := alClient;
-  SB.BorderStyle := Forms.bsNone;
-  SB.BevelOuter := bvNone;
-  SB.HorzScrollBar.Visible := False;
-  SB.VertScrollBar.Tracking := True;
-
-  Y := M;
-  W := Max(FfPx(320), SB.ClientWidth - 2 * M);
-
-  GrpFiles := TsGroupBox.Create(SB);
-  GrpFiles.Parent := SB;
-  GrpFiles.SetBounds(M, Y, W, FfPx(250));
-  { Width owned by ReflowStack (akRight while tab hidden corrupts margins). }
-  GrpFiles.Anchors := [akLeft, akTop];
-  GrpFiles.Caption := '  ' + TrText('MergeFiles.Sec.Files') + '  ';
-  StyleGrp(GrpFiles);
-
-  { Inner host clears TsGroupBox caption/skin chrome so FilenameEdits are not
-    clipped on the left/top/right (AlphaControls draws chrome inside ClientRect). }
-  HostFiles := TPanel.Create(GrpFiles);
-  HostFiles.Parent := GrpFiles;
-  HostFiles.BevelOuter := bvNone;
-  HostFiles.Caption := '';
-  HostFiles.ParentBackground := True;
-  HostFiles.AlignWithMargins := True;
-  HostFiles.Margins.SetBounds(Inner, FfPx(18), Inner, FfPx(10));
-  HostFiles.Align := alClient;
-
-  EditH := FfPx(24);
-  { Prefer group outer width while ClientWidth may still be 0 (akRight-safe). }
-  CW := Max(FfPx(200), W - 2 * Inner - FfPx(8));
-  YIn := 0;
-
-  LblDest := TLabel.Create(HostFiles);
-  LblDest.Parent := HostFiles;
-  LblDest.SetBounds(0, YIn, CW, FfPx(16));
-  LblDest.Caption := TrText('Destination file:');
-  StyleLbl(LblDest);
-  Inc(YIn, Max(LblDest.Height, FfPx(16)) + FfPx(4));
-
-  SeedPath := SeedPathFromReadFileEdit;
-
-  EdtDest := TsFilenameEdit.Create(HostFiles);
-  EdtDest.Parent := HostFiles;
-  EdtDest.SetBounds(0, YIn, CW, EditH);
-  EdtDest.BoundLabel.Active := False;
-  EdtDest.DialogKind := dkOpen;
-  EdtDest.Filter := TrText('All files (*.*)|*.*');
-  if SeedPath <> '' then
-    EdtDest.Text := SeedPath
-  else
-    EdtDest.Clear;
-  Frm.Hint := EdtDest.Text;
-  Frm.EdtDest := EdtDest;
-  Inc(YIn, EditH + FfPx(12));
-
-  LblSource := TLabel.Create(HostFiles);
-  LblSource.Parent := HostFiles;
-  LblSource.SetBounds(0, YIn, CW, FfPx(16));
-  LblSource.Caption := TrText('Source file (type path or use picker):');
-  StyleLbl(LblSource);
-  Inc(YIn, Max(LblSource.Height, FfPx(16)) + FfPx(4));
-
-  Frm.EdtSource := TsFilenameEdit.Create(HostFiles);
-  Frm.EdtSource.Parent := HostFiles;
-  Frm.EdtSource.SetBounds(0, YIn, CW, EditH);
-  Frm.EdtSource.BoundLabel.Active := False;
-  Frm.EdtSource.DialogKind := dkOpen;
-  Frm.EdtSource.Filter := TrText('All files (*.*)|*.*');
-  if SeedPath <> '' then
-    Frm.EdtSource.Text := SeedPath
-  else
-    Frm.EdtSource.Clear;
-  Frm.SetSourceEdit(Frm.EdtSource);
-  Frm.EnableFileDrop(True);
-  Inc(YIn, EditH + FfPx(8));
-
-  Frm.LblJoinParts := TLabel.Create(HostFiles);
-  Frm.LblJoinParts.Parent := HostFiles;
-  Frm.LblJoinParts.SetBounds(0, YIn, CW, FfPx(36));
-  Frm.LblJoinParts.WordWrap := True;
-  Frm.LblJoinParts.AutoSize := False;
-  StyleLbl(Frm.LblJoinParts);
-  Frm.LblJoinParts.Font.Color := $00666666;
-  Frm.LblJoinParts.Caption := TrText('MergeFiles.Hint.JoinParts');
-  Inc(YIn, Frm.LblJoinParts.Height + FfPx(8));
-
-  Frm.ChkSelfMerge := TsCheckBox.Create(HostFiles);
-  Frm.ChkSelfMerge.Parent := HostFiles;
-  Frm.ChkSelfMerge.SetBounds(0, YIn, CW, FfPx(22));
-  Frm.ChkSelfMerge.Caption := TrText('Merge the file into itself');
-  Frm.ChkSelfMerge.Checked := True;
-  Inc(YIn, Max(Frm.ChkSelfMerge.Height, FfPx(22)) + FfPx(4));
-
-  GrpFiles.Height := HostFiles.Margins.Top + YIn + HostFiles.Margins.Bottom + FfPx(8);
-  Inc(Y, GrpFiles.Height + FfPx(12));
-
-  Frm.GrpCopy := TsGroupBox.Create(SB);
-  Frm.GrpCopy.Parent := SB;
-  Frm.GrpCopy.SetBounds(M, Y, W, FfPx(120));
-  Frm.GrpCopy.Anchors := [akLeft, akTop];
-  Frm.GrpCopy.Caption := '  ' + TrText('MergeFiles.Sec.Copy') + '  ';
-  StyleGrp(Frm.GrpCopy);
-
-  Frm.ChkLineRange := TsCheckBox.Create(Frm.GrpCopy);
-  Frm.ChkLineRange.Parent := Frm.GrpCopy;
-  Frm.ChkLineRange.Left := Inner;
-  Frm.ChkLineRange.Top := FfPx(24);
-  Frm.ChkLineRange.Width := Max(FfPx(200), W - 2 * Inner);
-  Frm.ChkLineRange.Anchors := [akLeft, akTop];
-  Frm.ChkLineRange.Caption := TrText('Copy only a specific range of lines from source');
-  Frm.ChkLineRange.Checked := False;
-
-  Frm.LblLineRangeHint := TLabel.Create(Frm.GrpCopy);
-  Frm.LblLineRangeHint.Parent := Frm.GrpCopy;
-  Frm.LblLineRangeHint.Left := Inner;
-  Frm.LblLineRangeHint.Top := Frm.ChkLineRange.Top + Frm.ChkLineRange.Height + FfPx(6);
-  Frm.LblLineRangeHint.Width := Max(FfPx(200), W - 2 * Inner);
-  Frm.LblLineRangeHint.Anchors := [akLeft, akTop];
-  Frm.LblLineRangeHint.WordWrap := True;
-  Frm.LblLineRangeHint.AutoSize := False;
-  Frm.LblLineRangeHint.Height := FfPx(32);
-  StyleLbl(Frm.LblLineRangeHint);
-  Frm.LblLineRangeHint.Font.Color := $00666666;
-  Frm.LblLineRangeHint.Caption := TrText('MergeFiles.Hint.LineRange');
-
-  Frm.PnlLineRange := TPanel.Create(Frm.GrpCopy);
-  Frm.PnlLineRange.Parent := Frm.GrpCopy;
-  Frm.PnlLineRange.Left := Inner;
-  Frm.PnlLineRange.Top := Frm.LblLineRangeHint.Top + Frm.LblLineRangeHint.Height + FfPx(4);
-  Frm.PnlLineRange.Width := Max(FfPx(200), W - 2 * Inner);
-  Frm.PnlLineRange.Height := FfPx(48);
-  Frm.PnlLineRange.Anchors := [akLeft, akTop];
-  Frm.PnlLineRange.BevelOuter := bvNone;
-  Frm.PnlLineRange.Caption := '';
-  Frm.PnlLineRange.ParentBackground := True;
-  Frm.PnlLineRange.Visible := False;
-
-  Frm.LblFromLine := TLabel.Create(Frm.PnlLineRange);
-  Frm.LblFromLine.Parent := Frm.PnlLineRange;
-  Frm.LblFromLine.Left := 0;
-  Frm.LblFromLine.Top := 0;
-  Frm.LblFromLine.Caption := TrText('From line:');
-  StyleLbl(Frm.LblFromLine);
-
-  Frm.EdtFromLine := TEdit.Create(Frm.PnlLineRange);
-  Frm.EdtFromLine.Parent := Frm.PnlLineRange;
-  Frm.EdtFromLine.Left := 0;
-  Frm.EdtFromLine.Top := FfPx(18);
-  Frm.EdtFromLine.Width := FfPx(100);
-  Frm.EdtFromLine.Text := '1';
-  Frm.EdtFromLine.NumbersOnly := True;
-  Frm.EdtFromLine.OnKeyPress := Frm.DigitsOnlyKeyPress;
-  Frm.EdtFromLine.OnChange := Frm.DigitsOnlyChange;
-
-  Frm.LblToLine := TLabel.Create(Frm.PnlLineRange);
-  Frm.LblToLine.Parent := Frm.PnlLineRange;
-  Frm.LblToLine.Left := FfPx(128);
-  Frm.LblToLine.Top := 0;
-  Frm.LblToLine.Caption := TrText('To line:');
-  StyleLbl(Frm.LblToLine);
-
-  Frm.EdtToLine := TEdit.Create(Frm.PnlLineRange);
-  Frm.EdtToLine.Parent := Frm.PnlLineRange;
-  Frm.EdtToLine.Left := FfPx(128);
-  Frm.EdtToLine.Top := FfPx(18);
-  Frm.EdtToLine.Width := FfPx(100);
-  Frm.EdtToLine.Text := '1';
-  Frm.EdtToLine.NumbersOnly := True;
-  Frm.EdtToLine.OnKeyPress := Frm.DigitsOnlyKeyPress;
-  Frm.EdtToLine.OnChange := Frm.DigitsOnlyChange;
-
-  Frm.ChkLineRange.Tag := Frm.LblLineRangeHint.Top + Frm.LblLineRangeHint.Height + FfPx(16);
-  Frm.GrpCopy.Height := Frm.ChkLineRange.Tag;
-  Inc(Y, Frm.GrpCopy.Height + FfPx(12));
-
-  GrpInsert := TsGroupBox.Create(SB);
-  GrpInsert.Parent := SB;
-  GrpInsert.SetBounds(M, Y, W, FfPx(188));
-  GrpInsert.Anchors := [akLeft, akTop];
-  GrpInsert.Caption := '  ' + TrText('MergeFiles.Sec.Insert') + '  ';
-  StyleGrp(GrpInsert);
-
-  Frm.RgMode := TRadioGroup.Create(GrpInsert);
-  Frm.RgMode.Parent := GrpInsert;
-  Frm.RgMode.Left := Inner;
-  Frm.RgMode.Top := FfPx(22);
-  Frm.RgMode.Width := Max(FfPx(200), W - 2 * Inner);
-  Frm.RgMode.Anchors := [akLeft, akTop];
-  Frm.RgMode.Height := FfPx(96);
-  Frm.RgMode.Caption := TrText('Merge mode');
-  Frm.RgMode.Items.Add(TrText('Insert source at beginning (first line).'));
-  Frm.RgMode.Items.Add(TrText('Insert source after destination line.'));
-  Frm.RgMode.Items.Add(TrText('Insert source at end of destination file.'));
-  Frm.RgMode.ItemIndex := 0;
-  Frm.RgMode.OnClick := MergeFilesModeClick;
-
-  Frm.LblLine := TLabel.Create(GrpInsert);
-  Frm.LblLine.Parent := GrpInsert;
-  Frm.LblLine.Left := Inner;
-  Frm.LblLine.Top := Frm.RgMode.Top + Frm.RgMode.Height + FfPx(8);
-  Frm.LblLine.Caption := TrText('Line number (valid range: 1..totalLines-1):');
-  StyleLbl(Frm.LblLine);
-
-  Frm.SpnLine := TsSpinEdit.Create(GrpInsert);
-  Frm.SpnLine.Parent := GrpInsert;
-  Frm.SpnLine.Left := Inner;
-  Frm.SpnLine.Top := Frm.LblLine.Top + FfPx(18);
-  Frm.SpnLine.Width := FfPx(120);
-  Frm.SpnLine.MinValue := 1;
-  Frm.SpnLine.MaxValue := Max(1, totalLines - 1);
-  Frm.SpnLine.Value := 1;
-  GrpInsert.Height := Frm.SpnLine.Top + Frm.SpnLine.Height + FfPx(16);
-  Inc(Y, GrpInsert.Height + FfPx(12));
-
-  Frm.LblHint2 := TLabel.Create(SB);
-  Frm.LblHint2.Parent := SB;
-  Frm.LblHint2.Left := M;
-  Frm.LblHint2.Top := Y;
-  Frm.LblHint2.Width := W;
-  Frm.LblHint2.Anchors := [akLeft, akTop];
-  Frm.LblHint2.WordWrap := True;
-  StyleLbl(Frm.LblHint2);
-  Frm.LblHint2.Font.Color := $00666666;
-  Frm.LblHint2.Caption := TrText('Tip: press ESC to cancel.') + ' ' +
-    TrText('You can drag and drop the source file into this window.');
-
-  Frm.ChkLineRange.OnClick := MergeFilesLineRangeToggleClick;
-  Frm.ChkSelfMerge.OnClick := MergeFilesSelfMergeToggleClick;
-  Frm.EdtDest.OnChange := MergeFilesSelfMergeToggleClick;
-  MergeFilesSelfMergeToggleClick(Frm.ChkSelfMerge);
-  MergeFilesLineRangeToggleClick(Frm.ChkLineRange);
-  MergeFilesModeClick(Frm.RgMode);
-
-  Frm.FreezeStackLayout(SB, FfPx(12));
-  Frm.Visible := True;
-  Frm.BringToFront;
-  Frm.ReflowStack;
-  LayoutMergeFooterButtons;
+  Frm.DestPath := ReadablePathOfReadTab;
+  Frm.SourcePath := '';
+  HostToolTab(Frm, tabMergeFiles, MergeFilesTabConfirm);
+  Frm.OnAskAITab := MergeFilesAskAIClick;
 end;
 
 procedure TfrmMain.MergeFilesTabConfirm(Sender: TObject);
 var
-  Frm: TMergeFilesDialogForm;
-  SourceFileName, DestFileName: String;
-  MergeMode: TMergeFilesMode;
-  InsertAfterLine: Int64;
+  Frm: TMergeFilesTab;
+  Src, Dest, Whole, Msg, OutFile: String;
   FromLine, ToLine: Int64;
-  Dir, Stem, Ext: string;
-  PartNum: Integer;
-  SelfMerge: Boolean;
 begin
   if not Assigned(FMergeFilesHosted) then Exit;
-  Frm := TMergeFilesDialogForm(FMergeFilesHosted);
-  DestFileName := '';
-  if Assigned(Frm.EdtDest) then
-    DestFileName := Trim(Frm.EdtDest.Text);
-  SelfMerge := Assigned(Frm.ChkSelfMerge) and Frm.ChkSelfMerge.Checked;
-  if SelfMerge then
-    SourceFileName := DestFileName
-  else
-    SourceFileName := Trim(Frm.EdtSource.Text);
-  MergeMode := mfmBeginning;
-  InsertAfterLine := 1;
-  FromLine := 1;
-  ToLine := 1;
+  Frm := TMergeFilesTab(FMergeFilesHosted);
+  Dest := Frm.DestPath;
+  Src := Frm.SourcePath;
 
-  if SelfMerge and (DestFileName = '') then
+  { Reunite split parts: source = any .partNNN file -> concat all siblings. }
+  Whole := Frm.JoinWhole;
+  if Whole <> '' then
+  begin
+    if Dest = '' then
+    begin
+      Dest := JoinedPath(Whole);
+      Frm.DestPath := Dest;
+    end;
+    if DoJoinEqualSplitParts(Dest, Whole, Frm.SkipFirst) then
+    begin
+      Frm.RememberOptions;
+      CloseActiveTabSheet;
+    end;
+    Exit;
+  end;
+
+  if Dest = '' then
   begin
     ShowAppMessage(TrText('Please select/read the destination file first.'));
     Exit;
   end;
-
-  if Trim(SourceFileName) = '' then
+  if Src = '' then
   begin
     ShowAppMessage(TrText('Source file is required.'));
     Exit;
   end;
-
-  { Reunite equal-split parts: source = any .partNNN file -> concat all siblings. }
-  if TryParseEqualSplitPartPath(SourceFileName, Dir, Stem, Ext, PartNum) then
-  begin
-    if DestFileName = '' then
-      DestFileName := SuggestJoinPartsDestPath(Dir, Stem, Ext);
-    if Assigned(Frm.EdtDest) then
-      Frm.EdtDest.Text := DestFileName;
-    if DoJoinEqualSplitParts(DestFileName, Dir, Stem, Ext) then
-      CloseActiveTabSheet;
-    Exit;
-  end;
-
-  if DestFileName = '' then
-  begin
-    ShowAppMessage(TrText('Please select/read the destination file first.'));
-    Exit;
-  end;
-
-  if (not SelfMerge) and SameText(ExpandFileName(DestFileName), ExpandFileName(SourceFileName)) then
+  { Same path in both boxes without "into itself" checked is almost always a mistake. }
+  if (Frm.SelfMerge = False) and SameText(ExpandFileName(Dest), ExpandFileName(Src)) then
   begin
     ShowAppMessage(TrText('Source and destination files must be different.'));
     Exit;
   end;
-
-  case Frm.RgMode.ItemIndex of
-    1: MergeMode := mfmAfterLine;
-    2: MergeMode := mfmEnd;
-  else
-    MergeMode := mfmBeginning;
-  end;
-  InsertAfterLine := Frm.SpnLine.Value;
-  FromLine := 0;
-  ToLine := 0;
-
-  if Frm.ChkLineRange.Checked then
+  { Fast validation only: the worker finds the lines, so huge files do not freeze the UI. }
+  Msg := Frm.LineRange(FromLine, ToLine);
+  if Msg <> '' then
   begin
-    { Fast validation only — do NOT CountLinesInFile here (huge files freeze the UI).
-      The merge worker validates line offsets asynchronously under SmoothLoading. }
-    if Trim(Frm.EdtFromLine.Text) = '' then begin ShowAppMessage(TrText('Error: "From line" cannot be empty.')); Exit; end;
-    if Trim(Frm.EdtToLine.Text) = '' then begin ShowAppMessage(TrText('Error: "To line" cannot be empty.')); Exit; end;
-    if not TryStrToInt64(Trim(Frm.EdtFromLine.Text), FromLine) then begin ShowAppMessage(TrText('Error: "From line" must be a valid number.')); Exit; end;
-    if not TryStrToInt64(Trim(Frm.EdtToLine.Text), ToLine) then begin ShowAppMessage(TrText('Error: "To line" must be a valid number.')); Exit; end;
-    if FromLine < 1 then begin ShowAppMessage(TrText('Error: "From line" must be at least 1.')); Exit; end;
-    if ToLine < 1 then begin ShowAppMessage(TrText('Error: "To line" must be at least 1.')); Exit; end;
-    if FromLine > ToLine then
-    begin
-      ShowAppMessage(Format(TrText('Error: "From line" (%d) cannot be greater than "To line" (%d).'),
-        [FromLine, ToLine]));
-      Exit;
-    end;
-    if not FileExists(SourceFileName) then
-    begin
-      ShowAppMessage(Format(TrText('Error: Source file not found: %s'), [SourceFileName]));
-      Exit;
-    end;
+    ShowAppMessage(Msg);
+    Exit;
   end;
-
-  if DoMergeFilesFromDialog(DestFileName, SourceFileName, MergeMode, InsertAfterLine, FromLine, ToLine) then
+  OutFile := '';
+  if Frm.SaveToNew then
+  begin
+    OutFile := Frm.OutputPath;
+    if not ConfirmToolOutput(OutFile, [Dest, Src]) then Exit;
+  end;
+  if DoMergeFilesFromDialog(Dest, Src, TMergeFilesMode(Frm.InsertMode), Frm.AfterLine,
+    FromLine, ToLine, OutFile, Frm.SkipFirst, Frm.FixBreaks) then
+  begin
+    Frm.RememberOptions;
     CloseActiveTabSheet;
+  end;
 end;
 
 procedure TfrmMain.MergeFilesAskAIClick(Sender: TObject);
 var
-  Frm: TMergeFilesDialogForm;
-  DestPath, SourcePath, LineRange, MergePosition, Prompt: string;
+  Frm: TMergeFilesTab;
+  Where: string;
 begin
   if not Assigned(FMergeFilesHosted) then Exit;
-  Frm := TMergeFilesDialogForm(FMergeFilesHosted);
-  DestPath := '';
-  SourcePath := '';
-  if Assigned(Frm.EdtDest) then
-    DestPath := Trim(Frm.EdtDest.Text);
-  if Assigned(Frm.EdtSource) then
-    SourcePath := Trim(Frm.EdtSource.Text);
-  if Assigned(Frm.ChkSelfMerge) and Frm.ChkSelfMerge.Checked then
-    SourcePath := DestPath;
-
-  if Assigned(Frm.ChkLineRange) and Frm.ChkLineRange.Checked then
-    LineRange := Trim(Frm.EdtFromLine.Text) + '..' + Trim(Frm.EdtToLine.Text)
+  Frm := TMergeFilesTab(FMergeFilesHosted);
+  case Frm.InsertMode of
+    1: Where := Format(TrText('AI.Context.AfterDestinationLine'), [Frm.AfterLine]);
+    2: Where := TrText('AI.Context.EndOfDestination');
   else
-    LineRange := TrText('AI.Context.AllSourceLines');
-
-  case Frm.RgMode.ItemIndex of
-    1: MergePosition := Format(TrText('AI.Context.AfterDestinationLine'),
-      [Frm.SpnLine.Value]);
-    2: MergePosition := TrText('AI.Context.EndOfDestination');
-  else
-    MergePosition := TrText('AI.Context.BeginningOfDestination');
+    Where := TrText('AI.Context.BeginningOfDestination');
   end;
-
-  Prompt := Format(TrText('AI.Context.MergeFiles'),
-    [DestPath, SourcePath, LineRange, MergePosition]);
   CreateFastFileAssistantPanel;
-  AssistantPrefillQuestion(Prompt);
+  AssistantPrefillQuestion(Format(TrText('AI.Context.MergeFiles'),
+    [Frm.DestPath, Frm.SourcePath, Frm.RangeText, Where]) + #13#10 + Frm.SummaryText);
   AssistantSubmitQuestion;
 end;
 
-procedure TfrmMain.MergeFilesSelfMergeToggleClick(Sender: TObject);
-var
-  Frm: TMergeFilesDialogForm;
-begin
-  if not Assigned(FMergeFilesHosted) then Exit;
-  Frm := TMergeFilesDialogForm(FMergeFilesHosted);
-  if not Assigned(Frm.ChkSelfMerge) then Exit;
-  if Frm.ChkSelfMerge.Checked then
-  begin
-    if Assigned(Frm.EdtDest) and Assigned(Frm.EdtSource) then
-      Frm.EdtSource.Text := Frm.EdtDest.Text;
-    if Assigned(Frm.EdtSource) then
-      Frm.EdtSource.Enabled := False;
-  end
-  else if Assigned(Frm.EdtSource) then
-  begin
-    Frm.EdtSource.Enabled := True;
-    if Assigned(Frm.EdtDest) and
-       SameText(ExpandFileName(Trim(Frm.EdtSource.Text)),
-         ExpandFileName(Trim(Frm.EdtDest.Text))) then
-      Frm.EdtSource.Clear;
-  end;
-end;
-
-procedure TfrmMain.MergeFilesLineRangeToggleClick(Sender: TObject);
-var
-  Frm: TMergeFilesDialogForm;
-  Checked: Boolean;
-  CompactH, ExpandedH: Integer;
-begin
-  if not Assigned(FMergeFilesHosted) then Exit;
-  Frm := TMergeFilesDialogForm(FMergeFilesHosted);
-  if not Assigned(Frm.ChkLineRange) then Exit;
-  Checked := Frm.ChkLineRange.Checked;
-  if Assigned(Frm.PnlLineRange) then
-    Frm.PnlLineRange.Visible := Checked;
-  if Assigned(Frm.GrpCopy) then
-  begin
-    CompactH := Frm.ChkLineRange.Tag;
-    if CompactH <= 0 then
-      CompactH := FfPx(88);
-    if Assigned(Frm.PnlLineRange) then
-      ExpandedH := Frm.PnlLineRange.Top + Frm.PnlLineRange.Height + FfPx(16)
-    else
-      ExpandedH := CompactH + FfPx(52);
-    if Checked then
-      Frm.GrpCopy.Height := ExpandedH
-    else
-      Frm.GrpCopy.Height := CompactH;
-  end;
-  Frm.ReflowStack;
-end;
-
-procedure TfrmMain.MergeFilesModeClick(Sender: TObject);
-var
-  Frm: TMergeFilesDialogForm;
-  AfterLine: Boolean;
-begin
-  if not Assigned(FMergeFilesHosted) then Exit;
-  Frm := TMergeFilesDialogForm(FMergeFilesHosted);
-  if not Assigned(Frm.RgMode) then Exit;
-  AfterLine := Frm.RgMode.ItemIndex = 1;
-  if Assigned(Frm.LblLine) then
-    Frm.LblLine.Enabled := AfterLine;
-  if Assigned(Frm.SpnLine) then
-    Frm.SpnLine.Enabled := AfterLine;
-end;
-
-function TfrmMain.TryParseEqualSplitPartPath(const APath: string;
-  out ADir, AStem, AExt: string; out APartNum: Integer): Boolean;
-var
-  Fn, WithoutExt, LowName, Digits: string;
-  P, i: Integer;
-begin
-  Result := False;
-  ADir := '';
-  AStem := '';
-  AExt := '';
-  APartNum := 0;
-  if Trim(APath) = '' then Exit;
-  Fn := ExtractFileName(APath);
-  AExt := ExtractFileExt(Fn);
-  WithoutExt := ChangeFileExt(Fn, '');
-  LowName := LowerCase(WithoutExt);
-  P := PosBMH('.part', LowName);
-  if P = 0 then Exit;
-  Digits := Copy(WithoutExt, P + 5, MaxInt);
-  if Digits = '' then Exit;
-  for i := 1 to Length(Digits) do
-    if not (Digits[i] in ['0'..'9']) then
-      Exit;
-  APartNum := StrToIntDef(Digits, 0);
-  if APartNum < 1 then Exit;
-  AStem := Copy(WithoutExt, 1, P - 1);
-  if AStem = '' then Exit;
-  ADir := IncludeTrailingPathDelimiter(ExtractFilePath(ExpandFileName(APath)));
-  Result := True;
-end;
-
-function TfrmMain.SuggestJoinPartsDestPath(const ADir, AStem, AExt: string): string;
-begin
-  Result := ADir + AStem + AExt;
-  if FileExists(Result) then
-    Result := ADir + AStem + '_merged' + AExt;
-end;
-
-function TfrmMain.DoJoinEqualSplitParts(const ADestPath, ADir, AStem, AExt: string): Boolean;
+function TfrmMain.DoJoinEqualSplitParts(const ADestPath, AWhole: string;
+  ASkipFirstLine: Boolean): Boolean;
 var
   Parts: TStringList;
-  i: Integer;
-  PartPath: string;
-  Msg: string;
+  P, Msg: string;
+  Total: Int64;
 begin
   Result := False;
-  if Trim(ADestPath) = '' then
-  begin
-    ShowAppMessage(TrText('Please select/read the destination file first.'));
-    Exit;
-  end;
   Parts := TStringList.Create;
   try
-    i := 1;
-    while i <= 9999 do
+    Total := 0;
+    for P in ExistingParts(AWhole, '') do
     begin
-      PartPath := ADir + AStem + Format('.part%.3d', [i]) + AExt;
-      if not FileExists(PartPath) then
-        Break;
-      Parts.Add(PartPath);
-      Inc(i);
+      Parts.Add(P);
+      Inc(Total, UnUtils.GetFileSize(P));
     end;
     if Parts.Count < 1 then
     begin
@@ -34970,6 +34566,12 @@ begin
       ShowAppMessage(Format(TrText('MergeFiles.Join.OnlyOnePart'), [Parts[0]]));
       Exit;
     end;
+    for P in Parts do
+      if SameText(ExpandFileName(P), ExpandFileName(ADestPath)) then
+      begin
+        ShowAppMessage(TrText('Source and destination files must be different.'));
+        Exit;
+      end;
 
     Msg := Format(TrText('MergeFiles.Join.Confirm'), [Parts.Count, ADestPath]);
     if FastFileMessageBox(PChar(Msg), PChar(TrText('Merge files')),
@@ -34983,9 +34585,16 @@ begin
         MB_YESNO or MB_ICONWARNING) <> IDYES then
         Exit;
     end;
+    if not ConfirmDiskSpaceForPaths(TrText('DiskSpace.Op.MergeFiles'), ADestPath, Total) then
+      Exit;
+
+    { O arquivo aberto vai ser trocado: solta o arquivo, senao a troca falha. }
+    if Assigned(FSourceFileStream) and
+       SameText(ExpandFileName(CurrentEffectiveFilePath), ExpandFileName(ADestPath)) then
+      CloseFileStreams;
 
     { Background thread + SmoothLoading (same UX as TMergeFilesThread). }
-    TJoinEqualSplitPartsThread.Create(ADestPath, Parts);
+    TJoinEqualSplitPartsThread.Create(ADestPath, Parts, ASkipFirstLine);
     Result := True;
   finally
     Parts.Free;
@@ -34993,7 +34602,8 @@ begin
 end;
 
 function TfrmMain.DoMergeFilesFromDialog(const DestFileName, SourceFileName: String;
-  const MergeMode: TMergeFilesMode; const InsertAfterLine, FromLine, ToLine: Int64): Boolean;
+  const MergeMode: TMergeFilesMode; const InsertAfterLine, FromLine, ToLine: Int64;
+  const OutputFile: string; const SkipFirstLine, FixBreaks: Boolean): Boolean;
 var
   InsertOffset: Int64;
   Fs: TFileStream;
@@ -35032,6 +34642,9 @@ var
 
 begin
   Result := False;
+  OpenPath := Trim(CurrentEffectiveFilePath);
+  if SameText(OpenPath, SELECTTEXT) then
+    OpenPath := '';
   if not FileExists(DestFileName) then
   begin
     ShowAppMessage(TrText('Destination file not found.'));
@@ -35058,6 +34671,7 @@ begin
     end;
   end;
 
+  if OutputFile = '' then
   try
     try
       Fs := TFileStream.Create(DestFileName, fmOpenReadWrite or fmShareDenyNone);
@@ -35077,22 +34691,17 @@ begin
       InsertOffset := UnUtils.GetFileSize(DestFileName);
     mfmAfterLine:
       begin
-        if totalLines < 2 then
-        begin
-          ShowAppMessage(TrText('Destination file must have at least 2 lines for insertion by line.'));
-          Exit;
-        end;
-        if (InsertAfterLine < 1) or (InsertAfterLine > (totalLines - 1)) then
+        { totalLines is about the open file; another destination is checked by the worker. }
+        if DestMatchesOpenFile and (ExactOpenLineCount > 0) and
+           ((InsertAfterLine < 1) or (InsertAfterLine > ExactOpenLineCount)) then
         begin
           ShowAppMessage(Format(TrText('Invalid line. Use a value from %d to %d.'),
-            [1, totalLines - 1]));
+            [Int64(1), ExactOpenLineCount]));
           Exit;
         end;
+        { No valid index: the worker finds the line, with progress and cancel. }
         if not TryGetLineStartOffset(DestFileName, InsertAfterLine + 1, InsertOffset) then
-        begin
-          ShowAppMessage(TrText('Could not resolve insertion position. Read destination file again and retry.'));
-          Exit;
-        end;
+          InsertOffset := -1;
       end;
   else
     { mfmBeginning, and legacy mfmLineRange (range now combines with any position). }
@@ -35103,13 +34712,21 @@ begin
   SrcSize := GetFileSize(SourceFileName);
   SrcRangeSize := SrcSize;
 
+  if OutputFile <> '' then
+  begin
+    if not ConfirmDiskSpaceForPaths(TrText('DiskSpace.Op.MergeFiles'), OutputFile,
+      DstSize + SrcSize) then
+      Exit;
+    { Nothing open changes: no undo, no closing of the current file. }
+    TMergeFilesThread.Create(DestFileName, SourceFileName, InsertOffset, True, True, FromLine,
+      ToLine, OutputFile, SkipFirstLine, FixBreaks, InsertAfterLine);
+    Exit(True);
+  end;
+
   if not ConfirmDiskSpaceForMergeFiles(DestFileName, SourceFileName, DstSize, SrcRangeSize,
     InsertOffset, FromLine, ToLine) then
     Exit;
 
-  OpenPath := Trim(CurrentEffectiveFilePath);
-  if SameText(OpenPath, SELECTTEXT) then
-    OpenPath := '';
   DestLinesBefore := ResolveDestLinesBefore;
 
   CloseFileStreams;
@@ -35140,324 +34757,60 @@ begin
     Copied := ToLine - FromLine + 1
   else if SelfMerge and (DestLinesBefore > 0) then
     Copied := DestLinesBefore;
+  if SkipFirstLine and (Copied > 0) and (FromLine <= 1) then
+    Dec(Copied);
   PrepareMergeFilesUndo(DestFileName, SourceFileName, PosCode,
     AtLine, FromLine, ToLine, Copied, SelfMerge);
 
-  if (FromLine > 0) and (ToLine > 0) and (FromLine <= ToLine) then
-    TMergeFilesThread.Create(DestFileName, SourceFileName, InsertOffset, True, True, FromLine, ToLine)
-  else
-    TMergeFilesThread.Create(DestFileName, SourceFileName, InsertOffset);
+  TMergeFilesThread.Create(DestFileName, SourceFileName, InsertOffset, True, True, FromLine,
+    ToLine, '', SkipFirstLine, FixBreaks, InsertAfterLine);
   Result := True;
 end;
 
 procedure TfrmMain.EnsureSplitEqualPartsTab;
 var
-  Frm: TMergeFilesDialogForm;
-  PnlBottom, PnlBtn, PnlGuide, PnlTopLine: TPanel;
-  PbGuide: TPaintBox;
-  LblGuide, LblSource, LblParts, LblHeader, LblFooter: TLabel;
-  SB: TScrollBox;
-  GrpSource, GrpInject: TsGroupBox;
-  HostInject, PnlHead, PnlFoot: TPanel;
-  M, Y, Inner, W, MemoH, NoteH: Integer;
-  Gap, YBtn, XBtn, WOk, WCancel: Integer;
-
-  procedure StyleLbl(L: TLabel; Bold: Boolean = False);
-  begin
-    L.Transparent := True;
-    L.ParentFont := False;
-    L.Font.Name := FONT_SEGOE_UI;
-    L.Font.Size := 9;
-    if Bold then
-      L.Font.Style := [fsBold]
-    else
-      L.Font.Style := [];
-  end;
-
-  procedure StyleGrp(G: TsGroupBox);
-  begin
-    G.ParentFont := False;
-    G.Font.Name := FONT_SEGOE_UI;
-    G.Font.Size := 9;
-    G.Font.Style := [fsBold];
-  end;
+  Frm: TSplitPartsTab;
 begin
   ReleaseEmbeddedHostedForm(FSplitEqualPartsHosted);
-
   if Assigned(tabSplitEqualPartsTab) then
     tabSplitEqualPartsTab.Caption := TrText('Split file into equal parts');
-
-  Frm := TMergeFilesDialogForm.CreateNew(Self);
+  Frm := TSplitPartsTab.CreateTool(Self);
   FSplitEqualPartsHosted := Frm;
-  Frm.Kind := mdkSplitEqualParts;
-  Frm.Caption := TrText('Split file into equal parts');
-  PrepareEmbeddedHostedForm(Frm, tabSplitEqualPartsTab);
-  Frm.KeyPreview := True;
-  Frm.OnKeyDown := HostedEmbeddedTabKeyDown;
-  Frm.Font.Name := FONT_SEGOE_UI;
-  Frm.Font.Size := 9;
-
-  M := FfPx(16);
-  Inner := FfPx(12);
-  MemoH := FfPx(108);
-
-  PnlBottom := TPanel.Create(Frm);
-  PnlBottom.Parent := Frm;
-  PnlBottom.Align := alBottom;
-  PnlBottom.Height := FfPx(56);
-  PnlBottom.BevelOuter := bvNone;
-  PnlBottom.Caption := '';
-  PnlBottom.ParentBackground := False;
-  PnlBottom.Color := $00F7F5F2;
-
-  PnlTopLine := TPanel.Create(PnlBottom);
-  PnlTopLine.Parent := PnlBottom;
-  PnlTopLine.Align := alTop;
-  PnlTopLine.Height := 1;
-  PnlTopLine.BevelOuter := bvNone;
-  PnlTopLine.Caption := '';
-  PnlTopLine.ParentBackground := False;
-  PnlTopLine.Color := $00D8D0C8;
-
-  PnlBtn := TPanel.Create(PnlBottom);
-  PnlBtn.Parent := PnlBottom;
-  PnlBtn.Align := alRight;
-  PnlBtn.Width := FfPx(200);
-  PnlBtn.BevelOuter := bvNone;
-  PnlBtn.Caption := '';
-  PnlBtn.ParentBackground := False;
-  PnlBtn.Color := PnlBottom.Color;
-  PnlBtn.HelpKeyword := 'ff-nofit';
-
-  Frm.BtnOk := TButton.Create(PnlBtn);
-  Frm.BtnOk.Parent := PnlBtn;
-  Frm.BtnOk.Caption := TrText('Confirm');
-  Frm.BtnOk.Default := True;
-  Frm.BtnOk.OnClick := SplitEqualPartsTabConfirm;
-  Frm.BtnOk.HelpKeyword := 'ff-nofit';
-
-  Frm.BtnCancel := TButton.Create(PnlBtn);
-  Frm.BtnCancel.Parent := PnlBtn;
-  Frm.BtnCancel.Caption := TrText('Cancel');
-  Frm.BtnCancel.Cancel := True;
-  Frm.BtnCancel.OnClick := HostedTabCancel;
-  Frm.BtnCancel.HelpKeyword := 'ff-nofit';
-
-  { Measured footer so long translations never clip Confirm/Cancel. }
-  begin
-    Gap := FfPx(10);
-    YBtn := Max(FfPx(10), (PnlBtn.ClientHeight - FfPx(28)) div 2);
-    WOk := Max(FfPx(84),
-      FFMeasureTextWidth(Frm.BtnOk.Font, Frm.BtnOk.Caption) + FfPx(36));
-    WCancel := Max(FfPx(84),
-      FFMeasureTextWidth(Frm.BtnCancel.Font, Frm.BtnCancel.Caption) + FfPx(36));
-    PnlBtn.Width := FfPx(8) + WOk + Gap + WCancel + FfPx(8);
-    XBtn := PnlBtn.ClientWidth - FfPx(8);
-    Dec(XBtn, WCancel);
-    Frm.BtnCancel.SetBounds(XBtn, YBtn, WCancel, FfPx(28));
-    Dec(XBtn, Gap + WOk);
-    Frm.BtnOk.SetBounds(XBtn, YBtn, WOk, FfPx(28));
-  end;
-
-  PnlGuide := TPanel.Create(Frm);
-  PnlGuide.Parent := Frm;
-  PnlGuide.Align := alTop;
-  PnlGuide.Height := FfPx(48);
-  PnlGuide.BevelOuter := bvNone;
-  PnlGuide.Caption := '';
-  PnlGuide.ParentBackground := False;
-
-  PbGuide := TPaintBox.Create(PnlGuide);
-  PbGuide.Parent := PnlGuide;
-  PbGuide.Align := alClient;
-  PbGuide.OnPaint := Frm.HostedGuidePaint;
-
-  LblGuide := TLabel.Create(PnlGuide);
-  LblGuide.Parent := PnlGuide;
-  LblGuide.AlignWithMargins := True;
-  LblGuide.Margins.SetBounds(M, FfPx(8), M, FfPx(6));
-  LblGuide.Align := alClient;
-  LblGuide.WordWrap := True;
-  StyleLbl(LblGuide, True);
-  LblGuide.Caption := TrText('SplitEqualParts.Guide');
-
-  SB := TScrollBox.Create(Frm);
-  SB.Parent := Frm;
-  SB.Align := alClient;
-  SB.BorderStyle := Forms.bsNone;
-  SB.BevelOuter := bvNone;
-  SB.HorzScrollBar.Visible := False;
-  SB.VertScrollBar.Tracking := True;
-
-  Y := M;
-  W := Max(FfPx(320), SB.ClientWidth - 2 * M);
-
-  GrpSource := TsGroupBox.Create(SB);
-  GrpSource.Parent := SB;
-  GrpSource.SetBounds(M, Y, W, FfPx(168));
-  GrpSource.Anchors := [akLeft, akTop, akRight];
-  GrpSource.Caption := '  ' + TrText('SplitEqualParts.Sec.Source') + '  ';
-  StyleGrp(GrpSource);
-
-  LblSource := TLabel.Create(GrpSource);
-  LblSource.Parent := GrpSource;
-  LblSource.Left := Inner;
-  LblSource.Top := FfPx(24);
-  LblSource.Caption := TrText('Source file:');
-  StyleLbl(LblSource);
-
-  Frm.EdtSource := TsFilenameEdit.Create(GrpSource);
-  Frm.EdtSource.Parent := GrpSource;
-  Frm.EdtSource.Left := Inner;
-  Frm.EdtSource.Top := LblSource.Top + FfPx(18);
-  Frm.EdtSource.Width := Max(FfPx(200), GrpSource.ClientWidth - 2 * Inner);
-  Frm.EdtSource.Anchors := [akLeft, akTop, akRight];
-  Frm.EdtSource.DialogKind := dkOpen;
-  Frm.EdtSource.Filter := TrText('All files (*.*)|*.*');
-  Frm.SetSourceEdit(Frm.EdtSource);
-  Frm.EnableFileDrop(True);
-  if Trim(edtFileName.Text) <> '' then
-    Frm.EdtSource.Text := Trim(edtFileName.Text);
-
-  LblParts := TLabel.Create(GrpSource);
-  LblParts.Parent := GrpSource;
-  LblParts.Left := Inner;
-  LblParts.Top := Frm.EdtSource.Top + Frm.EdtSource.Height + FfPx(12);
-  LblParts.Caption := Format(TrText('Split.PartsRange'), [SPLIT_PARTS_MIN, PrefSplitPartsMax]) +
-    ' (' + Format(TrText('Limit.DefaultValue'), [DEF_SPLIT_PARTS_MAX]) + ')';
-  StyleLbl(LblParts);
-
-  Frm.SpnParts := TsSpinEdit.Create(GrpSource);
-  Frm.SpnParts.Parent := GrpSource;
-  Frm.SpnParts.Left := Inner;
-  Frm.SpnParts.Top := LblParts.Top + FfPx(18);
-  Frm.SpnParts.Width := FfPx(120);
-  Frm.SpnParts.MinValue := SPLIT_PARTS_MIN;
-  Frm.SpnParts.MaxValue := PrefSplitPartsMax;
-  Frm.SpnParts.Value := 10;
-
-  Frm.LblEqualParts := TLabel.Create(GrpSource);
-  Frm.LblEqualParts.Parent := GrpSource;
-  Frm.LblEqualParts.Left := Frm.SpnParts.Left + Frm.SpnParts.Width + FfPx(14);
-  Frm.LblEqualParts.Top := Frm.SpnParts.Top;
-  Frm.LblEqualParts.Width := Max(FfPx(120),
-    GrpSource.ClientWidth - Frm.LblEqualParts.Left - Inner);
-  Frm.LblEqualParts.Anchors := [akLeft, akTop, akRight];
-  Frm.LblEqualParts.WordWrap := True;
-  Frm.LblEqualParts.AutoSize := False;
-  StyleLbl(Frm.LblEqualParts);
-  Frm.LblEqualParts.Font.Color := $00666666;
-  Frm.LblEqualParts.Caption :=
-    TrText('Parts are sized evenly by bytes; each part ends only after a complete line (LF). Part sizes may differ slightly.');
-  NoteH := Max(Frm.SpnParts.Height,
-    Canvas.TextHeight('Wg') * 2 + FfPx(4));
-  Frm.LblEqualParts.Height := NoteH;
-  GrpSource.Height := Frm.SpnParts.Top + NoteH + FfPx(16);
-  Inc(Y, GrpSource.Height + FfPx(12));
-
-  GrpInject := TsGroupBox.Create(SB);
-  GrpInject.Parent := SB;
-  GrpInject.SetBounds(M, Y, W, FfPx(28) + MemoH + FfPx(14));
-  GrpInject.Anchors := [akLeft, akTop, akRight];
-  GrpInject.Caption := '  ' + TrText('SplitEqualParts.Sec.Inject') + '  ';
-  StyleGrp(GrpInject);
-
-  HostInject := TPanel.Create(GrpInject);
-  HostInject.Parent := GrpInject;
-  HostInject.AlignWithMargins := True;
-  HostInject.Margins.SetBounds(Inner, FfPx(8), Inner, FfPx(8));
-  HostInject.Align := alClient;
-  HostInject.BevelOuter := bvNone;
-  HostInject.Caption := '';
-  HostInject.ParentBackground := True;
-
-  PnlHead := TPanel.Create(HostInject);
-  PnlHead.Parent := HostInject;
-  PnlHead.Align := alNone;
-  PnlHead.BevelOuter := bvNone;
-  PnlHead.Caption := '';
-  PnlHead.ParentBackground := True;
-
-  PnlFoot := TPanel.Create(HostInject);
-  PnlFoot.Parent := HostInject;
-  PnlFoot.Align := alNone;
-  PnlFoot.BevelOuter := bvNone;
-  PnlFoot.Caption := '';
-  PnlFoot.ParentBackground := True;
-
-  LblHeader := TLabel.Create(PnlHead);
-  LblHeader.Parent := PnlHead;
-  LblHeader.Align := alTop;
-  LblHeader.Height := FfPx(18);
-  LblHeader.Caption := TrText('Header (optional):');
-  StyleLbl(LblHeader);
-
-  Frm.MemoHeader := TsMemo.Create(PnlHead);
-  Frm.MemoHeader.Parent := PnlHead;
-  Frm.MemoHeader.Align := alClient;
-  Frm.MemoHeader.ScrollBars := ssVertical;
-  Frm.AttachEditContextMenu(Frm.MemoHeader);
-
-  LblFooter := TLabel.Create(PnlFoot);
-  LblFooter.Parent := PnlFoot;
-  LblFooter.Align := alTop;
-  LblFooter.Height := FfPx(18);
-  LblFooter.Caption := TrText('Footer (optional):');
-  StyleLbl(LblFooter);
-
-  Frm.MemoFooter := TsMemo.Create(PnlFoot);
-  Frm.MemoFooter.Parent := PnlFoot;
-  Frm.MemoFooter.Align := alClient;
-  Frm.MemoFooter.ScrollBars := ssVertical;
-  Frm.AttachEditContextMenu(Frm.MemoFooter);
-
-  Frm.BindHalfSplit(HostInject, PnlHead, PnlFoot);
-  Inc(Y, GrpInject.Height + FfPx(12));
-
-  Frm.LblHint2 := TLabel.Create(SB);
-  Frm.LblHint2.Parent := SB;
-  Frm.LblHint2.Left := M;
-  Frm.LblHint2.Top := Y;
-  Frm.LblHint2.Width := W;
-  Frm.LblHint2.Anchors := [akLeft, akTop, akRight];
-  Frm.LblHint2.WordWrap := True;
-  StyleLbl(Frm.LblHint2);
-  Frm.LblHint2.Font.Color := $00666666;
-  Frm.LblHint2.Caption := TrText('Tip: press ESC to cancel.') + ' ' +
-    TrText('You can drag and drop the source file into this window.');
-
-  Frm.FreezeStackLayout(SB, FfPx(12));
-  Frm.Visible := True;
-  Frm.ReflowStack;
-  Frm.BindHalfSplit(HostInject, PnlHead, PnlFoot);
+  Frm.SourcePath := ReadablePathOfReadTab;
+  HostToolTab(Frm, tabSplitEqualPartsTab, SplitEqualPartsTabConfirm);
+  Frm.FlushFacts;
+  Frm.Relayout;
 end;
 
 procedure TfrmMain.SplitEqualPartsTabConfirm(Sender: TObject);
 var
-  Frm: TMergeFilesDialogForm;
-  SourceFile: String;
-  PartCount: Integer;
-  HeaderStr, FooterStr: String;
+  Frm: TSplitPartsTab;
 begin
   if not Assigned(FSplitEqualPartsHosted) then Exit;
-  Frm := TMergeFilesDialogForm(FSplitEqualPartsHosted);
-  SourceFile := Trim(Frm.EdtSource.Text);
-  PartCount := Frm.SpnParts.Value;
-  HeaderStr := Frm.MemoHeader.Text;
-  FooterStr := Frm.MemoFooter.Text;
-
-  DoSplitEqualPartsFromDialog(SourceFile, PartCount, HeaderStr, FooterStr);
+  Frm := TSplitPartsTab(FSplitEqualPartsHosted);
+  if DoSplitParts(Frm.SourcePath, Frm.Options) then
+    Frm.RememberOptions;
 end;
 
 function TfrmMain.DoSplitEqualPartsFromDialog(const SourceFile: String; const PartCount: Integer;
   const HeaderStr, FooterStr: String): Boolean;
 var
+  O: TPartOptions;
+begin
+  O := TPartOptions.Default(PartCount);
+  O.Header := HeaderStr;
+  O.Footer := FooterStr;
+  Result := DoSplitParts(SourceFile, O);
+end;
+
+function TfrmMain.DoSplitParts(const SourceFile: String; const AOptions: TPartOptions): Boolean;
+var
   Fs: TFileStream;
-  CurOpen: String;
-  KnownTotalLines: Int64;
+  CurOpen, First: String;
+  Old: Integer;
+  Opt: TPartOptions;
 begin
   Result := False;
-  KnownTotalLines := FastFileKnownLineCount(SourceFile);
   if SourceFile = '' then
   begin
     ShowAppMessage(TrText('Source file is required.'));
@@ -35487,11 +34840,32 @@ begin
     end;
   end;
 
-  if PartCount < 2 then
+  Opt := AOptions;
+  Opt.MaxParts := PrefSplitPartsMax;
+  if (Opt.Rule in [prEqualLines, prEqualSize]) and (Opt.Parts < SPLIT_PARTS_MIN) then
   begin
     ShowAppMessage(Format(TrText('Split.PartsBetween'), [SPLIT_PARTS_MIN, PrefSplitPartsMax]));
     Exit;
   end;
+  First := PartFileName(SourceFile, Opt.OutDir, 1);
+  if (Opt.OutDir <> '') and not DirectoryExists(ExtractFilePath(First)) then
+  begin
+    ShowAppMessage(TrText('ToolTab.NoFolder') + #13#10 + ExtractFilePath(First));
+    Exit;
+  end;
+  Old := Length(ExistingParts(SourceFile, Opt.OutDir));
+  if (Old > 0) and
+     (FastFileMessageBox(PChar(Format(TrText('Split.ReplaceParts'), [Old]) + #13#10 +
+        ExtractFilePath(First) + #13#10#13#10 + TrText('Continue?')),
+        PChar(TrText('Split file into equal parts')), MB_YESNO or MB_ICONWARNING) <> IDYES) then
+    Exit;
+  if Opt.OutDir = '' then
+  begin
+    if not ConfirmDiskSpaceForSplitEqual(SourceFile) then Exit;
+  end
+  else if not ConfirmDiskSpaceForPaths(TrText('DiskSpace.Op.SplitEqual'), First,
+    EstimateSplitOutputPeakBytes(UnUtils.GetFileSize(SourceFile))) then
+    Exit;
 
   CurOpen := CurrentEffectiveFilePath;
   FSplitReadAfterPath := '';
@@ -35501,16 +34875,6 @@ begin
      SameText(ExpandFileName(SourceFile), ExpandFileName(CurOpen)) then
   begin
     if not EnsureWritableSession then Exit;
-    if (KnownTotalLines <= 0) and FOpenDiskSnapValid and
-       SameText(ExpandFileName(SourceFile), ExpandFileName(FOpenDiskSnapPath)) and
-       UnUtils.SameFileSizeAndWriteTime(SourceFile, FOpenDiskSnapSize, FOpenDiskSnapWrite) then
-    begin
-      if not FZeroScanMode and (totalLines > 0) then
-        KnownTotalLines := totalLines
-      else if FZeroScanMode and not FZeroScanEstimatedLines and
-              (FZeroScanPhysicalLineCount > 0) then
-        KnownTotalLines := FZeroScanPhysicalLineCount;
-    end;
     FSplitClosedSourcePath := ExpandFileName(CurOpen);
     FSplitRestoreTotalLines := totalLines;
     FSplitRestoreZeroScan := FZeroScanMode;
@@ -35523,11 +34887,7 @@ begin
      SameText(ExpandFileName(SourceFile), ExpandFileName(CurOpen)) then
     FSplitReadAfterPath := ExpandFileName(CurOpen);
 
-  if not ConfirmDiskSpaceForSplitEqual(SourceFile) then
-    Exit;
-
-  { Reuse an exact count when available; the thread scans only when no valid count exists. }
-  TSplitEqualPartsThread.Create(SourceFile, PartCount, KnownTotalLines, True, True, HeaderStr, FooterStr);
+  TSplitEqualPartsThread.Create(SourceFile, Opt);
   Result := True;
 end;
 
@@ -36002,53 +35362,15 @@ end;
 procedure TfrmMain.RelocalizeHostedToolTabs;
 var
   Frm: TMergeFilesDialogForm;
-  SDest, SSource, SHint, SFrom, STo, SHeader, SFooter, SPattern: string;
+  SSource, SHeader, SFooter, SPattern: string;
   IMode, I1, I2, I3: Integer;
-  BRange: Boolean;
-  BSelfMerge: Boolean;
 begin
-  if Assigned(FMergeFilesHosted) then
-  begin
-    Frm := TMergeFilesDialogForm(FMergeFilesHosted);
-    SHint := Frm.Hint;
-    SDest := Frm.EdtDest.Text;
-    SSource := Frm.EdtSource.Text;
-    BRange := Frm.ChkLineRange.Checked;
-    BSelfMerge := Frm.ChkSelfMerge.Checked;
-    SFrom := Frm.EdtFromLine.Text;
-    STo := Frm.EdtToLine.Text;
-    IMode := Frm.RgMode.ItemIndex;
-    I1 := Frm.SpnLine.Value;
-    EnsureMergeFilesTab;
-    Frm := TMergeFilesDialogForm(FMergeFilesHosted);
-    Frm.Hint := SHint;
-    Frm.EdtDest.Text := SDest;
-    Frm.EdtSource.Text := SSource;
-    Frm.EdtFromLine.Text := SFrom;
-    Frm.EdtToLine.Text := STo;
-    Frm.RgMode.ItemIndex := IMode;
-    Frm.SpnLine.Value := I1;
-    Frm.ChkLineRange.Checked := BRange;
-    MergeFilesLineRangeToggleClick(Frm.ChkLineRange);
-    Frm.ChkSelfMerge.Checked := BSelfMerge;
-    MergeFilesSelfMergeToggleClick(Frm.ChkSelfMerge);
-    MergeFilesModeClick(Frm.RgMode);
-  end;
-
-  if Assigned(FSplitEqualPartsHosted) then
-  begin
-    Frm := TMergeFilesDialogForm(FSplitEqualPartsHosted);
-    SSource := Frm.EdtSource.Text;
-    I1 := Frm.SpnParts.Value;
-    SHeader := Frm.MemoHeader.Text;
-    SFooter := Frm.MemoFooter.Text;
-    EnsureSplitEqualPartsTab;
-    Frm := TMergeFilesDialogForm(FSplitEqualPartsHosted);
-    Frm.EdtSource.Text := SSource;
-    Frm.SpnParts.Value := I1;
-    Frm.MemoHeader.Text := SHeader;
-    Frm.MemoFooter.Text := SFooter;
-  end;
+  if FMergeFilesHosted is TToolTabForm then
+    TToolTabForm(FMergeFilesHosted).Relocalize;
+  if FSplitEqualPartsHosted is TToolTabForm then
+    TToolTabForm(FSplitEqualPartsHosted).Relocalize;
+  if FDeltaEditorHosted is TToolTabForm then
+    TToolTabForm(FDeltaEditorHosted).Relocalize;
 
   if Assigned(FSplitFractionHosted) then
   begin
@@ -36934,6 +36256,7 @@ var
   GlobalFlag, IgnoreCaseFlag: Boolean;
   Sz: Int64;
   LocalPattern: String;
+  EqualOpt: TPartOptions;
 begin
   Result := False;
   if SourceFile = '' then
@@ -37039,7 +36362,10 @@ begin
   begin
     if not ConfirmDiskSpaceForSplitEqual(SourceFile) then
       Exit;
-    TSplitEqualPartsThread.Create(SourceFile, EqualPartsCount, 0, True, True, HeaderStr, FooterStr);
+    EqualOpt := TPartOptions.Default(EqualPartsCount);
+    EqualOpt.Header := HeaderStr;
+    EqualOpt.Footer := FooterStr;
+    TSplitEqualPartsThread.Create(SourceFile, EqualOpt);
   end
   else
   begin
@@ -38765,6 +38091,9 @@ begin
   FreeAndNil(FRecentFilesTypeImages);
   FreeAndNil(FRecentFilesExtToImage);
   FreeAndNil(FRecentFilesLastOpened);
+  FreeAndNil(FRecentPinned);
+  if Assigned(FPrevShowHint) then
+    Application.OnShowHint := FPrevShowHint;
   FreeAndNil(FRecentFiles);
   FreeAndNil(FOpenTabsMru);
   FreeAndNil(FJsonFmtCache);
@@ -41044,18 +40373,40 @@ end;
 procedure TfrmMain.OfferReadAfterBrowsePick(const APath: string);
 var
   Path, Msg: string;
+  AlwaysOpen: Boolean;
+  V: TUserPrefValues;
 begin
   Path := Trim(APath);
   if (Path = '') or SameText(Path, SELECTTEXT) then Exit;
   if not FileExists(Path) then Exit;
   EnsureReadTabVisible;
-  Msg := Format(TrText('Open.AskReadAfterBrowse'), [ExtractFileName(Path)]);
-  if not MessageBoxTrYesNo(Msg, TrText('Open file'), True) then Exit;
+  if PrefAskBeforeOpen then
+  begin
+    AlwaysOpen := False;
+    Msg := Format(TrText('Open.AskReadAfterBrowse'),
+      [#13#10 + ExtractFileName(Path) + ' (' + FormatByteSize(GetFileSize(Path)) + ')' + #13#10 +
+       ExcludeTrailingPathDelimiter(ExtractFilePath(Path))]);
+    if not FastFileMsgYesNoCheck(Msg, TrText('Open file'), TrText('Open.AlwaysOpen'),
+      AlwaysOpen) then Exit;
+    if AlwaysOpen then
+    begin
+      V := GetUserPrefValues;
+      V.AskBeforeOpen := False;
+      SetUserPrefValues(V);
+      SaveUserPrefs(IniName);
+    end;
+  end;
+  if not SameText(CurrentEffectiveFilePath, Path) then
+    edtFileName.Text := Path;
   BeginRead;
 end;
 
 procedure TfrmMain.DoRead;
 begin
+  if Assigned(FTypedFileTimer) then
+    FTypedFileTimer.Enabled := False;
+  Inc(FTypedFileToken);
+  NormalizeTypedFileName;
   if (edtFileName.Text = SELECTTEXT) or (edtFileName.Text = EmptyStr) then
   begin
     with TOpenDialog.Create(Self) do
@@ -47761,7 +47112,7 @@ begin
     ScheduleMainTabStripSkinRefresh;
     { Rebuild only already-open hosted tool tabs so FfPx layout matches the new
       PPI. Relocalize preserves field values; Pattern skips while AI is busy. }
-    if Assigned(FMergeFilesHosted) or Assigned(FSplitEqualPartsHosted) or
+    if Assigned(FMergeFilesHosted) or Assigned(FSplitEqualPartsHosted) or Assigned(FDeltaEditorHosted) or
        Assigned(FSplitFractionHosted) or Assigned(FSplitByPatternHosted) then
       RelocalizeHostedToolTabs;
     if FUIScalePendingListZoom and Assigned(ListView1) then
@@ -53248,7 +52599,11 @@ begin
       chkWordWrapClick(chkWordWrap);
     end;
 
-    if Assigned(ListView1) then
+    { Same font size already: applying it again would nudge the font one point,
+      because the saved % is rounded, and the text would grow or shrink on
+      every reload. }
+    if Assigned(ListView1) and ((FListViewZoomBaseFontSize <= 0) or
+       (ZoomPct <> Round((100.0 * ListView1.Font.Size) / FListViewZoomBaseFontSize))) then
       ApplyListViewZoomPercent(ZoomPct);
 
     if Assigned(FBookmarks) then
@@ -67465,8 +66820,7 @@ var
   Lines: TInt64List;
   Texts: TStringList;
   I: Integer;
-  Frm: TfrmDeltaEditor;
-  Item: TListItem;
+  Frm: TMergeLinesTab;
 begin
   EnsureListViewLineTools;
   Lines := TInt64List.Create;
@@ -67479,28 +66833,13 @@ begin
     BeginMergeLinesTab;
     if not Assigned(pgMain) or (pgMain.ActivePage <> tabMergeLines) then Exit;
     if not Assigned(FDeltaEditorHosted) then Exit;
-    Frm := TfrmDeltaEditor(FDeltaEditorHosted);
-    if not Assigned(Frm.lvDelta) then Exit;
-    Frm.lvDelta.Items.BeginUpdate;
-    try
-      Frm.lvDelta.Items.Clear;
-      for I := 0 to Lines.Count - 1 do
-      begin
-        Item := Frm.InsertSortedItem(Lines.Items[I]);
-        if Assigned(Item) then
-        begin
-          if Item.SubItems.Count = 0 then
-            Item.SubItems.Add(Texts[I])
-          else
-            Item.SubItems[0] := Texts[I];
-        end;
-      end;
-    finally
-      Frm.lvDelta.Items.EndUpdate;
-    end;
-    Frm.ApplyUiLanguage;
-    if Assigned(Frm.OnResize) then
-      Frm.OnResize(Frm);
+    Frm := TMergeLinesTab(FDeltaEditorHosted);
+    Frm.Clear;
+    for I := 0 to Lines.Count - 1 do
+      Frm.SetLine(Lines.Items[I], Texts[I]);
+    Frm.TotalLines := ExactOpenLineCount;
+    Frm.FlushFacts;
+    Frm.Relayout;
     UpdateStatusBar(Format(TrText('ListView.MergeLines.PrefillStatus: %d'),
       [Lines.Count]), iaRight);
   finally
@@ -72302,6 +71641,8 @@ begin
   FRecentFiles.Delete(Idx);
   if Assigned(FRecentFilesLastOpened) and (Idx < FRecentFilesLastOpened.Count) then
     FRecentFilesLastOpened.Delete(Idx);
+  if Assigned(FRecentPinned) and (FRecentPinned.IndexOf(FilePath) >= 0) then
+    FRecentPinned.Delete(FRecentPinned.IndexOf(FilePath));
   SaveRecentFiles;
   PopulateRecentFilesTab;
 end;
@@ -72312,7 +71653,9 @@ var
 begin
   P := Trim(FilePath);
   if P = '' then Exit;
-  Extra := Trim(TrText('MRU.RemovedBecauseMissing'));
+  Extra := '';
+  if Assigned(FRecentFiles) and (FRecentFiles.IndexOf(P) >= 0) then
+    Extra := Trim(TrText('MRU.RemovedBecauseMissing'));
   Msg := TrText('File not found:') + #13#10 + P;
   if Extra <> '' then
     Msg := Msg + #13#10#13#10 + Extra;
@@ -72864,6 +72207,8 @@ begin
   FRecentFiles.Clear;
   if Assigned(FRecentFilesLastOpened) then
     FRecentFilesLastOpened.Clear;
+  if Assigned(FRecentPinned) then
+    FRecentPinned.Clear;
   if not FileExists(FRecentFilesIni) then Exit;
   Ini := TIniFile.Create(FRecentFilesIni);
   try
@@ -72873,6 +72218,8 @@ begin
       FRecentFiles.Add(Ini.ReadString('RecentFiles', 'File' + IntToStr(I), ''));
       if Assigned(FRecentFilesLastOpened) then
         FRecentFilesLastOpened.Add(Ini.ReadString('RecentFiles', 'LastOpened' + IntToStr(I), ''));
+      if Assigned(FRecentPinned) and Ini.ReadBool('RecentFiles', 'Pinned' + IntToStr(I), False) then
+        FRecentPinned.Add(FRecentFiles[I]);
     end;
 
     if Assigned(FRecentFilesLastOpened) then
@@ -72905,6 +72252,8 @@ begin
         Ini.WriteString('RecentFiles', 'LastOpened' + IntToStr(I), FRecentFilesLastOpened[I])
       else
         Ini.WriteString('RecentFiles', 'LastOpened' + IntToStr(I), '');
+      if Assigned(FRecentPinned) and (FRecentPinned.IndexOf(FRecentFiles[I]) >= 0) then
+        Ini.WriteBool('RecentFiles', 'Pinned' + IntToStr(I), True);
     end;
   finally
     Ini.Free;
@@ -72913,7 +72262,7 @@ end;
 
 procedure TfrmMain.AddToRecentFiles(const AFileName: String);
 var
-  Idx: Integer;
+  Idx, Last: Integer;
   Stamp: string;
 begin
   if not Assigned(FRecentFiles) then Exit;
@@ -72936,12 +72285,23 @@ begin
   // Insert at top
   FRecentFiles.Insert(0, AFileName);
   FRecentFilesLastOpened.Insert(0, Stamp);
-  // Limit to 25
+  // Limit to 25; a pinned file only leaves when all the others are pinned too
   while FRecentFiles.Count > 25 do
   begin
-    FRecentFiles.Delete(FRecentFiles.Count - 1);
-    if FRecentFilesLastOpened.Count > 0 then
-      FRecentFilesLastOpened.Delete(FRecentFilesLastOpened.Count - 1);
+    Last := FRecentFiles.Count - 1;
+    if Assigned(FRecentPinned) then
+      while (Last > 0) and (FRecentPinned.IndexOf(FRecentFiles[Last]) >= 0) do
+        Dec(Last);
+    if Last = 0 then
+    begin
+      Last := FRecentFiles.Count - 1;
+      Idx := FRecentPinned.IndexOf(FRecentFiles[Last]);
+      if Idx >= 0 then
+        FRecentPinned.Delete(Idx);
+    end;
+    FRecentFiles.Delete(Last);
+    if Last < FRecentFilesLastOpened.Count then
+      FRecentFilesLastOpened.Delete(Last);
   end;
   SaveRecentFiles;
   PopulateRecentFilesTab;
@@ -72959,6 +72319,8 @@ begin
     Exit;
   end;
   edtFileName.Text := FilePath;
+  { Posted: the list finishes closing before the question or the reading starts. }
+  PostMessage(Handle, WM_USER + 449, 0, 0);
 end;
 
 procedure TfrmMain.RecentFileClick(Sender: TObject);
@@ -73026,11 +72388,57 @@ begin
   RemoveRecentFileByPath(APath);
 end;
 
+procedure TfrmMain.RecentMruOpenFolder(Sender: TObject; const APath: string);
+var
+  Dir: string;
+begin
+  if FileExists(APath) then
+  begin
+    ShellExecute(0, 'open', 'explorer.exe', PChar('/select,"' + APath + '"'), nil, SW_SHOWNORMAL);
+    Exit;
+  end;
+  Dir := ExtractFilePath(APath);
+  if DirectoryExists(Dir) then
+    ShellExecute(0, 'open', 'explorer.exe', PChar('"' + Dir + '"'), nil, SW_SHOWNORMAL)
+  else
+    FastFileMessageBox(TrText('FolderPick.NotFound') + #13#10 + Dir, APPLICATION_NAME,
+      MB_OK or MB_ICONWARNING);
+end;
+
+procedure TfrmMain.RecentMruTogglePin(Sender: TObject; const APath: string);
+var
+  Idx: Integer;
+begin
+  Idx := FRecentPinned.IndexOf(APath);
+  if Idx >= 0 then
+    FRecentPinned.Delete(Idx)
+  else
+    FRecentPinned.Add(APath);
+  SaveRecentFiles;
+end;
+
 procedure TfrmMain.ShowRecentFilesMenu(AQuietIfEmpty: Boolean);
 var
   P: TPoint;
   W: Integer;
   Title: string;
+  Files, Opened: TStringList;
+
+  procedure AddFiles(APinned: Boolean);
+  var
+    I: Integer;
+  begin
+    for I := 0 to FRecentFiles.Count - 1 do
+      if (FRecentPinned.IndexOf(FRecentFiles[I]) >= 0) = APinned then
+      begin
+        Files.Add(FRecentFiles[I]);
+        if I < FRecentFilesLastOpened.Count then
+          Opened.Add(FRecentFilesLastOpened[I])
+        else
+          Opened.Add('');
+      end;
+  end;
+
 begin
   if not Assigned(FRecentFiles) or (FRecentFiles.Count = 0) then
   begin
@@ -73054,10 +72462,363 @@ begin
     else
       W := 400;
   end;
-  ShowMruListPopup(Self, Title, MruMoreCaption('RecentFiles.More'), FRecentFiles, W, P,
-    RecentMruListPick, TrText('RecentFiles.MoreHint'),
-    RecentMruShowProperties, RecentMruRemoveFromList, nil, RecentMruClearAll,
-    0, nil, nil, RecentMruBrowseNewFile);
+  Files := TStringList.Create;
+  Opened := TStringList.Create;
+  try
+    AddFiles(True);
+    AddFiles(False);
+    ShowMruListPopup(Self, Title, MruMoreCaption('RecentFiles.More'), Files, W, P,
+      RecentMruListPick, TrText('RecentFiles.MoreHint'),
+      RecentMruShowProperties, RecentMruRemoveFromList, nil, RecentMruClearAll,
+      0, Opened, nil, RecentMruBrowseNewFile, RecentMruOpenFolder, RecentMruTogglePin,
+      FRecentPinned, RecentMruFileAction);
+  finally
+    Opened.Free;
+    Files.Free;
+  end;
+end;
+
+{ The list closes before anything else opens. }
+procedure TfrmMain.RecentMruFileAction(Sender: TObject; AAction: TMruFileAction; const APath: string);
+begin
+  if AAction = mfaCopyPath then
+  begin
+    Clipboard.AsText := APath;
+    Exit;
+  end;
+  FMruAction := AAction;
+  FMruActionPath := APath;
+  PostMessage(Handle, WM_USER + 451, 0, 0);
+end;
+
+procedure TfrmMain.WMMruFileAction(var Msg: TMessage);
+begin
+  if csDestroying in ComponentState then Exit;
+  DoMruFileAction(FMruAction, FMruActionPath, '');
+end;
+
+procedure TfrmMain.DoMruFileAction(AAction: TMruFileAction; const APath, ATopic: string);
+var
+  NewPath, Err, Path, Topic: string;
+  Reload: Boolean;
+  Next: TMruFileAction;
+begin
+  if FMruOpBusy or (AAction = mfaNone) then Exit;
+  if not FileExists(APath) then
+  begin
+    NotifyRecentFileMissing(APath);
+    Exit;
+  end;
+  case AAction of
+    mfaOpen: AssistantCbOpenFile(APath);
+    mfaDuplicate:
+      begin
+        if not RunMruFileOp(mfaDuplicate, APath, '', NewPath, Err, Reload) then
+        begin
+          if Err <> '' then FastFileMsgError(Err, TrText('MRU.Duplicate'));
+          Exit;
+        end;
+        if FastFileMsgYesNo(Format(TrText('MRU.CopyDone'), [ExtractFileName(NewPath)]) +
+          #13#10#13#10 + TrText('MRU.OpenNow'), TrText('MRU.Duplicate')) then
+          AssistantCbOpenFile(NewPath);
+      end;
+    mfaRename: RenameByDialog(APath);
+    mfaTrash:
+      if FastFileMsgYesNo(Format(TrText('MRU.TrashAsk'), [#13#10 + APath]), '', False) then
+      begin
+        if RunMruFileOp(mfaTrash, APath, '', NewPath, Err, Reload) then
+          ShowRecentFilesMenu(True)
+        else if Err <> '' then
+          FastFileMsgError(Err);
+      end;
+    mfaCompare: OpenFastMergeFor(APath);
+    mfaHistory: OpenHistoryFor(APath);
+    mfaSplit: OpenSplitPartsFor(APath);
+    mfaMerge:
+      begin
+        Path := ReadablePathOfReadTab;
+        OpenMergeFilesTab(APath, -1, 1);
+        { With the open file, instead of the file into itself. }
+        if (Path <> '') and not SameText(Path, APath) and Assigned(FMergeFilesHosted) and
+           MatchText(Trim(TMergeFilesTab(FMergeFilesHosted).SourcePath),
+             ['', TMergeFilesTab(FMergeFilesHosted).DestPath]) then
+        begin
+          TMergeFilesTab(FMergeFilesHosted).SourcePath := Path;
+          TMergeFilesTab(FMergeFilesHosted).Relocalize;
+        end;
+      end;
+    mfaAnalyze: AskAgentAboutFile(APath, ATopic);
+    mfaAskAI:
+      begin
+        Path := APath;
+        Next := ShowMruFileChat(Self, Path, RunMruFileOp, Topic);
+        if (Next <> mfaNone) and (Next <> mfaAskAI) then
+          DoMruFileAction(Next, Path, Topic);
+      end;
+  end;
+end;
+
+{ Also called by the chat of the list. An empty AError means that the user gave up. }
+function TfrmMain.RunMruFileOp(AAction: TMruFileAction; const APath, ANewName: string;
+  out ANewPath, AError: string; out AReload: Boolean): Boolean;
+begin
+  Result := False;
+  ANewPath := '';
+  AError := '';
+  AReload := False;
+  if FMruOpBusy then Exit;
+  FMruOpBusy := True;
+  try
+    if not FileExists(APath) then
+    begin
+      AError := TrText('File not found:') + ' ' + APath;
+      Exit;
+    end;
+    if (AAction = mfaRename) or ((AAction = mfaDuplicate) and (ANewName <> '')) then
+      case MruCheckNewName(APath, ANewName, ANewPath) of
+        mneInvalid: AError := TrText('MRU.BadName');
+        mneExists: AError := Format(TrText('MRU.NameExists'), [ANewName]);
+      end;
+    if AError <> '' then Exit;
+    case AAction of
+      mfaDuplicate:
+        begin
+          if ANewPath = '' then ANewPath := MruNextCopyPath(APath);
+          if not ConfirmDiskSpaceForPaths(StripHotkey(TrText('MRU.Duplicate')), ANewPath,
+            GetFileSize(APath)) then Exit;
+          if not CopyFileWithProgress(APath, ANewPath, AError) then
+          begin
+            if AError <> '' then AError := Format(TrText('MRU.OpFailed'), [AError]);
+            Exit;
+          end;
+          FFHistoryAppendCopy(APath, ANewPath);
+          { FastMerge opens the original with this copy on the other side. }
+          DiffPairAdd(APath, ANewPath);
+          AddToRecentFiles(ANewPath);
+          NotifyHistoryTouched(APath);
+        end;
+      mfaRename:
+        if not RenameFileOnDisk(APath, ANewPath, AError, AReload) then Exit;
+      mfaTrash:
+        begin
+          if SameText(ExpandFileName(APath), ExpandFileName(CurrentEffectiveFilePath)) and
+             Assigned(FSourceFileStream) then
+          begin
+            AError := TrText('MRU.FileIsOpen');
+            Exit;
+          end;
+          if not MruTrashFile(APath, Handle, AError) then
+          begin
+            if AError <> '' then AError := Format(TrText('MRU.OpFailed'), [AError]);
+            Exit;
+          end;
+          RemoveRecentFileByPath(APath);
+        end;
+      mfaOpenFolder: RecentMruOpenFolder(Self, APath);
+      mfaCopyPath: Clipboard.AsText := APath;
+    else
+      Exit;
+    end;
+    Result := True;
+  finally
+    FMruOpBusy := False;
+  end;
+end;
+
+function TfrmMain.CopyFileWithProgress(const ASource, ADest: string; out AError: string): Boolean;
+var
+  Th: TThread;
+  Ok: Boolean;
+  Err: string;
+  H: THandle;
+begin
+  Ok := False;
+  Err := '';
+  TfrmSmoothLoading.ShowLoading(Screen.ActiveCustomForm, TrText('MRU.Copying') + ' ' + ExtractFileName(ASource));
+  try
+    Th := TThread.CreateAnonymousThread(
+      procedure
+      begin
+        Ok := MruCopyFile(ASource, ADest,
+          procedure(APermille: Integer; ADone, ATotal: Int64; var ACancel: Boolean)
+          begin
+            TfrmSmoothLoading.PostProgressWithDetailFromWorker(APermille div 10,
+              FormatByteSize(ADone) + ' / ' + FormatByteSize(ATotal));
+            ACancel := TfrmSmoothLoading.CancelRequested;
+          end, Err);
+      end);
+    Th.FreeOnTerminate := False;
+    try
+      Th.Start;
+      H := Th.Handle;
+      while MsgWaitForMultipleObjects(1, H, False, 100, QS_ALLINPUT) <> WAIT_OBJECT_0 do
+      begin
+        Application.ProcessMessages;
+        if Application.Terminated then
+          TfrmSmoothLoading.RequestCancel;
+      end;
+      Th.WaitFor;
+    finally
+      Th.Free;
+    end;
+  finally
+    TfrmSmoothLoading.HideLoading;
+    TfrmSmoothLoading.ResetCancel;
+  end;
+  AError := Err;
+  Result := Ok;
+end;
+
+{ AReload: the open file was closed for the operation and has to be read again. }
+function TfrmMain.RenameFileOnDisk(const AOld, ANew: string; out AError: string;
+  out AReload: Boolean): Boolean;
+var
+  InBox: Boolean;
+begin
+  Result := False;
+  AError := '';
+  AReload := False;
+  InBox := SameText(ExpandFileName(AOld), ExpandFileName(CurrentEffectiveFilePath));
+  if InBox and Assigned(FSourceFileStream) then
+  begin
+    if not EnsureWritableSession then Exit;
+    AReload := True;
+    ReleaseSourceFileHandlesBeforeMutate;
+  end;
+  if not MoveFile(PChar(AOld), PChar(ANew)) then
+  begin
+    AError := Format(TrText('MRU.OpFailed'), [SysErrorMessage(GetLastError)]);
+    Exit;
+  end;
+  Result := True;
+  RenameLineIndexFiles(AOld, ANew);
+  FFHistoryRenameData(AOld, ANew);
+  DiffPairsRename(AOld, ANew);
+  ReplaceRecentPath(AOld, ANew);
+  if InBox then
+  begin
+    fFileName := ANew;
+    edtFileName.Text := ANew;
+    edtFileName.Modified := False;
+  end;
+end;
+
+procedure TfrmMain.ReplaceRecentPath(const AOld, ANew: string);
+var
+  I: Integer;
+begin
+  for I := 0 to FRecentFiles.Count - 1 do
+    if SameText(FRecentFiles[I], AOld) then
+      FRecentFiles[I] := ANew;
+  for I := 0 to FRecentPinned.Count - 1 do
+    if SameText(FRecentPinned[I], AOld) then
+      FRecentPinned[I] := ANew;
+  SaveRecentFiles;
+  PopulateRecentFilesTab;
+end;
+
+procedure TfrmMain.RenameByDialog(const APath: string);
+var
+  Name, NewPath, Err: string;
+  Reload, Ok: Boolean;
+begin
+  Name := ExtractFileName(APath);
+  repeat
+    if not InputQuery(StripHotkey(StringReplace(TrText('MRU.Rename'), '...', '', [])),
+      TrText('MRU.NewName'), Name) then Exit;
+    Name := Trim(Name);
+    if Name = ExtractFileName(APath) then Exit;
+    Ok := RunMruFileOp(mfaRename, APath, Name, NewPath, Err, Reload);
+    if not Ok and (Err <> '') then
+      FastFileMsgError(Err);
+    if Reload then
+    begin
+      BeginRead;
+      Exit;
+    end;
+  until Ok or (Err = '');
+  { The list again, with the new name. }
+  if Ok then ShowRecentFilesMenu(True);
+end;
+
+procedure TfrmMain.OpenHistoryFor(const APath: string);
+var
+  MergeFrm: TfrmCompareMerge;
+begin
+  ShowTab(tabMerge);
+  if Assigned(FCompareMergeHosted) then
+    FreeAndNil(FCompareMergeHosted);
+  FCompareMergeHosted := TfrmCompareMerge.ExecuteEmbedded(Self, tabMerge, APath,
+    Trim(edtFileName.Text));
+  MergeFrm := TfrmCompareMerge(FCompareMergeHosted);
+  MergeFrm.OnEscapeEmbedded := HostedTabCancel;
+end;
+
+procedure TfrmMain.OpenFastMergeFor(const APath: string);
+var
+  Frm: TfrmFastMerge;
+  Cur: string;
+  L: TStringList;
+begin
+  ShowTab(tabFastMerge);
+  if not ConfirmCloseFastMerge(tabFastMerge) then Exit;
+  FreeAndNil(FFastMergeHosted);
+  Frm := TfrmFastMerge.CreateHosted(Self, tabFastMerge, APath);
+  FFastMergeHosted := Frm;
+  Frm.OnEscapeEmbedded := HostedTabCancel;
+  Frm.Panel.OnFile := CompareMergeFileHook;
+  Frm.Panel.OnSaved := NotifyHistoryTouched;
+  Frm.Panel.OnHistoryFiles := CollectHistorySources;
+  { Other side: compared before (or its copy), the open file, another version in the folder. }
+  if Frm.Panel.PathEdit(hdRight).Text = '' then
+  begin
+    Cur := ReadablePathOfReadTab;
+    if SameText(Cur, APath) then Cur := '';
+    if Cur = '' then
+    begin
+      L := TStringList.Create;
+      try
+        DiffSimilarFiles(APath, L, 1);
+        if L.Count > 0 then Cur := L[0];
+      finally
+        L.Free;
+      end;
+    end;
+    if Cur <> '' then Frm.Panel.SetFiles(APath, Cur);
+  end;
+  Frm.Panel.AutoStart;
+end;
+
+procedure TfrmMain.OpenSplitPartsFor(const APath: string);
+var
+  Frm: TSplitPartsTab;
+begin
+  EnsureReadTabVisible;
+  EnsureSplitEqualPartsTab;
+  ShowTab(tabSplitEqualPartsTab);
+  if not Assigned(FSplitEqualPartsHosted) then Exit;
+  Frm := TSplitPartsTab(FSplitEqualPartsHosted);
+  Frm.SourcePath := APath;
+  Frm.FlushFacts;
+  Frm.Relayout;
+end;
+
+procedure TfrmMain.AskAgentAboutFile(const APath, ATopic: string);
+var
+  Roots: TStringList;
+  Topic, Why: string;
+begin
+  Topic := Trim(ATopic);
+  if Topic = '' then
+    Topic := Format(TrText('MruChat.AnalyzeTopic'), [ExtractFileName(APath)]);
+  Roots := TStringList.Create;
+  try
+    Roots.Add('F|' + APath);
+    if not AgentHubCbContinueInAgent(Topic, Roots, LoadAgentPrefs, '', '', Why) and (Why <> '') then
+      FastFileMsgInfo(Why);
+  finally
+    Roots.Free;
+  end;
 end;
 
 procedure TfrmMain.RecentMruBrowseNewFile(Sender: TObject);
@@ -73071,6 +72832,8 @@ procedure TfrmMain.RecentMruClearAll(Sender: TObject);
 begin
   if not Assigned(FRecentFiles) then Exit;
   FRecentFiles.Clear;
+  FRecentFilesLastOpened.Clear;
+  FRecentPinned.Clear;
   SaveRecentFiles;
   PopulateRecentFilesTab;
 end;

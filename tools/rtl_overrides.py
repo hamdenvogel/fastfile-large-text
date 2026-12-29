@@ -1782,6 +1782,346 @@ _HE.update({
         "חזרה לשורה המסוננת הראשונה",
 })
 
+_AR.update({
+    "Where to save":
+        "مكان الحفظ",
+    "Output folder:":
+        "مجلد الإخراج:",
+    "Empty: same folder as the source file.":
+        "فارغ: نفس مجلد الملف المصدر.",
+    "Quick choices:":
+        "خيارات سريعة:",
+    "Free space":
+        "المساحة الفارغة",
+    "Result size":
+        "حجم النتيجة",
+    "Result lines":
+        "أسطر النتيجة",
+    "Save the result to a new file (the original does not change)":
+        "حفظ النتيجة في ملف جديد (لا يتغير الأصل)",
+    "The folder does not exist:":
+        "المجلد غير موجود:",
+    "How to split":
+        "طريقة التقسيم",
+    "Equal parts, by number of lines":
+        "أجزاء متساوية حسب عدد الأسطر",
+    "Equal parts, by size":
+        "أجزاء متساوية حسب الحجم",
+    "Maximum size of each part":
+        "الحجم الأقصى لكل جزء",
+    "Maximum lines in each part":
+        "الحد الأقصى للأسطر في كل جزء",
+    "Repeat the first line (column names) in every part":
+        "تكرار السطر الأول (أسماء الأعمدة) في كل جزء",
+    "Exact copy: joining the parts gives back the same file, byte by byte":
+        "نسخة مطابقة: ضم الأجزاء يعيد الملف نفسه بايتًا ببايت",
+    "A line is never cut in the middle, so the sizes may vary a little.":
+        "لا يُقطع السطر من منتصفه أبدًا، لذلك قد تختلف الأحجام قليلًا.",
+    "The number of parts is known after counting the lines (use Preview).":
+        "يُعرف عدد الأجزاء بعد عدّ الأسطر (استخدم المعاينة).",
+    "Size of each part":
+        "حجم كل جزء",
+    "%d part file(s) of a previous split are in this folder and will be replaced.":
+        "يوجد في هذا المجلد %d من ملفات الأجزاء من تقسيم سابق وسيتم استبدالها.",
+    "This would create %d files; the maximum is %d. Choose larger parts.":
+        "سينشئ هذا %d ملفًا؛ الحد الأقصى هو %d. اختر أجزاء أكبر.",
+    "Do not copy the first line of the source (column names)":
+        "عدم نسخ السطر الأول من المصدر (أسماء الأعمدة)",
+    "Add the line break that is missing between the two files":
+        "إضافة فاصل الأسطر الناقص بين الملفين",
+    "The files use different encodings (%s and %s): accented letters may look wrong in the result.":
+        "يستخدم الملفان ترميزين مختلفين (%s و%s): قد تظهر بعض الأحرف بشكل خاطئ في النتيجة.",
+    "1) Enter the line number  2) Edit the content  3) Check the list  4) Merge":
+        "1) أدخل رقم السطر  2) عدّل المحتوى  3) راجع القائمة  4) ادمج",
+    "Line to replace":
+        "السطر المراد استبداله",
+    "Lines in the list":
+        "الأسطر في القائمة",
+    "Current content":
+        "المحتوى الحالي",
+    "New content":
+        "المحتوى الجديد",
+    "Load current content":
+        "تحميل المحتوى الحالي",
+    "Changed":
+        "تم تغييره",
+    "No change":
+        "دون تغيير",
+    "Past the end of the file":
+        "بعد نهاية الملف",
+    "%d line(s) are past the end of the file (%s lines): blank lines will be created up to them.":
+        "يوجد %d من الأسطر بعد نهاية الملف (%s سطر): ستُنشأ أسطر فارغة حتى تلك الأسطر.",
+    "%d line(s) imported, %d ignored.":
+        "تم استيراد %d من الأسطر وتجاهل %d.",
+    "Import and export use one line of text per change: number, colon and the new content (12: new text).":
+        "يستخدم الاستيراد والتصدير سطرًا نصيًا لكل تغيير: الرقم ثم نقطتان ثم المحتوى الجديد (12: نص جديد).",
+    "Review this FastFile setup: %s. Do not run it. Explain the result and the relevant risks. Reply in the language of this request.\r\n%s":
+        "راجع إعداد FastFile هذا: %s. لا تنفّذ العملية. اشرح النتيجة والمخاطر المهمة. أجب بهذه اللغة.\r\n%s",
+})
+
+_HE.update({
+    "Where to save":
+        "היכן לשמור",
+    "Output folder:":
+        "תיקיית פלט:",
+    "Empty: same folder as the source file.":
+        "ריק: אותה תיקייה של קובץ המקור.",
+    "Quick choices:":
+        "בחירות מהירות:",
+    "Free space":
+        "שטח פנוי",
+    "Result size":
+        "גודל התוצאה",
+    "Result lines":
+        "שורות בתוצאה",
+    "Save the result to a new file (the original does not change)":
+        "שמירת התוצאה בקובץ חדש (המקור אינו משתנה)",
+    "The folder does not exist:":
+        "התיקייה אינה קיימת:",
+    "How to split":
+        "אופן הפיצול",
+    "Equal parts, by number of lines":
+        "חלקים שווים לפי מספר שורות",
+    "Equal parts, by size":
+        "חלקים שווים לפי גודל",
+    "Maximum size of each part":
+        "גודל מרבי לכל חלק",
+    "Maximum lines in each part":
+        "מספר שורות מרבי בכל חלק",
+    "Repeat the first line (column names) in every part":
+        "חזרה על השורה הראשונה (שמות העמודות) בכל חלק",
+    "Exact copy: joining the parts gives back the same file, byte by byte":
+        "עותק מדויק: איחוד החלקים מחזיר את אותו קובץ, בית אחר בית",
+    "A line is never cut in the middle, so the sizes may vary a little.":
+        "שורה לעולם אינה נחתכת באמצע, ולכן הגדלים עשויים להשתנות מעט.",
+    "The number of parts is known after counting the lines (use Preview).":
+        "מספר החלקים ידוע לאחר ספירת השורות (השתמשו בתצוגה המקדימה).",
+    "Size of each part":
+        "גודל כל חלק",
+    "%d part file(s) of a previous split are in this folder and will be replaced.":
+        "בתיקייה זו יש %d קובצי חלקים מפיצול קודם, והם יוחלפו.",
+    "This would create %d files; the maximum is %d. Choose larger parts.":
+        "פעולה זו תיצור %d קבצים; המרבי הוא %d. בחרו חלקים גדולים יותר.",
+    "Do not copy the first line of the source (column names)":
+        "לא להעתיק את השורה הראשונה של המקור (שמות העמודות)",
+    "Add the line break that is missing between the two files":
+        "הוספת מעבר השורה החסר בין שני הקבצים",
+    "The files use different encodings (%s and %s): accented letters may look wrong in the result.":
+        "הקבצים בקידודים שונים (%s ו-%s): ייתכן שחלק מהאותיות יוצגו באופן שגוי בתוצאה.",
+    "1) Enter the line number  2) Edit the content  3) Check the list  4) Merge":
+        "1) הזינו את מספר השורה  2) ערכו את התוכן  3) בדקו את הרשימה  4) מזגו",
+    "Line to replace":
+        "שורה להחלפה",
+    "Lines in the list":
+        "שורות ברשימה",
+    "Current content":
+        "תוכן נוכחי",
+    "New content":
+        "תוכן חדש",
+    "Load current content":
+        "טעינת התוכן הנוכחי",
+    "Changed":
+        "השתנתה",
+    "No change":
+        "ללא שינוי",
+    "Past the end of the file":
+        "אחרי סוף הקובץ",
+    "%d line(s) are past the end of the file (%s lines): blank lines will be created up to them.":
+        "%d שורות נמצאות אחרי סוף הקובץ (%s שורות): ייווצרו שורות ריקות עד אליהן.",
+    "%d line(s) imported, %d ignored.":
+        "יובאו %d שורות, %d לא נכללו.",
+    "Import and export use one line of text per change: number, colon and the new content (12: new text).":
+        "ייבוא וייצוא משתמשים בשורת טקסט אחת לכל שינוי: מספר, נקודתיים והתוכן החדש (12: טקסט חדש).",
+    "Review this FastFile setup: %s. Do not run it. Explain the result and the relevant risks. Reply in the language of this request.\r\n%s":
+        "בדוק את ההגדרה הזו של FastFile: %s. אל תבצע את הפעולה. הסבר את התוצאה ואת הסיכונים החשובים. השב בשפה זו.\r\n%s",
+})
+
+_AR.update({
+    "Always open without asking":
+        "الفتح دائمًا دون سؤال",
+    "Ask before opening the chosen file":
+        "السؤال قبل فتح الملف المختار",
+    "Open the typed path":
+        "فتح المسار المكتوب",
+    "Pin to the top of the list":
+        "تثبيت في أعلى القائمة",
+    "Unpin from the top of the list":
+        "إلغاء التثبيت من أعلى القائمة",
+})
+
+_HE.update({
+    "Always open without asking":
+        "לפתוח תמיד בלי לשאול",
+    "Ask before opening the chosen file":
+        "לשאול לפני פתיחת הקובץ שנבחר",
+    "Open the typed path":
+        "פתיחת הנתיב שהוקלד",
+    "Pin to the top of the list":
+        "הצמדה לראש הרשימה",
+    "Unpin from the top of the list":
+        "ביטול ההצמדה לראש הרשימה",
+})
+
+_AR.update({
+    "More options":
+        "خيارات أخرى",
+    "Duplicate":
+        "إنشاء نسخة",
+    "Rename...":
+        "إعادة التسمية...",
+    "Compare in FastMerge":
+        "المقارنة في FastMerge",
+    "Move to Recycle Bin...":
+        "نقل إلى سلة المحذوفات...",
+    "Ask about the content (AI agent)":
+        "السؤال عن المحتوى (وكيل الذكاء الاصطناعي)",
+    "New file name:":
+        "اسم الملف الجديد:",
+    "This file name is not valid. Type only the name, without \\ / : * ? \" < > |":
+        "اسم الملف غير صالح. اكتب الاسم فقط، بدون \\ / : * ? \" < > |",
+    "There is already a file or folder with this name: %s":
+        "يوجد ملف أو مجلد بهذا الاسم: %s",
+    "This file is open in FastFile. Open another file before deleting it.":
+        "هذا الملف مفتوح في FastFile. افتح ملفًا آخر قبل حذفه.",
+    "Move this file to the Recycle Bin? %s":
+        "هل تريد نقل هذا الملف إلى سلة المحذوفات؟ %s",
+    "Creating the copy:":
+        "جارٍ إنشاء النسخة:",
+    "Copy created: %s":
+        "تم إنشاء النسخة: %s",
+    "Can I open it now?":
+        "هل أفتحه الآن؟",
+    "It was not possible to finish: %s":
+        "تعذر إتمام العملية: %s",
+    "What do you want to do with this file?":
+        "ماذا تريد أن تفعل بهذا الملف؟",
+    "Only your message and the name and size of the file go to the AI, never the content.":
+        "تُرسل إلى الذكاء الاصطناعي رسالتك واسم الملف وحجمه فقط، ولا يُرسل المحتوى أبدًا.",
+    "Tell me what to do with this file. For example: rename to \"%s\".":
+        "اكتب ما تريد فعله بهذا الملف. مثال: إعادة تسمية إلى \"%s\".",
+    "You":
+        "أنت",
+    "OK, renaming to \"%s\".":
+        "حسنًا، جارٍ تغيير الاسم إلى \"%s\".",
+    "Done. The file is now called \"%s\".":
+        "تم. اسم الملف الآن \"%s\".",
+    "OK, creating the copy.":
+        "حسنًا، جارٍ إنشاء النسخة.",
+    "What is the new name?":
+        "ما الاسم الجديد؟",
+    "Rename to \"%s\"?":
+        "هل تريد تغيير الاسم إلى \"%s\"؟",
+    "I did not understand. I can open, rename, duplicate, compare, split or merge this file, show its history or folder, or move it to the Recycle Bin.":
+        "لم أفهم. يمكنني فتح هذا الملف أو إعادة تسميته أو نسخه أو مقارنته أو تقسيمه أو دمجه، أو عرض سجله أو مجلده، أو نقله إلى سلة المحذوفات.",
+    "Cancelled. Nothing was changed.":
+        "تم الإلغاء. لم يتغير شيء.",
+    "Done.":
+        "تم.",
+    "OK. Anything else with this file?":
+        "حسنًا. هل من شيء آخر بخصوص هذا الملف؟",
+    "What is in the file %s? Summarize it.":
+        "ماذا يوجد في الملف %s؟ لخّصه.",
+    "Copied to: %s":
+        "نُسخ إلى: %s",
+    "Created as a copy of: %s":
+        "أُنشئ كنسخة من: %s",
+    "Renamed. Previous name: %s":
+        "تم تغيير الاسم. الاسم السابق: %s",
+})
+
+_HE.update({
+    "More options":
+        "אפשרויות נוספות",
+    "Duplicate":
+        "שכפול",
+    "Rename...":
+        "שינוי שם...",
+    "Compare in FastMerge":
+        "השוואה ב-FastMerge",
+    "Move to Recycle Bin...":
+        "העברה לסל המיחזור...",
+    "Ask about the content (AI agent)":
+        "שאלה על התוכן (סוכן AI)",
+    "New file name:":
+        "שם הקובץ החדש:",
+    "This file name is not valid. Type only the name, without \\ / : * ? \" < > |":
+        "שם הקובץ אינו תקין. יש להקליד רק את השם, ללא \\ / : * ? \" < > |",
+    "There is already a file or folder with this name: %s":
+        "כבר יש קובץ או תיקייה בשם הזה: %s",
+    "This file is open in FastFile. Open another file before deleting it.":
+        "הקובץ פתוח ב-FastFile. יש לפתוח קובץ אחר לפני מחיקתו.",
+    "Move this file to the Recycle Bin? %s":
+        "להעביר את הקובץ לסל המיחזור? %s",
+    "Creating the copy:":
+        "יוצר עותק:",
+    "Copy created: %s":
+        "העותק נוצר: %s",
+    "Can I open it now?":
+        "לפתוח אותו עכשיו?",
+    "It was not possible to finish: %s":
+        "לא ניתן להשלים: %s",
+    "What do you want to do with this file?":
+        "מה לעשות עם הקובץ?",
+    "Only your message and the name and size of the file go to the AI, never the content.":
+        "רק ההודעה, שם הקובץ וגודלו נשלחים ל-AI, אף פעם לא התוכן.",
+    "Tell me what to do with this file. For example: rename to \"%s\".":
+        "אפשר לכתוב מה לעשות עם הקובץ. לדוגמה: שינוי שם ל-\"%s\".",
+    "You":
+        "אתם",
+    "OK, renaming to \"%s\".":
+        "בסדר, משנה את השם ל-\"%s\".",
+    "Done. The file is now called \"%s\".":
+        "בוצע. שם הקובץ כעת \"%s\".",
+    "OK, creating the copy.":
+        "בסדר, יוצר עותק.",
+    "What is the new name?":
+        "מה השם החדש?",
+    "Rename to \"%s\"?":
+        "לשנות את השם ל-\"%s\"?",
+    "I did not understand. I can open, rename, duplicate, compare, split or merge this file, show its history or folder, or move it to the Recycle Bin.":
+        "לא הבנתי. אפשר לפתוח את הקובץ, לשנות את שמו, לשכפל, להשוות, לפצל או למזג אותו, להציג את ההיסטוריה או התיקייה שלו, או להעביר אותו לסל המיחזור.",
+    "Cancelled. Nothing was changed.":
+        "בוטל. דבר לא השתנה.",
+    "Done.":
+        "בוצע.",
+    "OK. Anything else with this file?":
+        "בסדר. עוד משהו עם הקובץ הזה?",
+    "What is in the file %s? Summarize it.":
+        "מה יש בקובץ %s? נא לסכם.",
+    "Copied to: %s":
+        "הועתק אל: %s",
+    "Created as a copy of: %s":
+        "נוצר כעותק של: %s",
+    "Renamed. Previous name: %s":
+        "השם שונה. השם הקודם: %s",
+})
+
+_AR.update({
+    "Duplicate, rename, compare, split, merge and other actions for this file. Right-clicking the row opens the same menu.":
+        "تكرار هذا الملف وإعادة تسميته ومقارنته وتقسيمه ودمجه وإجراءات أخرى. النقر بالزر الأيمن على الصف يفتح القائمة نفسها.",
+    "Ask in your own words: rename, duplicate, compare or find out what is in the file.":
+        "اطلب بكلماتك: إعادة التسمية أو التكرار أو المقارنة أو معرفة ما في الملف.",
+    "Opens the folder where this file is stored.":
+        "يفتح المجلد الذي حُفظ فيه هذا الملف.",
+    "The file stays at the top of the list, even after you open others.":
+        "يبقى الملف في أعلى القائمة حتى بعد فتح ملفات أخرى.",
+    "The file leaves the top and stays in the list with the others.":
+        "يغادر الملف أعلى القائمة ويبقى فيها مع بقية الملفات.",
+})
+
+_HE.update({
+    "Duplicate, rename, compare, split, merge and other actions for this file. Right-clicking the row opens the same menu.":
+        "שכפול, שינוי שם, השוואה, פיצול, מיזוג ופעולות נוספות לקובץ זה. לחיצה ימנית על השורה פותחת את אותו תפריט.",
+    "Ask in your own words: rename, duplicate, compare or find out what is in the file.":
+        "אפשר לבקש במילים שלך: שינוי שם, שכפול, השוואה או בירור מה יש בקובץ.",
+    "Opens the folder where this file is stored.":
+        "פותח את התיקייה שבה שמור קובץ זה.",
+    "The file stays at the top of the list, even after you open others.":
+        "הקובץ נשאר בראש הרשימה, גם אחרי פתיחת קבצים אחרים.",
+    "The file leaves the top and stays in the list with the others.":
+        "הקובץ יורד מראש הרשימה ונשאר בה עם שאר הקבצים.",
+})
+
 OVERRIDES = {
     "ar": {**_AR, **_NAMES_AR},
     "he": {**_HE, **_NAMES_HE},

@@ -49,6 +49,7 @@ type
     FChkShowWorkflowWizard: TCheckBox;
     FChkShowLogSeverity: TCheckBox;
     FChkShowJsonPreview: TCheckBox;
+    FChkAskBeforeOpen: TCheckBox;
     FBtnShowWorkflowWizardNow: TButton;
     FShowWorkflowWizardNow: Boolean;
     FGrpAiCert: TGroupBox;
@@ -321,7 +322,7 @@ begin
 
   FGrpDisplay := TGroupBox.Create(Self);
   FGrpDisplay.Parent := FScroll;
-  FGrpDisplay.SetBounds(L, 594, W, 172);
+  FGrpDisplay.SetBounds(L, 594, W, 196);
 
   FLblUIScale := TLabel.Create(Self);
   FLblUIScale.Parent := FGrpDisplay;
@@ -342,9 +343,12 @@ begin
   FChkShowJsonPreview := TCheckBox.Create(Self);
   FChkShowJsonPreview.Parent := FGrpDisplay;
   FChkShowJsonPreview.SetBounds(12, 112, W - 24, 20);
+  FChkAskBeforeOpen := TCheckBox.Create(Self);
+  FChkAskBeforeOpen.Parent := FGrpDisplay;
+  FChkAskBeforeOpen.SetBounds(12, 136, W - 24, 20);
   FBtnShowWorkflowWizardNow := TButton.Create(Self);
   FBtnShowWorkflowWizardNow.Parent := FGrpDisplay;
-  FBtnShowWorkflowWizardNow.SetBounds(12, 138, 180, 26);
+  FBtnShowWorkflowWizardNow.SetBounds(12, 162, 180, 26);
   FBtnShowWorkflowWizardNow.OnClick := btnShowWorkflowWizardNowClick;
 
   FGrpAiCert := TGroupBox.Create(Self);
@@ -797,11 +801,12 @@ begin
   Y := FGrpHistory.Top + FGrpHistory.Height + GAP;
   FGrpLocale.SetBounds(L, Y, W, 128);
   Y := FGrpLocale.Top + FGrpLocale.Height + GAP;
-  FGrpDisplay.SetBounds(L, Y, W, 172);
+  FGrpDisplay.SetBounds(L, Y, W, 196);
   FChkShowWorkflowWizard.SetBounds(12, 64, W - 24, 20);
   FChkShowLogSeverity.SetBounds(12, 88, W - 24, 20);
   FChkShowJsonPreview.SetBounds(12, 112, W - 24, 20);
-  FBtnShowWorkflowWizardNow.SetBounds(12, 138, Min(ShowNowW, W - 40), 28);
+  FChkAskBeforeOpen.SetBounds(12, 136, W - 24, 20);
+  FBtnShowWorkflowWizardNow.SetBounds(12, 162, Min(ShowNowW, W - 40), 28);
   Y := FGrpDisplay.Top + FGrpDisplay.Height + GAP;
   FLblAiServerUrl.SetBounds(12, 24, W - 36, 16);
   FEdtAiServerUrl.SetBounds(12, 42, W - 36, 21);
@@ -891,6 +896,7 @@ begin
   FChkShowWorkflowWizard.Caption := TrText('WorkflowWizard.Pref.Show');
   FChkShowLogSeverity.Caption := Tr('Log.SeverityHighlight', 'Highlight log severity');
   FChkShowJsonPreview.Caption := Tr('Log.JsonPreview', 'JSON preview (read-only)');
+  FChkAskBeforeOpen.Caption := TrText('Prefs.AskBeforeOpen');
   FBtnShowWorkflowWizardNow.Caption := TrText('WorkflowWizard.ShowNow');
   FGrpAiCert.Caption := TrText('Prefs.Section.AiCert');
   FLblAiServerUrl.Caption := TrText('Prefs.AiServerUrl');
@@ -1048,6 +1054,7 @@ begin
   FChkShowWorkflowWizard.Checked := V.ShowWorkflowWizard;
   FChkShowLogSeverity.Checked := V.ShowLogSeverity;
   FChkShowJsonPreview.Checked := V.ShowJsonPreview;
+  FChkAskBeforeOpen.Checked := V.AskBeforeOpen;
   FEdtAiServerUrl.Text := V.AiServerUrl;
   FEdtAiServerModel.Text := V.AiServerModel;
   FChkAiIgnoreCertCn.Checked := V.AiIgnoreCertCnInvalid;
@@ -1199,6 +1206,7 @@ begin
   V.ShowWorkflowWizard := FChkShowWorkflowWizard.Checked;
   V.ShowLogSeverity := FChkShowLogSeverity.Checked;
   V.ShowJsonPreview := FChkShowJsonPreview.Checked;
+  V.AskBeforeOpen := FChkAskBeforeOpen.Checked;
   V.AiIgnoreCertCnInvalid := FChkAiIgnoreCertCn.Checked;
   V.AiServerUrl := Trim(FEdtAiServerUrl.Text);
   V.AiServerModel := Trim(FEdtAiServerModel.Text);

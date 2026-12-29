@@ -7,6 +7,8 @@ unit uHugeDiff;
   - trechos iguais: comparacao de bytes em blocos, contando quebras de linha;
   - na primeira diferenca volta ao inicio da linha e alinha uma janela de linhas por hash
     (Myers com limite; senao ancoras de linhas unicas). Sem alinhamento, a janela cresce;
+  - entre linhas repetidas ha' varios alinhamentos do mesmo tamanho: fica o que junta a linha
+    que sobra de um lado com a que sobra do outro (linha alterada, como no WinMerge);
   - na maior janela, procura adiante, nos dois arquivos, onde o texto volta a coincidir
     (bloco enorme inserido de um lado), com um total de leitura extra limitado.
 
@@ -690,13 +692,18 @@ type
     function Myers(A0, A1, B0, B1: Integer): Boolean;
     function Anchors(A0, A1, B0, B1: Integer): TArray<TPoint>;
     procedure Solve(A0, A1, B0, B1, ADepth: Integer);
+    procedure PairGaps(NL, NR: Integer; AFinal: Boolean);
   public
     Match: TArray<Integer>;   { linha da esquerda -> linha da direita ou -1 }
     Matched: Integer;
-    procedure Run(const L, R: THdWindow);
+    { Depende das linhas depois da janela: refazer a partir daqui (linhas da janela). }
+    Open: Boolean;
+    OpenAt: array[THdSide] of Integer;
+    { AFinal: as duas janelas chegam ao fim dos arquivos. }
+    procedure Run(const L, R: THdWindow; AFinal: Boolean);
   end;
 
-procedure THdAligner.Run(const L, R: THdWindow);
+procedure THdAligner.Run(const L, R: THdWindow; AFinal: Boolean);
 var
   I: Integer;
 begin
@@ -706,8 +713,227 @@ begin
   for I := 0 to L.N - 1 do Match[I] := -1;
   Matched := 0;
   Solve(0, L.N, 0, R.N, 0);
+  PairGaps(L.N, R.N, AFinal);
   for I := 0 to L.N - 1 do
     if Match[I] >= 0 then Inc(Matched);
+end;
+
+{ Uma linha alterada no meio de linhas identicas pode sair do Myers como "removida aqui" e
+  "inserida la' embaixo": o numero de linhas iguais e' o mesmo. Quando as linhas entre os dois
+  pontos continuam iguais deslocadas de K, os dois trechos viram um so', com linhas dos dois
+  lados. O total de linhas iguais nao muda. }
+procedure THdAligner.PairGaps(NL, NR: Integer; AFinal: Boolean);
+const
+  cLookBack = 64;
+  cMaxWork = 64 * 1024 * 1024;
+type
+  TGap = record
+    F, T: array[THdSide] of Integer;
+  end;
+var
+  G: TArray<TGap>;
+  N, I, J, K, A, B, Left: Integer;
+  Work: Int64;
+  Moved, Tail: Boolean;
+
+  procedure Add(A0, A1, B0, B1: Integer);
+  begin
+    if (A0 = A1) and (B0 = B1) then Exit;
+    if N >= Length(G) then SetLength(G, Max(64, N * 2));
+    G[N].F[hdLeft] := A0;
+    G[N].T[hdLeft] := A1;
+    G[N].F[hdRight] := B0;
+    G[N].T[hdRight] := B1;
+    Inc(N);
+  end;
+
+  { > 0: sobram linhas na esquerda. }
+  function Extra(X: Integer): Integer;
+  begin
+    Result := (G[X].T[hdLeft] - G[X].F[hdLeft]) - (G[X].T[hdRight] - G[X].F[hdRight]);
+  end;
+
+  { As linhas iguais entre os trechos AFrom e ATo continuam iguais com o lado S deslocado de D. }
+  function CanMove(AFrom, ATo: Integer; S: THdSide; D: Integer): Boolean;
+  var
+    X, C, L, R: Integer;
+  begin
+    Result := False;
+    for X := AFrom to ATo - 1 do
+    begin
+      L := G[X].T[hdLeft];
+      R := G[X].T[hdRight];
+      C := G[X + 1].F[hdLeft] - L;
+      if S = hdLeft then Inc(L, D) else Inc(R, D);
+      while C > 0 do
+      begin
+        Dec(Work);
+        if HL[L] <> HR[R] then Exit;
+        Inc(L);
+        Inc(R);
+        Dec(C);
+      end;
+      if Work < 0 then Exit;
+    end;
+    Result := True;
+  end;
+
+  { Leva as linhas que sobram de um trecho para o outro, com o lado S deslocado de D. }
+  procedure Move(AFrom, ATo: Integer; S: THdSide; D: Integer);
+  var
+    X: Integer;
+  begin
+    for X := AFrom to ATo - 1 do
+    begin
+      Inc(G[X].T[S], D);
+      Inc(G[X + 1].F[S], D);
+    end;
+  end;
+
+  { Dois trechos seguidos so' de linhas removidas (ou so' inseridas) que podem ser um so'. }
+  procedure JoinSame;
+  var
+    X, P, E, Last, C: Integer;
+    S: THdSide;
+    Gp: TGap;
+  begin
+    Last := N - 1;
+    if Tail and not AFinal then Dec(Last);
+    P := 0;
+    for X := 1 to Last do
+    begin
+      E := Extra(X);
+      if (E <> 0) and (Extra(P) <> 0) and ((E > 0) = (Extra(P) > 0)) and (Work > 0) then
+      begin
+        if E > 0 then S := hdLeft else S := hdRight;
+        if (G[X].F[HdOther(S)] = G[X].T[HdOther(S)]) and (G[P].F[HdOther(S)] = G[P].T[HdOther(S)]) then
+        begin
+          C := G[P].T[S] - G[P].F[S];
+          if CanMove(P, X, S, Abs(E)) then
+          begin
+            Move(P, X, S, Abs(E));
+            { O de cima ficou com tudo e ocupa o lugar dos dois; o outro, vazio, vai antes. }
+            Gp := G[P];
+            G[X] := Gp;
+            G[P].T := G[P].F;
+            Moved := True;
+          end
+          else if CanMove(P, X, S, -C) then
+          begin
+            Move(P, X, S, -C);
+            Moved := True;
+          end;
+        end;
+      end;
+      P := X;
+    end;
+  end;
+
+  { Da ultima diferenca ate' o fim da janela so' ha' linhas repetidas: o que vem depois e' que diz
+    se a linha foi alterada, inserida ou removida. }
+  procedure CheckOpen;
+  const
+    cPeriod = 4;
+  var
+    L, X, Y, C, D: Integer;
+  begin
+    L := N - 1;
+    if Tail then Dec(L);
+    if L < 0 then Exit;
+    if Tail then C := G[N - 1].F[hdLeft] else C := NL;
+    X := G[L].T[hdLeft];
+    Y := G[L].T[hdRight];
+    Dec(C, X);
+    for D := 1 to cPeriod do
+    begin
+      { Poucas linhas ate' o fim da janela (C <= D) nao decidem nada. }
+      I := 0;
+      while (I < C - D) and (HL[X + I] = HR[Y + I + D]) do Inc(I);
+      if I < C - D then Continue;
+      Open := True;
+      OpenAt[hdLeft] := G[L].F[hdLeft];
+      OpenAt[hdRight] := G[L].F[hdRight];
+      Exit;
+    end;
+  end;
+
+begin
+  Open := False;
+  if (NL = 0) or (NR = 0) then Exit;
+  Work := cMaxWork;
+  N := 0;
+  A := 0;
+  B := 0;
+  for I := 0 to NL - 1 do
+    if Match[I] >= 0 then
+    begin
+      Add(A, I, B, Match[I]);
+      A := I + 1;
+      B := Match[I] + 1;
+    end;
+  if A = 0 then Exit;    { nenhuma linha igual }
+  Tail := (A < NL) or (B < NR);
+  Add(A, NL, B, NR);
+  Moved := False;
+  for J := 1 to N - 1 do
+  begin
+    Left := Extra(J);
+    I := J - 1;
+    while (Left <> 0) and (I >= 0) and (J - I <= cLookBack) and (Work > 0) do
+    begin
+      A := Extra(I);
+      if (A <> 0) and ((A > 0) <> (Left > 0)) then
+      begin
+        K := Min(Abs(A), Abs(Left));
+        { O trecho de cima recebe as linhas do de baixo ou, senao, desce ate' ele. }
+        if A > 0 then
+        begin
+          if CanMove(I, J, hdRight, K) then B := K
+          else if CanMove(I, J, hdLeft, -K) then B := -K
+          else Break;
+        end
+        else if CanMove(I, J, hdLeft, K) then B := K
+        else if CanMove(I, J, hdRight, -K) then B := -K
+        else Break;
+        if Tail and (J = N - 1) and not AFinal then
+        begin
+          { O que sobra no fim da janela pode ter par logo depois dela. }
+          Open := True;
+          OpenAt[hdLeft] := G[I].F[hdLeft];
+          OpenAt[hdRight] := G[I].F[hdRight];
+        end
+        else
+        begin
+          if (A > 0) = (B > 0) then Move(I, J, hdRight, B) else Move(I, J, hdLeft, B);
+          Moved := True;
+        end;
+        if Left > 0 then Dec(Left, K) else Inc(Left, K);
+      end;
+      Dec(I);
+    end;
+  end;
+  JoinSame;
+  if not AFinal and not Open then CheckOpen;
+  if not Moved then Exit;
+  A := 0;
+  B := 0;
+  for J := 0 to N do
+  begin
+    if J < N then K := G[J].F[hdLeft] else K := NL;
+    while A < K do
+    begin
+      Match[A] := B;
+      Inc(A);
+      Inc(B);
+    end;
+    if J = N then Break;
+    while A < G[J].T[hdLeft] do
+    begin
+      Match[A] := -1;
+      Inc(A);
+    end;
+    B := G[J].T[hdRight];
+  end;
 end;
 
 procedure THdAligner.Solve(A0, A1, B0, B1, ADepth: Integer);
@@ -795,6 +1021,24 @@ begin
     if Found >= 0 then Break;
   end;
   if Found < 0 then Exit;
+  Result := True;
+  { Linhas alteradas no lugar: entre alinhamentos do mesmo tamanho, vale o de linha com linha. }
+  if (N = M) and not Odd(Found) then
+  begin
+    K := 0;
+    X := 0;
+    while (X < N) and (K <= Found div 2) do
+    begin
+      if HL[A0 + X] <> HR[B0 + X] then Inc(K);
+      Inc(X);
+    end;
+    if K = Found div 2 then
+    begin
+      for X := 0 to N - 1 do
+        if HL[A0 + X] = HR[B0 + X] then Match[A0 + X] := B0 + X;
+      Exit;
+    end;
+  end;
   X := N;
   Y := M;
   for D := Found downto 0 do
@@ -820,7 +1064,6 @@ begin
     X := PrevX;
     Y := PrevY;
   end;
-  Result := True;
 end;
 
 { Linhas que aparecem uma unica vez de cada lado, na maior sequencia crescente. }
@@ -1719,7 +1962,7 @@ begin
       AllEof := W[hdLeft].AtEof and W[hdRight].AtEof;
       Maxed := (Lines >= MaxWindowLines) or
         ((W[hdLeft].N < Lines) and (W[hdRight].N < Lines));
-      Al.Run(W[hdLeft], W[hdRight]);
+      Al.Run(W[hdLeft], W[hdRight], AllEof);
       if AllEof then
       begin
         Commit(W[hdLeft].N, W[hdRight].N);
@@ -1766,6 +2009,20 @@ begin
             Commit(W[hdLeft].N, W[hdRight].N)
           else
             Commit(N, N);
+          Continue;
+        end;
+      end;
+      if Al.Open then
+      begin
+        if Al.OpenAt[hdLeft] + Al.OpenAt[hdRight] > 0 then
+        begin
+          Commit(Al.OpenAt[hdLeft], Al.OpenAt[hdRight]);
+          Continue;
+        end;
+        { Linhas repetidas da diferenca ate' o fim da janela. }
+        if not Maxed then
+        begin
+          Lines := Min(MaxWindowLines, Lines * 8);
           Continue;
         end;
       end;

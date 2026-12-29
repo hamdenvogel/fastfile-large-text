@@ -117,6 +117,22 @@ dcc64 -B -Q -NS%NS% -U%S% -I%S% -R%S% -E. -NUdcu ..\agent\WrapRowsTest.dpr
 if errorlevel 1 exit /b 1
 WrapRowsTest.exe
 if errorlevel 1 exit /b 1
+dcc64 -B -Q -NS%NS% -U%S% -I%S% -R%S% -E. -NUdcu ..\agent\FilePartsTest.dpr
+if errorlevel 1 exit /b 1
+FilePartsTest.exe
+if errorlevel 1 exit /b 1
+dcc64 -B -Q -NS%NS% -U%S% -I%S% -R%S% -E. -NUdcu ..\agent\ToolTabsTest.dpr
+if errorlevel 1 exit /b 1
+ToolTabsTest.exe
+if errorlevel 1 exit /b 1
+dcc64 -B -Q -NS%NS% -U%S% -I%S% -R%S% -E. -NUdcu ..\agent\OpenFileFlowTest.dpr
+if errorlevel 1 exit /b 1
+OpenFileFlowTest.exe
+if errorlevel 1 exit /b 1
+dcc64 -B -Q -NS%NS% -U%S% -I%S% -R%S% -E. -NUdcu ..\agent\MruFileTest.dpr
+if errorlevel 1 exit /b 1
+MruFileTest.exe
+if errorlevel 1 exit /b 1
 python ..\agent\test_script_engine.py
 if errorlevel 1 exit /b 1
 python -m unittest discover -s . -p test_extra_i18n.py

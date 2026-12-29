@@ -104,9 +104,13 @@ $(PostBuildEvent)]]></PostBuildEvent>
             <Form>frmSmoothLoadingForm</Form>
         </DCCReference>
         <DCCReference Include="uFfOverlayButton.pas"/>
-        <DCCReference Include="uDeltaEditor.pas">
-            <Form>frmDeltaEditor</Form>
-        </DCCReference>
+        <DCCReference Include="uFileParts.pas"/>
+        <DCCReference Include="uToolTabUi.pas"/>
+        <DCCReference Include="uFilePartsTabs.pas"/>
+        <DCCReference Include="uMergeLinesTab.pas"/>
+        <DCCReference Include="uMruFileOps.pas"/>
+        <DCCReference Include="uMruFileChat.pas"/>
+        <DCCReference Include="uMruIconTip.pas"/>
         <DCCReference Include="uFileSessionHistory.pas"/>
         <DCCReference Include="uLineDiffCore.pas"/>
         <DCCReference Include="uHistPagedPreview.pas"/>

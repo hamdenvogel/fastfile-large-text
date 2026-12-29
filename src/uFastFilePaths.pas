@@ -93,6 +93,8 @@ function LoadLineIndexCache(const ASourcePath: string; AFileSize: Int64;
 function LineIndexCacheFilesReady(AFileSize: Int64): Boolean;
 function LineIndexCachePath: string;
 { True quando AMetaPath descreve exatamente AExpectedPath (caminho, tamanho e data). }
+{ O arquivo mudou de nome no disco: o indice de linhas ja' feito continua valendo. }
+procedure RenameLineIndexFiles(const AOldPath, ANewPath: string);
 function ReadLineIndexMetaFile(const AMetaPath, AExpectedPath: string;
   AFileSize: Int64; const AWriteTime: TFileTime; out ALineCount: Int64): Boolean;
 { Conteudo do meta, sem comparar com nada. ATime: FILETIME em Int64. }
@@ -1062,6 +1064,31 @@ begin
     Exit;
   DensePath := FastFileExeDirPath(TEMPFILE);
   Result := FileExists(DensePath) and (UnUtils.GetFileSize(DensePath) >= 20);
+end;
+
+procedure RenameLineIndexFiles(const AOldPath, ANewPath: string);
+
+  procedure Retarget(const AMetaFrom, AMetaTo: string);
+  var
+    P: string;
+    Sz, Tm, Lines: Int64;
+    Ft: TFileTime;
+  begin
+    if not ReadLineIndexMetaRecord(AMetaFrom, P, Sz, Tm, Lines) or
+       not SameText(P, ExpandFileName(AOldPath)) then Exit;
+    Ft.dwLowDateTime := DWORD(Tm and $FFFFFFFF);
+    Ft.dwHighDateTime := DWORD(Tm shr 32);
+    if WriteLineIndexMetaFile(AMetaTo, ExpandFileName(ANewPath), Sz, Lines, Ft) and
+       not SameText(AMetaFrom, AMetaTo) then
+      SysUtils.DeleteFile(AMetaFrom);
+  end;
+
+begin
+  Retarget(LineIndexCachePath, LineIndexCachePath);
+  if FileExists(SourceSidecarCkptPath(AOldPath)) and
+     MoveFileEx(PChar(SourceSidecarCkptPath(AOldPath)), PChar(SourceSidecarCkptPath(ANewPath)),
+       MOVEFILE_REPLACE_EXISTING) then
+    Retarget(SourceSidecarMetaPath(AOldPath), SourceSidecarMetaPath(ANewPath));
 end;
 
 function CopyFileOverwrite(const AFrom, ATo: string): Boolean;

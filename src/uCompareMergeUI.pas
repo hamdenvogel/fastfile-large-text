@@ -2701,6 +2701,22 @@ begin
         OutLines.Add('  ' + TrText('Merge files'));
       Exit;
     end;
+    if (op = 'COPY') and (Parts.Count >= 4) then
+    begin
+      if SameText(Trim(Parts[2]), 'to') then
+        Head := 'Hist.CopiedTo'
+      else
+        Head := 'Hist.CopiedFrom';
+      OutLines.Add(Format('%s  [COPY]  %s', [ts,
+        Format(TrText(Head), [HistSanitizeText(Parts[3])])]));
+      Exit;
+    end;
+    if op = 'RENAME' then
+    begin
+      OutLines.Add(Format('%s  [RENAME]  %s', [ts,
+        Format(TrText('Hist.RenamedFrom'), [HistSanitizeText(Parts[2])])]));
+      Exit;
+    end;
     if (op = 'UNDO') or (op = 'REDO') then
     begin
       if Parts.Count >= 3 then
@@ -7377,6 +7393,13 @@ begin
     begin
       Buf.Add(TrText('Hist.SelectLineHint'));
       JournalMetaAdd(0, 0, '');
+      { Copia e troca de nome sao do arquivo inteiro: nenhuma linha as mostraria. }
+      nEvents := 0;
+      HeadPass := True;
+      for i := 0 to FJournalCacheLines.Count - 1 do
+        if CacheRowPassesDate(i, HeadPass) and
+           ((Copy(CacheRaw(i), 20, 6) = '|COPY|') or (Copy(CacheRaw(i), 20, 8) = '|RENAME|')) then
+          AddEventLine(FJournalCacheLines[i], 0, 0, Integer(FJournalCacheTags[i]), '', CacheRaw(i));
     end
     else
     begin

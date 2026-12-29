@@ -13,6 +13,7 @@ uses
 const
   DISK_SPACE_SAFETY_MARGIN = 64 * 1024 * 1024;
 
+function FormatByteSize(const ABytes: Int64): string;
 function DiskSpaceRequiredForAtomicRewrite(const AFileSize: Int64): Int64;
 function VolumeHasSpaceForAtomicRewrite(const APath: string; const AFileSize: Int64): Boolean;
 

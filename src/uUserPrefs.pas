@@ -78,6 +78,8 @@ type
     ShowWorkflowWizard: Boolean;
     ShowLogSeverity: Boolean;
     ShowJsonPreview: Boolean;
+    { Off = a chosen file opens right away. }
+    AskBeforeOpen: Boolean;
     { Off by default: HTTPS to the AI gateway must match the certificate host name. }
     AiIgnoreCertCnInvalid: Boolean;
     { Blank = FastFile AI gateway. Kept as typed, even if invalid: the AI client then
@@ -119,6 +121,7 @@ function PrefSplitPartsMax: Integer;
 function PrefShowWorkflowWizard: Boolean;
 function PrefShowLogSeverity: Boolean;
 function PrefShowJsonPreview: Boolean;
+function PrefAskBeforeOpen: Boolean;
 function PrefAiIgnoreCertCnInvalid: Boolean;
 { Safe to call from the AI worker threads. }
 procedure PrefAiServer(out AUrl, AModel: string);
@@ -205,6 +208,7 @@ begin
   V.ShowWorkflowWizard := True;
   V.ShowLogSeverity := True;
   V.ShowJsonPreview := True;
+  V.AskBeforeOpen := True;
   V.AiIgnoreCertCnInvalid := False;
   V.AiServerUrl := '';
   V.AiServerModel := '';
@@ -369,6 +373,8 @@ begin
       'ShowLogSeverity', True);
     GPrefs.ShowJsonPreview := Ini.ReadBool(INI_SECTION_USER_PREFS,
       'ShowJsonPreview', True);
+    GPrefs.AskBeforeOpen := Ini.ReadBool(INI_SECTION_USER_PREFS,
+      'AskBeforeOpen', True);
     GPrefs.AiIgnoreCertCnInvalid := Ini.ReadBool(INI_SECTION_USER_PREFS,
       'AiIgnoreCertCnInvalid', False);
     GPrefs.AiServerUrl := Ini.ReadString(INI_SECTION_USER_PREFS, 'AiServerUrl', '');
@@ -418,6 +424,7 @@ begin
     Ini.WriteBool(INI_SECTION_USER_PREFS, 'ShowWorkflowWizard', GPrefs.ShowWorkflowWizard);
     Ini.WriteBool(INI_SECTION_USER_PREFS, 'ShowLogSeverity', GPrefs.ShowLogSeverity);
     Ini.WriteBool(INI_SECTION_USER_PREFS, 'ShowJsonPreview', GPrefs.ShowJsonPreview);
+    Ini.WriteBool(INI_SECTION_USER_PREFS, 'AskBeforeOpen', GPrefs.AskBeforeOpen);
     Ini.WriteBool(INI_SECTION_USER_PREFS, 'AiIgnoreCertCnInvalid',
       GPrefs.AiIgnoreCertCnInvalid);
     Ini.WriteString(INI_SECTION_USER_PREFS, 'AiServerUrl', GPrefs.AiServerUrl);
@@ -588,6 +595,12 @@ function PrefShowJsonPreview: Boolean;
 begin
   EnsureLoaded;
   Result := GPrefs.ShowJsonPreview;
+end;
+
+function PrefAskBeforeOpen: Boolean;
+begin
+  EnsureLoaded;
+  Result := GPrefs.AskBeforeOpen;
 end;
 
 function PrefAiIgnoreCertCnInvalid: Boolean;

@@ -6,7 +6,7 @@ uses
   Windows, Messages, SysUtils, Variants, Classes, Graphics, Controls, Forms,
   Dialogs, ExtCtrls, StdCtrls, Buttons, DateUtils, Math, ClipBrd, CommCtrl,
   uLineEditor, uMMF, UnBufferedTextWriter, uPosBMH, uFfOverlayButton,
-  uTemporaryFileStream, uZeroScanBlockIndex, uFastLineEdit;
+  uTemporaryFileStream, uZeroScanBlockIndex, uFastLineEdit, uFileParts;
 
 type
   TfrmSmoothLoadingForm = class(TForm)
@@ -285,6 +285,7 @@ type
     { Codificacao do arquivo: o texto novo e gravado com ela (como na edicao de uma linha). }
     FEncHint: String;
     FEnc: String;
+    FOutputFile: String;       { preenchido: o arquivo nao muda; o resultado vai para ca }
     
     procedure SyncShowLoading;
     procedure SyncHideLoading;
@@ -298,7 +299,7 @@ type
   protected
     procedure Execute; override;
   public
-    constructor Create(const AFileName, ADeltaFileName: String; const AutoHide: Boolean = True; const ShowUI: Boolean = True; const AHeader: String = ''; const AFooter: String = '');
+    constructor Create(const AFileName, ADeltaFileName: String; const AutoHide: Boolean = True; const ShowUI: Boolean = True; const AOutputFile: String = '');
     destructor Destroy; override;
   end;
 
@@ -642,9 +643,10 @@ type
     FInsertOffset: Int64;
     FFromLine: Int64;
     FToLine: Int64;
-    FCurrentPercent: Integer;
-    FPercentToSync: Integer;
-    FProgressPostMb: Int64;
+    FOutputFile: String;       { preenchido: o destino nao muda; o resultado vai para ca }
+    FSkipFirstLine: Boolean;
+    FFixBreaks: Boolean;
+    FInsertAfterLine: Int64;   { usada quando a posicao ainda nao e' conhecida (offset -1) }
     FSuccess: Boolean;
     FErrorMsg: String;
     FTempFileName: String;
@@ -653,7 +655,6 @@ type
     procedure SyncShowLoading;
     procedure SyncHideLoading;
     procedure SyncSetProgress;
-    procedure SyncProgress;
     procedure SyncError;
     procedure FinishThread;
   protected
@@ -662,7 +663,9 @@ type
     constructor Create(const ADestinationFileName, ASourceFileName: String;
       const AInsertOffset: Int64; const AutoHide: Boolean = True;
       const ShowUI: Boolean = True; const AFromLine: Int64 = 0;
-      const AToLine: Int64 = 0);
+      const AToLine: Int64 = 0; const AOutputFile: string = '';
+      const ASkipFirstLine: Boolean = False; const AFixBreaks: Boolean = True;
+      const AInsertAfterLine: Int64 = 0);
     destructor Destroy; override;
   end;
 
@@ -677,11 +680,9 @@ type
     FDestinationFileName: String;
     FPartPaths: TStringList;
     FPartCount: Integer;
-    FCurrentPercent: Integer;
-    FPercentToSync: Integer;
-    FProgressPostMb: Int64;
     FSuccess: Boolean;
     FCancelled: Boolean;
+    FSkipFirstLine: Boolean;
     FErrorMsg: String;
     procedure SyncShowLoading;
     procedure SyncHideLoading;
@@ -692,44 +693,31 @@ type
     procedure Execute; override;
   public
     constructor Create(const ADestinationFileName: String; APartPaths: TStrings;
+      const ASkipFirstLine: Boolean = False;
       const AutoHide: Boolean = True; const ShowUI: Boolean = True);
     destructor Destroy; override;
   end;
 
-  { Divide arquivo em N partes com contagem de linhas (LF #10) equilibrada;
-    leitura via MMF + busca BMH (uPosBMH); nunca corta no meio de uma linha. }
+  { Divide o arquivo pelas regras de TPartOptions (motor: uFileParts). }
   TSplitEqualPartsThread = class(TThread)
   private
     FAutoHide: Boolean;
     FShowLoadingUI: Boolean;
     FLoadingMsg: string;
-    FProgressToSet: Integer;
     sw: TStopWatch;
     FSourceFileName: String;
-    FPartCount: Integer;
-    FTotalLines: Int64;
-    FHeader: String;
-    FFooter: String;
+    FOptions: TPartOptions;
+    FFiles: TStringList;
     FCurrentPercent: Integer;
-    FPercentToSync: Integer;
     FSuccess: Boolean;
     FErrorMsg: String;
-    FSuccessOutputDir: String;
-    FSuccessFirstPath: String;
-    FSuccessLastPath: String;
-    
     procedure SyncShowLoading;
-    procedure SyncHideLoading;
-    procedure SyncSetProgress;
-    procedure SyncProgress;
-    procedure SyncError;
     procedure SyncFinish;
   protected
     procedure Execute; override;
   public
-    constructor Create(const ASourceFileName: String; const APartCount: Integer;
-      const ATotalLines: Int64; const AutoHide: Boolean = True; const ShowUI: Boolean = True;
-      const AHeader: String = ''; const AFooter: String = '');
+    constructor Create(const ASourceFileName: String; const AOptions: TPartOptions;
+      const AutoHide: Boolean = True; const ShowUI: Boolean = True);
     destructor Destroy; override;
   end;
 
@@ -825,7 +813,7 @@ uses
   MainUnit, ThreadFileLog, uI18n, UnUtils, uFileSessionHistory, uFastFilePaths, uLineLocator,
   uFastFileNotice, uFastFileMsgDlg, uExportDialog, uExportDoneDlg,
   UnConsts, uFileOpenPolicy, uDiskSpaceCheck,
-  uTextEncoding, uLineIndexScan, uEolPolicy, uFileFormatConvert, ComObj, ActiveX,
+  uTextEncoding, uLineIndexScan, uEolPolicy, uFileFormatConvert, uBlockTotals, ComObj, ActiveX,
   System.Generics.Collections, System.Generics.Defaults, uBidiLayout;
 
 type
@@ -841,6 +829,9 @@ const
 var
   GDownloadCancelled: Boolean = False;
   GHeavyFileMutateHold: Boolean = False;
+
+procedure ShowGeneratedListAndFree(AFiles: TStringList; ARecords: Int64; const AElapsed: string); forward;
+function OneFileList(const APath: string): TStringList; forward;
 
 function NewFastFileTemp(const Tag: string): string;
 begin
@@ -2697,11 +2688,12 @@ end;
 { TMergeDeltaThread: MERGE MULTIPLE LINES (DELTA) }
 { ============================================================================ }
 
-constructor TMergeDeltaThread.Create(const AFileName, ADeltaFileName: String; const AutoHide: Boolean = True; const ShowUI: Boolean = True; const AHeader: String = ''; const AFooter: String = '');
+constructor TMergeDeltaThread.Create(const AFileName, ADeltaFileName: String; const AutoHide: Boolean = True; const ShowUI: Boolean = True; const AOutputFile: String = '');
 begin
   inherited Create(True);
   FreeOnTerminate := True;
   FFileName := AFileName;
+  FOutputFile := AOutputFile;
   FDeltaFileName := ADeltaFileName;
   FAutoHide := AutoHide;
   FShowLoadingUI := ShowUI;
@@ -2740,6 +2732,7 @@ var
   Seen: TDictionary<Int64, Integer>;
   ScanKind: TEncodedLineScanKind;
   HitTerm: Boolean;
+  Target: String;
 
   function ForceDeleteFile(const FileName: string): Boolean;
   var
@@ -2833,12 +2826,14 @@ begin
     FreeAndNil(Seen);
   end;
 
-  if TryFastMerge(DeltaArr, DeltaCount) then
+  if (FOutputFile = '') and TryFastMerge(DeltaArr, DeltaCount) then
   begin
     Synchronize(FinishThread);
     Exit;
   end;
-  FTempFileName := NewReplaceScratchTemp(FFileName, 'merge');
+  Target := FFileName;
+  if FOutputFile <> '' then Target := FOutputFile;
+  FTempFileName := NewReplaceScratchTemp(Target, 'merge');
   ForceDeleteFile(FTempFileName);
 
   MMF := nil;
@@ -2961,7 +2956,7 @@ begin
       FreeAndNil(DestWriter);
       FreeAndNil(MMF);
 
-      if not TryRenameTempOverTarget(FTempFileName, FFileName, FErrorMsg) then
+      if not TryRenameTempOverTarget(FTempFileName, Target, FErrorMsg) then
         raise Exception.Create(FErrorMsg);
 
       FSuccess := True;
@@ -3119,7 +3114,14 @@ begin
   if FSuccess then
   begin
     TimeStr := Format(TrText('Merge completed in: %s millisecs.'), [sw.FormatMillisecondsToDateTime(sw.ElapsedMilliseconds)]);
-    if Assigned(frmMain) then
+    if FOutputFile <> '' then
+    begin
+      if Assigned(frmMain) then
+        frmMain.AppendOperationTimerLog(TimeStr);
+      ShowGeneratedListAndFree(OneFileList(FOutputFile), -1,
+        sw.FormatMillisecondsToDateTime(sw.ElapsedMilliseconds));
+    end
+    else if Assigned(frmMain) then
     begin
       frmMain.CommitPendingMergeDeltaUndoIfNeeded(True);
       frmMain.AppendOperationTimerLog(TimeStr);
@@ -6394,10 +6396,16 @@ end;
 constructor TMergeFilesThread.Create(const ADestinationFileName,
   ASourceFileName: String; const AInsertOffset: Int64;
   const AutoHide: Boolean = True; const ShowUI: Boolean = True; const AFromLine: Int64 = 0;
-  const AToLine: Int64 = 0);
+  const AToLine: Int64 = 0; const AOutputFile: string = '';
+  const ASkipFirstLine: Boolean = False; const AFixBreaks: Boolean = True;
+  const AInsertAfterLine: Int64 = 0);
 begin
   inherited Create(True);
   FreeOnTerminate := True;
+  FOutputFile := AOutputFile;
+  FSkipFirstLine := ASkipFirstLine;
+  FFixBreaks := AFixBreaks;
+  FInsertAfterLine := AInsertAfterLine;
   FDestinationFileName := ADestinationFileName;
   FSourceFileName := ASourceFileName;
   FInsertOffset := AInsertOffset;
@@ -6439,13 +6447,6 @@ begin
     TfrmSmoothLoading.UpdateProgress(FProgressToSet);
 end;
 
-procedure TMergeFilesThread.SyncProgress;
-begin
-  if not FShowLoadingUI then Exit;
-  FProgressToSet := FPercentToSync;
-  SyncSetProgress;
-end;
-
 procedure TMergeFilesThread.SyncError;
 begin
   if FAutoHide and FShowLoadingUI then
@@ -6465,7 +6466,14 @@ begin
   begin
     TimeStr := Format(TrText('Merge files completed in: %s millisecs.'),
       [sw.FormatMillisecondsToDateTime(sw.ElapsedMilliseconds)]);
-    if Assigned(frmMain) then
+    if FOutputFile <> '' then
+    begin
+      if Assigned(frmMain) then
+        frmMain.AppendOperationTimerLog(TimeStr);
+      ShowGeneratedListAndFree(OneFileList(FOutputFile), -1,
+        sw.FormatMillisecondsToDateTime(sw.ElapsedMilliseconds));
+    end
+    else if Assigned(frmMain) then
     begin
       frmMain.CommitPendingMergeFilesUndoIfNeeded(True, FDestinationFileName,
         FSourceFileName, FBackupPath);
@@ -6913,285 +6921,123 @@ begin
 end;
 
 procedure TMergeFilesThread.Execute;
-const
-  BUF_SIZE = 4 * 1024 * 1024;
-  LINE_COUNTER_BUF_SIZE = 64 * 1024;
 var
-  SrcStream, DstStream, OutStream: TFileStream;
-  DstSize, SrcSize, OrigDstSize: Int64;
-  SrcStartOffset, SrcEndOffset, SrcRangeSize: Int64;
-  Processed, TotalToProcess: Int64;
-  RenameErr: string;
+  OutStream: TFileStream;
+  DstSize, SrcFrom, SrcTo: Int64;
+  Src: TTextLayout;
+  Pieces: TMergePieces;
+  Target, RenameErr: string;
   UseAppend: Boolean;
+  LastTick: Cardinal;
+  Cancel: TPartCancel;
 
-  function ForceDeleteFile(const FileName: string): Boolean;
-  var
-    RetryCount: Integer;
+  procedure Copy(const APieces: TMergePieces; AOut: TStream);
   begin
-    Result := False;
-    if not FileExists(FileName) then begin Result := True; Exit; end;
-    for RetryCount := 1 to 10 do
-    begin
-      if DeleteFile(FileName) then
+    WritePieces(FDestinationFileName, FSourceFileName, APieces, AOut,
+      procedure(ACounting: Boolean; const ADone, ATotal: Int64; APart: Integer)
       begin
-        Result := True;
-        Break;
-      end;
-      Sleep(200);
-    end;
-    if not Result then
-      Result := RenameFile(FileName, FileName + '.' + FormatDateTime('hhmmss', Now) + '.old');
+        if not FShowLoadingUI or (ATotal <= 0) or (GetTickCount - LastTick < 200) then Exit;
+        LastTick := GetTickCount;
+        TfrmSmoothLoading.PostProgressFromWorker(Integer(ADone * 99 div ATotal));
+      end, Cancel);
   end;
 
-  procedure CopyRangeWithProgress(AInput, AOutput: TFileStream;
-    const AStartPos, ACount: Int64; var AProcessed, ATotal: Int64);
+  procedure Stage(APercent: Integer; const AKey: string);
+  begin
+    if FShowLoadingUI then
+      TfrmSmoothLoading.PostProgressWithDetailFromWorker(APercent, TrText(AKey));
+  end;
+
+  { Tudo menos o proprio destino: o que falta acrescentar no fim dele. }
+  function AppendOnly: TMergePieces;
   var
-    Buffer: array of Byte;
-    Remaining, ToRead: Int64;
-    ReadBytes: Integer;
-    NewPercent: Integer;
-    PostMb: Int64;
+    P: TMergePiece;
   begin
-  if ACount <= 0 then Exit;
-  SetLength(Buffer, BUF_SIZE);
-  Remaining := ACount;
-  FileStreamSeek64(AInput, AStartPos, soFromBeginning);
-
-  while (Remaining > 0) and (not Terminated)
-    and (not TfrmSmoothLoading.CancelRequested) do
-  begin
-    ToRead := Remaining;
-    if ToRead > BUF_SIZE then
-      ToRead := BUF_SIZE;
-
-    ReadBytes := AInput.Read(Buffer[0], Integer(ToRead));
-    if ReadBytes <= 0 then Break;
-
-    AOutput.WriteBuffer(Buffer[0], ReadBytes);
-
-    Dec(Remaining, ReadBytes);
-    Inc(AProcessed, ReadBytes);
-
-    if ATotal > 0 then
-    begin
-      NewPercent := Round((AProcessed * 100.0) / ATotal);
-      if NewPercent > 100 then NewPercent := 100;
-      if (NewPercent < 1) and (AProcessed > 0) then
-        NewPercent := 1;
-      PostMb := AProcessed div (32 * 1024 * 1024);
-      if (NewPercent > FCurrentPercent) or (PostMb > FProgressPostMb) then
-      begin
-        if PostMb > FProgressPostMb then
-          FProgressPostMb := PostMb;
-        FCurrentPercent := NewPercent;
-        FPercentToSync := FCurrentPercent;
-        TfrmSmoothLoading.PostProgressFromWorker(FPercentToSync);
-      end;
-    end;
-  end;
-  end;
-
-  function GetSourceLineOffset(AStreamr: TFileStream; const ALine1Based: Int64): Int64;
-  const
-    SCAN_BUF = 256 * 1024;
-  var
-    Buffer: PAnsiChar;
-    BytesRead, ScanPos, FoundAt: Integer;
-    CurrentLine: Int64;
-    Offset: Int64;
-    LFShift: TBMHByteShiftTable;
-    TermB: Byte;
-  begin
-  Result := -1;
-  if ALine1Based < 1 then Exit;
-  if ALine1Based = 1 then
-  begin
-    Result := 0;
-    Exit;
-  end;
-
-  BMHInitSingleByte(LFShift);
-  TermB := LineTermByteForFile(FSourceFileName);
-  GetMem(Buffer, SCAN_BUF);
-  try
-    CurrentLine := 1;
-    Offset := 0;
-    FileStreamSeek64(AStreamr, 0, soFromBeginning);
-    while True do
-    begin
-      if TfrmSmoothLoading.CancelRequested then Exit;
-      BytesRead := AStreamr.Read(Buffer^, SCAN_BUF);
-      if BytesRead <= 0 then
-        Break;
-      ScanPos := 0;
-      while ScanPos < BytesRead do
-      begin
-        FoundAt := BMHFindBytePAnsi(Buffer, BytesRead, ScanPos, TermB, LFShift) - 1;
-        if FoundAt < 0 then Break;
-        Inc(CurrentLine);
-        if CurrentLine = ALine1Based then
-        begin
-          Result := Offset + FoundAt + 1;
-          Exit;
-        end;
-        ScanPos := FoundAt + 1;
-      end;
-      Inc(Offset, BytesRead);
-    end;
-    if CurrentLine >= ALine1Based then
-      Result := Offset;
-  finally
-    FreeMem(Buffer);
-  end;
-  end;
-
-  procedure TruncateDestinationTo(const ASize: Int64);
-  var
-    Fs: TFileStream;
-  begin
-    if (ASize < 0) or (not FileExists(FDestinationFileName)) then Exit;
-    Fs := TFileStream.Create(FDestinationFileName, fmOpenReadWrite or fmShareDenyNone);
-    try
-      FileStreamSeek64(Fs, ASize, soFromBeginning);
-      Fs.Size := ASize;
-    finally
-      FreeAndNil(Fs);
-    end;
+    Result := nil;
+    for P in Pieces do
+      if P.Kind <> mpDest then Result := Result + [P];
   end;
 
 begin
   inherited;
   FBackupPath := '';
-  FTempFileName := FastFileTempPath(FASTFILE_MERGE_TEMP_FILE);
-  ForceDeleteFile(FTempFileName);
-
-  SrcStream := nil;
-  DstStream := nil;
-  OutStream := nil;
-  Processed := 0;
-  FCurrentPercent := 0;
-  FProgressPostMb := -1;
-  OrigDstSize := 0;
+  FTempFileName := '';
+  LastTick := 0;
+  DstSize := 0;
   UseAppend := False;
+  Cancel := function: Boolean
+    begin
+      Result := Terminated or TfrmSmoothLoading.CancelRequested;
+    end;
+  Target := FDestinationFileName;
+  if FOutputFile <> '' then Target := FOutputFile;
   try
     try
-      begin
       DstSize := GetFileSize(FDestinationFileName);
-      SrcSize := GetFileSize(FSourceFileName);
-      OrigDstSize := DstSize;
-
-      SrcStartOffset := 0;
-      SrcRangeSize := SrcSize;
+      Src := TextLayoutOf(FSourceFileName);
+      SrcFrom := 0;
+      SrcTo := Src.Size;
       if (FFromLine > 0) and (FToLine > 0) and (FFromLine <= FToLine) then
       begin
-        SrcStream := TFileStream.Create(FSourceFileName, fmOpenRead or fmShareDenyNone);
-        if FShowLoadingUI then
-          TfrmSmoothLoading.PostProgressWithDetailFromWorker(0,
-            TrText('MergeFiles.Progress.ScanningLines'));
-        SrcStartOffset := GetSourceLineOffset(SrcStream, FFromLine);
-        if SrcStartOffset < 0 then
+        Stage(0, 'MergeFiles.Progress.ScanningLines');
+        SrcFrom := LineStart(Src, FFromLine, Cancel);
+        if (SrcFrom < 0) or (SrcFrom >= Src.Size) then
           raise Exception.Create(Format(TrText('MergeFiles.Error.FromLineMissing'),
             [FFromLine]));
         { ToLine+1 past EOF => end of file (last line may have no trailing LF). }
-        SrcEndOffset := GetSourceLineOffset(SrcStream, FToLine + 1);
-        if SrcEndOffset <= 0 then
-          SrcEndOffset := SrcSize;
-        SrcRangeSize := SrcEndOffset - SrcStartOffset;
-        if SrcRangeSize < 0 then
-          SrcRangeSize := 0;
-        FreeAndNil(SrcStream);
+        SrcTo := LineStart(Src, FToLine + 1, Cancel);
+        if SrcTo < 0 then SrcTo := Src.Size;
       end;
-
-      if FInsertOffset < 0 then FInsertOffset := 0;
+      if FInsertOffset < 0 then
+      begin
+        Stage(0, 'MergeFiles.Progress.ScanningLines');
+        FInsertOffset := LineStart(TextLayoutOf(FDestinationFileName), FInsertAfterLine + 1, Cancel);
+        if FInsertOffset < 0 then
+          raise Exception.Create(TrText('Could not resolve insertion position. Read destination file again and retry.'));
+      end;
       if FInsertOffset > DstSize then FInsertOffset := DstSize;
+      Pieces := PlanMerge(FDestinationFileName, FSourceFileName, FInsertOffset, SrcFrom, SrcTo,
+        FSkipFirstLine, FFixBreaks);
 
-      UseAppend := MergeFilesCanUseAppendAtEnd(DstSize, FInsertOffset, FFromLine, FToLine,
-        SrcStartOffset, SrcRangeSize);
-      if UseAppend then
-        TotalToProcess := SrcRangeSize
-      else
-        TotalToProcess := DstSize + SrcRangeSize;
-      if TotalToProcess <= 0 then
-        TotalToProcess := 1;
-
+      BlockTotalsDrop(Target);
+      { Mesma condicao da estimativa de espaco (uDiskSpaceCheck). }
+      UseAppend := (FOutputFile = '') and (DstSize > 0) and
+        MergeFilesCanUseAppendAtEnd(DstSize, FInsertOffset, FFromLine, FToLine, 0, SrcTo - SrcFrom);
       if UseAppend then
       begin
-        if not Assigned(SrcStream) then
-          SrcStream := TFileStream.Create(FSourceFileName, fmOpenRead or fmShareDenyNone);
-        if FileExists(FDestinationFileName) then
-          DstStream := TFileStream.Create(FDestinationFileName,
-            fmOpenReadWrite or fmShareDenyNone)
-        else
-          DstStream := TFileStream.Create(FDestinationFileName, fmCreate);
-
-        if FShowLoadingUI then
-          TfrmSmoothLoading.PostProgressWithDetailFromWorker(FCurrentPercent,
-            TrText('MergeFiles.Progress.Appending'));
-
-        FileStreamSeek64(DstStream, 0, soFromEnd);
-        CopyRangeWithProgress(SrcStream, DstStream, SrcStartOffset, SrcRangeSize,
-          Processed, TotalToProcess);
-
-        FreeAndNil(DstStream);
-        FreeAndNil(SrcStream);
-
-        if TfrmSmoothLoading.CancelRequested then
-        begin
-          TruncateDestinationTo(OrigDstSize);
-          TfrmSmoothLoading.ResetCancel;
-          SysUtils.Abort;
+        Stage(0, 'MergeFiles.Progress.Appending');
+        OutStream := TFileStream.Create(FDestinationFileName, fmOpenReadWrite or fmShareDenyNone);
+        try
+          OutStream.Position := DstSize;
+          try
+            Copy(AppendOnly, OutStream);
+          except
+            { Falha ou cancelamento: o destino volta ao tamanho original. }
+            OutStream.Size := DstSize;
+            raise;
+          end;
+        finally
+          OutStream.Free;
         end;
-
-        if FShowLoadingUI then
-          TfrmSmoothLoading.PostProgressFromWorker(100);
-
-        FSuccess := True;
       end
       else
       begin
-        if not Assigned(SrcStream) then
-          SrcStream := TFileStream.Create(FSourceFileName, fmOpenRead or fmShareDenyNone);
-        DstStream := TFileStream.Create(FDestinationFileName, fmOpenRead or fmShareDenyNone);
+        { Ao lado do resultado: renomear no mesmo disco, sem copiar de novo. }
+        FTempFileName := NewReplaceScratchTemp(Target, 'mergefiles');
+        Stage(0, 'MergeFiles.Progress.Merging');
         OutStream := TFileStream.Create(FTempFileName, fmCreate);
-
-        if FShowLoadingUI then
-          TfrmSmoothLoading.PostProgressWithDetailFromWorker(FCurrentPercent,
-            TrText('MergeFiles.Progress.Merging'));
-
-        CopyRangeWithProgress(DstStream, OutStream, 0, FInsertOffset,
-          Processed, TotalToProcess);
-        CopyRangeWithProgress(SrcStream, OutStream, SrcStartOffset, SrcRangeSize,
-          Processed, TotalToProcess);
-        CopyRangeWithProgress(DstStream, OutStream, FInsertOffset,
-          DstSize - FInsertOffset, Processed, TotalToProcess);
-
-        FreeAndNil(OutStream);
-        FreeAndNil(DstStream);
-        FreeAndNil(SrcStream);
-
-        if TfrmSmoothLoading.CancelRequested then
-        begin
-          ForceDeleteFile(FTempFileName);
-          TfrmSmoothLoading.ResetCancel;
-          SysUtils.Abort;
+        try
+          Copy(Pieces, OutStream);
+        finally
+          OutStream.Free;
         end;
-
-        if FShowLoadingUI then
-        begin
-          FCurrentPercent := 99;
-          TfrmSmoothLoading.PostProgressWithDetailFromWorker(99,
-            TrText('MergeFiles.Progress.Finalizing'));
-        end;
-
-        if not UnUtils.TryRenameTempOverTarget(FTempFileName, FDestinationFileName, RenameErr) then
+        Stage(99, 'MergeFiles.Progress.Finalizing');
+        if not UnUtils.TryRenameTempOverTarget(FTempFileName, Target, RenameErr) then
           raise Exception.Create(RenameErr);
-
-        if FShowLoadingUI then
-          TfrmSmoothLoading.PostProgressFromWorker(100);
-
-        FSuccess := True;
       end;
-      end;
+      if FShowLoadingUI then
+        TfrmSmoothLoading.PostProgressFromWorker(100);
+      FSuccess := True;
     except
       on EAbort do
         FSuccess := False;
@@ -7200,19 +7046,13 @@ begin
         FErrorMsg := DiskOperationFailureMessage(E);
         LogAsync(FastFileRuntimeLogPath,
           '[Thread de Mesclagem de Arquivos] ' + E.Message);
-        if Assigned(OutStream) then FreeAndNil(OutStream);
-        if Assigned(DstStream) then FreeAndNil(DstStream);
-        if Assigned(SrcStream) then FreeAndNil(SrcStream);
-        ForceDeleteFile(FTempFileName);
-        if UseAppend then
-          TruncateDestinationTo(OrigDstSize);
         Synchronize(SyncError);
       end;
     end;
   finally
-    if Assigned(OutStream) then FreeAndNil(OutStream);
-    if Assigned(DstStream) then FreeAndNil(DstStream);
-    if Assigned(SrcStream) then FreeAndNil(SrcStream);
+    if (not FSuccess) and (FTempFileName <> '') then
+      ForceDeleteScratchPath(FTempFileName);
+    TfrmSmoothLoading.ResetCancel;
   end;
   Synchronize(FinishThread);
 end;
@@ -7222,7 +7062,8 @@ end;
 { ============================================================================ }
 
 constructor TJoinEqualSplitPartsThread.Create(const ADestinationFileName: String;
-  APartPaths: TStrings; const AutoHide: Boolean; const ShowUI: Boolean);
+  APartPaths: TStrings; const ASkipFirstLine: Boolean; const AutoHide: Boolean;
+  const ShowUI: Boolean);
 begin
   inherited Create(True);
   FreeOnTerminate := True;
@@ -7231,6 +7072,7 @@ begin
   if Assigned(APartPaths) then
     FPartPaths.Assign(APartPaths);
   FPartCount := FPartPaths.Count;
+  FSkipFirstLine := ASkipFirstLine;
   FAutoHide := AutoHide;
   FShowLoadingUI := ShowUI;
   FSuccess := False;
@@ -7308,147 +7150,41 @@ begin
 end;
 
 procedure TJoinEqualSplitPartsThread.Execute;
-const
-  BUF_SIZE = 4 * 1024 * 1024;
 var
-  OutS, InS: TFileStream;
-  i: Integer;
-  TotalBytes, Processed: Int64;
-  Buffer: array of Byte;
-  Remaining, ToRead: Int64;
-  ReadBytes: Integer;
-  NewPercent: Integer;
-  PostMb: Int64;
-  PartPath: string;
-
-  function ForceDeleteFile(const FileName: string): Boolean;
-  var
-    RetryCount: Integer;
-  begin
-    Result := False;
-    if not FileExists(FileName) then
-    begin
-      Result := True;
-      Exit;
-    end;
-    for RetryCount := 1 to 10 do
-    begin
-      if DeleteFile(FileName) then
-      begin
-        Result := True;
-        Break;
-      end;
-      Sleep(200);
-    end;
-  end;
-
+  LastTick: Cardinal;
 begin
   inherited;
-  OutS := nil;
-  InS := nil;
-  Processed := 0;
-  FCurrentPercent := 0;
-  FProgressPostMb := -1;
+  LastTick := 0;
   try
     try
-      if FPartCount < 1 then
-        raise Exception.Create(TrText('MergeFiles.Join.NoPartsFound'));
-
-      TotalBytes := 0;
-      for i := 0 to FPartCount - 1 do
-      begin
-        PartPath := FPartPaths[i];
-        if not FileExists(PartPath) then
-          raise Exception.Create(Format(TrText('Source file not found.') + ' (%s)', [PartPath]));
-        Inc(TotalBytes, UnUtils.GetFileSize(PartPath));
-      end;
-      if TotalBytes <= 0 then
-        TotalBytes := 1;
-
-      OutS := TFileStream.Create(FDestinationFileName, fmCreate);
-      try
-        SetLength(Buffer, BUF_SIZE);
-        for i := 0 to FPartCount - 1 do
+      BlockTotalsDrop(FDestinationFileName);
+      JoinParts(FPartPaths, FDestinationFileName, FSkipFirstLine,
+        procedure(ACounting: Boolean; const ADone, ATotal: Int64; APart: Integer)
         begin
-          if Terminated or TfrmSmoothLoading.CancelRequested then
-          begin
-            FCancelled := True;
-            Break;
-          end;
-
-          PartPath := FPartPaths[i];
-          if FShowLoadingUI then
-            TfrmSmoothLoading.PostProgressWithDetailFromWorker(FCurrentPercent,
-              Format(TrText('MergeFiles.Join.ProgressDetail'), [i + 1, FPartCount]));
-
-          InS := TFileStream.Create(PartPath, fmOpenRead or fmShareDenyNone);
-          try
-            Remaining := InS.Size;
-            while (Remaining > 0) and (not Terminated)
-              and (not TfrmSmoothLoading.CancelRequested) do
-            begin
-              ToRead := Remaining;
-              if ToRead > BUF_SIZE then
-                ToRead := BUF_SIZE;
-              ReadBytes := InS.Read(Buffer[0], Integer(ToRead));
-              if ReadBytes <= 0 then
-                Break;
-              OutS.WriteBuffer(Buffer[0], ReadBytes);
-              Dec(Remaining, ReadBytes);
-              Inc(Processed, ReadBytes);
-
-              NewPercent := Round((Processed * 100.0) / TotalBytes);
-              if NewPercent > 100 then
-                NewPercent := 100;
-              if (NewPercent < 1) and (Processed > 0) then
-                NewPercent := 1;
-              PostMb := Processed div (32 * 1024 * 1024);
-              if (NewPercent > FCurrentPercent) or (PostMb > FProgressPostMb) then
-              begin
-                if PostMb > FProgressPostMb then
-                  FProgressPostMb := PostMb;
-                FCurrentPercent := NewPercent;
-                FPercentToSync := FCurrentPercent;
-                TfrmSmoothLoading.PostProgressFromWorker(FPercentToSync);
-              end;
-            end;
-          finally
-            FreeAndNil(InS);
-          end;
-
-          if Terminated or TfrmSmoothLoading.CancelRequested then
-          begin
-            FCancelled := True;
-            Break;
-          end;
-        end;
-      finally
-        FreeAndNil(OutS);
-      end;
-
-      if FCancelled then
-        ForceDeleteFile(FDestinationFileName)
-      else
-      begin
-        if FShowLoadingUI then
-          TfrmSmoothLoading.PostProgressFromWorker(100);
-        FSuccess := True;
-      end;
+          if not FShowLoadingUI or (ATotal <= 0) or (GetTickCount - LastTick < 200) then Exit;
+          LastTick := GetTickCount;
+          TfrmSmoothLoading.PostProgressWithDetailFromWorker(Integer(ADone * 100 div ATotal),
+            Format(TrText('MergeFiles.Join.ProgressDetail'), [APart, FPartCount]));
+        end,
+        function: Boolean
+        begin
+          Result := Terminated or TfrmSmoothLoading.CancelRequested;
+        end);
+      if FShowLoadingUI then
+        TfrmSmoothLoading.PostProgressFromWorker(100);
+      FSuccess := True;
     except
+      on EAbort do
+        FCancelled := True;
       on E: Exception do
       begin
-        FreeAndNil(InS);
-        FreeAndNil(OutS);
-        ForceDeleteFile(FDestinationFileName);
         FErrorMsg := DiskOperationFailureMessage(E);
-        LogAsync(FastFileRuntimeLogPath,
-          '[JoinEqualSplitParts] ' + E.Message);
+        LogAsync(FastFileRuntimeLogPath, '[JoinEqualSplitParts] ' + E.Message);
         Synchronize(SyncError);
       end;
     end;
   finally
-    FreeAndNil(InS);
-    FreeAndNil(OutS);
+    TfrmSmoothLoading.ResetCancel;
   end;
   Synchronize(SyncFinish);
 end;
@@ -7552,100 +7288,32 @@ begin
     IntToStr(TotalParts);
 end;
 
-{ Remove trailing CR/LF so part files match FastFile line indexing (LF count + 1). }
-procedure SplitPartTrimTrailingLineTerminators(AOut: TFileStream;
-  AKind: TEncodedLineScanKind = elskByte);
-var
-  Pos: Int64;
-  UnitN: Integer;
-  Buf: array[0..3] of Byte;
-
-  function UnitIsCrOrLf: Boolean;
-  begin
-    case AKind of
-      elskUtf16LE:
-        Result := (Buf[0] in [10, 13]) and (Buf[1] = 0);
-      elskUtf16BE:
-        Result := (Buf[0] = 0) and (Buf[1] in [10, 13]);
-      elskUtf32LE:
-        Result := (Buf[0] in [10, 13]) and (Buf[1] = 0) and (Buf[2] = 0) and
-          (Buf[3] = 0);
-      elskUtf32BE:
-        Result := (Buf[0] = 0) and (Buf[1] = 0) and (Buf[2] = 0) and
-          (Buf[3] in [10, 13]);
-    else
-      Result := Buf[0] in [10, 13];
-    end;
-  end;
-
-begin
-  if not Assigned(AOut) or (AOut.Size <= 0) then Exit;
-  UnitN := EncodedLineUnitBytes(AKind);
-  if UnitN <= 1 then
-  begin
-    Pos := AOut.Size - 1;
-    while Pos >= 0 do
-    begin
-      AOut.Seek(Pos, soBeginning);
-      if AOut.Read(Buf[0], 1) <> 1 then Break;
-      if not (Buf[0] in [10, 13]) then Break;
-      Dec(Pos);
-    end;
-    AOut.Size := Pos + 1;
-    Exit;
-  end;
-  Pos := AOut.Size;
-  while Pos >= UnitN do
-  begin
-    AOut.Seek(Pos - UnitN, soBeginning);
-    if AOut.Read(Buf[0], UnitN) <> UnitN then Break;
-    if UnitIsCrOrLf then
-      Dec(Pos, UnitN)
-    else
-      Break;
-  end;
-  AOut.Size := Pos;
-end;
-
 { ============================================================================ }
-{ THREAD: SPLIT FILE INTO EQUAL PARTS (balanced line counts, LF boundaries)    }
+{ THREAD: SPLIT FILE INTO PARTS (motor: uFileParts)                            }
 { ============================================================================ }
 
 constructor TSplitEqualPartsThread.Create(const ASourceFileName: String;
-  const APartCount: Integer; const ATotalLines: Int64; const AutoHide: Boolean;
-  const ShowUI: Boolean; const AHeader: String; const AFooter: String);
+  const AOptions: TPartOptions; const AutoHide: Boolean; const ShowUI: Boolean);
 begin
   inherited Create(True);
   FreeOnTerminate := True;
   FSourceFileName := ASourceFileName;
-  FPartCount := APartCount;
-  FTotalLines := ATotalLines;
-  if FTotalLines <= 0 then
-    FTotalLines := uFastFilePaths.FastFileKnownLineCount(ASourceFileName);
-  FHeader := AHeader;
-  FFooter := AFooter;
+  FOptions := AOptions;
+  FFiles := TStringList.Create;
   FAutoHide := AutoHide;
   FShowLoadingUI := ShowUI;
   if FShowLoadingUI then
   begin
-    if FTotalLines > 0 then
-      FLoadingMsg := TrText('Splitting file into equal parts...')
-    else
-      FLoadingMsg := TrText('SplitEqualParts.CountingLines');
-    FProgressToSet := 0;
+    FLoadingMsg := TrText('Splitting file into equal parts...');
     Synchronize(SyncShowLoading);
-    Synchronize(SyncSetProgress);
   end;
-  FSuccess := False;
-  FSuccessOutputDir := '';
-  FSuccessFirstPath := '';
-  FSuccessLastPath := '';
   sw := TStopWatch.Create(True);
   Resume;
 end;
 
 destructor TSplitEqualPartsThread.Destroy;
 begin
+  FreeAndNil(FFiles);
   FreeAndNil(sw);
   inherited;
 end;
@@ -7653,50 +7321,28 @@ end;
 procedure TSplitEqualPartsThread.SyncShowLoading;
 begin
   TfrmSmoothLoading.ShowLoading(FLoadingMsg);
-end;
-
-procedure TSplitEqualPartsThread.SyncHideLoading;
-begin
-  TfrmSmoothLoading.HideLoading;
-end;
-
-procedure TSplitEqualPartsThread.SyncSetProgress;
-begin
-  if FShowLoadingUI then
-    TfrmSmoothLoading.UpdateProgress(FProgressToSet);
-end;
-
-procedure TSplitEqualPartsThread.SyncProgress;
-begin
-  if not FShowLoadingUI then Exit;
-  FProgressToSet := FPercentToSync;
-  SyncSetProgress;
-end;
-
-procedure TSplitEqualPartsThread.SyncError;
-begin
-  if FAutoHide and FShowLoadingUI then
-    SyncHideLoading;
+  TfrmSmoothLoading.UpdateProgress(0);
 end;
 
 procedure TSplitEqualPartsThread.SyncFinish;
 var
-  TimeStr: String;
+  L: TStringList;
 begin
   sw.Stop;
   if FAutoHide and FShowLoadingUI then
-    SyncHideLoading;
+    TfrmSmoothLoading.HideLoading;
 
   if FSuccess then
   begin
-    TimeStr := sw.FormatMillisecondsToDateTime(sw.ElapsedMilliseconds);
-    ShowGeneratedListAndFree(SplitPartPathList(FSourceFileName, 1, FPartCount, FPartCount, True), -1, TimeStr);
+    L := TStringList.Create;
+    L.Assign(FFiles);
+    ShowGeneratedListAndFree(L, -1, sw.FormatMillisecondsToDateTime(sw.ElapsedMilliseconds));
     if Assigned(frmMain) then
     begin
       frmMain.AppendOperationTimerLog(Format(TrText('SplitEqualParts.LogSummary'),
-        [FPartCount, FSuccessOutputDir]));
+        [FFiles.Count, ExtractFilePath(FFiles[0])]));
       frmMain.AssistantOfferAfterActivity('split',
-        Format(TrText('Assistant.Offer.Summary.Split'), [FPartCount]));
+        Format(TrText('Assistant.Offer.Summary.Split'), [FFiles.Count]));
     end;
   end
   else if FErrorMsg <> '' then
@@ -7708,287 +7354,67 @@ begin
 end;
 
 procedure TSplitEqualPartsThread.Execute;
+const
+  { Contar linhas ocupa o comeco da barra; gravar, o resto. }
+  COUNT_SPAN = 30;
 var
-  MMF: TMMFReader;
-  OutStream: TFileStream;
-  FileSize: Int64;
-  AbsOffset: Int64;
-  Contiguous: Cardinal;
-  P: PByte;
-  PartIdx: Integer;
-  LinesTarget, LinesWritten: Int64;
-  PartPath: String;
-  LastPostedPercent: Integer;
-  LastProgressTick: Cardinal;
-  TermB: Byte;
-  OutEol: AnsiString;
-  ScanKind: TEncodedLineScanKind;
-  SrcEnc: string;
-  ChunkBaseOfs: Int64;
-
-  function ForceDeleteLocal(const FileName: string): Boolean;
-  var
-    RetryCount: Integer;
-  begin
-    Result := False;
-    if not FileExists(FileName) then begin Result := True; Exit; end;
-    for RetryCount := 1 to 10 do
-    begin
-      if DeleteFile(FileName) then
-      begin
-        Result := True;
-        Break;
-      end;
-      Sleep(200);
-    end;
-  end;
-
-  function OutputPartPath(const PartIndex1Based: Integer): String;
-  var
-    DirPath, BaseName, ExtPart: String;
-  begin
-    DirPath := ExtractFilePath(FSourceFileName);
-    BaseName := ExtractFileName(FSourceFileName);
-    ExtPart := ExtractFileExt(BaseName);
-    BaseName := ChangeFileExt(BaseName, '');
-    Result := IncludeTrailingPathDelimiter(DirPath) + BaseName +
-      Format('.part%.3d', [PartIndex1Based]) + ExtPart;
-  end;
-
-  function PartLineTarget(const PartIdx0: Integer): Int64;
-  var
-    Base, Rem: Int64;
-  begin
-    Base := FTotalLines div FPartCount;
-    Rem := FTotalLines mod FPartCount;
-    Result := Base;
-    if PartIdx0 < Rem then
-      Inc(Result);
-  end;
-
-  procedure WritePartHeader(AOut: TFileStream);
-  var
-    StrHeader: AnsiString;
-  begin
-    if FHeader = '' then Exit;
-    if (Length(FHeader) > 0) and not (FHeader[Length(FHeader)] in [#10, #13]) then
-      StrHeader := FHeader + OutEol
-    else
-      StrHeader := FHeader;
-    if Length(StrHeader) > 0 then
-      AOut.WriteBuffer(Pointer(StrHeader)^, Length(StrHeader));
-  end;
-
-  procedure WritePartFooter(AOut: TFileStream);
-  var
-    StrFooter, StrCrLf: AnsiString;
-  begin
-    if FFooter = '' then Exit;
-    StrFooter := FFooter;
-    AOut.WriteBuffer(Pointer(StrFooter)^, Length(StrFooter));
-    if not (FFooter[Length(FFooter)] in [#10, #13]) then
-    begin
-      StrCrLf := OutEol;
-      AOut.WriteBuffer(Pointer(StrCrLf)^, Length(StrCrLf));
-    end;
-  end;
-
-  procedure OpenNextPart(const PartIndex1Based: Integer);
-  begin
-    if Assigned(OutStream) then
-    begin
-      SplitPartTrimTrailingLineTerminators(OutStream, ScanKind);
-      WritePartFooter(OutStream);
-      FreeAndNil(OutStream);
-    end;
-    PartPath := OutputPartPath(PartIndex1Based);
-    ForceDeleteLocal(PartPath);
-    OutStream := TFileStream.Create(PartPath, fmCreate);
-    WritePartHeader(OutStream);
-  end;
-
-  procedure ProcessChunk(const Chunk: PAnsiChar; const ChunkLen: Integer);
-  var
-    RunStart, SearchAt, TermLen, Consumed: Integer;
-    HitTerm: Boolean;
-  begin
-    if (Chunk = nil) or (ChunkLen <= 0) then Exit;
-    RunStart := 0;
-    SearchAt := 0;
-    Consumed := ChunkLen;
-    while SearchAt < ChunkLen do
-    begin
-      HitTerm := IsEncodedLineTermAt(PByte(Chunk), SearchAt, ChunkBaseOfs + SearchAt,
-        ChunkLen, ScanKind, TermB, TermLen);
-      if not HitTerm then
-      begin
-        if IsEncodedPartialTermAtEnd(PByte(Chunk), SearchAt, ChunkLen,
-           ChunkBaseOfs + SearchAt, ScanKind, TermB,
-           ChunkBaseOfs + ChunkLen < FileSize) then
-        begin
-          Consumed := SearchAt;
-          if Consumed <= 0 then Consumed := 1;
-          Break;
-        end;
-        Inc(SearchAt);
-        Continue;
-      end;
-      Inc(LinesWritten);
-      if (PartIdx < FPartCount - 1) and (LinesWritten >= LinesTarget) then
-      begin
-        OutStream.WriteBuffer((Chunk + RunStart)^, SearchAt - RunStart + TermLen);
-        RunStart := SearchAt + TermLen;
-        SearchAt := RunStart;
-        Inc(PartIdx);
-        LinesWritten := 0;
-        LinesTarget := PartLineTarget(PartIdx);
-        OpenNextPart(PartIdx + 1);
-      end
-      else
-        Inc(SearchAt, TermLen);
-    end;
-    if SearchAt >= ChunkLen then
-      Consumed := ChunkLen;
-    if RunStart < Consumed then
-      OutStream.WriteBuffer((Chunk + RunStart)^, Consumed - RunStart);
-    ChunkBaseOfs := ChunkBaseOfs + Consumed;
-  end;
-
-  procedure UpdateProgressIfNeeded;
-  const
-    SPLIT_PROGRESS_BASE = 40;
-    SPLIT_PROGRESS_SPAN = 60;
-  var
-    NewPercent: Integer;
-  begin
-    if FileSize <= 0 then Exit;
-    if (GetTickCount - LastProgressTick) < 200 then Exit;
-    LastProgressTick := GetTickCount;
-    NewPercent := SPLIT_PROGRESS_BASE +
-      Round((AbsOffset * SPLIT_PROGRESS_SPAN) / FileSize);
-    if NewPercent > 100 then NewPercent := 100;
-    if NewPercent > FCurrentPercent then
-    begin
-      FCurrentPercent := NewPercent;
-      FPercentToSync := FCurrentPercent;
-      if FPercentToSync <> LastPostedPercent then
-      begin
-        TfrmSmoothLoading.PostProgressWithDetailFromWorker(FPercentToSync,
-          UnUtils.FormatNumber(AbsOffset) + ' / ' + UnUtils.FormatNumber(FileSize) + ' B');
-        LastPostedPercent := FPercentToSync;
-      end;
-    end;
-  end;
-
+  LastTick: Cardinal;
+  Base, I: Integer;
+  Old: TArray<string>;
+  Plan: TPartPlan;
+  Progress: TPartProgress;
+  Cancel: TPartCancel;
 begin
   inherited;
-  MMF := nil;
-  OutStream := nil;
-  TermB := LineTermByteForFile(FSourceFileName);
-  SrcEnc := DetectTextFileEncoding(FSourceFileName);
-  ScanKind := EncodedLineScanKindOf(SrcEnc);
-  OutEol := EncodedOutputEolBytes(SrcEnc,
-    EolKindForFile(FSourceFileName) = lekWindows,
-    EolKindForFile(FSourceFileName) = lekMac);
-  ChunkBaseOfs := 0;
-
-  if FPartCount < 2 then
-  begin
-    FErrorMsg := TrText('Could not compute split boundaries: file too small for the requested number of parts.');
-    Synchronize(SyncError);
-    Synchronize(SyncFinish);
-    Exit;
-  end;
-
+  LastTick := 0;
+  Base := 0;
+  Progress := procedure(ACounting: Boolean; const ADone, ATotal: Int64; APart: Integer)
+    var
+      Pct: Integer;
+      Detail: string;
+    begin
+      if not FShowLoadingUI or (ATotal <= 0) or (GetTickCount - LastTick < 200) then Exit;
+      LastTick := GetTickCount;
+      if ACounting then
+      begin
+        Pct := Integer(ADone * COUNT_SPAN div ATotal);
+        Base := COUNT_SPAN;
+        Detail := TrText('SplitEqualParts.CountingLines');
+      end
+      else
+      begin
+        Pct := Base + Integer(ADone * (100 - Base) div ATotal);
+        Detail := Format('%d / %d', [APart, Plan.Count]) + '  |  ' +
+          UnUtils.FormatNumber(ADone) + ' / ' + UnUtils.FormatNumber(ATotal) + ' B';
+      end;
+      if Pct > FCurrentPercent then FCurrentPercent := Pct;
+      TfrmSmoothLoading.PostProgressWithDetailFromWorker(FCurrentPercent, Detail);
+    end;
+  Cancel := function: Boolean
+    begin
+      Result := Terminated or TfrmSmoothLoading.CancelRequested;
+    end;
   try
     try
-      begin
-      if FTotalLines <= 0 then
-      begin
-        FTotalLines := FastFileCountLinesLf(FSourceFileName, FShowLoadingUI);
-        { Abort (not Exit): Exit would skip Synchronize(SyncFinish) and leave the overlay up. }
-        if (FTotalLines = -2) or TfrmSmoothLoading.CancelRequested then
-          SysUtils.Abort;
-        if FTotalLines < 0 then
-          raise Exception.Create(TrText('Could not count lines in the source file.'));
-        if FShowLoadingUI then
-        begin
-          FCurrentPercent := 0;
-          FLoadingMsg := TrText('Splitting file into equal parts...');
-          Synchronize(SyncShowLoading);
-          Synchronize(SyncSetProgress);
-        end;
-      end;
-      if FTotalLines < FPartCount then
-        raise Exception.Create(Format(
-          TrText('Not enough lines in the file for this many parts (lines: %d, parts: %d).'),
-          [FTotalLines, FPartCount]));
-
-      MMF := TMMFReader.Create(FSourceFileName);
-      FileSize := MMF.FileSize;
-      if FileSize <= 0 then
-        raise Exception.Create(TrText('Source file is empty.'));
-
-      FCurrentPercent := 0;
-      AbsOffset := 0;
-      LastPostedPercent := -1;
-      LastProgressTick := 0;
-      PartIdx := 0;
-      LinesWritten := 0;
-      LinesTarget := PartLineTarget(0);
-      OpenNextPart(1);
-
-      while (AbsOffset < FileSize) and (not Terminated) and (not TfrmSmoothLoading.CancelRequested) do
-      begin
-        P := MMF.PtrAt(AbsOffset, 1, Contiguous);
-        if (P = nil) or (Contiguous = 0) then Break;
-        if Contiguous > Cardinal(FileSize - AbsOffset) then
-          Contiguous := Cardinal(FileSize - AbsOffset);
-        ChunkBaseOfs := AbsOffset;
-        ProcessChunk(PAnsiChar(P), Integer(Contiguous));
-        if ChunkBaseOfs <= AbsOffset then
-          Break;
-        AbsOffset := ChunkBaseOfs;
-        UpdateProgressIfNeeded;
-      end;
-
-      if Assigned(OutStream) then
-      begin
-        SplitPartTrimTrailingLineTerminators(OutStream, ScanKind);
-        WritePartFooter(OutStream);
-        FreeAndNil(OutStream);
-      end;
-
-      if (FileSize > 0) and (FCurrentPercent < 100) then
-      begin
-        FCurrentPercent := 100;
-        FPercentToSync := 100;
-        TfrmSmoothLoading.PostProgressFromWorker(FPercentToSync);
-      end;
-
-      FSuccessOutputDir := IncludeTrailingPathDelimiter(ExtractFilePath(FSourceFileName));
-      FSuccessFirstPath := OutputPartPath(1);
-      FSuccessLastPath := OutputPartPath(FPartCount);
-
-      FreeAndNil(MMF);
-      FSuccess := not TfrmSmoothLoading.CancelRequested;
-      end;
+      Plan := PlanParts(FSourceFileName, FOptions, Progress, Cancel);
+      Old := ExistingParts(FSourceFileName, FOptions.OutDir);
+      WriteParts(FSourceFileName, FOptions, Plan, FFiles, Progress, Cancel);
+      { Partes de uma divisao anterior com mais arquivos: ao juntar, entrariam no resultado. }
+      for I := Plan.Count to High(Old) do
+        SysUtils.DeleteFile(Old[I]);
+      if FShowLoadingUI then
+        TfrmSmoothLoading.PostProgressFromWorker(100);
+      FSuccess := True;
     except
       on EAbort do
         FSuccess := False;
       on E: Exception do
       begin
         FErrorMsg := DiskOperationFailureMessage(E);
-        LogAsync(FastFileRuntimeLogPath,
-          '[SplitEqualPartsThread] ' + E.Message);
-        if Assigned(OutStream) then FreeAndNil(OutStream);
-        if Assigned(MMF) then FreeAndNil(MMF);
-        Synchronize(SyncError);
+        LogAsync(FastFileRuntimeLogPath, '[SplitEqualPartsThread] ' + E.Message);
       end;
     end;
   finally
-    if Assigned(OutStream) then FreeAndNil(OutStream);
-    if Assigned(MMF) then FreeAndNil(MMF);
     { Avoid leaking cancel state into the next operation }
     TfrmSmoothLoading.ResetCancel;
   end;

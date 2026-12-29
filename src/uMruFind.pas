@@ -12,6 +12,7 @@ const
   MRU_OBJ_FIND = -2;
   MRU_OBJ_NONE = -3;
   MRU_OBJ_CLEAR_ALL = -4;
+  MRU_OBJ_TYPED = -5;
   MRU_FIND_BTN_W = 24;
   MRU_FIND_EDIT_MIN_W = 88;
 

@@ -410,6 +410,90 @@ begin
   Check('inline same', (A = nil) and (B = nil));
   DvInlineDiff('', 'x', A, B);
   Check('inline empty', (A = nil) and (Length(B) = 1));
+  { Fixed-width data: one endless word, only the changed fields are marked. }
+  DvInlineDiff('020066102003648262005500100001155811032010009600020700005XXX0000',
+    '020066102003245262005500100001155811032010009600020700005XXX0000', A, B);
+  Check('inline long word', (Length(A) = 1) and (A[0].A = 12) and (A[0].B = 15) and
+    (Length(B) = 1) and (B[0].A = 12) and (B[0].B = 15));
+  DvInlineDiff('08480397421847624788937940979748989342899734471364743281',
+    '04260397421847624788937940979756522342899734471364743281', A, B);
+  Check('inline two fields', (Length(A) = 2) and (A[0].A = 1) and (A[0].B = 4) and
+    (A[1].A = 30) and (A[1].B = 35) and (Length(B) = 2) and (B[1].A = 30) and (B[1].B = 35));
+  DvInlineDiff('0200661020036482620055001000011558110320100', '02006610200348262005500100001155811032010', A, B);
+  Check('inline long word, other size', (Length(A) = 1) and (A[0].A >= 11) and (Length(B) <= 1));
+end;
+
+{ A linha que sobra num bloco alterado tem cor propria; a so' inserida ou excluida, nao. }
+procedure TestExtraLine;
+var
+  B: TBitmap;
+
+  function Count(AColor: TColor): Integer;
+  var
+    X, Y: Integer;
+    L: PRGBQuad;
+    C: TColor;
+  begin
+    Result := 0;
+    for Y := 0 to B.Height - 1 do
+    begin
+      L := B.ScanLine[Y];
+      for X := 0 to B.Width - 1 do
+      begin
+        C := RGB(L.rgbRed, L.rgbGreen, L.rgbBlue);
+        if C = AColor then Inc(Result);
+        Inc(L);
+      end;
+    end;
+  end;
+
+  procedure Grab;
+  begin
+    Pump(100);
+    B.SetSize(F.ClientWidth, F.ClientHeight);
+    B.Canvas.Lock;
+    PrintWindow(F.Handle, B.Canvas.Handle, 1);
+    B.Canvas.Unlock;
+    GdiFlush;
+  end;
+
+  procedure Snap(const ALeft, ARight: RawByteString);
+  begin
+    PutFile(Dir + 'x1.txt', ALeft);
+    PutFile(Dir + 'x2.txt', ARight);
+    P.SetFiles(Dir + 'x1.txt', Dir + 'x2.txt');
+    CompareWait;
+    P.View.GotoDiff(-2);
+    Grab;
+  end;
+
+begin
+  B := TBitmap.Create;
+  try
+    B.PixelFormat := pf32bit;
+    { Bloco 0: uma linha alterada (atual). Bloco 1: duas por tres. }
+    Snap('one'#10'k1'#10'aaaa'#10'bbbb'#10'k2'#10, 'two'#10'k1'#10'cccc'#10'dddd'#10'extra line'#10'k2'#10);
+    Check('extra line colour', Count(cDvExtra) > 200);
+    Check('extra line not selected', Count(cDvSelExtra) = 0);
+    { Do outro lado, no bloco atual. }
+    Snap('k1'#10'cccc'#10'dddd'#10'extra line'#10'k2'#10, 'k1'#10'aaaa'#10'bbbb'#10'k2'#10);
+    Check('extra line selected', Count(cDvSelExtra) > 200);
+    { So' inserida e so' excluida: amarelo, como antes. }
+    Snap('k1'#10'k2'#10'gone'#10'k3'#10, 'k1'#10'new'#10'k2'#10'k3'#10);
+    Check('plain insert and delete', (P.View.Model.DiffTotal = 2) and (Count(cDvExtra) = 0) and
+      (Count(cDvSelExtra) = 0) and (Count(cDvDiff) > 200));
+    { Decisao pendente continua verde. }
+    Snap('k1'#10'aaaa'#10'k2'#10, 'k1'#10'cccc'#10'extra line'#10'k2'#10);
+    P.Model.TakeBlocks(0, 0, htRight);
+    P.View.Sync;
+    Grab;
+    Check('pending has no extra', (Count(cDvPending) > 200) and (Count(cDvExtra) = 0) and
+      (Count(cDvSelExtra) = 0));
+    P.Model.Undo;
+    P.View.Sync;
+  finally
+    B.Free;
+  end;
 end;
 
 { Em arabe/hebraico cada caminho continua acima do seu painel. }
@@ -604,6 +688,7 @@ begin
     else
     begin
       TestInline;
+      TestExtraLine;
       TestRtl;
       TestVersions;
       TestRows;

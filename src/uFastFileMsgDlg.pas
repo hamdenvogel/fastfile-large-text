@@ -23,6 +23,9 @@ procedure FastFileMsgError(const AMsg: string; const ACaption: string = '');
 procedure FastFileMsgSuccess(const AMsg: string; const ACaption: string = '');
 function FastFileMsgYesNo(const AMsg: string; const ACaption: string = '';
   ADefaultYes: Boolean = True): Boolean;
+{ Yes/No question (Yes is the default) with a check box above the buttons. }
+function FastFileMsgYesNoCheck(const AMsg, ACaption, ACheckCaption: string;
+  var AChecked: Boolean): Boolean;
 
 implementation
 
@@ -38,6 +41,7 @@ const
   MSG_ICON = 50;
   MSG_FOOTER = 54;
   MSG_BTN_H = 30;
+  MSG_CHECK_H = 28;
   MSG_MIN_H = 158;
   CMsgTitle = TColor($00283038);
   CMsgMuted = TColor($00404858);
@@ -54,6 +58,7 @@ type
     FCaptionLbl: TLabel;
     FMsg: TLabel;
     FBtnRow: TPanel;
+    FCheck: TCheckBox;
     FUiFont: string;
     FGradTop, FGradBot, FAccent, FBorder: TColor;
     FRoundRgn: HRGN;
@@ -69,6 +74,7 @@ type
     function BtnCaption(ABtn: TMsgDlgBtn): string;
     function BtnModal(ABtn: TMsgDlgBtn): TModalResult;
     procedure BuildButtons(Buttons: TMsgDlgButtons; ADef: TMsgDlgBtn);
+    procedure BuildCheck(const ACheckCaption: string; AChecked: Boolean);
     procedure LayoutContent(const ACaption, AMessage: string);
     function MeasureMsgHeight(const AText: string; AWidth: Integer): Integer;
     function BreakLongWords(const AText: string; AWidth: Integer): string;
@@ -522,8 +528,27 @@ begin
     Result := Max(FfPx(220), Screen.WorkAreaHeight * 55 div 100);
 end;
 
+procedure TFfMsgForm.BuildCheck(const ACheckCaption: string; AChecked: Boolean);
+begin
+  FCheck := TCheckBox.Create(Self);
+  FCheck.Parent := FBtnRow;
+  FCheck.ParentFont := False;
+  FCheck.Font.Name := FUiFont;
+  FCheck.Font.Size := 9;
+  FCheck.Font.Color := CMsgTitle;
+  FCheck.ParentBiDiMode := False;
+  if BidiIsRtl then
+    FCheck.BiDiMode := bdRightToLeft
+  else
+    FCheck.BiDiMode := bdLeftToRight;
+  FCheck.Caption := ACheckCaption;
+  FCheck.Checked := AChecked;
+end;
+
 procedure TFfMsgForm.LayoutContent(const ACaption, AMessage: string);
 var
+  CheckH, CheckW: Integer;
+  CheckBmp: TBitmap;
   IconSz, Pad, LeftPad, ContentW, MsgH, MinW, MaxW, NeedH, I, X, Gap, TotalW: Integer;
   IconLeft, TextLeft, TextW: Integer;
   B: TButton;
@@ -558,6 +583,10 @@ begin
   Pad := FfPx(MSG_PAD);
   LeftPad := FfPx(16) + FfPx(MSG_ACCENT_W) + FfPx(16);
   FooterH := FfPx(MSG_FOOTER);
+  CheckH := 0;
+  if Assigned(FCheck) then
+    CheckH := FfPx(MSG_CHECK_H);
+  Inc(FooterH, CheckH);
 
   Rtl := BidiIsRtl;
   ContentW := MaxW - LeftPad - IconSz - Pad - FfPx(16);
@@ -635,7 +664,7 @@ begin
         B := TButton(FBtnRow.Controls[I]);
         Dec(X, B.Width);
         B.Left := X;
-        B.Top := (FBtnRow.ClientHeight - B.Height) div 2;
+        B.Top := CheckH + (FBtnRow.ClientHeight - CheckH - B.Height) div 2;
         Dec(X, Gap);
       end;
   end
@@ -648,9 +677,25 @@ begin
       begin
         B := TButton(FBtnRow.Controls[I]);
         B.Left := X;
-        B.Top := (FBtnRow.ClientHeight - B.Height) div 2;
+        B.Top := CheckH + (FBtnRow.ClientHeight - CheckH - B.Height) div 2;
         Inc(X, B.Width + Gap);
       end;
+  end;
+
+  if Assigned(FCheck) then
+  begin
+    CheckBmp := TBitmap.Create;
+    try
+      CheckBmp.Canvas.Font.Assign(FCheck.Font);
+      CheckW := CheckBmp.Canvas.TextWidth(FCheck.Caption) + FfPx(30);
+    finally
+      CheckBmp.Free;
+    end;
+    CheckW := Min(CheckW, ClientWidth - LeftPad - Pad);
+    if Rtl then
+      FCheck.SetBounds(ClientWidth - LeftPad - CheckW, FfPx(4), CheckW, CheckH - FfPx(6))
+    else
+      FCheck.SetBounds(LeftPad, FfPx(4), CheckW, CheckH - FfPx(6));
   end;
 
   FBtnRow.BringToFront;
@@ -659,13 +704,14 @@ begin
   Invalidate;
 end;
 
-function FastFileMsgDlg(const AMsg: string; AKind: TFfMsgKind;
+function RunMsgDlg(const AMsg: string; AKind: TFfMsgKind;
   Buttons: TMsgDlgButtons; const ACaption: string;
-  ADefaultBtn: TMsgDlgBtn): Integer;
+  ADefaultBtn: TMsgDlgBtn; const ACheckCaption: string; var AChecked: Boolean): Integer;
 var
   Frm: TFfMsgForm;
   Cap, Body: string;
   DefBtn: TMsgDlgBtn;
+  I: Integer;
 begin
   Body := Trim(AMsg);
   if Body = '' then
@@ -700,6 +746,8 @@ begin
     Frm.Caption := Cap;
 
     Frm.BuildButtons(Buttons, DefBtn);
+    if ACheckCaption <> '' then
+      Frm.BuildCheck(ACheckCaption, AChecked);
 
     Frm.FCaptionLbl := TLabel.Create(Frm);
     Frm.FCaptionLbl.Parent := Frm;
@@ -726,10 +774,35 @@ begin
     Frm.LayoutContent(Cap, Body);
     Frm.FBtnRow.BringToFront;
 
+    { The check box comes first in the row: keep the keyboard on the default button. }
+    if Assigned(Frm.FCheck) then
+      for I := 0 to Frm.FBtnRow.ControlCount - 1 do
+        if (Frm.FBtnRow.Controls[I] is TButton) and TButton(Frm.FBtnRow.Controls[I]).Default then
+          Frm.ActiveControl := TButton(Frm.FBtnRow.Controls[I]);
+
     Result := Frm.ShowModal;
+    if Assigned(Frm.FCheck) then
+      AChecked := Frm.FCheck.Checked;
   finally
     Frm.Free;
   end;
+end;
+
+function FastFileMsgDlg(const AMsg: string; AKind: TFfMsgKind;
+  Buttons: TMsgDlgButtons; const ACaption: string;
+  ADefaultBtn: TMsgDlgBtn): Integer;
+var
+  NoCheck: Boolean;
+begin
+  NoCheck := False;
+  Result := RunMsgDlg(AMsg, AKind, Buttons, ACaption, ADefaultBtn, '', NoCheck);
+end;
+
+function FastFileMsgYesNoCheck(const AMsg, ACaption, ACheckCaption: string;
+  var AChecked: Boolean): Boolean;
+begin
+  Result := RunMsgDlg(AMsg, fmkConfirm, [mbYes, mbNo], ACaption, mbYes,
+    ACheckCaption, AChecked) = mrYes;
 end;
 
 function FastFileMessageDlg(const AMsg: string; DlgType: TMsgDlgType;

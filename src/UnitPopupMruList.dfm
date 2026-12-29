@@ -262,6 +262,36 @@ object FormPopupMruList: TFormPopupMruList
         ScalingFactor = 1.350000000000000000
         Char = 61564
         Color = 2205429
+      end
+      item
+        ScalingFactor = 0.900000000000000000
+        Char = 61581
+        Color = 11053224
+      end
+      item
+        ScalingFactor = 0.900000000000000000
+        Char = 61581
+        Color = 2205429
+      end
+      item
+        ScalingFactor = 0.900000000000000000
+        Char = 61563
+        Color = 6908265
+      end
+      item
+        ScalingFactor = 0.900000000000000000
+        Char = 61553
+        Color = 42495
+      end
+      item
+        ScalingFactor = 0.900000000000000000
+        Char = 61762
+        Color = 6908265
+      end
+      item
+        ScalingFactor = 0.900000000000000000
+        Char = 61648
+        Color = 11567144
       end>
     Left = 268
     Top = 20

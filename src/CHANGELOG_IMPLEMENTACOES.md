@@ -7,6 +7,51 @@
 
 ---
 
+## ★ A publicar — FastMerge: linha alterada entre linhas repetidas (29/12/2026)
+
+- **Corrigido:** uma linha alterada no meio de linhas idênticas aparecia como "removida" num ponto e "inserida" mais abaixo. Agora aparece como uma linha alterada, como no WinMerge.
+- **Corrigido:** uma linha inserida antes de muitas linhas repetidas não gera mais uma segunda diferença no fim delas.
+- **Linhas excluídas ou inseridas juntas** entre linhas repetidas formam um bloco só, como no WinMerge.
+- **Destaque dentro da linha:** em dados de largura fixa (sem espaços), só os caracteres trocados são marcados, não a linha inteira. Textos comuns continuam por palavra.
+- **Linha que sobra** num bloco alterado (2 linhas trocadas por 3): texto em laranja claro, como no WinMerge.
+- `HugeDiffTest diff <arquivo1> <arquivo2>` lista as diferenças, só lendo os arquivos.
+
+## ★ A publicar — Lista de recentes: operações com o arquivo e "Fale com a IA" (29/12/2026)
+
+- **Corrigido:** com "Dicas das linhas" ligado, a dica dos ícones aparecia no fim da lista. Agora fica junto do ponteiro, nesta lista e nos outros controles altos (listas, grades, textos).
+- **Cartão dos ícones:** com "Dicas das linhas" desligado, parar 2 segundos num ícone da lista abre um pequeno cartão com o nome, o que ele faz e o arquivo. Com a opção ligada, a dica continua como era; com as dicas em "Desativado" no menu, nada aparece.
+- **Menu de operações** em cada arquivo: botão **⋮**, botão direito ou tecla de menu. Abrir, fale com a IA, duplicar (**Ctrl+D**), renomear (**F2**), comparar no FastMerge, histórico, dividir, mesclar, perguntar sobre o conteúdo, fixar, abrir pasta, copiar caminho, propriedades, remover da lista e mover para a Lixeira.
+- **Duplicar:** cria "nome-001.ext" (próximo número livre) na mesma pasta, com progresso, cancelamento e verificação de espaço. Nunca sobrescreve. A cópia entra nos recentes e no histórico dos dois arquivos, e o FastMerge já a sugere do outro lado.
+- **Renomear:** vale também para o arquivo aberto. Histórico, pares do FastMerge, índice de linhas, fixado e recentes acompanham o nome novo.
+- **Lixeira:** sempre pergunta; o arquivo aberto é recusado.
+- **Fale com a IA** (ícone da varinha): "quero renomear este arquivo para 'x.txt'" → faz, responde e pergunta se pode abrir. Pedidos simples são entendidos sem internet, nos 30 idiomas. Os outros vão para a IA só com a mensagem, o nome e o tamanho do arquivo. Nome sugerido pela IA e Lixeira só com confirmação.
+- **Histórico da sessão:** cópia e troca de nome aparecem ao abrir, sem marcar "mostrar tudo".
+- Textos nos **30 idiomas**. Teste novo: `MruFileTest`.
+
+## ★ A publicar — Pergunta ao escolher um arquivo e lista de recentes (29/12/2026)
+
+- **"Deseja ler / carregar agora?"** aparece sempre que um arquivo é escolhido: lista de recentes, botão de pasta do campo, caminho digitado ou colado, menu Abrir e Ctrl+O. Antes só o menu e o Ctrl+O perguntavam; nos outros casos o nome ficava no campo e nada era lido. A pergunta mostra tamanho e pasta.
+- **Sempre abrir sem perguntar:** opção na própria pergunta. Para voltar a perguntar: **Preferências > Exibição > Perguntar antes de abrir o arquivo escolhido**.
+- **Caminho digitado ou colado:** a pergunta vem após uma pausa de cerca de 1 segundo, se o arquivo existir. Se o nome for o início de outro ("dados" e "dados.csv"), espera **Enter** ou a saída do campo. Aspas de "Copiar como caminho" são aceitas. O disco é consultado em segundo plano, sem travar com rede lenta.
+- **Enter**, **F5**, duplo clique na aba de recentes e arrastar o arquivo continuam lendo direto, sem pergunta.
+- **Lista de recentes:** fixar no topo (o fixado não sai pelo limite de 25), abrir a pasta, tamanho e última abertura em cada linha, aviso no arquivo que não existe mais. Caminho completo digitado na busca pode ser aberto dali.
+- **Enter na busca** abre o primeiro resultado, em todas as listas de recentes do programa.
+- Fechar a lista com um clique no campo deixa o cursor nele, pronto para digitar.
+- **Corrigido:** "Open file" aparecia como "Arquivo aberto" (e equivalentes em 13 idiomas) em botões que abrem o arquivo.
+- Textos nos **30 idiomas**. Teste novo: `OpenFileFlowTest`.
+
+## ★ A publicar — Dividir em partes, Mesclar arquivos e Mesclar linhas: telas novas (28/12/2026)
+
+- **Mesmo desenho nas três telas:** passos numerados no topo, cartões por assunto, resumo do que vai acontecer (tamanho, partes, pasta, espaço livre) com avisos, e rodapé igual: **Prévia**, **Restaurar padrões**, **Fale com a IA**, **Confirmar** e **Cancelar**. Em janela estreita os cartões ficam em uma coluna, com rolagem.
+- **Comum às três:** prévia que pode ser copiada, soltar arquivo na tela, opções lembradas entre usos, Esc cancela. **Mesclar arquivos** e **Mesclar linhas** podem salvar em um arquivo novo, sem mudar o original.
+- **Dividir em partes:** por número de linhas, por tamanho, por tamanho máximo ou por máximo de linhas em cada parte; escolhas rápidas (2 a 50); repetir a primeira linha em todas as partes; cópia exata byte a byte; pasta de saída.
+- **Mesclar arquivos:** trocar os lados, não copiar a primeira linha da origem, pôr a quebra de linha que faltar entre os dois arquivos, aviso de codificação diferente. "Após a linha" funciona para qualquer destino, não só o arquivo aberto.
+- **Mesclar linhas:** lista com conteúdo atual e novo lado a lado e situação de cada linha; carregar o conteúdo atual; importar e exportar ("12: texto novo"); limpar todos; aviso para linha além do fim do arquivo.
+- **Corrigido ao dividir e juntar:** juntar partes colava a última linha de uma com a primeira da outra e perdia linhas em branco; cabeçalho e rodapé saíam em ANSI e antes do BOM; cancelar perdia o destino existente ou deixava partes pela metade; partes antigas a mais entravam na junção.
+- **Corrigido ao mesclar:** inserir no fim colava linhas quando faltava a quebra final; o BOM da origem ficava no meio do arquivo; intervalos em UTF-16 saíam errados.
+- **Zoom da leitura:** a fonte podia crescer ou diminuir um ponto a cada recarga depois de mesclar. Agora fica como estava.
+- Textos nos **30 idiomas**. Testes novos: `FilePartsTest` e `ToolTabsTest` (30 idiomas, 5 tamanhos de janela, sem corte nem sobreposição).
+
 ## ★ A publicar — Voltar ao início na busca e no filtro; filtro na Abertura instantânea (28/12/2026)
 
 - **Voltar ao início:** botão novo nos painéis **Localizar** e **Filtro**. Na busca, recomeça do byte zero e vai à primeira ocorrência; a lista de ocorrências, se aberta, volta à página 1 sem pesquisar de novo. No filtro, vai à primeira linha filtrada.

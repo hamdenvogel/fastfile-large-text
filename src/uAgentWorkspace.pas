@@ -3365,7 +3365,10 @@ begin
   FOriginFinding := AFindingId;
   SaveSession;
   UpdateSampleHint;
-  lblStatus.Caption := Format(TrText('Hub.Continue.Ready'), [AFindingId]);
+  if AFindingId <> '' then
+    lblStatus.Caption := Format(TrText('Hub.Continue.Ready'), [AFindingId])
+  else
+    lblStatus.Caption := '';
   AgentLog('diagnosis -> agent: ' + ARunId + ' ' + AFindingId);
   Result := True;
 end;
@@ -5625,7 +5628,8 @@ begin
   Caption := TrText('AI agent');
   btnAddFiles.Caption := TrText('Add files...');
   btnAddFolder.Caption := TrText('Add folder...');
-  btnOpenFile.Caption := TrText('Open file');
+  { The file that is open in the Read tab, not the verb. }
+  btnOpenFile.Caption := TrText('Hub.OpenFile');
   btnRemove.Caption := TrText('Agent.RemoveSelected');
   btnSelectAll.Caption := TrText('Agent.SelectAll');
   btnRemoveAll.Caption := TrText('Agent.RemoveAll');

@@ -11,6 +11,8 @@ uses
 procedure DiffPairAdd(const ALeft, ARight: string);
 { Comparados antes com APath, do mais recente ao mais antigo; so' os que ainda existem. }
 procedure DiffPairsOf(const APath: string; AList: TStrings);
+{ O arquivo mudou de nome. }
+procedure DiffPairsRename(const AOld, ANew: string);
 procedure DiffPairsClear;
 { Mesma pasta e mesmo nome-base (copias .bak, datas, "v2", "(1)"...), mais novos primeiro. }
 procedure DiffSimilarFiles(const APath: string; AList: TStrings; AMax: Integer = 20);
@@ -96,6 +98,36 @@ begin
       if SameText(B, APath) then B := A
       else if not SameText(A, APath) then Continue;
       if FileExists(B) and (AList.IndexOf(B) < 0) then AList.Add(B);
+    end;
+  finally
+    L.Free;
+  end;
+end;
+
+procedure DiffPairsRename(const AOld, ANew: string);
+var
+  L: TStringList;
+  I: Integer;
+  A, B: string;
+  Changed: Boolean;
+begin
+  L := TStringList.Create;
+  try
+    LoadPairs(L);
+    Changed := False;
+    for I := 0 to L.Count - 1 do
+    begin
+      if not SplitPair(L[I], A, B) or not (SameText(A, AOld) or SameText(B, AOld)) then Continue;
+      if SameText(A, AOld) then A := ANew;
+      if SameText(B, AOld) then B := ANew;
+      L[I] := A + #9 + B;
+      Changed := True;
+    end;
+    if not Changed then Exit;
+    try
+      L.SaveToFile(PairsFile, TEncoding.UTF8);
+    except
+      { Como em DiffPairAdd: a lista e' so' conveniencia. }
     end;
   finally
     L.Free;

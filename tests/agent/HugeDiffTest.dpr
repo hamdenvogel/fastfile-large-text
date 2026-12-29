@@ -501,6 +501,128 @@ begin
   end;
 end;
 
+{ Lines changed in place among identical lines are changed lines, not one removed here and
+  another one inserted further down. }
+procedure RepeatedLines;
+var
+  D: THugeDiff;
+  A, B: TStringList;
+  T, I, K, N, Edits, Bad: Integer;
+  Marked: TArray<Boolean>;
+
+  procedure Run(const AName: string);
+  begin
+    D.CloseViews;
+    A.SaveToFile(LPath);
+    B.SaveToFile(RPath);
+    Compare(D, THdOptions.Default);
+    CheckModel(AName, D);
+  end;
+
+  procedure Dump(const AName: string);
+  var
+    I: Integer;
+  begin
+    Write(AName, ' of ', A.Count, ':');
+    for I := 0 to Min(D.Count, 12) - 1 do
+      with D.Blocks[I] do
+        Write(Format(' %d+%d/%d+%d', [Line[hdLeft], Count[hdLeft], Line[hdRight], Count[hdRight]]));
+    Writeln;
+  end;
+
+  { Every block has the same lines on both sides and only edited ones. }
+  function InPlace: Boolean;
+  var
+    I: Integer;
+    J, Sum: Int64;
+    Q: THdBlock;
+  begin
+    Result := True;
+    Sum := 0;
+    for I := 0 to D.Count - 1 do
+    begin
+      Q := D.Blocks[I];
+      if (Q.Line[hdLeft] <> Q.Line[hdRight]) or (Q.Count[hdLeft] <> Q.Count[hdRight]) then Exit(False);
+      Inc(Sum, Q.Count[hdLeft]);
+      for J := 0 to Q.Count[hdLeft] - 1 do
+        if not Marked[Q.Line[hdLeft] + J] then Exit(False);
+    end;
+    Result := Sum = Edits;
+  end;
+
+begin
+  A := TStringList.Create;
+  B := TStringList.Create;
+  D := THugeDiff.Create;
+  try
+    { The reported case: lines 4 to 9 are the same, 4 and 14 changed. }
+    for I := 1 to 40 do
+      if (I >= 4) and (I <= 9) then A.Add('same') else A.Add('line ' + IntToStr(I));
+    B.Assign(A);
+    A[3] := 'edited 4';
+    A[13] := 'edited 14';
+    Edits := 2;
+    SetLength(Marked, 41);
+    Marked[4] := True;
+    Marked[14] := True;
+    Run('repeated');
+    Check('repeated in place', InPlace and (D.DiffTotal = 2) and (D.DiffLines = 2), IntToStr(D.DiffTotal));
+
+    Bad := 0;
+    for T := 1 to 600 do
+    begin
+      RandSeed := T;
+      A.Clear;
+      N := 20 + Random(400);
+      if T mod 20 = 0 then N := 5000 + Random(20000);   { runs longer than the first window }
+      while A.Count < N do
+      begin
+        K := 1 + Random(12);
+        if T mod 20 = 0 then K := 1 + Random(6000);
+        for I := 1 to K do
+          if T mod 3 = 0 then A.Add('pair ' + IntToStr(I and 1)) else A.Add('run ' + IntToStr(T));
+        if T mod 5 <> 0 then A.Add('unique ' + IntToStr(A.Count));
+      end;
+      B.Assign(A);
+      Marked := nil;
+      SetLength(Marked, A.Count + 1);
+      Edits := 0;
+      for I := 1 to 1 + Random(6) do
+      begin
+        K := Random(A.Count);
+        if Marked[K + 1] then Continue;
+        Marked[K + 1] := True;
+        Inc(Edits);
+        { One file edited, as a copy that was changed. }
+        if Odd(T div 2) then A[K] := 'left ' + IntToStr(K) else B[K] := 'right ' + IntToStr(K);
+      end;
+      Run('runs ' + IntToStr(T));
+      if not InPlace then
+      begin
+        Inc(Bad);
+        if Bad <= 5 then Dump(IntToStr(T) + ' edits ' + IntToStr(Edits));
+      end;
+    end;
+    Check('runs in place', Bad = 0, Format('%d of 600', [Bad]));
+
+    { A line really inserted before a long run stays one inserted line. }
+    A.Clear;
+    for I := 1 to 9000 do A.Add('same');
+    A.Add('end');
+    B.Assign(A);
+    B.Insert(0, 'new');
+    Run('inserted before run');
+    if D.Count <> 1 then Dump('inserted before run');
+    Check('inserted before run', (D.Count = 1) and (D.Blocks[0].Count[hdLeft] = 0) and
+      (D.Blocks[0].Count[hdRight] = 1) and (D.Blocks[0].Line[hdRight] = 1), IntToStr(D.Count));
+  finally
+    A.Free;
+    B.Free;
+    Cur := nil;
+    D.Free;
+  end;
+end;
+
 procedure Bench(AMb: Integer);
 var
   F1, F2: TFileStream;
@@ -772,6 +894,20 @@ begin
       Bench(StrToInt(ParamStr(2)));
       Exit;
     end;
+    { Lists the differences of two files, which are only read. }
+    if ParamStr(1) = 'diff' then
+    begin
+      { Not in LPath/RPath: those are deleted at the end. }
+      Cur := THugeDiff.Create;
+      Cur.Start(ParamStr(2), ParamStr(3), THdOptions.Default);
+      Cur.WaitDone;
+      Writeln('state ', Ord(Cur.State), ' ', Cur.Error, ', differences ', Cur.DiffTotal, ', lines ', Cur.DiffLines);
+      for var I := 0 to Min(Cur.Count, 20) - 1 do
+        with Cur.Blocks[I] do
+          Writeln(Format('left %d +%d   right %d +%d', [Line[hdLeft], Count[hdLeft], Line[hdRight], Count[hdRight]]));
+      FreeAndNil(Cur);
+      Exit;
+    end;
     if ParamStr(1) = 'find' then
     begin
       BenchFind(ParamStr(2), ParamStr(3));
@@ -779,6 +915,7 @@ begin
     end;
     OptionChecks;
     FarResync;
+    RepeatedLines;
     FindChecks;
     RandomMerges;
   except

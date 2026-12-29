@@ -47,6 +47,11 @@ procedure FFHistoryAppendMergeFiles(const ADataFilePath, ASourceFile: string;
   const APos: string; const AAtLine, AFromLine, AToLine, ACopiedCount: Int64;
   const ASelfMerge: Boolean);
 
+{ COPY|to|caminho no original, COPY|from|caminho na copia. }
+procedure FFHistoryAppendCopy(const ASource, ACopy: string);
+{ O arquivo ja' foi renomeado: o diario passa para o nome novo e ganha RENAME|nome antigo. }
+procedure FFHistoryRenameData(const AOldPath, ANewPath: string);
+
 function FFHistoryJournalPath(const ADataFilePath: string): string;
 
 type
@@ -392,6 +397,79 @@ begin
   finally
     GFFHistLock.Leave;
   end;
+end;
+
+procedure FFHistoryAppendFields(const ADataFilePath, AFields: string);
+begin
+  GFFHistLock.Enter;
+  try
+    FFAppendRawLine(FFHistoryJournalPath(ADataFilePath),
+      FormatDateTime('yyyy-mm-dd hh:nn:ss', Now) + '|' + AFields, ExpandFileName(ADataFilePath));
+  finally
+    GFFHistLock.Leave;
+  end;
+end;
+
+procedure FFHistoryAppendCopy(const ASource, ACopy: string);
+begin
+  FFHistoryAppendFields(ASource, 'COPY|to|' + SanitizeOneLine(ExpandFileName(ACopy), 400));
+  FFHistoryAppendFields(ACopy, 'COPY|from|' + SanitizeOneLine(ExpandFileName(ASource), 400));
+end;
+
+procedure FFHistoryRenameData(const AOldPath, ANewPath: string);
+var
+  OldJ, NewJ, Tmp: string;
+  Src, Dst: TFileStream;
+  C: AnsiChar;
+  Hdr: AnsiString;
+begin
+  OldJ := FFHistoryJournalPath(AOldPath);
+  NewJ := FFHistoryJournalPath(ANewPath);
+  GFFHistLock.Enter;
+  try
+    if FileExists(OldJ) then
+    begin
+      Tmp := NewJ + '.tmp';
+      try
+        Src := TFileStream.Create(OldJ, fmOpenRead or fmShareDenyNone);
+        try
+          Dst := TFileStream.Create(Tmp, fmCreate);
+          try
+            Hdr := UTF8Encode('#FFHISTv1 src=' + SanitizeOneLine(ExpandFileName(ANewPath), 240)) +
+              AnsiString(#13#10);
+            Dst.WriteBuffer(Hdr[1], Length(Hdr));
+            { A primeira linha e' o cabecalho antigo. }
+            C := #0;
+            while (C <> #10) and (Src.Read(C, 1) = 1) do ;
+            if Src.Position < Src.Size then
+              Dst.CopyFrom(Src, Src.Size - Src.Position);
+          finally
+            Dst.Free;
+          end;
+        finally
+          Src.Free;
+        end;
+        { Diario de um arquivo antigo que ja' teve este nome: guardado ao lado, fora da lista. }
+        if FileExists(NewJ) then
+        begin
+          DeleteFile(NewJ + '.old');
+          RenameFile(NewJ, NewJ + '.old');
+        end;
+        if RenameFile(Tmp, NewJ) then
+        begin
+          if SameText(OldJ, NewJ) then
+            DeleteFile(NewJ + '.old')
+          else
+            DeleteFile(OldJ);
+        end;
+      except
+        DeleteFile(Tmp);
+      end;
+    end;
+  finally
+    GFFHistLock.Leave;
+  end;
+  FFHistoryAppendFields(ANewPath, 'RENAME|' + SanitizeOneLine(ExtractFileName(AOldPath), 260));
 end;
 
 function FFHistoryRewrite(const AJournalPath: string;

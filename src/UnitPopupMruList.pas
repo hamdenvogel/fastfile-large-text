@@ -9,16 +9,26 @@ uses
   UnConsts,
   Windows, Messages, SysUtils, Classes, Graphics, Controls, Forms, StdCtrls,
   Buttons, sSpeedButton, sPanel, sBevel, sLabel, sEdit, ExtCtrls,
-  sSkinProvider, acAlphaImageList, System.ImageList, Vcl.ImgList;
+  sSkinProvider, acAlphaImageList, System.ImageList, Vcl.ImgList, Vcl.Menus, uMruFileOps,
+  uMruIconTip;
 
 type
   TMruListPickEvent = procedure(Sender: TObject; const AValue: string;
     AIndex: Integer) of object;
   TMruListPathActionEvent = procedure(Sender: TObject; const APath: string) of object;
+  TMruListFileActionEvent = procedure(Sender: TObject; AAction: TMruFileAction;
+    const APath: string) of object;
   { Optional picture drawn instead of the default glyph. AItemIndex is the
     index in the original list (the same index OnPick receives). }
   TMruItemIconEvent = procedure(Sender: TObject; ACanvas: TCanvas;
     const ARect: TRect; AItemIndex: Integer) of object;
+
+  { Size on disk of the listed files, filled by a thread: a slow network path must not
+    hold the popup. Counted by reference, so it outlives whichever side ends first. }
+  IMruFileFacts = interface
+    { >= 0 size in bytes; MRU_SIZE_MISSING; MRU_SIZE_UNKNOWN = not checked yet. }
+    function SizeOfPath(const APath: string): Int64;
+  end;
 
   TFormPopupMruList = class(TForm)
     sPanel1: TsPanel;
@@ -52,6 +62,7 @@ type
     procedure lstItemsKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
     procedure WMMruRepopulate(var Msg: TMessage); message WM_USER + 71;
     procedure WMMruClickOutside(var Msg: TMessage); message WM_USER + 72;
+    procedure WMMruFactsReady(var Msg: TMessage); message WM_USER + 73;
     procedure WMActivateApp(var Msg: TWMActivateApp); message WM_ACTIVATEAPP;
   private
     FShownTick: Cardinal;
@@ -68,6 +79,14 @@ type
     FOnRemove: TMruListPathActionEvent;
     FOnClearAll: TNotifyEvent;
     FOnBrowse: TNotifyEvent;
+    FOnOpenFolder: TMruListPathActionEvent;
+    FOnTogglePin: TMruListPathActionEvent;
+    FOnFileAction: TMruListFileActionEvent;
+    FMenu: TPopupMenu;
+    FMenuPath: string;
+    FMenuOpen: Boolean;
+    FPins: TStringList;
+    FFacts: IMruFileFacts;
     FOnItemIcon: TMruItemIconEvent;
     FMoreCaption: string;
     FMoreHint: string;
@@ -83,6 +102,17 @@ type
     FGlyphPx: Integer;
     FGlyphLocked: Boolean;
     FOwnerWnd: HWND;
+    { Card shown over an icon while the normal hints are off. }
+    FIconTip: TMruIconTip;
+    FIconTipTimer: TTimer;
+    FIconTipFor: string;
+    FIconTipGone: Cardinal;
+    function IconUnderMouse(out AAction: Integer; out AText: string; out AAnchor: TRect): Boolean;
+    procedure ArmIconTip;
+    procedure CancelIconTip;
+    procedure IconTipTimerTick(Sender: TObject);
+    procedure lstItemsMouseDown(Sender: TObject; Button: TMouseButton;
+      Shift: TShiftState; X, Y: Integer);
     procedure InstallClickHook;
     procedure RemoveClickHook;
     procedure HookMouseDown(const APt: TPoint);
@@ -104,9 +134,20 @@ type
     function FileRowActionsVisible: Boolean;
     function IconSize: Integer;
     procedure DrawMruGlyph(ACanvas: TCanvas; X, Y, AIndex: Integer);
-    procedure ActionIconRects(const ACard: TRect; out APropsR, ARemoveR: TRect);
+    function ActionShown(AAction: Integer; const ACard: TRect; AIsPath: Boolean): Boolean;
+    function ActionIconRect(AAction: Integer; const ACard: TRect; AIsPath: Boolean): TRect;
+    function IsFileList: Boolean;
+    function IsPinned(const APath: string): Boolean;
+    function TypedPath: string;
+    function FileFactsText(const APath, ALastOpened: string; AWithDate: Boolean): string;
+    procedure LoadFileFacts;
+    procedure TogglePin(AAllIndex: Integer);
     function RowActionAt(X, Y: Integer; out AIndex: Integer): Integer;
     procedure DropPathFromList(const APath: string; ANotifyRemove: Boolean);
+    procedure ShowRowMenu(AIndex: Integer; const AScreenPos: TPoint);
+    procedure RowMenuClick(Sender: TObject);
+    procedure RunFileAction(AAction: TMruFileAction; const APath: string);
+    function RunShortcut(AKey: Word; AShift: TShiftState): Boolean;
     procedure RunRowAction(AIndex, AAction: Integer);
     function ForegroundIsSelf: Boolean;
     function ForegroundIsApp: Boolean;
@@ -128,11 +169,18 @@ type
     procedure FocusSearch;
     procedure ClosePopup(AnimationAllowed: Boolean = False);
     procedure HideOnAppDeactivate;
+    { What the card says about one icon (MRU_ACT_*) of the row AText. }
+    function IconTipInfo(AAction: Integer; const AText: string): TMruIconTipInfo;
     property OnPick: TMruListPickEvent read FOnPick write FOnPick;
     property OnProperties: TMruListPathActionEvent read FOnProperties write FOnProperties;
     property OnRemove: TMruListPathActionEvent read FOnRemove write FOnRemove;
     property OnClearAll: TNotifyEvent read FOnClearAll write FOnClearAll;
     property OnBrowse: TNotifyEvent read FOnBrowse write FOnBrowse;
+    property OnOpenFolder: TMruListPathActionEvent read FOnOpenFolder write FOnOpenFolder;
+    { Assigned = list of files: pin, size, last opening and typed path. }
+    property OnTogglePin: TMruListPathActionEvent read FOnTogglePin write FOnTogglePin;
+    { Assigned = menu of operations and "Talk to AI" in each file. }
+    property OnFileAction: TMruListFileActionEvent read FOnFileAction write FOnFileAction;
   end;
 
 procedure ShowMruListPopup(AOwner: TComponent; const ATitle, AMoreCaption: string;
@@ -145,7 +193,11 @@ procedure ShowMruListPopup(AOwner: TComponent; const ATitle, AMoreCaption: strin
   AOwnerWnd: HWND = 0;
   ADescriptions: TStrings = nil;
   AOnItemIcon: TMruItemIconEvent = nil;
-  AOnBrowse: TNotifyEvent = nil);
+  AOnBrowse: TNotifyEvent = nil;
+  AOnOpenFolder: TMruListPathActionEvent = nil;
+  AOnTogglePin: TMruListPathActionEvent = nil;
+  APinned: TStrings = nil;
+  AOnFileAction: TMruListFileActionEvent = nil);
 
 { Frees the shared popup when its window owner is AOwnerWnd.
   A modal dialog must call this before its own window is destroyed. }
@@ -153,15 +205,19 @@ procedure ReleaseMruListPopup(AOwnerWnd: HWND);
 
 var
   FormPopupMruList: TFormPopupMruList;
+  { False when the user turned all hints off in the menu. }
+  MruIconTipsAllowed: Boolean = True;
 
 implementation
 
 {$R *.dfm}
 
 uses
-  uI18n, uMruFind, sSkinManager, uFastFileMsgDlg, uBidiLayout;
+  Math, uI18n, uMruFind, sSkinManager, uFastFileMsgDlg, uBidiLayout, uDiskSpaceCheck;
 
 const
+  MRU_SIZE_UNKNOWN = -2;
+  MRU_SIZE_MISSING = -1;
   MRU_TITLE_H = 26;
   MRU_SEARCH_H = 28;
   MRU_HEADER_PAD = 4;
@@ -184,18 +240,118 @@ const
   MRU_ACT_NONE = 0;
   MRU_ACT_PROPS = 1;
   MRU_ACT_REMOVE = 2;
+  MRU_ACT_FOLDER = 3;
+  MRU_ACT_PIN = 4;
+  MRU_ACT_AI = 5;
+  MRU_ACT_MORE = 6;
+  { The folder button beside the search box, not a row icon. }
+  MRU_ACT_BROWSE = 7;
+  { From the outer edge of the row to the text. }
+  MRU_ACT_ORDER: array[0..5] of Integer = (MRU_ACT_REMOVE, MRU_ACT_PROPS, MRU_ACT_FOLDER, MRU_ACT_PIN,
+    MRU_ACT_AI, MRU_ACT_MORE);
+  { Narrower than this, the folder and the AI are only in the menu. }
+  MRU_FOLDER_MIN_W = 360;
+  { Row menu entries that are not a TMruFileAction. }
+  MRU_MENU_PIN = 100;
+  MRU_MENU_PROPS = 101;
+  MRU_MENU_REMOVE = 102;
   GLYPH_PROPS = 6;
   GLYPH_REMOVE = 7;
   GLYPH_BROWSE = 8;
   GLYPH_BROWSE_HOT = 9;
+  GLYPH_PIN = 10;
+  GLYPH_PINNED = 11;
+  GLYPH_FOLDER = 12;
+  GLYPH_MISSING = 13;
+  GLYPH_ROW_MORE = 14;
+  GLYPH_AI = 15;
   EM_SETCUEBANNER = $1501;
+  { Pointer resting on an icon before its card opens. }
+  ICON_TIP_DELAY = 2000;
+  { Going from one card to the icon beside it. }
+  ICON_TIP_NEXT_DELAY = 350;
+  ICON_TIP_NEXT_WINDOW = 700;
+  ICON_TIP_WATCH = 100;
   WM_MRU_CLICK_OUTSIDE = WM_USER + 72;
+  WM_MRU_FACTS_READY = WM_USER + 73;
 
 var
   GMruPendingOwnerWnd: HWND = 0;
   { Thread mouse hook: a quick click falls between two polls of the hold timer and was missed. }
   GMruClickHook: HHOOK = 0;
   GMruClickOwner: TFormPopupMruList = nil;
+
+type
+  TMruFileFacts = class(TInterfacedObject, IMruFileFacts)
+  private
+    FPaths: TArray<string>;
+    FSizes: TArray<Int64>;
+  public
+    constructor Create(APaths: TStrings);
+    function SizeOfPath(const APath: string): Int64;
+    procedure Measure(AIndex: Integer);
+    function Count: Integer;
+  end;
+
+constructor TMruFileFacts.Create(APaths: TStrings);
+var
+  I: Integer;
+begin
+  inherited Create;
+  FPaths := APaths.ToStringArray;
+  SetLength(FSizes, Length(FPaths));
+  for I := 0 to High(FSizes) do
+    FSizes[I] := MRU_SIZE_UNKNOWN;
+end;
+
+function TMruFileFacts.Count: Integer;
+begin
+  Result := Length(FPaths);
+end;
+
+function TMruFileFacts.SizeOfPath(const APath: string): Int64;
+var
+  I: Integer;
+begin
+  for I := 0 to High(FPaths) do
+    if SameText(FPaths[I], APath) then
+      Exit(FSizes[I]);
+  Result := MRU_SIZE_UNKNOWN;
+end;
+
+procedure TMruFileFacts.Measure(AIndex: Integer);
+var
+  Data: TWin32FileAttributeData;
+  Size: Int64;
+begin
+  if GetFileAttributesEx(PChar(FPaths[AIndex]), GetFileExInfoStandard, @Data) then
+    Size := (Int64(Data.nFileSizeHigh) shl 32) or Int64(Data.nFileSizeLow)
+  else
+    case GetLastError of
+      ERROR_FILE_NOT_FOUND, ERROR_PATH_NOT_FOUND: Size := MRU_SIZE_MISSING;
+    else
+      Size := MRU_SIZE_UNKNOWN; { no access or network down: nothing to state }
+    end;
+  FSizes[AIndex] := Size;
+end;
+
+procedure StartMeasuringFiles(AFacts: TMruFileFacts; const AKeep: IMruFileFacts; AWnd: HWND);
+begin
+  TThread.CreateAnonymousThread(
+    procedure
+    var
+      I: Integer;
+      Keep: IMruFileFacts;
+    begin
+      Keep := AKeep;
+      for I := 0 to AFacts.Count - 1 do
+      begin
+        if not IsWindow(AWnd) then Exit;
+        AFacts.Measure(I);
+        PostMessage(AWnd, WM_MRU_FACTS_READY, 0, 0);
+      end;
+    end).Start;
+end;
 
 function MruClickHookProc(nCode: Integer; wParam: WPARAM; lParam: LPARAM): LRESULT; stdcall;
 begin
@@ -229,7 +385,7 @@ end;
 procedure TFormPopupMruList.HookMouseDown(const APt: TPoint);
 begin
   if (csDestroying in ComponentState) or not Visible or not HandleAllocated then Exit;
-  if (FHoldPhase <> 0) or (GetTickCount - FShownTick < 300) then Exit;
+  if (FHoldPhase <> 0) or FMenuOpen or (GetTickCount - FShownTick < 300) then Exit;
   { A modal box opened from the popup (e.g. "Clear all" confirmation) disables the main form. }
   if Assigned(Application.MainForm) and Application.MainForm.HandleAllocated and
      not IsWindowEnabled(Application.MainForm.Handle) then Exit;
@@ -239,8 +395,111 @@ end;
 
 procedure TFormPopupMruList.WMMruClickOutside(var Msg: TMessage);
 begin
-  if Visible and (FHoldPhase = 0) then
+  if Visible and (FHoldPhase = 0) and not FMenuOpen then
     ClosePopup(False);
+end;
+
+procedure TFormPopupMruList.WMMruFactsReady(var Msg: TMessage);
+begin
+  if Visible and Assigned(lstItems) then
+    lstItems.Invalidate;
+end;
+
+procedure TFormPopupMruList.LoadFileFacts;
+var
+  Facts: TMruFileFacts;
+begin
+  if not IsFileList then Exit;
+  Facts := TMruFileFacts.Create(FAll);
+  FFacts := Facts;
+  StartMeasuringFiles(Facts, FFacts, Handle);
+end;
+
+function TFormPopupMruList.IsFileList: Boolean;
+begin
+  Result := Assigned(FOnTogglePin);
+end;
+
+function TFormPopupMruList.IsPinned(const APath: string): Boolean;
+var
+  I: Integer;
+begin
+  for I := 0 to FPins.Count - 1 do
+    if SameText(FPins[I], APath) then
+      Exit(True);
+  Result := False;
+end;
+
+{ Full path typed or pasted in the search box that is not one of the rows. }
+function TFormPopupMruList.TypedPath: string;
+var
+  I: Integer;
+begin
+  Result := '';
+  if not IsFileList or not Assigned(edtSearch) then Exit;
+  Result := Trim(StringReplace(edtSearch.Text, '"', '', [rfReplaceAll]));
+  if (Length(Result) < 4) or not LooksLikeFilePath(Result) or
+     (ExtractFileName(Result) = '') then
+    Exit('');
+  for I := 0 to FAll.Count - 1 do
+    if SameText(FAll[I], Result) then
+      Exit('');
+end;
+
+function TFormPopupMruList.FileFactsText(const APath, ALastOpened: string; AWithDate: Boolean): string;
+var
+  Size: Int64;
+begin
+  Result := '';
+  if not Assigned(FFacts) then Exit;
+  Size := FFacts.SizeOfPath(APath);
+  if Size = MRU_SIZE_MISSING then
+    Exit(TrText('File not found.'));
+  if Size >= 0 then
+  begin
+    Result := FormatByteSize(Size);
+    { "100 B" would be drawn as "B 100". }
+    if BidiIsRtl then
+      Result := #$200E + Result;
+  end;
+  if AWithDate and (Trim(ALastOpened) <> '') then
+  begin
+    if Result <> '' then
+      Result := Result + '   ';
+    { After Arabic or Hebrew text the digits of the date would be reordered. }
+    if BidiIsRtl then
+      Result := Result + #$200E;
+    Result := Result + Trim(ALastOpened);
+  end;
+end;
+
+{ The row moves right after the other pinned ones. }
+procedure TFormPopupMruList.TogglePin(AAllIndex: Integer);
+var
+  Path, Sub: string;
+  I, Dest: Integer;
+begin
+  Path := FAll[AAllIndex];
+  Sub := SubtitleOf(AAllIndex);
+  FOnTogglePin(Self, Path);
+  if IsPinned(Path) then
+  begin
+    for I := FPins.Count - 1 downto 0 do
+      if SameText(FPins[I], Path) then
+        FPins.Delete(I);
+  end
+  else
+    FPins.Add(Path);
+  FAll.Delete(AAllIndex);
+  if AAllIndex < FSubs.Count then
+    FSubs.Delete(AAllIndex);
+  Dest := 0;
+  while (Dest < FAll.Count) and IsPinned(FAll[Dest]) do
+    Inc(Dest);
+  FAll.Insert(Dest, Path);
+  if FSubs.Count >= Dest then
+    FSubs.Insert(Dest, Sub);
+  PopulateList;
 end;
 
 procedure PaintMruRowGradient(ACanvas: TCanvas; const R: TRect; ASelected: Boolean);
@@ -303,6 +562,7 @@ begin
     sSkinProvider1.AllowExtBorders := False;
   FAll := TStringList.Create;
   FSubs := TStringList.Create;
+  FPins := TStringList.Create;
   FItemTags := TList.Create;
   FMoreCaption := '...';
   FIgnorePick := False;
@@ -325,7 +585,13 @@ begin
   FHoldTimer.Interval := 100;
   FHoldTimer.OnTimer := HoldTimerTick;
   if Assigned(lstItems) then
+  begin
     lstItems.OnMouseLeave := lstItemsMouseLeave;
+    lstItems.OnMouseDown := lstItemsMouseDown;
+  end;
+  FIconTipTimer := TTimer.Create(Self);
+  FIconTipTimer.Enabled := False;
+  FIconTipTimer.OnTimer := IconTipTimerTick;
 end;
 
 destructor TFormPopupMruList.Destroy;
@@ -334,12 +600,14 @@ begin
   if FormPopupMruList = Self then
     FormPopupMruList := nil;
   RemoveClickHook;
+  CancelIconTip;
   if Assigned(FHoldTimer) then
     FHoldTimer.Enabled := False;
   FHoldPhase := 0;
   FOpenHold := False;
   FreeAndNil(FItemTags);
   FreeAndNil(FSubs);
+  FreeAndNil(FPins);
   FreeAndNil(FAll);
   inherited;
 end;
@@ -586,7 +854,7 @@ begin
   end
   else
   begin
-    if GetTickCount < FArmedTick then
+    if FMenuOpen or (GetTickCount < FArmedTick) then
       Exit;
     if not MouseButtonsDown then
     begin
@@ -624,6 +892,7 @@ end;
 procedure TFormPopupMruList.ClosePopup(AnimationAllowed: Boolean = False);
 begin
   RemoveClickHook;
+  CancelIconTip;
   FOpenHold := False;
   FHoldPhase := 0;
   if Assigned(FHoldTimer) then
@@ -854,7 +1123,9 @@ begin
       lstItems.Items.Clear;
       if Needle <> '' then
       begin
-        AnyMatch := False;
+        AnyMatch := TypedPath <> '';
+        if AnyMatch then
+          AddItemTagged(TypedPath, MRU_OBJ_TYPED);
         for I := 0 to FAll.Count - 1 do
           if MruTextMatches(FAll[I], Needle) or
              MruTextMatches(ExtractFileName(FAll[I]), Needle) or
@@ -890,6 +1161,9 @@ begin
     lstItems.ItemIndex := -1;
     if lstItems.HandleAllocated then
       SendMessage(lstItems.Handle, LB_SETCURSEL, WPARAM(NativeInt(-1)), 0);
+    { Searching: the first match is selected, so Enter opens it. }
+    if (Needle <> '') and (ItemTag(0) <> MRU_OBJ_NONE) then
+      lstItems.ItemIndex := 0;
   finally
     FFilling := False;
   end;
@@ -1081,9 +1355,14 @@ begin
       FOnClearAll(Self);
     Exit;
   end;
-  if Tag < 0 then Exit;
-  if Tag >= FAll.Count then Exit;
-  Val := FAll[Tag];
+  if Tag = MRU_OBJ_TYPED then
+    Val := lstItems.Items[AIndex]
+  else
+  begin
+    if Tag < 0 then Exit;
+    if Tag >= FAll.Count then Exit;
+    Val := FAll[Tag];
+  end;
   ClosePopup(False);
   if Assigned(FOnPick) then
     FOnPick(Self, Val, Integer(Tag));
@@ -1091,6 +1370,7 @@ end;
 
 procedure TFormPopupMruList.FormKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
 begin
+  CancelIconTip;
   if (Key = VK_ESCAPE) and (Shift = []) then
   begin
     Key := 0;
@@ -1126,6 +1406,8 @@ begin
     if Assigned(lstItems) then
       PickIndex(lstItems.ItemIndex);
   end
+  else if ((Key = VK_F2) or (Key = Ord('D'))) and RunShortcut(Key, Shift) then
+    Key := 0
   else if (Key = VK_ESCAPE) and (Shift = []) then
     Key := 0;
 end;
@@ -1157,11 +1439,13 @@ begin
   btnBrowse.Invalidate;
   Application.CancelHint;
   Application.ActivateHint(Mouse.CursorPos);
+  ArmIconTip;
 end;
 
 procedure TFormPopupMruList.btnBrowseMouseLeave(Sender: TObject);
 begin
   if not Assigned(btnBrowse) then Exit;
+  CancelIconTip;
   Application.CancelHint;
   btnBrowse.ImageIndex := GLYPH_BROWSE;
   btnBrowse.SkinData.SkinSection := 'TOOLBUTTON';
@@ -1246,6 +1530,19 @@ begin
       if NewHint = '' then
         NewHint := Trim(TrText('MRU.FileProperties'));
     end
+    else if AAction = MRU_ACT_FOLDER then
+      NewHint := TrText('ExportDone.OpenFolder')
+    else if AAction = MRU_ACT_PIN then
+    begin
+      if IsPinned(lstItems.Items[AIndex]) then
+        NewHint := TrText('MRU.Unpin')
+      else
+        NewHint := TrText('MRU.Pin');
+    end
+    else if AAction = MRU_ACT_AI then
+      NewHint := StripHotkey(TrText('MergeFiles.TalkToAI'))
+    else if AAction = MRU_ACT_MORE then
+      NewHint := TrText('MRU.MoreActions')
     else if AAction = MRU_ACT_REMOVE then
     begin
       if LooksLikeFilePath(lstItems.Items[AIndex]) then
@@ -1255,14 +1552,185 @@ begin
       if NewHint = '' then
         NewHint := Trim(TrText('MRU.RemoveFromList'));
     end
+    else if (AAction = MRU_ACT_NONE) and (ItemTag(AIndex) >= 0) and IsFileList then
+      { The row may cut a long path. }
+      NewHint := Trim(lstItems.Items[AIndex] + sLineBreak +
+        FileFactsText(lstItems.Items[AIndex], SubtitleOf(ItemTag(AIndex)), True))
     else if (AAction = MRU_ACT_NONE) and (ItemTag(AIndex) >= 0) then
       NewHint := Trim(SubtitleOf(ItemTag(AIndex)));
   end;
-  if NewHint = lstItems.Hint then Exit;
+  { The same text on another row has to move with the mouse. }
+  if (NewHint = '') and (lstItems.Hint = '') then Exit;
   lstItems.Hint := NewHint;
   Application.CancelHint;
   if NewHint <> '' then
     Application.ActivateHint(Mouse.CursorPos);
+end;
+
+{ Also false when another window covers the icon. }
+function TFormPopupMruList.IconUnderMouse(out AAction: Integer; out AText: string;
+  out AAnchor: TRect): Boolean;
+var
+  Pt, P: TPoint;
+  Wnd: HWND;
+  Idx: Integer;
+  Card: TRect;
+begin
+  Result := False;
+  AAction := MRU_ACT_NONE;
+  AText := '';
+  AAnchor := Rect(0, 0, 0, 0);
+  if not Visible or FMenuOpen or FFilling or not GetCursorPos(Pt) then Exit;
+  Wnd := WindowFromPoint(Pt);
+  if (Wnd = 0) or ((Wnd <> Handle) and not IsChild(Handle, Wnd)) then Exit;
+  if btnBrowse.Visible then
+  begin
+    AAnchor := btnBrowse.ClientRect;
+    AAnchor.Offset(btnBrowse.ClientToScreen(Point(0, 0)));
+    if PtInRect(AAnchor, Pt) then
+    begin
+      AAction := MRU_ACT_BROWSE;
+      Exit(True);
+    end;
+  end;
+  if Wnd <> lstItems.Handle then Exit;
+  P := lstItems.ScreenToClient(Pt);
+  AAction := RowActionAt(P.X, P.Y, Idx);
+  if AAction = MRU_ACT_NONE then Exit;
+  AText := lstItems.Items[Idx];
+  Card := lstItems.ItemRect(Idx);
+  InflateRect(Card, -ScaledPx(3), -ScaledPx(3));
+  AAnchor := ActionIconRect(AAction, Card, LooksLikeFilePath(AText));
+  AAnchor.Offset(lstItems.ClientToScreen(Point(0, 0)));
+  Result := True;
+end;
+
+function TFormPopupMruList.IconTipInfo(AAction: Integer; const AText: string): TMruIconTipInfo;
+var
+  Glyph: Integer;
+begin
+  Result.Title := '';
+  Result.Body := '';
+  Result.Subject := AText;
+  if LooksLikeFilePath(AText) and (ExtractFileName(AText) <> '') then
+    Result.Subject := ExtractFileName(AText);
+  Glyph := GLYPH_ROW_MORE;
+  case AAction of
+    MRU_ACT_MORE:
+      begin
+        Result.Title := TrText('MRU.MoreActions');
+        Result.Body := TrText('MRU.TipMore');
+      end;
+    MRU_ACT_AI:
+      begin
+        Glyph := GLYPH_AI;
+        Result.Title := StripHotkey(TrText('MergeFiles.TalkToAI'));
+        Result.Body := TrText('MRU.TipAI');
+      end;
+    MRU_ACT_PIN:
+      if IsPinned(AText) then
+      begin
+        Glyph := GLYPH_PINNED;
+        Result.Title := TrText('MRU.Unpin');
+        Result.Body := TrText('MRU.TipUnpin');
+      end
+      else
+      begin
+        Glyph := GLYPH_PIN;
+        Result.Title := TrText('MRU.Pin');
+        Result.Body := TrText('MRU.TipPin');
+      end;
+    MRU_ACT_FOLDER:
+      begin
+        Glyph := GLYPH_FOLDER;
+        Result.Title := TrText('ExportDone.OpenFolder');
+        Result.Body := TrText('MRU.TipFolder');
+      end;
+    MRU_ACT_PROPS:
+      begin
+        Glyph := GLYPH_PROPS;
+        Result.Title := TrText('MRU.FileProperties');
+        Result.Body := TrText('MRU.FilePropertiesHint');
+      end;
+    MRU_ACT_REMOVE:
+      begin
+        Glyph := GLYPH_REMOVE;
+        Result.Title := TrText('MRU.RemoveFromList');
+        if LooksLikeFilePath(AText) then
+          Result.Body := TrText('MRU.RemoveFromListHint')
+        else
+          Result.Body := TrText('MRU.RemoveItemHint');
+      end;
+    MRU_ACT_BROWSE:
+      begin
+        Glyph := GLYPH_BROWSE;
+        Result.Title := StripHotkey(TrText('Open file'));
+        Result.Body := TrText('MRU.OpenNewFile');
+      end;
+  end;
+  Result.Glyph := WideChar(imgSearchGlyphs.Items[Glyph].Char);
+  Result.GlyphFont := imgSearchGlyphs.Items[Glyph].FontName;
+  if Result.GlyphFont = '' then
+    Result.GlyphFont := 'FontAwesome';
+  Result.GlyphColor := imgSearchGlyphs.Items[Glyph].Color;
+end;
+
+{ The pointer reached another icon, or left them. With the normal hints on
+  (Application.ShowHint) those do the job and the card stays out. }
+procedure TFormPopupMruList.ArmIconTip;
+var
+  Act: Integer;
+  S: string;
+  R: TRect;
+begin
+  CancelIconTip;
+  if Application.ShowHint or not MruIconTipsAllowed then Exit;
+  if not IconUnderMouse(Act, S, R) then Exit;
+  FIconTipFor := IntToStr(Act) + '|' + S;
+  if (FIconTipGone <> 0) and (GetTickCount - FIconTipGone < ICON_TIP_NEXT_WINDOW) then
+    FIconTipTimer.Interval := ICON_TIP_NEXT_DELAY
+  else
+    FIconTipTimer.Interval := ICON_TIP_DELAY;
+  FIconTipTimer.Enabled := True;
+end;
+
+procedure TFormPopupMruList.CancelIconTip;
+begin
+  if Assigned(FIconTipTimer) then
+    FIconTipTimer.Enabled := False;
+  if Assigned(FIconTip) and FIconTip.Showing then
+  begin
+    FIconTip.HideTip;
+    FIconTipGone := GetTickCount;
+  end;
+end;
+
+{ First tick opens the card; the next ones close it when the list moved under the pointer. }
+procedure TFormPopupMruList.IconTipTimerTick(Sender: TObject);
+var
+  Act: Integer;
+  S: string;
+  R: TRect;
+begin
+  if Application.ShowHint or not MruIconTipsAllowed or not IconUnderMouse(Act, S, R) or
+     (FIconTipFor <> IntToStr(Act) + '|' + S) then
+  begin
+    CancelIconTip;
+    Exit;
+  end;
+  if Assigned(FIconTip) and FIconTip.Showing then Exit;
+  if not Assigned(FIconTip) then
+    FIconTip := TMruIconTip.Create(Self);
+  FIconTipTimer.Interval := ICON_TIP_WATCH;
+  FIconTip.ShowFor(IconTipInfo(Act, S), R, UiFontName, ScaledPx(96));
+end;
+
+procedure TFormPopupMruList.lstItemsMouseDown(Sender: TObject; Button: TMouseButton;
+  Shift: TShiftState; X, Y: Integer);
+begin
+  CancelIconTip;
+  { A click is not a move between cards. }
+  FIconTipGone := 0;
 end;
 
 procedure TFormPopupMruList.InvalidateListRow(AIndex: Integer);
@@ -1277,7 +1745,8 @@ end;
 
 function TFormPopupMruList.FileRowActionsVisible: Boolean;
 begin
-  Result := Assigned(FOnProperties) or Assigned(FOnRemove);
+  Result := Assigned(FOnProperties) or Assigned(FOnRemove) or Assigned(FOnOpenFolder) or
+    Assigned(FOnTogglePin) or Assigned(FOnFileAction);
 end;
 
 function TFormPopupMruList.IconSize: Integer;
@@ -1344,44 +1813,51 @@ begin
   end;
 end;
 
-procedure TFormPopupMruList.ActionIconRects(const ACard: TRect; out APropsR, ARemoveR: TRect);
+function TFormPopupMruList.ActionShown(AAction: Integer; const ACard: TRect;
+  AIsPath: Boolean): Boolean;
+begin
+  case AAction of
+    MRU_ACT_REMOVE: Result := Assigned(FOnRemove);
+    MRU_ACT_PROPS: Result := AIsPath and Assigned(FOnProperties);
+    MRU_ACT_PIN: Result := AIsPath and Assigned(FOnTogglePin);
+    { A narrow list keeps the room for the file name. }
+    MRU_ACT_FOLDER: Result := AIsPath and Assigned(FOnOpenFolder) and
+      (ACard.Right - ACard.Left >= ScaledPx(MRU_FOLDER_MIN_W));
+    MRU_ACT_AI: Result := AIsPath and Assigned(FOnFileAction) and
+      (ACard.Right - ACard.Left >= ScaledPx(MRU_FOLDER_MIN_W));
+    MRU_ACT_MORE: Result := AIsPath and Assigned(FOnFileAction);
+  else
+    Result := False;
+  end;
+end;
+
+function TFormPopupMruList.ActionIconRect(AAction: Integer; const ACard: TRect;
+  AIsPath: Boolean): TRect;
 var
-  Sz, Gap, Pad, Mid, X: Integer;
+  Sz, Mid, Offset, Act: Integer;
 begin
   Sz := IconSize;
-  Gap := ScaledPx(4);
-  Pad := ScaledPx(8);
   Mid := ACard.Top + (ACard.Bottom - ACard.Top - Sz) div 2;
-  X := ACard.Right - Pad;
-  ARemoveR := Classes.Rect(0, 0, 0, 0);
-  APropsR := Classes.Rect(0, 0, 0, 0);
+  Offset := ScaledPx(8);
+  for Act in MRU_ACT_ORDER do
+  begin
+    if Act = AAction then Break;
+    if ActionShown(Act, ACard, AIsPath) then
+      Inc(Offset, Sz + ScaledPx(4));
+  end;
+  { Right-to-left: the action icons sit at the left end of the card. }
   if BidiIsRtl then
-  begin
-    { Right-to-left: the action icons sit at the left end of the card. }
-    X := ACard.Left + Pad;
-    if Assigned(FOnRemove) then
-    begin
-      ARemoveR := Classes.Rect(X, Mid, X + Sz, Mid + Sz);
-      X := ARemoveR.Right + Gap;
-    end;
-    if Assigned(FOnProperties) then
-      APropsR := Classes.Rect(X, Mid, X + Sz, Mid + Sz);
-    Exit;
-  end;
-  if Assigned(FOnRemove) then
-  begin
-    ARemoveR := Classes.Rect(X - Sz, Mid, X, Mid + Sz);
-    X := ARemoveR.Left - Gap;
-  end;
-  if Assigned(FOnProperties) then
-    APropsR := Classes.Rect(X - Sz, Mid, X, Mid + Sz);
+    Result := Classes.Rect(ACard.Left + Offset, Mid, ACard.Left + Offset + Sz, Mid + Sz)
+  else
+    Result := Classes.Rect(ACard.Right - Offset - Sz, Mid, ACard.Right - Offset, Mid + Sz);
 end;
 
 function TFormPopupMruList.RowActionAt(X, Y: Integer; out AIndex: Integer): Integer;
 var
-  R, Card, PropsR, RemoveR: TRect;
+  R, Card: TRect;
   Tag: NativeInt;
-  Pt: TPoint;
+  Act: Integer;
+  IsPath: Boolean;
 begin
   Result := MRU_ACT_NONE;
   AIndex := -1;
@@ -1394,13 +1870,11 @@ begin
   if lstItems.Perform(LB_GETITEMRECT, AIndex, LPARAM(@R)) = LB_ERR then Exit;
   Card := R;
   InflateRect(Card, -ScaledPx(3), -ScaledPx(3));
-  ActionIconRects(Card, PropsR, RemoveR);
-  Pt := Point(X, Y);
-  if Assigned(FOnRemove) and PtInRect(RemoveR, Pt) then
-    Result := MRU_ACT_REMOVE
-  else if Assigned(FOnProperties) and LooksLikeFilePath(lstItems.Items[AIndex]) and
-    PtInRect(PropsR, Pt) then
-    Result := MRU_ACT_PROPS;
+  IsPath := LooksLikeFilePath(lstItems.Items[AIndex]);
+  for Act in MRU_ACT_ORDER do
+    if ActionShown(Act, Card, IsPath) and
+       PtInRect(ActionIconRect(Act, Card, IsPath), Point(X, Y)) then
+      Exit(Act);
 end;
 
 procedure TFormPopupMruList.DropPathFromList(const APath: string; ANotifyRemove: Boolean);
@@ -1458,8 +1932,162 @@ begin
     end;
     Exit;
   end;
+  if AAction = MRU_ACT_FOLDER then
+  begin
+    FOnOpenFolder(Self, Path);
+    Exit;
+  end;
+  if AAction = MRU_ACT_PIN then
+  begin
+    TogglePin(Tag);
+    Exit;
+  end;
+  if AAction = MRU_ACT_AI then
+  begin
+    RunFileAction(mfaAskAI, Path);
+    Exit;
+  end;
   if AAction <> MRU_ACT_REMOVE then Exit;
   DropPathFromList(Path, True);
+end;
+
+procedure TFormPopupMruList.RunFileAction(AAction: TMruFileAction; const APath: string);
+begin
+  { These two leave the list where it is. }
+  if not (AAction in [mfaOpenFolder, mfaCopyPath]) then
+    ClosePopup(False);
+  if AAction = mfaOpen then
+  begin
+    if Assigned(FOnPick) then
+      FOnPick(Self, APath, FAll.IndexOf(APath));
+  end
+  else if AAction = mfaOpenFolder then
+  begin
+    if Assigned(FOnOpenFolder) then
+      FOnOpenFolder(Self, APath);
+  end
+  else if Assigned(FOnFileAction) then
+    FOnFileAction(Self, AAction, APath);
+end;
+
+{ F2, Ctrl+D and the menu keys act on the selected row. }
+function TFormPopupMruList.RunShortcut(AKey: Word; AShift: TShiftState): Boolean;
+var
+  Idx: Integer;
+  Path: string;
+  R: TRect;
+begin
+  Result := False;
+  if not Assigned(FOnFileAction) or FFilling or FIgnorePick then Exit;
+  Idx := lstItems.ItemIndex;
+  if (ItemTag(Idx) < 0) or not LooksLikeFilePath(lstItems.Items[Idx]) then Exit;
+  Path := lstItems.Items[Idx];
+  if (AKey = VK_APPS) or ((AKey = VK_F10) and (AShift = [ssShift])) then
+  begin
+    R := lstItems.ItemRect(Idx);
+    ShowRowMenu(Idx, lstItems.ClientToScreen(Point((R.Left + R.Right) div 2, R.Bottom)));
+    Exit(True);
+  end;
+  if Assigned(FFacts) and (FFacts.SizeOfPath(Path) = MRU_SIZE_MISSING) then Exit;
+  Result := True;
+  if (AKey = VK_F2) and (AShift = []) then
+    RunFileAction(mfaRename, Path)
+  else if (AKey = Ord('D')) and (AShift = [ssCtrl]) then
+    RunFileAction(mfaDuplicate, Path)
+  else
+    Result := False;
+end;
+
+procedure TFormPopupMruList.ShowRowMenu(AIndex: Integer; const AScreenPos: TPoint);
+var
+  Gone: Boolean;
+
+  procedure Add(const ACaption: string; ATag: Integer; AEnabled: Boolean; AKey: TShortCut = 0;
+    ADefault: Boolean = False);
+  var
+    M: TMenuItem;
+  begin
+    M := TMenuItem.Create(FMenu);
+    if ACaption = '-' then
+      M.Caption := '-'
+    else
+      M.Caption := StringReplace(StripHotkey(ACaption), '&', '&&', [rfReplaceAll]);
+    M.Tag := ATag;
+    M.Enabled := AEnabled;
+    M.ShortCut := AKey;
+    M.Default := ADefault;
+    M.OnClick := RowMenuClick;
+    FMenu.Items.Add(M);
+  end;
+
+begin
+  if not Assigned(FOnFileAction) or (ItemTag(AIndex) < 0) or
+     not LooksLikeFilePath(lstItems.Items[AIndex]) then Exit;
+  FMenuPath := lstItems.Items[AIndex];
+  Gone := Assigned(FFacts) and (FFacts.SizeOfPath(FMenuPath) = MRU_SIZE_MISSING);
+  lstItems.ItemIndex := AIndex;
+  CancelIconTip;
+  Application.CancelHint;
+  if not Assigned(FMenu) then
+  begin
+    FMenu := TPopupMenu.Create(Self);
+    FMenu.AutoHotkeys := maManual;
+  end;
+  FMenu.Items.Clear;
+  Add(TrText('Open file'), Ord(mfaOpen), not Gone, 0, True);
+  Add(TrText('MergeFiles.TalkToAI'), Ord(mfaAskAI), not Gone);
+  Add('-', 0, True);
+  Add(TrText('MRU.Duplicate'), Ord(mfaDuplicate), not Gone, ShortCut(Ord('D'), [ssCtrl]));
+  Add(TrText('MRU.Rename'), Ord(mfaRename), not Gone, ShortCut(VK_F2, []));
+  Add('-', 0, True);
+  Add(TrText('MRU.Compare'), Ord(mfaCompare), not Gone);
+  Add(TrText('Session history'), Ord(mfaHistory), not Gone);
+  Add(TrText('Split file into equal parts'), Ord(mfaSplit), not Gone);
+  Add(TrText('Merge files'), Ord(mfaMerge), not Gone);
+  Add(TrText('MRU.Analyze'), Ord(mfaAnalyze), not Gone);
+  Add('-', 0, True);
+  if IsPinned(FMenuPath) then
+    Add(TrText('MRU.Unpin'), MRU_MENU_PIN, True)
+  else
+    Add(TrText('MRU.Pin'), MRU_MENU_PIN, Assigned(FOnTogglePin));
+  Add(TrText('ExportDone.OpenFolder'), Ord(mfaOpenFolder), Assigned(FOnOpenFolder));
+  Add(TrText('ExportDone.CopyPath'), Ord(mfaCopyPath), True);
+  Add(TrText('MRU.FileProperties'), MRU_MENU_PROPS, not Gone and Assigned(FOnProperties));
+  Add('-', 0, True);
+  Add(TrText('MRU.RemoveFromList'), MRU_MENU_REMOVE, Assigned(FOnRemove), ShortCut(VK_DELETE, []));
+  Add(TrText('MRU.Trash'), Ord(mfaTrash), not Gone);
+  FMenuOpen := True;
+  try
+    FMenu.Popup(AScreenPos.X, AScreenPos.Y);
+  finally
+    FMenuOpen := False;
+    { The click that closed the menu is not a click outside the list. }
+    FButtonsWereUp := False;
+    FArmedTick := GetTickCount + 300;
+  end;
+end;
+
+procedure TFormPopupMruList.RowMenuClick(Sender: TObject);
+var
+  I, Act: Integer;
+begin
+  Act := (Sender as TMenuItem).Tag;
+  if Act < MRU_MENU_PIN then
+  begin
+    RunFileAction(TMruFileAction(Act), FMenuPath);
+    Exit;
+  end;
+  { The list may have changed while the menu was open. }
+  for I := 0 to lstItems.Items.Count - 1 do
+    if (ItemTag(I) >= 0) and SameText(lstItems.Items[I], FMenuPath) then
+    begin
+      case Act of
+        MRU_MENU_PIN: RunRowAction(I, MRU_ACT_PIN);
+        MRU_MENU_PROPS: RunRowAction(I, MRU_ACT_PROPS);
+        MRU_MENU_REMOVE: RunRowAction(I, MRU_ACT_REMOVE);
+      end;
+      Exit;
+    end;
 end;
 
 procedure TFormPopupMruList.lstItemsMouseUp(Sender: TObject; Button: TMouseButton;
@@ -1468,9 +2096,14 @@ var
   Idx, Act: Integer;
 begin
   if FFilling or FIgnorePick then Exit;
-  if Button <> mbLeft then Exit;
   if not Assigned(lstItems) then Exit;
   Act := RowActionAt(X, Y, Idx);
+  if (Idx >= 0) and ((Button = mbRight) or ((Button = mbLeft) and (Act = MRU_ACT_MORE))) then
+  begin
+    ShowRowMenu(Idx, lstItems.ClientToScreen(Point(X, Y)));
+    Exit;
+  end;
+  if Button <> mbLeft then Exit;
   if (Idx >= 0) and (Act <> MRU_ACT_NONE) then
   begin
     RunRowAction(Idx, Act);
@@ -1498,6 +2131,7 @@ begin
   else
     lstItems.Cursor := crDefault;
   ApplyItemHint(Idx, Act);
+  ArmIconTip;
 end;
 
 procedure TFormPopupMruList.lstItemsMouseLeave(Sender: TObject);
@@ -1512,6 +2146,7 @@ begin
     lstItems.Cursor := crDefault;
   InvalidateListRow(Prev);
   ApplyItemHint(-1);
+  CancelIconTip;
 end;
 
 procedure TFormPopupMruList.lstItemsDrawItem(Control: TWinControl; Index: Integer;
@@ -1527,11 +2162,11 @@ const
 var
   LB: TListBox;
   C: TCanvas;
-  Card, IconR, TextR, TitleR, SubR, PropsR, RemoveR: TRect;
+  Card, IconR, TextR, TitleR, SubR, FactsR, ActR: TRect;
   Tag: NativeInt;
-  Raw, Title, Sub: string;
-  Selected, Hot, IsMore, IsNone, IsClearAll, IsPath, ShowActs, ShowRemove, ShowProps: Boolean;
-  IconIdx, Pad, IconSz, Gap, Mid, FlagW, FlagH: Integer;
+  Raw, Title, Sub, Facts: string;
+  Selected, Hot, IsMore, IsNone, IsClearAll, IsTyped, IsPath, IsMissing, ShowActs: Boolean;
+  Act, FactsW, IconIdx, Pad, IconSz, Gap, Mid, FlagW, FlagH: Integer;
   Flags: UINT;
   UseFlag: Boolean;
 
@@ -1577,7 +2212,10 @@ begin
   IsMore := Tag = MRU_OBJ_MORE;
   IsNone := Tag = MRU_OBJ_NONE;
   IsClearAll := Tag = MRU_OBJ_CLEAR_ALL;
-  IsPath := (not IsMore) and (not IsNone) and (not IsClearAll) and LooksLikeFilePath(Raw);
+  IsTyped := Tag = MRU_OBJ_TYPED;
+  IsPath := (not IsMore) and (not IsNone) and (not IsClearAll) and (not IsTyped) and
+    LooksLikeFilePath(Raw);
+  IsMissing := IsPath and Assigned(FFacts) and (FFacts.SizeOfPath(Raw) = MRU_SIZE_MISSING);
   Selected := (odSelected in State) or (LB.ItemIndex = Index);
   Hot := (Index = FHotIndex) and not Selected;
 
@@ -1621,6 +2259,10 @@ begin
     IconIdx := GLYPH_REMOVE
   else if IsNone then
     IconIdx := GLYPH_SEARCH
+  else if IsTyped then
+    IconIdx := GLYPH_BROWSE
+  else if IsMissing then
+    IconIdx := GLYPH_MISSING
   else if IsPath then
     IconIdx := GLYPH_FILE
   else
@@ -1642,26 +2284,18 @@ begin
     TextR.Left := IconR.Right + Gap;
     TextR.Right := Card.Right - Pad;
   end;
-  ShowRemove := (not IsMore) and (not IsNone) and (not IsClearAll) and Assigned(FOnRemove);
-  ShowProps := IsPath and Assigned(FOnProperties);
-  ShowActs := ShowRemove or ShowProps;
-  if ShowActs and BidiIsRtl then
-  begin
-    { action icons are at the left end: the text starts after the rightmost one }
-    ActionIconRects(Card, PropsR, RemoveR);
-    if ShowProps and (PropsR.Right < TextR.Right) then
-      TextR.Left := PropsR.Right + ScaledPx(6)
-    else if ShowRemove and (RemoveR.Right < TextR.Right) then
-      TextR.Left := RemoveR.Right + ScaledPx(6);
-  end
-  else if ShowActs then
-  begin
-    ActionIconRects(Card, PropsR, RemoveR);
-    if ShowProps and (PropsR.Left > TextR.Left) then
-      TextR.Right := PropsR.Left - ScaledPx(6)
-    else if ShowRemove and (RemoveR.Left > TextR.Left) then
-      TextR.Right := RemoveR.Left - ScaledPx(6);
-  end;
+  ShowActs := (not IsMore) and (not IsNone) and (not IsClearAll) and (not IsTyped) and
+    FileRowActionsVisible;
+  if ShowActs then
+    for Act in MRU_ACT_ORDER do
+      if ActionShown(Act, Card, IsPath) then
+      begin
+        ActR := ActionIconRect(Act, Card, IsPath);
+        if BidiIsRtl then
+          TextR.Left := Max(TextR.Left, ActR.Right + ScaledPx(6))
+        else
+          TextR.Right := Min(TextR.Right, ActR.Left - ScaledPx(6));
+      end;
   if TextR.Right <= TextR.Left then Exit;
 
   C.Font.Name := UiFontName;
@@ -1689,7 +2323,12 @@ begin
   begin
     Title := Raw;
     Sub := '';
-    if IsPath then
+    if IsTyped then
+    begin
+      Title := TrText('MRU.OpenTyped');
+      Sub := Raw;
+    end
+    else if IsPath then
     begin
       Title := ExtractFileName(Raw);
       if Title = '' then
@@ -1708,12 +2347,43 @@ begin
       C.Font.Style := [fsBold];
       if Selected then
         C.Font.Color := clHighlight
+      else if IsMissing then
+        C.Font.Color := MRU_MUTED
       else
         C.Font.Color := MRU_TEXT;
       DrawLine(Title, TitleR, DT_BOTTOM);
       C.Font.Height := ScaledPx(-11);
       C.Font.Style := [];
       C.Font.Color := MRU_MUTED;
+      if IsPath and IsFileList then
+      begin
+        { Size and last opening at the far end; the folder keeps at least half the line. }
+        Facts := FileFactsText(Raw, SubtitleOf(Tag), True);
+        FactsW := C.TextWidth(Facts);
+        if FactsW > (SubR.Right - SubR.Left) div 2 then
+        begin
+          Facts := FileFactsText(Raw, '', False);
+          FactsW := C.TextWidth(Facts);
+        end;
+        if (Facts <> '') and (FactsW <= (SubR.Right - SubR.Left) div 2) then
+        begin
+          FactsR := SubR;
+          if BidiIsRtl then
+          begin
+            FactsR.Right := FactsR.Left + FactsW;
+            SubR.Left := FactsR.Right + ScaledPx(8);
+          end
+          else
+          begin
+            FactsR.Left := FactsR.Right - FactsW;
+            SubR.Right := FactsR.Left - ScaledPx(8);
+          end;
+          if BidiIsRtl then
+            DrawLine(Facts, FactsR, DT_TOP or DT_RTLREADING)
+          else
+            DrawLine(Facts, FactsR, DT_TOP);
+        end;
+      end;
       DrawLine(Sub, SubR, DT_TOP);
     end
     else
@@ -1732,10 +2402,23 @@ begin
 
   if ShowActs then
   begin
-    if ShowProps then
-      DrawActionGlyph(PropsR, GLYPH_PROPS);
-    if ShowRemove then
-      DrawActionGlyph(RemoveR, GLYPH_REMOVE);
+    for Act in MRU_ACT_ORDER do
+      if ActionShown(Act, Card, IsPath) then
+      begin
+        ActR := ActionIconRect(Act, Card, IsPath);
+        case Act of
+          MRU_ACT_REMOVE: DrawActionGlyph(ActR, GLYPH_REMOVE);
+          MRU_ACT_PROPS: DrawActionGlyph(ActR, GLYPH_PROPS);
+          MRU_ACT_FOLDER: DrawActionGlyph(ActR, GLYPH_FOLDER);
+          MRU_ACT_PIN:
+            if IsPinned(Raw) then
+              DrawActionGlyph(ActR, GLYPH_PINNED)
+            else
+              DrawActionGlyph(ActR, GLYPH_PIN);
+          MRU_ACT_AI: DrawActionGlyph(ActR, GLYPH_AI);
+          MRU_ACT_MORE: DrawActionGlyph(ActR, GLYPH_ROW_MORE);
+        end;
+      end;
   end;
 end;
 
@@ -1751,6 +2434,8 @@ begin
     Key := 0;
     RunRowAction(lstItems.ItemIndex, MRU_ACT_REMOVE);
   end
+  else if RunShortcut(Key, Shift) then
+    Key := 0
   else if (Key = VK_ESCAPE) and (Shift = []) then
     Key := 0;
 end;
@@ -1764,6 +2449,9 @@ begin
   FormPopupMruList.OnRemove := nil;
   FormPopupMruList.OnClearAll := nil;
   FormPopupMruList.OnBrowse := nil;
+  FormPopupMruList.OnOpenFolder := nil;
+  FormPopupMruList.OnTogglePin := nil;
+  FormPopupMruList.OnFileAction := nil;
   FreeAndNil(FormPopupMruList);
 end;
 
@@ -1777,7 +2465,11 @@ procedure ShowMruListPopup(AOwner: TComponent; const ATitle, AMoreCaption: strin
   AOwnerWnd: HWND;
   ADescriptions: TStrings;
   AOnItemIcon: TMruItemIconEvent;
-  AOnBrowse: TNotifyEvent);
+  AOnBrowse: TNotifyEvent;
+  AOnOpenFolder: TMruListPathActionEvent;
+  AOnTogglePin: TMruListPathActionEvent;
+  APinned: TStrings;
+  AOnFileAction: TMruListFileActionEvent);
 var
   KeepR: TRect;
   PopPos: TPoint;
@@ -1793,6 +2485,9 @@ begin
     FormPopupMruList.OnRemove := nil;
     FormPopupMruList.OnClearAll := nil;
     FormPopupMruList.OnBrowse := nil;
+    FormPopupMruList.OnOpenFolder := nil;
+    FormPopupMruList.OnTogglePin := nil;
+    FormPopupMruList.OnFileAction := nil;
     FreeAndNil(FormPopupMruList);
   end;
   GMruPendingOwnerWnd := AOwnerWnd;
@@ -1808,6 +2503,11 @@ begin
   FormPopupMruList.OnRemove := AOnRemove;
   FormPopupMruList.OnClearAll := AOnClearAll;
   FormPopupMruList.OnBrowse := AOnBrowse;
+  FormPopupMruList.OnOpenFolder := AOnOpenFolder;
+  FormPopupMruList.OnTogglePin := AOnTogglePin;
+  FormPopupMruList.OnFileAction := AOnFileAction;
+  if Assigned(APinned) then
+    FormPopupMruList.FPins.Assign(APinned);
   FormPopupMruList.FOnItemIcon := AOnItemIcon;
   if Assigned(AKeepOpen) and AKeepOpen.HandleAllocated then
   begin
@@ -1828,6 +2528,7 @@ begin
   if BidiIsRtl and ((AScreenPos.X <> 0) or (AScreenPos.Y <> 0)) then
     PopPos.X := AScreenPos.X + AWidth - FormPopupMruList.Width;
   FormPopupMruList.PlaceAndShowStandalone(PopPos);
+  FormPopupMruList.LoadFileFacts;
   if Assigned(FormPopupMruList.lstItems) and FormPopupMruList.lstItems.HandleAllocated then
     FormPopupMruList.lstItems.Invalidate;
 end;

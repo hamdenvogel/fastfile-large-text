@@ -32,6 +32,8 @@ type
     Num: array[THdSide] of string;
     Marks: array[THdSide] of TArray<TDvSpan>;
     Trivial, Pending: Boolean;
+    { Linha que sobra num bloco alterado (2 linhas trocadas por 3). }
+    Extra: Boolean;
   end;
 
   TDvDropEvent = procedure(ASide: THdSide; const APath: string) of object;
@@ -140,11 +142,14 @@ const
   cDvWord = TColor($00ADE2F1);
   cDvSel = TColor($007477EF);
   cDvSelWord = TColor($00C0C0F0);
+  cDvExtra = TColor($0082AAFF);
+  cDvSelExtra = TColor($006C81C8);
   cDvGhost = TColor($00C0C0C0);
   cDvTrivial = TColor($00BFF2FB);
   cDvPending = TColor($00C8EFC8);
 
-{ Trechos diferentes entre duas linhas, por palavra. }
+{ Trechos diferentes entre duas linhas: por palavra ou, dentro de uma palavra muito longa (dados
+  de largura fixa), por caractere. }
 procedure DvInlineDiff(const A, B: string; out MA, MB: TArray<TDvSpan>);
 { Frase da interface dentro de um controle que fica da esquerda para a direita. }
 function DvUiText(const S: string): string;
@@ -197,6 +202,9 @@ end;
 procedure DvInlineDiff(const A, B: string; out MA, MB: TArray<TDvSpan>);
 const
   cMaxTok = 300;
+  cLongWord = 24;
+  { Iguais por acaso entre dois caracteres trocados: um trecho so'. }
+  cJoin = 2;
 type
   TTok = record
     P, N: Integer;
@@ -205,6 +213,19 @@ var
   Pre, Suf, LA, LB, I, J, NA, NB: Integer;
   TA, TB: TArray<TTok>;
   L: TArray<TArray<Word>>;
+  Long: Boolean;
+
+  { A palavra que passa por P (ou encosta nele) e' longa. }
+  function InLongWord(const S: string; P: Integer): Boolean;
+  var
+    F, T: Integer;
+  begin
+    F := P;
+    while (F >= 1) and (F <= Length(S)) and (P - F <= cLongWord) and IsCharAlphaNumericW(S[F]) do Dec(F);
+    T := P + 1;
+    while (T <= Length(S)) and (T - P <= cLongWord) and IsCharAlphaNumericW(S[T]) do Inc(T);
+    Result := T - F - 1 > cLongWord;
+  end;
 
   function Tokens(const S: string; AFrom, ATo: Integer; out N: Integer): TArray<TTok>;
   var
@@ -256,10 +277,31 @@ begin
   Suf := 0;
   while (Suf < LA - Pre) and (Suf < LB - Pre) and (A[LA - Suf] = B[LB - Suf]) do Inc(Suf);
   { Recuar ate' o comeco/fim da palavra: 100 x 200 marca o numero, nao um digito. }
-  while (Pre > 0) and IsCharAlphaNumericW(A[Pre]) and
+  Long := InLongWord(A, Pre) or InLongWord(B, Pre) or InLongWord(A, LA - Suf) or InLongWord(B, LB - Suf);
+  if Long and (LA = LB) then
+  begin
+    { Campos trocados no lugar: as posicoes se correspondem. }
+    I := Pre + 1;
+    while I <= LA - Suf do
+    begin
+      J := I;
+      NA := I;
+      while (J <= LA - Suf) and (J - NA <= cJoin + 1) do
+      begin
+        if A[J] <> B[J] then NA := J;
+        Inc(J);
+      end;
+      Mark(MA, I, NA - I + 1);
+      Mark(MB, I, NA - I + 1);
+      I := NA + 1;
+      while (I <= LA - Suf) and (A[I] = B[I]) do Inc(I);
+    end;
+    Exit;
+  end;
+  while not Long and (Pre > 0) and IsCharAlphaNumericW(A[Pre]) and
     ((Pre < LA) and IsCharAlphaNumericW(A[Pre + 1]) or
      (Pre < LB) and IsCharAlphaNumericW(B[Pre + 1])) do Dec(Pre);
-  while (Suf > 0) and IsCharAlphaNumericW(A[LA - Suf + 1]) and
+  while not Long and (Suf > 0) and IsCharAlphaNumericW(A[LA - Suf + 1]) and
     ((LA - Suf > Pre) and IsCharAlphaNumericW(A[LA - Suf]) or
      (LB - Suf > Pre) and IsCharAlphaNumericW(B[LB - Suf])) do Dec(Suf);
   TA := Tokens(A, Pre + 1, LA - Suf, NA);
@@ -646,6 +688,8 @@ begin
       C.Num[S] := C.Num[S] + '*';
     end;
   end;
+  C.Extra := (C.Row.Kind = dvBlock) and not C.Trivial and not C.Pending and
+    (B.Count[hdLeft] > 0) and (B.Count[hdRight] > 0) and (C.Ghost[hdLeft] <> C.Ghost[hdRight]);
 end;
 
 { Le' o texto das celulas: trechos de linhas seguidas em uma leitura so'. }
@@ -706,7 +750,14 @@ begin
       end;
     end;
   for I := 0 to High(ACells) do
-    if (ACells[I].Row.Kind = dvBlock) and not ACells[I].Ghost[hdLeft] and
+    if ACells[I].Extra then
+    begin
+      if ACells[I].Ghost[hdLeft] then S := hdRight else S := hdLeft;
+      SetLength(ACells[I].Marks[S], 1);
+      ACells[I].Marks[S][0].A := 0;
+      ACells[I].Marks[S][0].B := Length(ACells[I].Text[S]);
+    end
+    else if (ACells[I].Row.Kind = dvBlock) and not ACells[I].Ghost[hdLeft] and
        not ACells[I].Ghost[hdRight] then
       DvInlineDiff(ACells[I].Text[hdLeft], ACells[I].Text[hdRight],
         ACells[I].Marks[hdLeft], ACells[I].Marks[hdRight]);
@@ -885,6 +936,8 @@ begin
           Mark := cDvSelWord;
         end
         else Back := cDvDiff;
+        if C.Extra then
+          if C.Row.Block = FCur then Mark := cDvSelExtra else Mark := cDvExtra;
         if C.Ghost[S] then Back := cDvGhost;
       end;
       if (Row >= SelA) and (Row <= SelB) and (SelB > SelA) then
@@ -938,7 +991,8 @@ begin
       if FDetail.Row.Kind = dvBlock then Back := cDvDiff;
       if FDetail.Pending then Back := cDvPending;
       if FDetail.Ghost[S] then Back := cDvGhost;
-      DrawCellText(FDetail, S, Rect(MapW, Mid, P.Right, Mid + FLineH), Back, cDvWord);
+      if FDetail.Extra then Mark := cDvExtra else Mark := cDvWord;
+      DrawCellText(FDetail, S, Rect(MapW, Mid, P.Right, Mid + FLineH), Back, Mark);
       Cv.Font.Color := clGrayText;
       SetBkMode(Cv.Handle, TRANSPARENT);
       if S = hdLeft then Txt := #$25C4 else Txt := #$25BA;
