@@ -121,6 +121,15 @@ $(PostBuildEvent)]]></PostBuildEvent>
         <DCCReference Include="uDiffVersions.pas"/>
         <DCCReference Include="uDiffMergeView.pas"/>
         <DCCReference Include="uDiffMergePanel.pas"/>
+        <DCCReference Include="uDiffRules.pas"/>
+        <DCCReference Include="uDiffLegend.pas"/>
+        <DCCReference Include="uKeyDiff.pas"/>
+        <DCCReference Include="uSaveUndo.pas"/>
+        <DCCReference Include="uFastMergeLog.pas"/>
+        <DCCReference Include="uKeyDiffPanel.pas"/>
+        <DCCReference Include="uPatchApply.pas"/>
+        <DCCReference Include="uFastMergeDlgs.pas"/>
+        <DCCReference Include="uI18nFastMerge.pas"/>
         <DCCReference Include="uFastMergeUI.pas"/>
         <DCCReference Include="uMainToolbar.pas"/>
         <DCCReference Include="uToolbarOrder.pas"/>

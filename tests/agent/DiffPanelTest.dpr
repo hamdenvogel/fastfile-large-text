@@ -8,6 +8,8 @@ program DiffPanelTest;
 uses
   Winapi.Windows, Winapi.Messages, System.SysUtils, System.Classes, System.IOUtils, System.Math,
   Vcl.Forms, Vcl.Buttons, Vcl.Controls, Vcl.Graphics, Vcl.Imaging.pngimage,
+  Winapi.CommCtrl, Vcl.StdCtrls, Vcl.ExtCtrls, Vcl.ComCtrls, uDiffRules, uDiffLegend, uKeyDiff, uKeyDiffPanel,
+  uPatchApply, uFastMergeDlgs, uFastMergeLog, uI18nFastMerge,
   uI18n, uBidiLayout, uHugeDiff, uDiffMergeView, uDiffMergePanel, uDiffVersions, uFastMergeUI;
 
 function PrintWindow(Wnd: HWND; DC: HDC; Flags: UINT): BOOL; stdcall; external user32;
@@ -17,6 +19,7 @@ var
   Dir: string;
   F: TForm;
   P: TDiffMergePanel;
+  Answers, Asked: string;
 
 type
   THook = class
@@ -25,6 +28,7 @@ type
     CancelAt: Integer;
     StopSeen: Boolean;
     Escapes: Integer;
+    OnRelease: TProc;
     procedure OnFile(const APath: string; AStage: Integer);
     procedure OnWait(AShow: Boolean; const ATitle, ADetail: string; APercent: Integer;
       var ACancel: Boolean);
@@ -36,6 +40,7 @@ type
 procedure THook.OnFile(const APath: string; AStage: Integer);
 begin
   Stages := Stages + IntToStr(AStage);
+  if (AStage = 0) and Assigned(OnRelease) then OnRelease();
 end;
 
 procedure THook.OnEscape(Sender: TObject);
@@ -60,9 +65,15 @@ begin
   ACancel := (CancelAt > 0) and (Updates >= CancelAt);
 end;
 
+function Part(const AName: string): Boolean;
+begin
+  Result := (ParamStr(1) = '') or (ParamStr(1) = 'all') or (ParamStr(1) = AName);
+end;
+
 procedure Check(const AName: string; AOk: Boolean);
 begin
   Inc(Checks);
+  if GetEnvironmentVariable('DPT_VERBOSE') <> '' then begin Writeln(AName); Flush(Output); end;
   if AOk then Exit;
   Inc(Fails);
   Writeln('FAIL ', AName);
@@ -77,6 +88,35 @@ begin
     Application.ProcessMessages;
     CheckSynchronize(1);
   until GetTickCount - T >= AMs;
+end;
+
+{ Um aviso inesperado esperaria um clique para sempre: mostra o texto e termina. }
+procedure WatchModal(Wnd: HWND; Msg: UINT; Id: UINT_PTR; Time: DWORD); stdcall;
+var
+  I: Integer;
+begin
+  if Application.ModalLevel = 0 then Exit;
+  if Answers <> '' then
+  begin
+    { 'y'/'n': Yes or No; upper case: with the box checked. }
+    Asked := '';
+    for I := 0 to Screen.ActiveCustomForm.ComponentCount - 1 do
+      if Screen.ActiveCustomForm.Components[I] is TLabel then
+        Asked := Asked + TLabel(Screen.ActiveCustomForm.Components[I]).Caption + #10;
+    for I := 0 to Screen.ActiveCustomForm.ComponentCount - 1 do
+      if (Screen.ActiveCustomForm.Components[I] is TCheckBox) and CharInSet(Answers[1], ['Y', 'N']) then
+        TCheckBox(Screen.ActiveCustomForm.Components[I]).Checked := True;
+    if CharInSet(Answers[1], ['Y', 'y']) then Screen.ActiveCustomForm.ModalResult := mrYes
+    else Screen.ActiveCustomForm.ModalResult := mrNo;
+    Delete(Answers, 1, 1);
+    Exit;
+  end;
+  Writeln('MODAL ', Screen.ActiveCustomForm.ClassName, ' ', Screen.ActiveCustomForm.Caption);
+  for I := 0 to Screen.ActiveCustomForm.ComponentCount - 1 do
+    if Screen.ActiveCustomForm.Components[I] is TLabel then
+      Writeln('  ', TLabel(Screen.ActiveCustomForm.Components[I]).Caption);
+  Flush(Output);
+  ExitProcess(3);
 end;
 
 procedure PutFile(const APath: string; const S: RawByteString);
@@ -433,9 +473,12 @@ var
     X, Y: Integer;
     L: PRGBQuad;
     C: TColor;
+    O: TPoint;
   begin
     Result := 0;
-    for Y := 0 to B.Height - 1 do
+    { So' os paineis: a legenda mostra todas as cores. }
+    O := F.ScreenToClient(P.View.ClientToScreen(Point(0, 0)));
+    for Y := O.Y to Min(B.Height, O.Y + P.View.Height) - 1 do
     begin
       L := B.ScanLine[Y];
       for X := 0 to B.Width - 1 do
@@ -664,11 +707,903 @@ begin
   Shot('ar');
 end;
 
+{ --- legenda, edicao direta, ferramentas -------------------------------------------- }
+
+procedure CheckLegend(const AName: string);
+var
+  I, J: Integer;
+  R, Q: TRect;
+  Ok: Boolean;
+begin
+  Ok := P.Legend.Visible and (P.Legend.Top >= P.View.Top + P.View.Height) and
+    (P.Legend.Top + P.Legend.Height <= P.ClientHeight);
+  for I := 0 to P.Legend.ItemCount - 1 do
+  begin
+    R := P.Legend.ItemRect(I);
+    Ok := Ok and (R.Left >= 0) and (R.Right <= P.Legend.Width) and (R.Bottom <= P.Legend.Height);
+    for J := 0 to I - 1 do Ok := Ok and not IntersectRect(Q, R, P.Legend.ItemRect(J));
+  end;
+  Check('legend fits ' + AName, Ok);
+end;
+
+{ Botoes da barra: dentro da tela e sem sobrepor. }
+procedure CheckBar(const AName: string);
+var
+  I, J: Integer;
+  L: TArray<TControl>;
+  Q: TRect;
+  Ok: Boolean;
+begin
+  L := nil;
+  for I := 0 to P.ControlCount - 1 do
+    if P.Controls[I].Visible and not (P.Controls[I] is TKeyDiffPanel) then L := L + [P.Controls[I]];
+  Ok := True;
+  for I := 0 to High(L) do
+  begin
+    if (L[I].Left < 0) or (L[I].Left + L[I].Width > P.ClientWidth) then Ok := False;
+    for J := 0 to I - 1 do
+      if IntersectRect(Q, L[I].BoundsRect, L[J].BoundsRect) then Ok := False;
+  end;
+  Check('bar fits ' + AName, Ok);
+end;
+
+procedure TestLegend;
+var
+  L: TAppLanguage;
+  W, I: Integer;
+  C: THdKindCounts;
+  R: TDvRow;
+
+  procedure Click(const AText: string);
+  var
+    J: Integer;
+    Q: TRect;
+  begin
+    for J := 0 to P.Legend.ItemCount - 1 do
+      if Pos(AText, P.Legend.ItemText(J)) = 1 then
+      begin
+        Q := P.Legend.ItemRect(J);
+        P.Legend.Perform(WM_LBUTTONDOWN, 0, MakeLParam(Q.Left + 5, Q.Top + 5));
+        P.Legend.Perform(WM_LBUTTONUP, 0, MakeLParam(Q.Left + 5, Q.Top + 5));
+        Pump;
+        Exit;
+      end;
+    Check('legend item ' + AText, False);
+  end;
+
+begin
+  PutFile(Dir + 'g1.txt', 'k1'#10'aaaa'#10'k2'#10'gone'#10'k3'#10'k4'#10);
+  PutFile(Dir + 'g2.txt', 'k1'#10'bbbb'#10'k2'#10'k3'#10'new'#10'k4'#10);
+  P.SetFiles(Dir + 'g1.txt', Dir + 'g2.txt');
+  CompareWait;
+  C := P.Model.KindCounts;
+  Check('kinds', (C[hkChanged] = 1) and (C[hkOnlyLeft] = 1) and (C[hkOnlyRight] = 1));
+  for L := Low(TAppLanguage) to High(TAppLanguage) do
+  begin
+    SetCurrentLanguage(L);
+    P.ApplyLanguage;
+    for W in [1200, 800, 640] do
+    begin
+      F.Width := W;
+      Pump;
+      CheckLegend(IntToStr(Ord(L)) + ' ' + IntToStr(W));
+      CheckBar(IntToStr(Ord(L)) + ' ' + IntToStr(W));
+    end;
+  end;
+  SetCurrentLanguage(alEnglish);
+  P.ApplyLanguage;
+  F.Width := 1200;
+  Pump;
+  Click('Only on the right');
+  Check('legend goes', P.View.Resolve(P.View.Caret, R) and (R.Kind = dvBlock) and
+    (P.Model.Blocks[R.Block].Kind = hkOnlyRight));
+  Click('Only on the left');
+  Check('legend wraps around', P.View.Resolve(P.View.Caret, R) and (P.Model.Blocks[R.Block].Kind = hkOnlyLeft));
+  { Bloco movido: aparece e leva 'a outra ponta. }
+  PutFile(Dir + 'g1.txt', 'moved line one'#10'moved line two'#10'moved line three'#10'k1'#10'k2'#10'k3'#10'k4'#10);
+  PutFile(Dir + 'g2.txt', 'k1'#10'k2'#10'k3'#10'k4'#10'moved line one'#10'moved line two'#10'moved line three'#10);
+  CompareWait;
+  Check('moved counted', P.Model.KindCounts[hkMoved] = 2);
+  Click('Moved');
+  I := P.View.CurBlock;
+  P.View.GotoMoved;
+  Check('moved other end', (P.View.CurBlock <> I) and (P.Model.Blocks[P.View.CurBlock].Kind = hkMoved));
+  SetCurrentLanguage(alPortuguese);
+  P.ApplyLanguage;
+end;
+
+procedure EditLine;
+begin
+  P.View.OnEditLine(P.View);
+  Pump;
+end;
+
+function EditorOf: TEdit;
+var
+  I: Integer;
+begin
+  Result := nil;
+  for I := 0 to P.View.ControlCount - 1 do
+    if P.View.Controls[I] is TEdit then Result := TEdit(P.View.Controls[I]);
+end;
+
+procedure TestLineEdit;
+var
+  E: TEdit;
+  Big: RawByteString;
+  I: Integer;
+  T: Cardinal;
+
+  procedure Send(AKey: Word);
+  begin
+    E := EditorOf;
+    if Assigned(E) then E.Perform(CN_KEYDOWN, AKey, 0);
+    Pump(30);
+  end;
+
+begin
+  PutFile(Dir + 'e1.txt', 'k1'#10'aaaa'#10'k2'#10'k3'#10);
+  PutFile(Dir + 'e2.txt', 'k1'#10'bbbb'#10'k2'#10'k3'#10);
+  P.SetFiles(Dir + 'e1.txt', Dir + 'e2.txt');
+  CompareWait;
+  P.View.Side := hdRight;
+  P.View.GotoRow(1);
+  EditLine;
+  E := EditorOf;
+  Check('editor opens', P.View.Editing and Assigned(E) and (E.Text = 'bbbb'));
+  Check('editor inside', Assigned(E) and (E.Left >= P.View.Width div 2 - 60) and (E.Left + E.Width <= P.View.Width));
+  E.Text := 'cccc';
+  Send(VK_ESCAPE);
+  Check('esc discards', not P.View.Editing and not (P.Model.PendingCount(hdRight) > 0));
+  EditLine;
+  EditorOf.Text := 'b'#$00E7'bb';
+  Send(VK_DOWN);
+  Check('down confirms and edits next', (P.Model.PendingCount(hdRight) > 0) and P.View.Editing and (EditorOf.Text = 'k2'));
+  EditorOf.Text := 'K2 new';
+  Send(VK_RETURN);
+  Check('enter confirms', not P.View.Editing);
+  Key(Ord('S'), [ssCtrl]);
+  WaitJob;
+  Check('edit saved', GetFile(Dir + 'e2.txt') = 'k1'#10'b'#$E7'bb'#10'K2 new'#10'k3'#10);
+  Check('edit other side untouched', GetFile(Dir + 'e1.txt') = 'k1'#10'aaaa'#10'k2'#10'k3'#10);
+  { Sair no meio da edicao vale como confirmar, antes de qualquer comando. }
+  CompareWait;
+  P.View.Side := hdLeft;
+  P.View.GotoRow(3);
+  EditLine;
+  EditorOf.Text := 'k3 changed';
+  P.View.GotoRow(0);
+  Pump;
+  Check('moving confirms', not P.View.Editing and (P.Model.PendingCount(hdLeft) > 0));
+  P.Model.Undo;
+  P.View.Sync;
+  { Fechar com o campo aberto nao pode falhar. }
+  Big := '';
+  for I := 1 to 3000 do Big := Big + 'line ' + AnsiString(IntToStr(I)) + #10;
+  PutFile(Dir + 'e1.txt', Big);
+  CompareWait;
+  P.View.GotoRow(0);
+  EditLine;
+  T := GetTickCount;
+  P.View.EndEdit(False);
+  Check('close quick', GetTickCount - T < 1000);
+end;
+
+procedure WaitKey;
+var
+  T: Cardinal;
+begin
+  T := GetTickCount;
+  repeat
+    Pump(20);
+  until not P.KeyBusy or (GetTickCount - T > 20000);
+end;
+
+procedure TestKeyPanel;
+var
+  O: TKeyOptions;
+  L: TAppLanguage;
+  W, I, J: Integer;
+  Ok: Boolean;
+  C: TControl;
+  Q: TRect;
+  Buf: array[0..255] of Char;
+  It: TLVItem;
+
+  function Cell(AList: TListView; ARow, ACol: Integer): string;
+  begin
+    FillChar(It, SizeOf(It), 0);
+    It.iSubItem := ACol;
+    It.pszText := Buf;
+    It.cchTextMax := Length(Buf);
+    Buf[0] := #0;
+    SendMessage(AList.Handle, LVM_GETITEMTEXT, ARow, LPARAM(@It));
+    Result := Buf;
+  end;
+
+begin
+  PutFile(Dir + 'c1.csv', 'id;name;value'#10'1;Ana;10,00'#10'2;Bia;20'#10'3;Caio;30'#10'4;Davi;40'#10);
+  PutFile(Dir + 'c2.csv', 'id;name;value'#10'4;Davi;41'#10'2;Bia;20'#10'1;Ana;10,0'#10'5;Eva;50'#10);
+  P.SetFiles(Dir + 'c1.csv', Dir + 'c2.csv');
+  O := Default(TKeyOptions);
+  O.Rules := TDiffRules.Default;
+  O.Rules.Header := True;
+  O.Rules.ByValue := True;
+  O.Key := 'id';
+  P.StartKeyCompare(O);
+  WaitKey;
+  Check('key mode', P.KeyMode and P.KeyPanel.Visible and not P.View.Visible);
+  Check('key count', (P.KeyPanel.List.Items.Count = 3) and (P.KeyDiff.Same = 2));
+  P.KeyPanel.Filter.ItemIndex := 1;
+  P.KeyPanel.Filter.OnChange(nil);
+  Pump(50);
+  Check('key filter', P.KeyPanel.List.Items.Count = 1);
+  Check('key cells', (Cell(P.KeyPanel.List, 0, 1) = '4') and (Cell(P.KeyPanel.List, 0, 2) = 'value') and
+    (Cell(P.KeyPanel.List, 0, 3) = '5') and (Cell(P.KeyPanel.List, 0, 4) = '2'));
+  Check('key detail', (P.KeyPanel.Detail.Items.Count = 3) and (Cell(P.KeyPanel.Detail, 2, 0) = 'value') and
+    (Cell(P.KeyPanel.Detail, 2, 1) = '40') and (Cell(P.KeyPanel.Detail, 2, 2) = '41'));
+  for L := Low(TAppLanguage) to High(TAppLanguage) do
+  begin
+    SetCurrentLanguage(L);
+    P.ApplyLanguage;
+    for W in [1200, 800, 640] do
+    begin
+      F.Width := W;
+      Pump;
+      Ok := True;
+      for I := 0 to P.KeyPanel.ControlCount - 1 do
+      begin
+        C := P.KeyPanel.Controls[I];
+        Ok := Ok and (C.Left >= 0) and (C.Left + C.Width <= P.KeyPanel.ClientWidth) and
+          (C.Top + C.Height <= P.KeyPanel.ClientHeight);
+        for J := 0 to I - 1 do
+          if IntersectRect(Q, C.BoundsRect, P.KeyPanel.Controls[J].BoundsRect) then Ok := False;
+      end;
+      Check(Format('key layout %d %d', [Ord(L), W]), Ok);
+    end;
+  end;
+  SetCurrentLanguage(alPortuguese);
+  P.ApplyLanguage;
+  F.Width := 1200;
+  { Ir para a linha: compara por linhas e para nela. }
+  P.KeyPanel.List.OnDblClick(nil);
+  P.Model.WaitDone;
+  Pump(500);
+  Check('key goto', not P.KeyMode and P.View.Visible and (P.View.Side = hdLeft) and (LineAtCaret = 5));
+  { Sair do modo por chave solta os arquivos. }
+  P.Model.CloseViews;
+  Check('files free', DeleteFile(Dir + 'c1.csv') and DeleteFile(Dir + 'c2.csv'));
+end;
+
+procedure TestTools;
+var
+  R: THdMergeRule;
+  T: string;
+  Ru: TDiffRules;
+  Tm: Cardinal;
+begin
+  PutFile(Dir + 't1.txt', 'k1'#10'ERROR a 123.456.789-09'#10'k2'#10'info b'#10'k3'#10);
+  PutFile(Dir + 't2.txt', 'k1'#10'ok a joao@example.com'#10'k2'#10'info c'#10'k3'#10);
+  P.SetFiles(Dir + 't1.txt', Dir + 't2.txt');
+  CompareWait;
+  { IA: com e sem dados anonimos; nomes de arquivo ficam de fora. }
+  T := P.AiText(False);
+  Check('ai raw', (Pos('joao@example.com', T) > 0) and (Pos('- ERROR a', T) > 0) and (Pos('+ ok a', T) > 0));
+  T := P.AiText(True);
+  Check('ai anonymous', (Pos('joao@example.com', T) = 0) and (Pos('123.456.789-09', T) = 0) and
+    (Pos('ERROR a', T) > 0) and (Pos('t1.txt', T) = 0));
+  { Regra: so' as linhas com ERROR vem da esquerda. }
+  R := Default(THdMergeRule);
+  R.Text := 'error';
+  R.Kinds := [hkChanged];
+  P.StartRule(R, htLeft);
+  WaitJob;
+  Check('rule taken', (P.Model.Blocks[0].Take = htLeft) and (P.Model.Blocks[1].Take = htNone));
+  Check('rule legend', P.Model.KindCounts[hkPending] = 1);
+  P.Model.Undo;
+  P.View.Sync;
+  Check('rule undo', P.Model.KindCounts[hkPending] = 0);
+  { Regras de coluna: recompara. }
+  Ru := TDiffRules.Default;
+  Ru.Ignore := '2';
+  Ru.Delim := ' ';
+  P.SetRules(Ru);
+  P.Model.WaitDone;
+  Pump(400);
+  Check('rules applied', P.Model.Options.Rules.Active);
+  P.SetRules(TDiffRules.Default);
+  P.Model.WaitDone;
+  Pump(400);
+  { Base comum: um lado mudou cada linha; o resto e' decidido. }
+  PutFile(Dir + 'b0.txt', 'k1'#10'one'#10'k2'#10'two'#10'k3'#10'three'#10);
+  PutFile(Dir + 'b1.txt', 'k1'#10'ONE'#10'k2'#10'two'#10'k3'#10'left'#10);
+  PutFile(Dir + 'b2.txt', 'k1'#10'one'#10'k2'#10'TWO'#10'k3'#10'right'#10);
+  P.SetFiles(Dir + 'b1.txt', Dir + 'b2.txt');
+  CompareWait;
+  P.StartBase(Dir + 'b0.txt');
+  WaitJob;
+  Check('base merged', P.Model.HasBase and (P.Model.KindCounts[hkPending] = 2) and
+    (P.Model.KindCounts[hkConflict] = 1) and (P.Model.Blocks[P.View.CurBlock].Kind = hkConflict));
+  while P.Model.PendingCount(hdLeft) + P.Model.PendingCount(hdRight) > 0 do P.Model.Undo;
+  { Patch: o resultado e' outro arquivo e aparece ao lado. }
+  PutFile(Dir + 'p1.txt', 'a'#10'b'#10'c'#10);
+  PutFile(Dir + 'p.patch', '--- a'#10'+++ b'#10'@@ -1,3 +1,4 @@'#10' a'#10'-b'#10'+B'#10'+B2'#10' c'#10);
+  P.SetFiles(Dir + 'p1.txt', '');
+  P.StartPatch(Dir + 'p.patch', Dir + 'p2.txt');
+  WaitJob;
+  P.Model.WaitDone;
+  Tm := GetTickCount;
+  repeat Pump(50) until (P.Model.State = hsDone) or (GetTickCount - Tm > 5000);
+  Pump(200);
+  Check('patch result', GetFile(Dir + 'p2.txt') = 'a'#10'B'#10'B2'#10'c'#10);
+  Check('patch original', GetFile(Dir + 'p1.txt') = 'a'#10'b'#10'c'#10);
+  Check('patch compared', (P.Model.State = hsDone) and (P.Model.DiffTotal = 1) and
+    SameText(P.PathEdit(hdRight).Text, Dir + 'p2.txt'));
+end;
+
+function HeldFiles: Integer;
+begin
+  Result := Length(TDirectory.GetFiles(Dir, 'ff_undo_*'));
+end;
+
+{ Saves taken back and done again, from the keyboard, with the questions. }
+procedure TestUndoSave;
+var
+  H: THook;
+  A, B: RawByteString;
+  Kept: string;
+begin
+  A := 'one'#10'two'#10'three'#10'four'#10;
+  B := 'one'#10'TWO!'#10'three'#10'four'#10'five'#10;
+  PutFile(Dir + 'u1.txt', A);
+  PutFile(Dir + 'u2.txt', B);
+  P.SetFiles(Dir + 'u1.txt', Dir + 'u2.txt');
+  CompareWait;
+  H := THook.Create;
+  try
+    P.OnFile := H.OnFile;
+    P.AskUndo := True;
+    P.UndoSaves := True;
+    P.KeepBig := 0;
+    P.View.GotoDiff(-2);
+    Key(VK_RIGHT, [ssAlt]);
+    Key(Ord('S'), [ssCtrl]);
+    WaitJob;
+    Check('saved', GetFile(Dir + 'u2.txt') = 'one'#10'two'#10'three'#10'four'#10'five'#10);
+    Check('small save asks nothing', Asked = '');
+    Check('small save keeps no file', HeldFiles = 0);
+    Check('released and reopened', H.Stages = '01');
+    { No: nothing happens. }
+    Answers := 'n';
+    Key(Ord('Z'), [ssCtrl]);
+    Check('asked before undo', Pos(TrText('FMx.UndoSaveAsk'), Asked) > 0);
+    Check('answer no', (GetFile(Dir + 'u2.txt') <> B) and not P.HasPending);
+    H.Stages := '';
+    Answers := 'Y';
+    Key(Ord('Z'), [ssCtrl]);
+    WaitJob;
+    Check('save undone', GetFile(Dir + 'u2.txt') = B);
+    Check('released again', H.Stages = '01');
+    Check('decision pending again', P.HasPending and P.Model.CanUndo);
+    Check('not asked again', not P.AskUndo);
+    Asked := '';
+    Key(Ord('Y'), [ssCtrl]);
+    WaitJob;
+    Check('save redone', (GetFile(Dir + 'u2.txt') <> B) and not P.HasPending and (Asked = ''));
+    { Undo the save and then the decision. }
+    Key(Ord('Z'), [ssCtrl]);
+    WaitJob;
+    Key(Ord('Z'), [ssCtrl]);
+    Check('back to the start', (GetFile(Dir + 'u2.txt') = B) and not P.HasPending);
+    Key(Ord('Y'), [ssCtrl]);
+    Key(Ord('Y'), [ssCtrl]);
+    WaitJob;
+    Check('and forward', (GetFile(Dir + 'u2.txt') <> B) and not P.HasPending);
+
+    { Large: the question about the disk space. }
+    PutFile(Dir + 'u2.txt', B);
+    CompareWait;
+    Check('new content, no undo', not P.Model.CanUndoSave);
+    P.AskKeepBytes := 1;
+    P.Model.UndoBytes := 0;
+    P.View.GotoDiff(-2);
+    Key(VK_RIGHT, [ssAlt]);
+    Asked := '';
+    Answers := 'n';
+    Key(Ord('S'), [ssCtrl]);
+    WaitJob;
+    Check('asked to keep', Pos('u2.txt', Asked) > 0);
+    Check('not kept', (HeldFiles = 0) and not P.Model.CanUndoSave and (GetFile(Dir + 'u2.txt') <> B));
+    PutFile(Dir + 'u2.txt', B);
+    CompareWait;
+    P.View.GotoDiff(-2);
+    Key(VK_RIGHT, [ssAlt]);
+    Answers := 'Y';
+    Key(Ord('S'), [ssCtrl]);
+    WaitJob;
+    Check('kept', (HeldFiles = 1) and P.Model.CanUndoSave and (P.KeepBig = 1));
+    Kept := TDirectory.GetFiles(Dir, 'ff_undo_*')[0];
+    Check('kept file is locked', not DeleteFile(PChar(Kept)) and (GetFile(Kept) = B));
+    Key(Ord('Z'), [ssCtrl]);
+    WaitJob;
+    Check('kept file came back', (GetFile(Dir + 'u2.txt') = B) and (HeldFiles = 1));
+    Key(Ord('Y'), [ssCtrl]);
+    WaitJob;
+    Check('and went again', GetFile(Dir + 'u2.txt') <> B);
+    { The same files compared again: still possible. }
+    CompareWait;
+    Check('still possible after F5', P.Model.CanUndoSave);
+    Key(Ord('Z'), [ssCtrl]);
+    WaitJob;
+    P.Model.WaitDone;
+    Pump(400);
+    Check('undone and compared', (GetFile(Dir + 'u2.txt') = B) and (P.Model.State = hsDone) and
+      not P.Model.NeedRecompare and (P.Model.DiffTotal = 2));
+    { Turned off. }
+    P.UndoSaves := False;
+    P.View.GotoDiff(-2);
+    Key(VK_RIGHT, [ssAlt]);
+    Key(Ord('S'), [ssCtrl]);
+    WaitJob;
+    Check('turned off', not P.Model.CanUndoSave and (HeldFiles = 0));
+    P.UndoSaves := True;
+
+    { Work in progress, with its Cancel button and the log link: every language and width. }
+    PutFile(Dir + 'u2.txt', B);
+    CompareWait;
+    P.View.GotoDiff(-2);
+    Key(VK_RIGHT, [ssAlt]);
+    P.WaitAfterMs := 0;
+    H.OnRelease :=
+      procedure
+      var
+        L: TAppLanguage;
+        W: Integer;
+      begin
+        Check('cancel shown', P.CancelButton.Visible and P.CancelButton.Enabled);
+        for L := Low(TAppLanguage) to High(TAppLanguage) do
+        begin
+          SetCurrentLanguage(L);
+          BidiApplyForm(F);
+          for W in [1200, 800, 640] do
+          begin
+            F.Width := W;
+            P.ApplyLanguage;
+            CheckBar(Format('busy %d %d', [Ord(L), W]));
+            Check('cancel inside', P.CancelButton.Top + P.CancelButton.Height <= P.ClientHeight);
+          end;
+        end;
+      end;
+    Key(Ord('S'), [ssCtrl]);
+    WaitJob;
+    H.OnRelease := nil;
+    F.Width := 1200;
+    SetCurrentLanguage(alPortuguese);
+    BidiApplyForm(F);
+    P.ApplyLanguage;
+    Check('cancel gone', not P.CancelButton.Visible);
+    Check('nothing left to answer', Answers = '');
+  finally
+    P.OnFile := nil;
+    P.WaitAfterMs := 400;
+    P.AskKeepBytes := Int64(1) shl 30;
+    P.Model.UndoBytes := 64 * 1024 * 1024;
+    P.KeepBig := 0;
+    P.AskUndo := True;
+    H.Free;
+  end;
+end;
+
+{ Every operation can be stopped, by the button and by Esc, and Esc does not close the tab then. }
+procedure TestCancel;
+var
+  L: TStringBuilder;
+  A: RawByteString;
+  I, N: Integer;
+  M: TfrmFastMerge;
+  H: THook;
+  Old: TDiffMergePanel;
+  K: Word;
+  O: TKeyOptions;
+  T: Cardinal;
+  Ru: THdMergeRule;
+
+  procedure Started(const AName: string);
+  begin
+    Pump(60);
+    Check(AName + ' running', P.CancelButton.Visible);
+    T := GetTickCount;
+  end;
+
+  procedure Ended(const AName: string);
+  begin
+    { Only the engine: the screen follows on its next tick. }
+    while (P.KeyBusy or P.View.Busy or (P.Model.State = hsRunning)) and (GetTickCount - T < 10000) do Pump(10);
+    Pump(200);
+    Check(Format('%s stopped soon (%d ms)', [AName, GetTickCount - T]), GetTickCount - T < 1500);
+    Check(AName + ' button gone', not P.CancelButton.Visible);
+    Check(AName + ' tab stays', H.Escapes = 0);
+  end;
+
+  procedure Esc;
+  begin
+    K := VK_ESCAPE;
+    THostKeys(M).KeyDown(K, []);
+  end;
+
+begin
+  L := TStringBuilder.Create;
+  for I := 1 to 6000000 do L.Append(I).Append(';some plain text to fill the file;').Append(I * 3).Append(#10);
+  A := RawByteString(L.ToString);
+  L.Free;
+  PutFile(Dir + 'c1.txt', A);
+  N := 0;
+  for I := 1 to Length(A) do
+    if A[I] = #10 then
+    begin
+      Inc(N);
+      if N mod 3 = 0 then A[I - 1] := 'x';
+    end;
+  PutFile(Dir + 'c2.txt', A);
+  PutFile(Dir + 'c.patch', '--- a/c1.txt'#10'+++ b/c1.txt'#10'@@ -5999000,1 +5999000,1 @@'#10 +
+    '-5999000;some plain text to fill the file;17997000'#10'+new'#10);
+  A := '';
+  H := THook.Create;
+  M := TfrmFastMerge.CreateHosted(nil, F, Dir + 'c1.txt');
+  Old := P;
+  try
+    M.OnEscapeEmbedded := H.OnEscape;
+    P := M.Panel;
+    P.WaitAfterMs := 0;
+    P.PathEdit(hdRight).Text := Dir + 'c2.txt';
+    TFmLog.Clear;
+    P.Compare;
+    Started('compare');
+    Esc;
+    Ended('compare');
+    Check('compare state', P.Model.State = hsStopped);
+    P.Compare;
+    Started('compare button');
+    P.CancelButton.Click;
+    Ended('compare button');
+    O := Default(TKeyOptions);
+    O.Key := '1';
+    P.StartKeyCompare(O);
+    Started('key');
+    Esc;
+    Ended('key');
+    Check('key state', (P.KeyDiff.State = hsStopped) and not P.KeyMode);
+    P.StartKeyCompare(O);
+    WaitKey;
+    Check('key done', P.KeyMode);
+    { With the key result on the screen, another job. }
+    P.KeyPanel.OnBack(nil);
+    P.StartPatch(Dir + 'c.patch', Dir + 'c3.txt');
+    P.CancelButton.Click;
+    T := GetTickCount;
+    Ended('patch');
+    Check('patch left nothing', not FileExists(Dir + 'c3.txt') and
+      (Length(TDirectory.GetFiles(Dir, 'ff_*')) = 0));
+    CompareWait;
+    Ru := Default(THdMergeRule);
+    Ru.Text := 'not there';
+    Ru.Kinds := [hkChanged, hkOnlyLeft, hkOnlyRight];
+    P.StartRule(Ru, htLeft);
+    Started('rule');
+    Esc;
+    Ended('rule');
+    TFile.Copy(Dir + 'c1.txt', Dir + 'c0.txt', True);
+    P.StartBase(Dir + 'c0.txt');
+    Started('base');
+    P.CancelButton.Click;
+    Ended('base');
+    P.FindText := 'nowhere at all';
+    Key(VK_F3, []);
+    Started('find');
+    Esc;
+    Ended('find');
+    Esc;
+    Check('idle Esc closes', H.Escapes = 1);
+    N := 0;
+    for I := 1 to Length(TFmLog.Text) - 9 do
+      if Copy(TFmLog.Text, I, Length(TrText('FMx.Cancelled'))) = TrText('FMx.Cancelled') then Inc(N);
+    Check(Format('log has the cancelled ones (%d)', [N]), N = 7);
+  finally
+    P := Old;
+    M.Free;
+    H.Free;
+  end;
+end;
+
+procedure TestLog;
+var
+  T: string;
+begin
+  TFmLog.Clear;
+  TFmLog.ToFile := False;
+  PutFile(Dir + 'segredo1.txt', 'conteudo secreto'#10'b'#10);
+  PutFile(Dir + 'segredo2.txt', 'conteudo secreto'#10'c'#10);
+  P.SetFiles(Dir + 'segredo1.txt', Dir + 'segredo2.txt');
+  CompareWait;
+  Check('one line', Length(TFmLog.Text.Split([#13#10], TStringSplitOptions.ExcludeEmpty)) = 1);
+  Check('names, no content', (Pos('segredo1.txt', TFmLog.Text) > 0) and (Pos('conteudo', TFmLog.Text) = 0));
+  Check('no file unless asked', not FileExists(TFmLog.FilePath));
+  P.FindText := 'secreto';
+  Key(VK_F3, []);
+  WaitJob;
+  Check('searched text stays out', Pos('secreto', TFmLog.Text) = 0);
+  TFmLog.ToFile := True;
+  SetCurrentLanguage(alJapanese);
+  CompareWait;
+  SetCurrentLanguage(alPortuguese);
+  Check('file written', FileExists(TFmLog.FilePath));
+  if FileExists(TFmLog.FilePath) then
+  begin
+    T := TFile.ReadAllText(TFmLog.FilePath);
+    Check('utf-8', (Copy(GetFile(TFmLog.FilePath), 1, 3) = #$EF#$BB#$BF) and (Pos(#$30, T) >= 0) and
+      (Pos('segredo2.txt', T) > 0) and (Pos('?', T) = 0));
+  end;
+  TFmLog.Clear;
+  Check('cleared', (TFmLog.Text = '') and not FileExists(TFmLog.FilePath));
+  TFmLog.ToFile := False;
+end;
+
+procedure TestTexts;
+var
+  L: TAppLanguage;
+  Now, Eng: TStringList;
+  I: Integer;
+  K, V: string;
+
+  function Marks(const S: string): Integer;
+  begin
+    Result := (Length(S) - Length(StringReplace(S, '%s', '', [rfReplaceAll]))) div 2;
+  end;
+
+begin
+  Now := TStringList.Create;
+  Eng := TStringList.Create;
+  try
+    for L := Low(TAppLanguage) to High(TAppLanguage) do
+    begin
+      Now.Clear;
+      SetCurrentLanguage(L);
+      AddFastMergeTexts(
+        procedure(ALang: TAppLanguage; const AKey, AText: string)
+        begin
+          if ALang = GetCurrentLanguage then Now.Add(AKey + #1 + AText);
+        end);
+      Check('95 texts ' + IntToStr(Ord(L)), Now.Count = 95);
+      for I := 0 to Now.Count - 1 do
+      begin
+        K := Copy(Now[I], 1, Pos(#1, Now[I]) - 1);
+        V := Copy(Now[I], Length(K) + 2, MaxInt);
+        Check(Format('text %d %s', [Ord(L), K]), (TrText(K) = V) and (Marks(K) = Marks(V)) and (V <> '') and
+          (Pos('?', StringReplace(V, '?', '', [])) = 0) and (Pos(#$FFFD, V) = 0));
+      end;
+    end;
+  finally
+    Now.Free;
+    Eng.Free;
+    SetCurrentLanguage(alPortuguese);
+  end;
+end;
+
+procedure SaveForm(AForm: TCustomForm; const AName: string);
+var
+  B: TBitmap;
+  G: TPngImage;
+begin
+  B := TBitmap.Create;
+  G := TPngImage.Create;
+  try
+    B.SetSize(AForm.Width, AForm.Height);
+    B.Canvas.Lock;
+    PrintWindow(AForm.Handle, B.Canvas.Handle, 0);
+    B.Canvas.Unlock;
+    G.Assign(B);
+    G.SaveToFile(IncludeTrailingPathDelimiter(ParamStr(2)) + AName + '.png');
+  finally
+    G.Free;
+    B.Free;
+  end;
+end;
+
+procedure CheckIn(ABox: TWinControl; AScroll: Boolean; const Name: string);
+var
+  I, J: Integer;
+  C: TControl;
+  Q, M: TRect;
+  Ok, Cut: Boolean;
+  Cv: TBitmap;
+begin
+  Ok := True;
+  Cut := False;
+  Cv := TBitmap.Create;
+  try
+    Cv.Canvas.Font.Assign(TPanel(ABox).Font);
+    for I := 0 to ABox.ControlCount - 1 do
+    begin
+      C := ABox.Controls[I];
+      if not C.Visible then Continue;
+      Ok := Ok and (C.Left >= 0) and (C.Left + C.Width <= ABox.ClientWidth) and
+        (AScroll or (C.Top + C.Height <= ABox.ClientHeight));
+      for J := 0 to I - 1 do
+        if ABox.Controls[J].Visible and IntersectRect(Q, C.BoundsRect, ABox.Controls[J].BoundsRect) then Ok := False;
+      M := Rect(0, 0, C.Width, 0);
+      if C is TLabel then
+      begin
+        DrawText(Cv.Canvas.Handle, PChar(TLabel(C).Caption), -1, M, DT_CALCRECT or DT_WORDBREAK or DT_NOPREFIX);
+        Cut := Cut or (M.Bottom > C.Height) or (M.Right > C.Width);
+      end
+      else if C is TButton then
+        Cut := Cut or (Cv.Canvas.TextWidth(TButton(C).Caption) + 8 > C.Width)
+      else if C is TCheckBox then
+      begin
+        M.Right := C.Width - 20;
+        DrawText(Cv.Canvas.Handle, PChar(TCheckBox(C).Caption), -1, M, DT_CALCRECT or DT_WORDBREAK);
+        Cut := Cut or (M.Bottom > C.Height + 1);
+      end;
+    end;
+  finally
+    Cv.Free;
+  end;
+  Check('dialog fits ' + Name, Ok);
+  Check('dialog text ' + Name, not Cut);
+end;
+
+{ As quatro janelas em todos os idiomas: nada cortado nem sobreposto, com 800x600 e tela grande. }
+procedure TestDialogs(AShots: Boolean);
+var
+  L: TAppLanguage;
+  Name: string;
+  Small: Boolean;
+  Ru: TDiffRules;
+  Ko: TKeyOptions;
+  Me: THdMergeRule;
+  Tk: THdTake;
+  T: string;
+  Seen: Integer;
+  LogOn: Boolean;
+
+begin
+  Ru := TDiffRules.Default;
+  Ru.Ignore := '3';
+  Ru.Tolerance := 0.01;
+  Ko := Default(TKeyOptions);
+  Ko.Rules := Ru;
+  Ko.Key := 'id';
+  Me := Default(THdMergeRule);
+  Me.Text := 'erro';
+  Me.Kinds := [hkChanged];
+  FmDlgProbe :=
+    function(ADlg: TObject): Boolean
+    var
+      D: TForm;
+      I: Integer;
+    begin
+      Result := True;
+      Inc(Seen);
+      D := TForm(ADlg);
+      D.Position := poDesigned;
+      if Small then D.ClientWidth := 340;
+      if Small then D.ClientHeight := 260;
+      D.Left := -4000;
+      D.HandleNeeded;
+      if AShots then
+      begin
+        ShowWindow(D.Handle, SW_SHOWNOACTIVATE);
+        D.Visible := True;
+        Pump(150);
+        SaveForm(D, 'dlg_' + Name);
+      end;
+      Check('dialog direction ' + Name, (TWinControl(D.Controls[1]).BiDiMode = bdRightToLeft) = BidiIsRtl);
+      for I := 0 to D.ControlCount - 1 do
+        CheckIn(TWinControl(D.Controls[I]), D.Controls[I] is TScrollBox, Name);
+    end;
+  try
+    for L := Low(TAppLanguage) to High(TAppLanguage) do
+    begin
+      if AShots and not (L in [alPortuguese, alArabic]) then Continue;
+      SetCurrentLanguage(L);
+      for Small := False to True do
+      begin
+        T := AppLanguageCode(L) + '_' + IntToStr(Ord(Small));
+        Name := T + '_rules';
+        EditDiffRules(F, Ru);
+        Name := T + '_key';
+        EditKeyOptions(F, ['id;nome;valor;data', '1;Ana;10,00;01/02/2026'], Ko);
+        Name := T + '_rule';
+        Tk := htLeft;
+        EditMergeRule(F, Me, Tk,
+          function(const ARule: THdMergeRule): string
+          begin
+            Result := 'x';
+          end);
+        Name := T + '_ai';
+        ConfirmAiText(F,
+          function(A: Boolean): string
+          begin
+            Result := P.AiText(A);
+          end, T);
+        Name := Copy(Name, 1, Length(Name) - 2) + 'log';
+        LogOn := False;
+        ShowFmLog(F, LogOn);
+      end;
+    end;
+    if not AShots then Check('dialogs seen', Seen = 300);
+  finally
+    FmDlgProbe := nil;
+    SetCurrentLanguage(alPortuguese);
+  end;
+end;
+
+type
+  TShotHook = class
+    class procedure Take(const APath: string; AStage: Integer);
+  end;
+
+class procedure TShotHook.Take(const APath: string; AStage: Integer);
+begin
+  if AStage <> 0 then Exit;
+  P.CancelButton.Update;
+  RedrawWindow(F.Handle, nil, 0, RDW_INVALIDATE or RDW_ALLCHILDREN or RDW_UPDATENOW);
+  Shot('andamento_800');
+end;
+
+procedure ToolShots;
+var
+  O: TKeyOptions;
+  L, R: string;
+  I, V: Integer;
+begin
+  L := 'id;cliente;valor;data'#10;
+  R := L;
+  for I := 1 to 300 do
+  begin
+    V := I * 37;
+    if I mod 31 <> 0 then L := L + Format('%d;Cliente %d;%d,50;2026-05-01'#10, [I, I, V]);
+    V := (301 - I) * 37 + Ord(I mod 9 = 0);
+    if I mod 47 <> 0 then R := R + Format('%d;Cliente %d;%d,50;2026-05-01'#10, [301 - I, 301 - I, V]);
+  end;
+  PutFile(Dir + 'pedidos.csv', UTF8Encode(L));
+  PutFile(Dir + 'pedidos_novo.csv', UTF8Encode(R));
+  while P.Model.PendingCount(hdLeft) + P.Model.PendingCount(hdRight) > 0 do P.Model.Undo;
+  P.SetFiles(Dir + 'pedidos.csv', Dir + 'pedidos_novo.csv');
+  P.ApplyLanguage;
+  O := Default(TKeyOptions);
+  O.Rules := TDiffRules.Default;
+  O.Rules.Header := True;
+  O.Key := 'id';
+  F.SetBounds(-4000, 0, 800, 560);
+  P.StartKeyCompare(O);
+  WaitKey;
+  Shot('chave_800');
+  P.KeyPanel.OnBack(nil);
+  CompareWait;
+  P.View.GotoRow(3);
+  P.View.Side := hdRight;
+  EditLine;
+  Shot('edicao_800');
+  P.View.EndEdit(False);
+  { Trabalho em andamento: barra, Cancelar e log. }
+  P.WaitAfterMs := 0;
+  P.OnFile := TShotHook.Take;
+  P.View.GotoDiff(-2);
+  Key(VK_RIGHT, [ssAlt]);
+  Key(Ord('S'), [ssCtrl]);
+  WaitJob;
+  P.OnFile := nil;
+  Shot('gravado_800');
+  TestDialogs(True);
+end;
+
 begin
   ReportMemoryLeaksOnShutdown := False;
   Application.Initialize;
   RandSeed := 20261227;
-  Dir := ExtractFilePath(ParamStr(0)) + 'dpt_files\';
+  SetTimer(0, 0, 300, @WatchModal);
+  Dir := ExtractFilePath(ParamStr(0)) + 'dpt_files_' + ParamStr(1) + '\';
   ForceDirectories(Dir);
   SetCurrentLanguage(alPortuguese);
   F := TForm.CreateNew(nil);
@@ -683,20 +1618,46 @@ begin
   F.Visible := True;
   Pump;
   try
+    { Partes independentes, para rodar ao mesmo tempo; sem parte, todas. }
     if ParamStr(1) = 'shots' then
-      Shots
+    begin
+      Shots;
+      F.Width := 1200;
+      SetCurrentLanguage(alPortuguese);
+      P.ApplyLanguage;
+      BidiApplyForm(F);
+      ToolShots;
+    end
     else
     begin
-      TestInline;
-      TestExtraLine;
-      TestRtl;
-      TestVersions;
-      TestRows;
-      TestMerge;
-      TestPartial;
-      TestPathGuard;
-      TestWait;
-      TestHost;
+      if Part('colors') then
+      begin
+        TestInline;
+        TestExtraLine;
+        TestRtl;
+        TestVersions;
+      end;
+      if Part('rows') then TestRows;
+      if Part('merge') then
+      begin
+        TestMerge;
+        TestPartial;
+        TestPathGuard;
+      end;
+      if Part('wait') then
+      begin
+        TestWait;
+        TestHost;
+      end;
+      if Part('legend') then TestLegend;
+      if Part('edit') then TestLineEdit;
+      if Part('key') then TestKeyPanel;
+      if Part('tools') then TestTools;
+      if Part('undo') then TestUndoSave;
+      if Part('cancel') then TestCancel;
+      if Part('log') then TestLog;
+      if Part('texts') then TestTexts;
+      if Part('dialogs') then TestDialogs(False);
     end;
   except
     on E: Exception do

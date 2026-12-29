@@ -100,6 +100,8 @@ begin
       VK_ESCAPE:
         begin
           Key := 0;
+          { Primeiro cancela o que estiver em andamento; so' depois fecha a aba. }
+          if FPanel.CancelWork then Exit;
           if Assigned(FOnEscape) then FOnEscape(Self);
           Exit;
         end;

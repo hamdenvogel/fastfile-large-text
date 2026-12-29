@@ -8,7 +8,7 @@ interface
 
 uses
   Winapi.Windows, Winapi.Messages, System.SysUtils, System.Classes, System.Types,
-  Vcl.Graphics, Vcl.Controls, Vcl.Forms, uHugeDiff;
+  Vcl.Graphics, Vcl.Controls, Vcl.Forms, Vcl.StdCtrls, uHugeDiff;
 
 type
   TDvKind = (dvEqual, dvBlock, dvGap);
@@ -34,12 +34,31 @@ type
     Trivial, Pending: Boolean;
     { Linha que sobra num bloco alterado (2 linhas trocadas por 3). }
     Extra: Boolean;
+    Moved, Conflict: Boolean;
+    { 3 arquivos: a linha da base. }
+    HasBase: Boolean;
+    BaseText: string;
   end;
 
   TDvDropEvent = procedure(ASide: THdSide; const APath: string) of object;
 
+  { AText: texto novo, se AChanged. AMove: -1/+1 para editar tambem a linha de cima/baixo. }
+  TDvEditEvent = procedure(const AText: string; AChanged: Boolean; AMove: Integer) of object;
+
+  { Editor sobre a propria linha. }
+  TDvLineEdit = class(TEdit)
+  private
+    FDone: Boolean;
+    FOld: string;
+    FOnAccept: TDvEditEvent;
+    procedure Finish(AAccept: Boolean; AMove: Integer);
+    procedure CNKeyDown(var Msg: TWMKeyDown); message CN_KEYDOWN;
+    procedure WMKillFocus(var Msg: TWMKillFocus); message WM_KILLFOCUS;
+  end;
+
   TDiffMergeView = class(TCustomControl)
   private
+    FEditor: TDvLineEdit;
     FModel: THugeDiff;
     FMap: TArray<Int64>;
     FMapCount: Integer;       { blocos ja' somados em FMap }
@@ -114,6 +133,14 @@ type
     { ADir: -1/+1 a partir do cursor; -2 primeira; 2 ultima. }
     function GotoDiff(ADir: Integer): Boolean;
     procedure ScrollWheel(ADelta: Integer);
+    { Abre o editor sobre a linha do cursor, no lado atual. }
+    procedure BeginEdit(const AText: string; const AOnAccept: TDvEditEvent);
+    procedure EndEdit(AAccept: Boolean);
+    function Editing: Boolean;
+    { Proximo bloco do tipo, depois do atual e, no fim, do comeco. }
+    function GotoKind(AKind: THdKind): Boolean;
+    { Bloco movido: vai para onde o mesmo texto esta' do outro lado. }
+    function GotoMoved: Boolean;
     procedure SelectAll;
     function SelFirst: Int64;
     function SelLast: Int64;
@@ -147,6 +174,9 @@ const
   cDvGhost = TColor($00C0C0C0);
   cDvTrivial = TColor($00BFF2FB);
   cDvPending = TColor($00C8EFC8);
+  { Do FastMerge: bloco movido e conflito entre tres arquivos. }
+  cDvMoved = TColor($00FFDCBE);
+  cDvConflict = TColor($00BE96FF);
 
 { Trechos diferentes entre duas linhas: por palavra ou, dentro de uma palavra muito longa (dados
   de largura fixa), por caractere. }
@@ -363,6 +393,49 @@ begin
   inherited;
 end;
 
+{ TDvLineEdit }
+
+procedure TDvLineEdit.Finish(AAccept: Boolean; AMove: Integer);
+var
+  Ev: TDvEditEvent;
+  T: string;
+  V: TWinControl;
+begin
+  if FDone or (csDestroying in ComponentState) or (Parent = nil) then Exit;
+  FDone := True;
+  Ev := FOnAccept;
+  T := Text;
+  AAccept := AAccept and (T <> FOld);
+  V := Parent;
+  if Focused and V.CanFocus then V.SetFocus;
+  Hide;
+  if Assigned(Ev) and (AAccept or (AMove <> 0)) then
+    Ev(T, AAccept, AMove);
+end;
+
+{ Sem os atalhos do programa: aqui Ctrl+Z, Del e setas sao do texto. }
+procedure TDvLineEdit.CNKeyDown(var Msg: TWMKeyDown);
+begin
+  Msg.Result := 1;
+  case Msg.CharCode of
+    VK_RETURN: Finish(True, 0);
+    VK_ESCAPE: Finish(False, 0);
+    VK_UP: Finish(True, -1);
+    VK_DOWN: Finish(True, 1);
+    VK_TAB: ;
+    Ord('A'):
+      if GetKeyState(VK_CONTROL) < 0 then SelectAll else Msg.Result := 0;
+  else
+    Msg.Result := 0;
+  end;
+end;
+
+procedure TDvLineEdit.WMKillFocus(var Msg: TWMKillFocus);
+begin
+  inherited;
+  Finish(True, 0);
+end;
+
 procedure TDiffMergeView.CreateParams(var Params: TCreateParams);
 begin
   inherited;
@@ -424,6 +497,106 @@ begin
   FNumW := (Digits + 2) * FCharW;
 end;
 
+function TDiffMergeView.Editing: Boolean;
+begin
+  Result := Assigned(FEditor) and not FEditor.FDone;
+end;
+
+procedure TDiffMergeView.EndEdit(AAccept: Boolean);
+begin
+  if Editing then FEditor.Finish(AAccept, 0);
+end;
+
+procedure TDiffMergeView.BeginEdit(const AText: string; const AOnAccept: TDvEditEvent);
+var
+  P: TRect;
+begin
+  EndEdit(True);
+  GotoRow(FCaret, False);
+  P := PaneRect(FSide);
+  { Um so' campo, escondido entre usos: pode reabrir de dentro de uma tecla dele mesmo. }
+  if not Assigned(FEditor) then
+  begin
+    FEditor := TDvLineEdit.Create(Self);
+    FEditor.FDone := True;
+    FEditor.Visible := False;
+    FEditor.Parent := Self;
+  end;
+  FEditor.BiDiMode := bdLeftToRight;
+  FEditor.Font := Font;
+  FEditor.AutoSize := False;
+  FEditor.BorderStyle := bsNone;
+  FEditor.Color := clInfoBk;
+  FEditor.MaxLength := 0;
+  FEditor.FOld := AText;
+  FEditor.Text := AText;
+  { O controle nativo pode nao aceitar algum caractere: comparar com o que ele mostra. }
+  FEditor.FOld := FEditor.Text;
+  FEditor.FOnAccept := AOnAccept;
+  FEditor.SetBounds(P.Left + FNumW, Integer(FCaret - FTop) * FLineH, Max(20, P.Right - P.Left - FNumW), FLineH);
+  FEditor.FDone := False;
+  FEditor.Show;
+  if FEditor.CanFocus then FEditor.SetFocus;
+  FEditor.SelStart := 0;
+end;
+
+function TDiffMergeView.GotoKind(AKind: THdKind): Boolean;
+var
+  I, N, From: Integer;
+  Lo, Hi, Mid: Integer;
+begin
+  Result := False;
+  if not Assigned(FModel) or (FMapCount = 0) then Exit;
+  From := FCur;
+  if From < 0 then
+  begin
+    { Fora de um bloco: a partir do primeiro depois do cursor. }
+    Lo := 0;
+    Hi := FMapCount;
+    while Lo < Hi do
+    begin
+      Mid := (Lo + Hi) div 2;
+      if FMap[Mid + 1] <= FCaret then Lo := Mid + 1 else Hi := Mid;
+    end;
+    From := Lo - 1;
+  end;
+  I := -1;
+  FModel.Lock;
+  try
+    for N := 1 to FMapCount do
+    begin
+      Mid := (From + N) mod FMapCount;
+      if FModel.Blocks[Mid].Kind = AKind then
+      begin
+        I := Mid;
+        Break;
+      end;
+    end;
+  finally
+    FModel.Unlock;
+  end;
+  Result := I >= 0;
+  if Result then GotoRow(RowOfBlock(I));
+end;
+
+function TDiffMergeView.GotoMoved: Boolean;
+var
+  R: TDvRow;
+  B: THdBlock;
+  S: THdSide;
+begin
+  Result := False;
+  if not Resolve(FCaret, R) or (R.Kind <> dvBlock) then Exit;
+  FModel.Lock;
+  B := FModel.Blocks[R.Block];
+  FModel.Unlock;
+  if B.Moved <= 0 then Exit;
+  if B.Count[hdLeft] > 0 then S := hdRight else S := hdLeft;
+  FSide := S;
+  GotoRow(RowOfLine(S, B.Moved + R.BlockRow));
+  Result := True;
+end;
+
 function TDiffMergeView.MapW: Integer;
 begin
   Result := cMapWidth;
@@ -431,7 +604,11 @@ end;
 
 function TDiffMergeView.DetailRect: TRect;
 begin
-  Result := Rect(0, Max(0, ClientHeight - 2 * FLineH - 8), ClientWidth, ClientHeight);
+  { Com tres arquivos, a linha da base vai entre as duas. }
+  if Assigned(FModel) and FModel.HasBase then
+    Result := Rect(0, Max(0, ClientHeight - 3 * FLineH - 9), ClientWidth, ClientHeight)
+  else
+    Result := Rect(0, Max(0, ClientHeight - 2 * FLineH - 8), ClientWidth, ClientHeight);
 end;
 
 function TDiffMergeView.PaneRect(S: THdSide): TRect;
@@ -478,6 +655,7 @@ end;
 
 procedure TDiffMergeView.Reset;
 begin
+  EndEdit(False);
   FMapVersion := -1;
   FMapCount := 0;
   FTotal := 0;
@@ -671,6 +849,14 @@ begin
     FModel.Unlock;
     C.Trivial := B.Trivial;
     C.Pending := B.Pending;
+    C.Moved := B.Kind = hkMoved;
+    C.Conflict := B.Kind = hkConflict;
+    if (B.Base > 0) and (C.Row.BlockRow < B.BaseCount) then
+    begin
+      C.HasBase := True;
+      C.BaseText := '';
+      C.Row.Hidden := B.Base + C.Row.BlockRow;
+    end;
   end;
   for S := hdLeft to hdRight do
   begin
@@ -714,6 +900,14 @@ var
 
 begin
   if FBusy then Exit;
+  { So' a linha do cursor mostra a base (Hidden guarda o numero dela). }
+  if (Length(ACells) = 1) and FModel.HasBase then
+    try
+      if ACells[0].HasBase then ACells[0].BaseText := DvExpand(FModel.BaseText(ACells[0].Row.Hidden, cMaxText * 4))
+      else if ACells[0].Row.Kind = dvEqual then ACells[0].BaseText := '';
+    except
+      ACells[0].BaseText := '';
+    end;
   for S := hdLeft to hdRight do
     for Q := hdLeft to hdRight do
     begin
@@ -874,6 +1068,8 @@ var
         else if D.Line[Q] = 0 then Cv.Brush.Color := cDvGhost
         else if B.Trivial then Cv.Brush.Color := cDvTrivial
         else if D.Block = FCur then Cv.Brush.Color := cDvSel
+        else if B.Conflict then Cv.Brush.Color := cDvConflict
+        else if B.Moved > 0 then Cv.Brush.Color := cDvMoved
         else Cv.Brush.Color := cDvDiff;
         Cv.FillRect(X);
       end;
@@ -935,6 +1131,8 @@ begin
           Back := cDvSel;
           Mark := cDvSelWord;
         end
+        else if C.Conflict then Back := cDvConflict
+        else if C.Moved then Back := cDvMoved
         else Back := cDvDiff;
         if C.Extra then
           if C.Row.Block = FCur then Mark := cDvSelExtra else Mark := cDvExtra;
@@ -984,11 +1182,32 @@ begin
     for S := hdLeft to hdRight do
     begin
       Mid := P.Top + 4 + Ord(S) * (FLineH + 1);
+      if (S = hdRight) and FModel.HasBase then
+      begin
+        { Base: entre a esquerda e a direita. }
+        Cv.Brush.Color := clBtnFace;
+        Cv.FillRect(Rect(0, Mid, MapW, Mid + FLineH));
+        SetBkMode(Cv.Handle, TRANSPARENT);
+        Cv.Font.Color := clGrayText;
+        Cv.TextOut(MapW div 2 - FCharW div 2, Mid + 1, 'B');
+        Cv.Font.Color := clBlack;
+        if (FDetail.Row.Kind = dvBlock) and not FDetail.HasBase then Back := cDvGhost else Back := clWhite;
+        R := Rect(MapW, Mid, P.Right, Mid + FLineH);
+        Cv.Brush.Color := Back;
+        Cv.FillRect(R);
+        Txt := Copy(FDetail.BaseText, FHPos + 1, (R.Right - R.Left) div FCharW + 2);
+        SetBkMode(Cv.Handle, TRANSPARENT);
+        if Txt <> '' then
+          ExtTextOut(Cv.Handle, R.Left + 3, R.Top + 1, ETO_CLIPPED, @R, PChar(Txt), Length(Txt), nil);
+        Inc(Mid, FLineH + 1);
+      end;
       Cv.Brush.Color := clBtnFace;
       Cv.FillRect(Rect(0, Mid, MapW, Mid + FLineH));
       if FDetail.Row.Kind = dvGap then Continue;
       Back := clWhite;
       if FDetail.Row.Kind = dvBlock then Back := cDvDiff;
+      if FDetail.Moved then Back := cDvMoved;
+      if FDetail.Conflict then Back := cDvConflict;
       if FDetail.Pending then Back := cDvPending;
       if FDetail.Ghost[S] then Back := cDvGhost;
       if FDetail.Extra then Mark := cDvExtra else Mark := cDvWord;
@@ -1022,6 +1241,7 @@ end;
 
 procedure TDiffMergeView.Resize;
 begin
+  EndEdit(True);
   inherited;
   if HandleAllocated then
   begin
@@ -1060,6 +1280,7 @@ var
   Si: TScrollInfo;
   T: Int64;
 begin
+  EndEdit(True);
   T := FTop;
   case Msg.ScrollCode of
     SB_LINEUP: Dec(T);
@@ -1090,6 +1311,7 @@ procedure TDiffMergeView.WMHScroll(var Msg: TWMHScroll);
 var
   Si: TScrollInfo;
 begin
+  EndEdit(True);
   case Msg.ScrollCode of
     SB_LINEUP: Dec(FHPos, 4);
     SB_LINEDOWN: Inc(FHPos, 4);
@@ -1113,6 +1335,7 @@ end;
 
 procedure TDiffMergeView.ScrollWheel(ADelta: Integer);
 begin
+  EndEdit(True);
   if ADelta < 0 then Inc(FTop, 3) else Dec(FTop, 3);
   UpdateBars;
   Invalidate;
@@ -1125,6 +1348,7 @@ begin
   if not Result then Exit;
   if ssShift in Shift then
   begin
+    EndEdit(True);
     FHPos := EnsureRange(FHPos - Sign(WheelDelta) * 8, 0, cMaxText);
     UpdateBars;
     Invalidate;
@@ -1213,6 +1437,7 @@ end;
 
 procedure TDiffMergeView.GotoRow(const ARow: Int64; ACenter: Boolean);
 begin
+  EndEdit(True);
   if FTotal = 0 then Exit;
   FCaret := EnsureRange(ARow, 0, FTotal - 1);
   FAnchor := FCaret;

@@ -2,13 +2,14 @@ program HugeDiffTest;
 
 { Whole-file diff and merge engine (uHugeDiff).
 
-  HugeDiffTest                 the checks
+  HugeDiffTest [part]          the checks, or one part (options, far, repeated, texts, undo1..undo4,
+                               merges1..merges4)
   HugeDiffTest bench MB [dir]  times on two generated files of MB megabytes }
 
 {$APPTYPE CONSOLE}
 
 uses
-  Windows, SysUtils, StrUtils, Classes, Math, uFastFilePaths, uHugeDiff;
+  Windows, SysUtils, StrUtils, Classes, Math, uFastFilePaths, uHugeDiff, uSaveUndo;
 
 var
   Dir, LPath, RPath: string;
@@ -229,7 +230,7 @@ begin
   Result := Result + Copy(Own, Pos + 1, MaxInt);
 end;
 
-procedure RandomMerges;
+procedure RandomMerges(AFrom, ATo: Integer);
 var
   D: THugeDiff;
   Opt: THdOptions;
@@ -244,7 +245,7 @@ begin
   Opt := THdOptions.Default;
   D := THugeDiff.Create;
   try
-    for T := 1 to 400 do
+    for T := AFrom to ATo do
     begin
       RandSeed := T;
       MakePair(1 + Random(300), 2 + Random(500), Random(20), 1 + Random(40), #10, True);
@@ -314,6 +315,206 @@ begin
   finally
     Cur := nil;
     D.Free;
+  end;
+end;
+
+{ Everything the screen shows of the comparison. }
+function Dump(D: THugeDiff): string;
+var
+  I: Integer;
+  B: THdBlock;
+begin
+  Result := Format('%d %d %d|', [D.Count, D.DiffTotal, D.DiffLines]);
+  for I := 0 to D.Count - 1 do
+  begin
+    B := D.Blocks[I];
+    Result := Result + Format('%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d;', [B.Line[hdLeft], B.Line[hdRight],
+      B.Count[hdLeft], B.Count[hdRight], B.Ofs[hdLeft], B.Ofs[hdRight], B.Len[hdLeft], B.Len[hdRight],
+      B.Edit[hdLeft], B.Edit[hdRight], Ord(B.Take)]);
+  end;
+end;
+
+{ Several saves in a row, taken back and done again: files byte by byte and the comparison. }
+procedure SaveUndo(AFrom, ATo: Integer);
+type
+  TState = record
+    L, R, M: RawByteString;
+    Dec: Integer;
+  end;
+var
+  D: THugeDiff;
+  Opt: THdOptions;
+  T, I, N, X: Integer;
+  S: THdSide;
+  St: array of TState;    { St[2i]: before save i, St[2i+1]: after }
+  R: THdSaveResult;
+  Baks: TStringList;
+  Again: Boolean;
+  Raised: string;
+
+  function Now: TState;
+  begin
+    Result.L := GetFile(LPath);
+    Result.R := GetFile(RPath);
+    Result.M := RawByteString(Dump(D));
+  end;
+
+  procedure Same(const AName: string; const A: TState; AModel: Boolean);
+  var
+    B: TState;
+  begin
+    B := Now;
+    Check(AName + ' ' + IntToStr(T) + ' files', (A.L = B.L) and (A.R = B.R));
+    if AModel then Check(AName + ' ' + IntToStr(T) + ' model', A.M = B.M);
+  end;
+
+  function Held: Integer;
+  var
+    F: TSearchRec;
+  begin
+    Result := 0;
+    if FindFirst(Dir + 'ff_undo_*', faAnyFile, F) = 0 then
+      repeat
+        Inc(Result);
+      until FindNext(F) <> 0;
+    SysUtils.FindClose(F);
+  end;
+
+var
+  Keep, Dead: TKeptFile;
+  Path: string;
+begin
+  Opt := THdOptions.Default;
+  { What a session that ended badly left goes away; what is in use, or has another name, stays. }
+  KeptCleanup;
+  Check('old sessions', Held = 0);
+  Path := KeptNewPath(LPath);
+  PutFile(Path, 'in use');
+  Keep := TKeptFile.Create(Path, True);
+  PutFile(Dir + 'mine.bak', 'x');
+  Dead := TKeptFile.Create(Dir + 'mine.bak', True);
+  Dead.Release;
+  KeptCleanup;
+  Check('in use stays', (Held = 1) and FileExists(Dir + 'mine.bak'));
+  Keep.Release;
+  KeptCleanup;
+  Check('left over goes', Held = 0);
+  Keep.Free;
+  Dead.Free;
+  Baks := TStringList.Create;
+  try
+    for T := AFrom to ATo do
+    begin
+      RandSeed := T;
+      D := THugeDiff.Create;
+      try
+        D.KeepUndo := True;
+        { Small: the previous file is kept. Large: only the replaced bytes. }
+        if Odd(T) then D.UndoBytes := 0;
+        MakePair(1 + Random(200), 2 + Random(400), 2 + Random(20), 1 + Random(20), #10, T mod 7 = 0);
+        Compare(D, Opt);
+        St := nil;
+        N := 0;
+        Again := False;
+        while (N < 4) and (D.Count > 0) do
+        begin
+          if Random(2) = 0 then S := hdLeft else S := hdRight;
+          for I := 1 to 1 + Random(3) do
+          begin
+            X := Random(D.Count);
+            D.TakeRows(X, Random(D.Blocks[X].Rows), X, D.Blocks[X].Rows - 1, HdTakeOf(HdOther(S)));
+          end;
+          X := Random(D.Count);
+          if D.Blocks[X].Count[S] > 0 then D.EditLine(S, X, 0, 0, 0, 'edited ' + IntToStr(N));
+          if D.PendingCount(S) = 0 then Break;
+          SetLength(St, 2 * N + 2);
+          St[2 * N] := Now;
+          Check('keeps', (D.SaveKeeps(S, False) > 0) = (D.SaveKeeps(S, False) = D.Info(S).Size) );
+          R := D.Save(S, '', T mod 5 = 0, nil, nil, nil);
+          if R.BackupPath <> '' then Baks.Add(R.BackupPath);
+          Check('changed', R.Changed);
+          if D.NeedRecompare or (Random(6) = 0) then
+          begin
+            Compare(D, Opt);
+            Again := True;
+          end;
+          St[2 * N + 1] := Now;
+          Inc(N);
+          { Backup names have one second of resolution. }
+          if T mod 5 = 0 then Break;
+        end;
+        { Decisions first, then the save. }
+        if (N > 0) and (D.Count > 0) then
+        begin
+          D.TakeBlocks(0, 0, htLeft);
+          Check('order', D.CanUndo and not D.CanUndoSave);
+          D.Undo;
+          Check('order 2', not D.CanUndo and D.CanUndoSave and D.CanRedo);
+        end;
+        for I := N - 1 downto 0 do
+        begin
+          while D.CanUndo do D.Undo;
+          { Cancelled: nothing changes. }
+          Raised := '';
+          try
+            D.UndoSave(function: Boolean begin Result := True; end, nil, nil);
+          except
+            on E: Exception do Raised := E.ClassName;
+          end;
+          Check('cancel', Raised = 'EHdCancelled', Raised);
+          Check('cancel path', D.UndoSavePath(True) <> '');
+          D.UndoSave(nil, nil, nil);
+          if D.NeedRecompare then Compare(D, Opt);
+          Same('undo', St[2 * I], not Again);
+          if not Again then Check('pending again', D.CanUndo);
+        end;
+        Check('no more', not D.CanUndoSave);
+        for I := 0 to N - 1 do
+        begin
+          while D.CanUndo and (Random(2) = 0) do D.Undo;
+          while D.CanRedo do D.Redo;
+          Check('can redo', D.CanRedoSave);
+          D.RedoSave(nil, nil, nil);
+          if D.NeedRecompare then Compare(D, Opt);
+          Same('redo', St[2 * I + 1], not Again);
+          if T mod 5 = 0 then Check('backup back', FileExists(Baks[Baks.Count - 1]));
+        end;
+        if N > 0 then
+        begin
+          { Changed by somebody else: refuses, and a new comparison forgets it. }
+          PutFile(LPath, GetFile(LPath) + 'outside'#10);
+          Raised := '';
+          try
+            D.UndoSave(nil, nil, nil);
+          except
+            on E: Exception do Raised := E.ClassName;
+          end;
+          Check('outside change', Raised = 'EHdChanged', Raised);
+          Compare(D, Opt);
+          Check('forgotten', not D.CanUndoSave and not D.CanRedoSave);
+          Check('nothing held', Held = 0);
+          { A new decision drops the redo and its file. }
+          if (D.Count > 0) and (D.Blocks[0].Count[hdLeft] > 0) then
+          begin
+            D.TakeBlocks(0, 0, htLeft);
+            D.Save(hdRight, '', False, nil, nil, nil);
+            if D.NeedRecompare then Compare(D, Opt);
+            while D.CanUndo do D.Undo;
+            D.UndoSave(nil, nil, nil);
+            if D.NeedRecompare then Compare(D, Opt);
+            D.TakeBlocks(0, 0, htRight);
+            Check('redo dropped', not D.CanRedoSave and (Held = 0));
+          end;
+        end;
+      finally
+        Cur := nil;
+        D.Free;
+      end;
+      Check('left behind', Held = 0);
+    end;
+    for I := 0 to Baks.Count - 1 do SysUtils.DeleteFile(Baks[I]);
+  finally
+    Baks.Free;
   end;
 end;
 
@@ -879,8 +1080,17 @@ begin
   end;
 end;
 
+{ No parameter: all of them. Each part has its own folder, so parts can run at the same time. }
+function Part(const AName: string): Boolean;
 begin
-  Dir := IncludeTrailingPathDelimiter(EnsureFastFileTempSubDir('hugediff_test'));
+  Result := (ParamCount = 0) or SameText(ParamStr(1), AName);
+end;
+
+var
+  K: Integer;
+
+begin
+  Dir := IncludeTrailingPathDelimiter(EnsureFastFileTempSubDir('hugediff_test' + ParamStr(1)));
   LPath := Dir + 'left.txt';
   RPath := Dir + 'right.txt';
   try
@@ -913,11 +1123,16 @@ begin
       BenchFind(ParamStr(2), ParamStr(3));
       Exit;
     end;
-    OptionChecks;
-    FarResync;
-    RepeatedLines;
-    FindChecks;
-    RandomMerges;
+    if Part('options') then OptionChecks;
+    if Part('far') then FarResync;
+    if Part('repeated') then RepeatedLines;
+    if Part('texts') then FindChecks;
+    for K := 1 to 4 do
+      if Part('undo' + IntToStr(K)) then SaveUndo(K * 1000, K * 1000 + 24);
+    if Part('merges1') then RandomMerges(1, 100);
+    if Part('merges2') then RandomMerges(101, 200);
+    if Part('merges3') then RandomMerges(201, 300);
+    if Part('merges4') then RandomMerges(301, 400);
   except
     on E: Exception do
     begin

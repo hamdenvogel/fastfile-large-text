@@ -9,7 +9,7 @@ interface
 uses
   Winapi.Windows, Winapi.Messages, System.SysUtils, System.Classes, System.Types,
   Vcl.Graphics, Vcl.Controls, Vcl.Forms, Vcl.StdCtrls, Vcl.ExtCtrls, Vcl.ComCtrls, Vcl.Menus, Vcl.Dialogs,
-  sSpeedButton, uHugeDiff, uDiffMergeView;
+  sSpeedButton, uHugeDiff, uDiffMergeView, uDiffRules, uKeyDiff, uDiffLegend, uKeyDiffPanel, uPatchApply;
 
 type
   { AStage: 0 soltar o arquivo, 1 reabrir, 2 so' redesenhar (como em uCompareMergeUI). }
@@ -33,7 +33,9 @@ type
     destructor Destroy; override;
   end;
 
-  TDiffJobKind = (djNone, djSave, djSaveCopy, djFind, djExport);
+  THdSides = set of THdSide;
+
+  TDiffJobKind = (djNone, djSave, djSaveCopy, djFind, djExport, djRule, djPatch, djBase, djKeyExport, djUndoSave, djRedoSave);
 
   TDiffMergePanel = class(TPanel)
   private
@@ -45,6 +47,17 @@ type
     FBtns: array of TsSpeedButton;
     FStatus: TLabel;
     FBar: TProgressBar;
+    FCancel: TButton;
+    FLog: TLabel;
+    FLogPop: TPopupMenu;
+    FOpTick: UInt64;           { inicio da operacao em andamento, para o log }
+    FOpFiles: string;
+    FCompareLog: Boolean;      { comparacao por linhas ainda sem linha no log }
+    FUndoSaves: Boolean;
+    FAskUndo: Boolean;
+    FKeepBig: Integer;         { 0 perguntar, 1 guardar, 2 nao guardar }
+    FAskKeepBytes: Int64;
+    FUndoSide: THdSide;
     FTimer: TTimer;
     FPop, FCtx: TPopupMenu;
     FOpen: TOpenDialog;
@@ -71,6 +84,42 @@ type
     FOnSaved: TGetStrProc;
     FOnWait: TDiffWaitEvent;
     FOnHistoryFiles: TDiffListEvent;
+    FOnAskAi: TGetStrProc;
+    FLegend: TDiffLegend;
+    FShowLegend: Boolean;
+    FKey: TKeyDiff;
+    FKeyOpt: TKeyOptions;
+    FKeyPanel: TKeyDiffPanel;
+    { FKeyMode: a tela mostra o resultado por chave. FKeyBusy: comparando por chave. }
+    FKeyMode, FKeyBusy: Boolean;
+    FGotoSide: THdSide;
+    FGotoLine: Int64;         { linha para mostrar quando a comparacao terminar }
+    FRule: THdMergeRule;
+    FRuleTake: THdTake;
+    FRuleRows: Int64;
+    FPatch: TPatchResult;
+    FBaseDone: Integer;
+    FEditRow: TDvRow;
+    FEditSide: THdSide;
+    procedure LineEdited(const AText: string; AChanged: Boolean; AMove: Integer);
+    procedure BeginLineEdit(AQuiet: Boolean);
+    procedure LegendPick(AKind: THdKind);
+    procedure UpdateLegend;
+    procedure ShowTools(ABtn: TControl);
+    procedure KeyCompare;
+    procedure KeyTick;
+    procedure SetKeyMode(AOn: Boolean);
+    procedure KeyBack(Sender: TObject);
+    procedure KeyGoto(ASide: THdSide; const ALine: Int64);
+    procedure KeyExport(Sender: TObject);
+    procedure EditRules;
+    procedure MergeByRule;
+    function PreviewRule(const ARule: THdMergeRule): string;
+    procedure PatchLeft;
+    procedure MergeBase;
+    procedure AskAi;
+    function JobStop(J: TDiffJob): THdStop;
+    function JobProgress(J: TDiffJob): THdProgress;
     procedure AddBtn(ATag: Integer; const AText: string);
     procedure BtnClick(Sender: TObject);
     procedure Command(ACmd: Integer);
@@ -90,6 +139,18 @@ type
     procedure ShowOptions(ABtn: TControl);
     procedure Take(ATake: THdTake; ANext, AExactRows: Boolean);
     procedure EditCurrentLine(Sender: TObject);
+    procedure CancelClick(Sender: TObject);
+    procedure LogClick(Sender: TObject);
+    procedure LogOp(const AName, AResult: string; const ABytes: Int64; const ADetail: string = '');
+    procedure LogBegin(const AFiles: string);
+    function JobTitle(AKind: TDiffJobKind): string;
+    procedure LogJob(AKind: TDiffJobKind; J: TDiffJob; const AName: string);
+    procedure LogCompare;
+    procedure ViewLog;
+    procedure OpenLogFolder;
+    procedure SaveBack(AUndo: Boolean);
+    function BeforeSwap(J: TDiffJob; AWhich: THdSides): TProc;
+    function KeepForUndo(S: THdSide; ABackup: Boolean): Boolean;
     procedure StartJob(AKind: TDiffJobKind; const AWork: TProc<TDiffJob>);
     procedure FinishJob;
     procedure JobWait;
@@ -123,7 +184,31 @@ type
     { Preenche os lados: arquivo aberto e, a' direita, a ultima versao comparada com ele. }
     procedure SetFiles(const ALeft, ARight: string);
     procedure Compare;
+    { Sem janelas de opcoes: as mesmas acoes do menu Ferramentas. }
+    procedure StartKeyCompare(const AOpt: TKeyOptions);
+    procedure StartRule(const ARule: THdMergeRule; ATake: THdTake);
+    procedure StartPatch(const APatch, AOut: string);
+    procedure StartBase(const ABase: string);
+    procedure SetRules(const ARules: TDiffRules);
+    { O resumo das diferencas que vai para a IA. }
+    function AiText(AAnonymous: Boolean): string;
+    property Legend: TDiffLegend read FLegend;
+    property KeyPanel: TKeyDiffPanel read FKeyPanel;
+    property KeyDiff: TKeyDiff read FKey;
+    property KeyMode: Boolean read FKeyMode;
+    property KeyBusy: Boolean read FKeyBusy;
+    property OnAskAi: TGetStrProc read FOnAskAi write FOnAskAi;
     procedure StopAll;
+    { Cancela o que estiver em andamento. False: nada estava. }
+    function CancelWork: Boolean;
+    property UndoSaves: Boolean read FUndoSaves write FUndoSaves;
+    { Confirmacao ao desfazer/refazer uma gravacao. }
+    property AskUndo: Boolean read FAskUndo write FAskUndo;
+    { Versao anterior grande: 0 perguntar, 1 guardar, 2 nao guardar; a partir de AskKeepBytes. }
+    property KeepBig: Integer read FKeepBig write FKeepBig;
+    property AskKeepBytes: Int64 read FAskKeepBytes write FAskKeepBytes;
+    property CancelButton: TButton read FCancel;
+    property LogLink: TLabel read FLog;
     function HasPending: Boolean;
     { True: nada pendente, ou o usuario aceitou descartar. }
     function ConfirmDiscard: Boolean;
@@ -145,8 +230,8 @@ type
 implementation
 
 uses
-  System.Math, System.IniFiles, System.RegularExpressions, uI18n, UnConsts, uBidiLayout,
-  uFastFileMsgDlg, uDiffVersions, uFastFilePaths, uTextEncoding, uUserPrefs;
+  Winapi.ShellAPI, System.Math, System.IniFiles, System.RegularExpressions, uI18n, UnConsts, uBidiLayout,
+  uFastFileMsgDlg, uFastMergeDlgs, uFastMergeLog, uSaveUndo, uAnonymize, uDiffVersions, uFastFilePaths, uTextEncoding, uUserPrefs, UnUtils;
 
 const
   cmCompare = 1;
@@ -184,10 +269,26 @@ const
   cmFilter = 37;
   cmBackup = 38;
   cmClearPairs = 39;
+  cmTools = 40;
+  cmKeyCompare = 41;
+  cmRules = 42;
+  cmRuleMerge = 43;
+  cmPatch = 44;
+  cmBase = 45;
+  cmAi = 46;
+  cmLegend = 47;
+  cmGotoMoved = 48;
+  cmLogView = 49;
+  cmLogFile = 50;
+  cmLogFolder = 51;
+  cmLogClear = 52;
+  cmUndoSaves = 53;
+  cmAskAgain = 54;
 
   cAutoCompareBytes = Int64(256) * 1024 * 1024;
   cContextLines = 3;
   cWaitAfterMs = 400;       { trabalhos curtos nao piscam o aviso de espera }
+  cAskKeepBytes = Int64(1) shl 30;
   cMaxCopyLines = 100000;
   cMaxEditChars = 30000;
 
@@ -257,7 +358,10 @@ begin
   FModel := THugeDiff.Create;
   FVersPaths := TStringList.Create;
   FOpt := THdOptions.Default;
+  FAskKeepBytes := cAskKeepBytes;
   LoadPrefs;
+  { O que uma sessao que terminou mal deixou no disco. }
+  KeptCleanup;
   for S := hdLeft to hdRight do
   begin
     FEdit[S] := TEdit.Create(Self);
@@ -300,6 +404,7 @@ begin
   AddBtn(cmOnlyDiffs, '');
   AddBtn(cmSwap, #$21C4);
   AddBtn(cmReport, '');
+  AddBtn(cmTools, '');
   AddBtn(cmOptions, '');
   FStatus := TLabel.Create(Self);
   FStatus.Parent := Self;
@@ -311,6 +416,20 @@ begin
   FBar.Parent := Self;
   FBar.Max := 1000;
   FBar.Visible := False;
+  FCancel := TButton.Create(Self);
+  FCancel.Parent := Self;
+  FCancel.Visible := False;
+  FCancel.ShowHint := True;
+  FCancel.OnClick := CancelClick;
+  FLog := TLabel.Create(Self);
+  FLog.Parent := Self;
+  FLog.AutoSize := False;
+  FLog.Alignment := taRightJustify;
+  FLog.Transparent := True;
+  FLog.Cursor := crHandPoint;
+  FLog.ShowHint := True;
+  FLog.Font.Color := clGrayText;
+  FLog.OnClick := LogClick;
   FView := TDiffMergeView.Create(Self);
   FView.Parent := Self;
   FView.Model := FModel;
@@ -322,7 +441,23 @@ begin
   FCtx := TPopupMenu.Create(Self);
   FCtx.OnPopup := CtxPopup;
   AddItem(FCtx, '-', 0);
+  FLogPop := TPopupMenu.Create(Self);
   FView.PopupMenu := FCtx;
+  FLegend := TDiffLegend.Create(Self);
+  FLegend.Parent := Self;
+  FLegend.Font.Assign(FBtns[0].Font);
+  FLegend.OnPick := LegendPick;
+  FKeyPanel := TKeyDiffPanel.Create(Self);
+  FKeyPanel.Parent := Self;
+  FKeyPanel.Visible := False;
+  FKeyPanel.OnBack := KeyBack;
+  FKeyPanel.OnGoto := KeyGoto;
+  FKeyPanel.OnExport := KeyExport;
+  FKey := TKeyDiff.Create;
+  FKeyOpt.Rules := TDiffRules.Default;
+  FKeyOpt.Rules.Header := True;
+  FRule.Kinds := [hkChanged, hkOnlyLeft, hkOnlyRight, hkMoved];
+  FRuleTake := htLeft;
   FOpen := TOpenDialog.Create(Self);
   FOpen.Options := FOpen.Options + [ofFileMustExist, ofHideReadOnly];
   FTimer := TTimer.Create(Self);
@@ -336,6 +471,7 @@ begin
   FOnSaved := nil;
   StopAll;
   FView.Model := nil;
+  FKey.Free;
   FModel.Free;
   FVersPaths.Free;
   inherited;
@@ -350,6 +486,9 @@ procedure TDiffMergePanel.StopAll;
 var
   S: THdSide;
 begin
+  FKey.Stop;
+  FKey.WaitDone;
+  FKeyBusy := False;
   FModel.Stop;
   FModel.WaitDone;
   if not Assigned(FJob) then Exit;
@@ -359,9 +498,23 @@ begin
   FreeAndNil(FJob);
   FView.Busy := False;
   JobWaitEnd;
-  if FJobKind = djSave then
+  if FJobKind in [djSave, djUndoSave, djRedoSave] then
     for S := hdLeft to hdRight do NotifyMain(S);
   FJobKind := djNone;
+end;
+
+function TDiffMergePanel.CancelWork: Boolean;
+begin
+  Result := True;
+  if FKeyBusy then FKey.Stop
+  else if Assigned(FJob) then FJob.Cancel := True
+  else if Running then FModel.Stop
+  else Result := False;
+end;
+
+procedure TDiffMergePanel.CancelClick(Sender: TObject);
+begin
+  CancelWork;
 end;
 
 function TDiffMergePanel.PathsMatch: Boolean;
@@ -422,7 +575,7 @@ begin
   for B in FBtns do
     case B.Tag of
       cmCompare:
-        if Running or Assigned(FJob) then Text(TrText('Hub.Stop'), TrText('Hub.Stop') + ' (Esc)')
+        if Running or FKeyBusy or Assigned(FJob) then Text(TrText('Hub.Stop'), TrText('Hub.Stop') + ' (Esc)')
         else Text(TrText('DiffX.Compare'), TrText('DiffX.Compare') + ' (F5)');
       cmFirst: Text('', TrText('DiffX.First') + ' (Alt+Home)');
       cmPrev: Text('', TrText('Diff.PrevChange') + ' (Alt+'#$2191')');
@@ -434,9 +587,7 @@ begin
       cmToRightNext: Text('', TrText('DiffX.ToRightNext') + ' (Ctrl+Alt+'#$2192')');
       cmAllLeft: Text('', TrText('DiffX.AllLeft'));
       cmAllRight: Text('', TrText('DiffX.AllRight'));
-      cmUndo: Text('', TrText('Undo') + ' (Ctrl+Z)');
-      cmRedo: Text('', TrText('Redo') + ' (Ctrl+Y)');
-      cmSaveLeft: Text(TrText('DiffX.SaveLeft'), TrText('DiffX.SaveLeft') + ' (Ctrl+S)');
+            cmSaveLeft: Text(TrText('DiffX.SaveLeft'), TrText('DiffX.SaveLeft') + ' (Ctrl+S)');
       cmSaveRight: Text(TrText('DiffX.SaveRight'), TrText('DiffX.SaveRight') + ' (Ctrl+S)');
       cmFind: Text(TrText('Search'), TrText('Search') + ' (Ctrl+F, F3)');
       cmGoto: Text(TrText('Ir para linha'), TrText('Ir para linha') + ' (Ctrl+G)');
@@ -445,6 +596,7 @@ begin
         else Text(TrText('DiffX.ShowAll'), TrText('DiffX.ShowAll'));
       cmSwap: Text('', TrText('DiffX.Swap'));
       cmReport: Text(TrText('DiffX.Report'), TrText('DiffX.Report'));
+      cmTools: Text(TrText('FMx.Tools') + ' '#$25BE, TrText('FMx.Tools'));
       cmOptions: Text(TrText('Options') + ' '#$25BE, TrText('Options'));
     end;
   for S := hdLeft to hdRight do
@@ -452,8 +604,14 @@ begin
     FBrowse[S].Caption := TrText('Browse...');
     FVers[S].Hint := TrText('DiffX.VersionsHint');
   end;
+  FCancel.Caption := TrText('Cancel');
+  FCancel.Hint := TrText('Cancel') + ' (Esc)';
+  FLog.Caption := TrText('FMx.Log') + ' '#$25BE;
+  FLog.Hint := TrText('FMx.LogInfo');
   FEdit[hdLeft].TextHint := TrText('Left file');
   FEdit[hdRight].TextHint := TrText('Right file');
+  FLegend.ApplyLanguage;
+  FKeyPanel.ApplyLanguage;
   UpdateButtons;
   UpdateStatus;
   DoLayout;
@@ -510,8 +668,29 @@ begin
     W := Min(260, ClientWidth div 4);
     FBar.SetBounds(6, ClientHeight - TH - 6, W, TH + 2);
     if FBar.Visible then X := W + 14 else X := 6;
-    FStatus.SetBounds(X, ClientHeight - TH - 6, ClientWidth - 6 - X, TH + 4);
-    FView.SetBounds(4, Y, ClientWidth - 8, Max(60, ClientHeight - TH - 10 - Y));
+    { Cancelar ao lado da barra, enquanto houver algo em andamento. }
+    if FCancel.Visible then
+    begin
+      Bmp.Canvas.Font.Assign(FCancel.Font);
+      BW := Bmp.Canvas.TextWidth(FCancel.Caption) + 20;
+      FCancel.SetBounds(X - 4, ClientHeight - TH - 9, BW, TH + 8);
+      Inc(X, BW + 4);
+    end;
+    Bmp.Canvas.Font.Assign(FLog.Font);
+    BW := Bmp.Canvas.TextWidth(FLog.Caption) + 6;
+    FLog.SetBounds(ClientWidth - 8 - BW, ClientHeight - TH - 6, BW, TH + 4);
+    FStatus.SetBounds(X, ClientHeight - TH - 6, ClientWidth - 16 - BW - X, TH + 4);
+    { Legenda entre os paineis e a linha de estado. }
+    FLegend.Visible := FShowLegend and not FKeyMode;
+    W := ClientHeight - TH - 10;
+    if FLegend.Visible then
+    begin
+      X := FLegend.Arrange(ClientWidth - 8);
+      FLegend.SetBounds(4, W - X, ClientWidth - 8, X);
+      Dec(W, X + 2);
+    end;
+    FView.SetBounds(4, Y, ClientWidth - 8, Max(60, W - Y));
+    FKeyPanel.SetBounds(4, Y, ClientWidth - 8, Max(60, ClientHeight - TH - 10 - Y));
   finally
     Bmp.Free;
   end;
@@ -710,8 +889,12 @@ begin
   AddItem(FPop, TrText('DiffX.IgnoreNumbers'), cmNumbers, True, FOpt.IgnoreNumbers);
   AddItem(FPop, TrText('DiffX.Filter'), cmFilter, True, FOpt.Filter <> '');
   AddItem(FPop, '-', 0);
+  AddItem(FPop, TrText('FMx.ShowLegend'), cmLegend, True, FShowLegend);
   AddItem(FPop, TrText('DiffX.Backup'), cmBackup, True, FBackup);
+  AddItem(FPop, TrText('FMx.UndoSaves'), cmUndoSaves, True, FUndoSaves);
+  if not FAskUndo or (FKeepBig <> 0) then AddItem(FPop, TrText('FMx.AskAgain'), cmAskAgain);
   AddItem(FPop, TrText('DiffX.SaveCopy'), cmSaveCopy, FModel.Ready and not Assigned(FJob));
+  AddItem(FPop, TrText('FMx.LogView') + '...', cmLogView);
   DropMenu(FPop, ABtn);
 end;
 
@@ -729,8 +912,12 @@ begin
   AddItem(FCtx, TrText('DiffX.LinesLeft'), cmLinesLeft, Sel);
   AddItem(FCtx, '-', 0);
   AddItem(FCtx, TrText('Edit Line'), cmEdit, Ok);
-  AddItem(FCtx, TrText('Undo'), cmUndo, Ok and FModel.CanUndo);
-  AddItem(FCtx, TrText('Redo'), cmRedo, Ok and FModel.CanRedo);
+  if FView.Resolve(FView.Caret, A) and (A.Kind = dvBlock) and (FModel.Blocks[A.Block].Moved > 0) then
+    AddItem(FCtx, TrText('FMx.GotoMoved'), cmGotoMoved);
+  if FModel.CanUndoSave then AddItem(FCtx, TrText('FMx.UndoSave') + '...', cmUndo, not Assigned(FJob))
+  else AddItem(FCtx, TrText('Undo'), cmUndo, Ok and FModel.CanUndo);
+  if FModel.CanRedoSave then AddItem(FCtx, TrText('FMx.RedoSave') + '...', cmRedo, not Assigned(FJob))
+  else AddItem(FCtx, TrText('Redo'), cmRedo, Ok and FModel.CanRedo);
   AddItem(FCtx, '-', 0);
   AddItem(FCtx, TrText('Copy selection'), cmCopyText, FView.Total > 0);
   AddItem(FCtx, TrText('Select all'), cmSelectAll, FView.Total > 0);
@@ -739,8 +926,11 @@ end;
 
 procedure TDiffMergePanel.BtnClick(Sender: TObject);
 begin
+  FView.EndEdit(True);
   if TComponent(Sender).Tag = cmOptions then
     ShowOptions(TControl(Sender))
+  else if TComponent(Sender).Tag = cmTools then
+    ShowTools(TControl(Sender))
   else
     Command(TComponent(Sender).Tag);
 end;
@@ -755,13 +945,12 @@ procedure TDiffMergePanel.Command(ACmd: Integer);
   end;
 
 begin
+  FView.EndEdit(True);
   FNote := '';
   FDiscardOk := False;
   case ACmd of
     cmCompare:
-      if Running then FModel.Stop
-      else if Assigned(FJob) then FJob.Cancel := True
-      else Compare;
+      if not CancelWork then Compare;
     cmFirst: FView.GotoDiff(-2);
     cmPrev: FView.GotoDiff(-1);
     cmNext: FView.GotoDiff(1);
@@ -781,16 +970,22 @@ begin
       end;
     cmUndo:
       if not Assigned(FJob) then
-      begin
-        FModel.Undo;
-        FView.Sync;
-      end;
+        if FModel.CanUndoSave then
+          SaveBack(True)
+        else
+        begin
+          FModel.Undo;
+          FView.Sync;
+        end;
     cmRedo:
       if not Assigned(FJob) then
-      begin
-        FModel.Redo;
-        FView.Sync;
-      end;
+        if FModel.CanRedoSave then
+          SaveBack(False)
+        else
+        begin
+          FModel.Redo;
+          FView.Sync;
+        end;
     cmSaveLeft: SaveSides(True, False);
     cmSaveRight: SaveSides(False, True);
     cmSaveCopy: SaveCopy;
@@ -826,7 +1021,31 @@ begin
     cmNumbers: begin FOpt.IgnoreNumbers := not FOpt.IgnoreNumbers; Changed; end;
     cmFilter: SetFilter;
     cmBackup: begin FBackup := not FBackup; SavePrefs; end;
+    cmUndoSaves: begin FUndoSaves := not FUndoSaves; SavePrefs; end;
+    cmAskAgain:
+      begin
+        FAskUndo := True;
+        FKeepBig := 0;
+        SavePrefs;
+      end;
+    cmLogView: ViewLog;
+    cmLogFile: begin TFmLog.ToFile := not TFmLog.ToFile; SavePrefs; end;
+    cmLogFolder: OpenLogFolder;
+    cmLogClear: TFmLog.Clear;
     cmClearPairs: DiffPairsClear;
+    cmKeyCompare: KeyCompare;
+    cmRules: EditRules;
+    cmRuleMerge: MergeByRule;
+    cmPatch: PatchLeft;
+    cmBase: MergeBase;
+    cmAi: AskAi;
+    cmGotoMoved: FView.GotoMoved;
+    cmLegend:
+      begin
+        FShowLegend := not FShowLegend;
+        SavePrefs;
+        DoLayout;
+      end;
   end;
   UpdateButtons;
   UpdateStatus;
@@ -887,7 +1106,7 @@ begin
           Exit;
         end;
       VK_ESCAPE:
-        if Running or Assigned(FJob) then Cmd := cmCompare;
+        if Running or FKeyBusy or Assigned(FJob) then Cmd := cmCompare;
     end;
   if Cmd = 0 then Exit;
   Key := 0;
@@ -906,7 +1125,8 @@ procedure TDiffMergePanel.Compare;
 var
   L, R: string;
 begin
-  if Assigned(FJob) then Exit;
+  if Assigned(FJob) or FKeyBusy then Exit;
+  FView.EndEdit(True);
   L := Trim(FEdit[hdLeft].Text);
   R := Trim(FEdit[hdRight].Text);
   if (L = '') or not FileExists(L) then
@@ -943,11 +1163,18 @@ begin
   except
     on E: Exception do
     begin
+      FGotoLine := 0;
+      FLastState := FModel.State;
+      FView.Reset;
+      ApplyLanguage;
       ShowError(E);
       Exit;
     end;
   end;
+  SetKeyMode(False);
   DiffPairAdd(L, R);
+  LogBegin('');
+  FCompareLog := True;
   FJumpFirst := True;
   FLastState := hsRunning;
   FView.Reset;
@@ -958,12 +1185,13 @@ end;
 
 function TDiffMergePanel.HasPending: Boolean;
 begin
-  Result := (Assigned(FJob) and (FJobKind = djSave)) or
+  Result := (Assigned(FJob) and (FJobKind in [djSave, djUndoSave, djRedoSave])) or
     (not Running and ((FModel.PendingCount(hdLeft) > 0) or (FModel.PendingCount(hdRight) > 0)));
 end;
 
 function TDiffMergePanel.ConfirmDiscard: Boolean;
 begin
+  FView.EndEdit(True);
   Result := FDiscardOk or not HasPending or
     FastFileMsgYesNo(TrText('DiffX.Discard'), '', False);
   { Fechar a aba e reabri-la nao pergunta de novo. }
@@ -985,6 +1213,11 @@ begin
     end;
     Exit;
   end;
+  if FKeyBusy then
+  begin
+    KeyTick;
+    Exit;
+  end;
   St := FModel.State;
   if (St <> hsRunning) and (St = FLastState) then Exit;
   FView.Sync;
@@ -994,7 +1227,15 @@ begin
   if St <> FLastState then
   begin
     FLastState := St;
+    LogCompare;
     ApplyLanguage;
+    if (FGotoLine > 0) and (St in [hsDone, hsStopped]) then
+    begin
+      FView.Side := FGotoSide;
+      FView.GotoRow(FView.RowOfLine(FGotoSide, FGotoLine));
+      FJumpFirst := False;
+    end;
+    FGotoLine := 0;
     if St = hsFailed then
       if FModel.Error = '*longline*' then FastFileMsgWarn(TrText('DiffX.LongLine'))
       else if FModel.Error = '*changed*' then FastFileMsgWarn(TrText('Merge.FileChanged'))
@@ -1036,57 +1277,657 @@ begin
 end;
 
 procedure TDiffMergePanel.EditCurrentLine(Sender: TObject);
+begin
+  BeginLineEdit(False);
+end;
+
+{ Abre a linha do cursor para editar no proprio painel. AQuiet: sem aviso se nao der. }
+procedure TDiffMergePanel.BeginLineEdit(AQuiet: Boolean);
 var
   R: TDvRow;
-  S: THdSide;
+  S, Q: THdSide;
   B: THdBlock;
   Raw: RawByteString;
   T: TArray<RawByteString>;
-  Old, Txt: string;
-  Done: Boolean;
+  Old: string;
 begin
-  if not FModel.Ready or Assigned(FJob) then Exit;
+  if not FModel.Ready or Assigned(FJob) or FKeyBusy then Exit;
   S := FView.Side;
   if not FView.Resolve(FView.Caret, R) or (R.Kind = dvGap) or (R.Line[S] = 0) then Exit;
   Raw := '';
   B := Default(THdBlock);
+  Q := S;
   if R.Kind = dvBlock then
   begin
     B := FModel.Blocks[R.Block];
-    if B.Edit[S] <> 0 then Raw := FModel.EditText(B.Edit[S]);
+    { Linha ja' copiada do outro lado: edita o texto que esta' na tela. }
+    if (B.Take <> htNone) and (B.Take <> HdTakeOf(S)) then Q := HdOther(S);
+    if R.Line[Q] = 0 then Exit;
+    if B.Edit[Q] <> 0 then Raw := FModel.EditText(B.Edit[Q]);
   end;
-  if B.Edit[S] = 0 then
+  if B.Edit[Q] = 0 then
   begin
-    T := FModel.ReadLines(S, R.Line[S], 1, cMaxEditChars * 4);
+    T := FModel.ReadLines(Q, R.Line[Q], 1, cMaxEditChars * 4);
     if Length(T) = 0 then Exit;
     Raw := T[0];
   end;
-  Old := FModel.DecodeText(S, Raw);
+  Old := FModel.DecodeText(Q, Raw);
   { Texto que nao volta aos mesmos bytes, cortado ou com caracteres de controle nao passa por
     um campo de edicao sem perda. }
   if (Length(Old) > cMaxEditChars) or (Pos(#0, Old) > 0) or (Pos(#13, Old) > 0) or
-     (RawByteString(UnicodeTextToFileBytes(Old, FModel.Info(S).Enc)) <> Raw) then
+     (RawByteString(UnicodeTextToFileBytes(Old, FModel.Info(Q).Enc)) <> Raw) then
   begin
-    FastFileMsgWarn(TrText('DiffX.EditNo'));
+    if not AQuiet then FastFileMsgWarn(TrText('DiffX.EditNo'));
     Exit;
   end;
-  Txt := Old;
-  if not InputQuery(ExtractFileName(FModel.Info(S).Path) + ' - ' + Num(R.Line[S]),
-    TrText('Edit Line'), Txt) or (Txt = Old) then Exit;
-  Done := False;
-  try
-    if R.Kind = dvBlock then
-      Done := FModel.EditLine(S, R.Block, R.BlockRow, 0, 0, Txt)
-    else
-      Done := FModel.EditLine(S, -1, 0, R.Line[hdLeft], R.Line[hdRight], Txt);
-  except
-    on E: Exception do ShowError(E);
-  end;
-  if Done then
+  FEditRow := R;
+  FEditSide := S;
+  FView.BeginEdit(Old, LineEdited);
+  FNote := TrText('FMx.EditHint');
+  UpdateStatus;
+  FNote := '';
+end;
+
+procedure TDiffMergePanel.LineEdited(const AText: string; AChanged: Boolean; AMove: Integer);
+var
+  Done: Boolean;
+  Row: Int64;
+  R: TDvRow;
+  N: Integer;
+begin
+  if AChanged and FModel.Ready and not Assigned(FJob) then
   begin
-    FView.Sync;
-    FView.GotoRow(FView.Caret, False);
+    Done := False;
+    try
+      if FEditRow.Kind = dvBlock then
+        Done := FModel.EditLine(FEditSide, FEditRow.Block, FEditRow.BlockRow, 0, 0, AText)
+      else
+        Done := FModel.EditLine(FEditSide, -1, 0, FEditRow.Line[hdLeft], FEditRow.Line[hdRight], AText);
+    except
+      on E: Exception do ShowError(E);
+    end;
+    if Done then
+    begin
+      FView.Sync;
+      FView.GotoRow(FView.Caret, False);
+    end;
   end;
+  UpdateStatus;
+  if AMove = 0 then Exit;
+  { Proxima linha que existe deste lado. }
+  Row := FView.Caret;
+  for N := 1 to 1000 do
+  begin
+    Inc(Row, AMove);
+    if (Row < 0) or (Row >= FView.Total) then Exit;
+    if FView.Resolve(Row, R) and (R.Kind <> dvGap) and (R.Line[FEditSide] > 0) then
+    begin
+      FView.Side := FEditSide;
+      FView.GotoRow(Row, False);
+      BeginLineEdit(True);
+      Exit;
+    end;
+  end;
+end;
+
+{ --- legenda e ferramentas ------------------------------------------------------ }
+
+procedure TDiffMergePanel.LegendPick(AKind: THdKind);
+begin
+  if Assigned(FJob) then Exit;
+  FView.GotoKind(AKind);
+  if FView.CanFocus and Showing then FView.SetFocus;
+end;
+
+procedure TDiffMergePanel.UpdateLegend;
+begin
+  if Assigned(FJob) then Exit;
+  if FLegend.SetCounts(FModel.KindCounts, FModel.State <> hsIdle) and FLegend.Visible then DoLayout;
+end;
+
+procedure TDiffMergePanel.ShowTools(ABtn: TControl);
+var
+  Files, Ok: Boolean;
+
+  procedure Add(const AKey: string; ACmd: Integer; AEnabled: Boolean; AChecked: Boolean = False);
+  begin
+    AddItem(FPop, TrText(AKey) + '...', ACmd, AEnabled, AChecked);
+  end;
+
+begin
+  FPop.Items.Clear;
+  Files := FileExists(Trim(FEdit[hdLeft].Text)) and FileExists(Trim(FEdit[hdRight].Text));
+  Ok := FModel.Ready and PathsMatch and not FKeyMode;
+  Add('FMx.KeyCompare', cmKeyCompare, Files);
+  Add('FMx.Rules', cmRules, True, FOpt.Rules.Active);
+  AddItem(FPop, '-', 0);
+  Add('FMx.RuleMerge', cmRuleMerge, Ok and (FModel.Count > 0));
+  Add('FMx.Base', cmBase, Ok and (FModel.State = hsDone));
+  Add('FMx.Patch', cmPatch, FileExists(Trim(FEdit[hdLeft].Text)));
+  AddItem(FPop, '-', 0);
+  Add('FMx.AI', cmAi, Ok and (FModel.DiffTotal > 0) and Assigned(FOnAskAi));
+  DropMenu(FPop, ABtn);
+end;
+
+function TDiffMergePanel.JobStop(J: TDiffJob): THdStop;
+begin
+  Result :=
+    function: Boolean
+    begin
+      Result := J.Cancel;
+    end;
+end;
+
+function TDiffMergePanel.JobProgress(J: TDiffJob): THdProgress;
+begin
+  Result :=
+    procedure(const ADone, ATotal: Int64)
+    begin
+      J.Done := ADone;
+      J.Total := ATotal;
+    end;
+end;
+
+procedure TDiffMergePanel.EditRules;
+var
+  R: TDiffRules;
+begin
+  R := FOpt.Rules;
+  if EditDiffRules(Self, R) then SetRules(R);
+end;
+
+{ Como o filtro, as regras nao sao guardadas entre sessoes. }
+procedure TDiffMergePanel.SetRules(const ARules: TDiffRules);
+begin
+  FOpt.Rules := ARules;
+  if FModel.State <> hsIdle then Compare;
+end;
+
+{ --- log --- }
+
+procedure TDiffMergePanel.LogBegin(const AFiles: string);
+begin
+  FOpTick := GetTickCount64;
+  FOpFiles := AFiles;
+end;
+
+{ Operacao | resultado | tempo e velocidade | arquivos | detalhes }
+procedure TDiffMergePanel.LogOp(const AName, AResult: string; const ABytes: Int64; const ADetail: string);
+var
+  T: string;
+  Ms: UInt64;
+  S: THdSide;
+begin
+  Ms := GetTickCount64 - FOpTick;
+  T := AName + ' | ' + AResult + ' | ' + FormatFloat('0.00', Ms / 1000) + ' s';
+  { Muito pouco para dizer a velocidade. }
+  if (ABytes >= 10 * 1024 * 1024) and (Ms > 0) then
+    T := T + ' (' + FormatFloat('#,##0', ABytes / 1048576 / Ms * 1000) + ' MB/s)';
+  for S := hdLeft to hdRight do
+    if Trim(FEdit[S].Text) <> '' then
+      T := T + ' | ' + Trim(FEdit[S].Text) + ' (' + SizeText(Max(Int64(0),
+        FileSizeOnDisk(Trim(FEdit[S].Text)))) + ')';
+  if FOpFiles <> '' then T := T + ' | -> ' + FOpFiles;
+  if ADetail <> '' then T := T + ' | ' + ADetail;
+  { As marcas de direcao dos numeros so' servem na tela. }
+  T := StringReplace(StringReplace(T, #$202A, '', [rfReplaceAll]), #$202C, '', [rfReplaceAll]);
+  TFmLog.Add(T);
+end;
+
+procedure TDiffMergePanel.LogJob(AKind: TDiffJobKind; J: TDiffJob; const AName: string);
+var
+  T, D: string;
+  S: THdSide;
+begin
+  if J.Error is EHdCancelled then T := TrText('FMx.Cancelled')
+  else if Assigned(J.Error) then T := TrText('Error') + ': ' + J.Error.ClassName + ' ' + J.Error.Message
+  else T := 'OK';
+  D := '';
+  case AKind of
+    { O texto procurado e' conteudo: fica fora. }
+    djFind: if (J.Error = nil) and (FFound = 0) then T := '0';
+    djRule: if J.Error = nil then T := T + ' ' + Num(FRuleRows);
+    djBase: if J.Error = nil then T := T + ' ' + Num(FBaseDone);
+    djPatch: if J.Error = nil then T := T + ' ' + Num(FPatch.Hunks) + ' (+' + Num(FPatch.Added) + ' -' +
+      Num(FPatch.Removed) + ')';
+    djSave, djUndoSave, djRedoSave:
+      for S := hdLeft to hdRight do
+        if FJobSaved[S].Changed then
+        begin
+          if D <> '' then D := D + ', ';
+          D := D + ExtractFileName(FModel.Info(S).Path);
+          if FJobSaved[S].Blocks > 0 then D := D + ' ' + Num(FJobSaved[S].Blocks);
+          if FJobSaved[S].BackupPath <> '' then D := D + ' (' + ExtractFileName(FJobSaved[S].BackupPath) + ')';
+        end;
+  end;
+  LogOp(StringReplace(JobTitle(AKind), '...', '', []), T, 0, D);
+end;
+
+procedure TDiffMergePanel.LogCompare;
+var
+  T: string;
+begin
+  if not FCompareLog or (FModel.State = hsRunning) then Exit;
+  FCompareLog := False;
+  FOpFiles := '';
+  case FModel.State of
+    hsDone: T := Format(TrText('DiffX.Done: %s %s'), [Num(FModel.DiffTotal), Num(FModel.DiffLines)]);
+    hsStopped: T := TrText('FMx.Cancelled') + ' ' + FormatFloat('0.0', FModel.Percent) + '%';
+  else
+    T := TrText('Error') + ': ' + FModel.Error;
+  end;
+  LogOp(TrText('DiffX.Compare'), T, FModel.BytesDone,
+    FModel.Info(hdLeft).Enc + ' / ' + FModel.Info(hdRight).Enc);
+end;
+
+procedure TDiffMergePanel.LogClick(Sender: TObject);
+begin
+  FLogPop.Items.Clear;
+  AddItem(FLogPop, TrText('FMx.LogView') + '...', cmLogView);
+  AddItem(FLogPop, TrText('FMx.LogToFile'), cmLogFile, True, TFmLog.ToFile);
+  AddItem(FLogPop, TrText('FMx.LogFolder'), cmLogFolder, FileExists(TFmLog.FilePath));
+  AddItem(FLogPop, '-', 0);
+  AddItem(FLogPop, TrText('FMx.LogClear'), cmLogClear, (TFmLog.Text <> '') or FileExists(TFmLog.FilePath));
+  DropMenu(FLogPop, FLog);
+end;
+
+procedure TDiffMergePanel.ViewLog;
+var
+  F: Boolean;
+begin
+  F := TFmLog.ToFile;
+  ShowFmLog(Self, F);
+  if F = TFmLog.ToFile then Exit;
+  TFmLog.ToFile := F;
+  SavePrefs;
+end;
+
+procedure TDiffMergePanel.OpenLogFolder;
+begin
+  ShellExecute(0, 'open', 'explorer.exe', PChar('/select,"' + TFmLog.FilePath + '"'), nil, SW_SHOWNORMAL);
+end;
+
+{ --- por chave --- }
+
+procedure TDiffMergePanel.KeyCompare;
+var
+  O: TKeyOptions;
+  Head: TArray<string>;
+begin
+  try
+    Head := THugeDiff.HeadLines(Trim(FEdit[hdLeft].Text), 50);
+  except
+    on E: Exception do
+    begin
+      ShowError(E);
+      Exit;
+    end;
+  end;
+  O := FKeyOpt;
+  if EditKeyOptions(Self, Head, O) then StartKeyCompare(O);
+end;
+
+procedure TDiffMergePanel.StartKeyCompare(const AOpt: TKeyOptions);
+begin
+  if Assigned(FJob) or Running then Exit;
+  FKeyOpt := AOpt;
+  FKeyPanel.ShowResult(nil);
+  try
+    FKey.Start(ExpandFileName(Trim(FEdit[hdLeft].Text)), ExpandFileName(Trim(FEdit[hdRight].Text)), AOpt);
+  except
+    on E: Exception do
+    begin
+      SetKeyMode(False);
+      ShowError(E);
+      Exit;
+    end;
+  end;
+  DiffPairAdd(FKey.Path(hdLeft), FKey.Path(hdRight));
+  FKeyBusy := True;
+  LogBegin('');
+  FNote := '';
+  ApplyLanguage;
+end;
+
+procedure TDiffMergePanel.KeyTick;
+
+  procedure LogKey;
+  var
+    T: string;
+  begin
+    case FKey.State of
+      hsDone:
+        T := FKeyPanel.KindName(kkChanged) + ' ' + Num(FKey.Total(kkChanged)) + ', ' +
+          FKeyPanel.KindName(kkOnlyLeft) + ' ' + Num(FKey.Total(kkOnlyLeft)) + ', ' +
+          FKeyPanel.KindName(kkOnlyRight) + ' ' + Num(FKey.Total(kkOnlyRight));
+      hsFailed: T := TrText('Error') + ': ' + FKey.Error;
+    else
+      T := TrText('FMx.Cancelled');
+    end;
+    if FKey.State = hsDone then
+      LogOp(TrText('FMx.KeyCompare'), T, FKey.Info(hdLeft).Size + FKey.Info(hdRight).Size,
+        Format('key=%s, passes=%d, temp=%s', [FKeyOpt.Key, 1 + Ord(FKey.TwoPass),
+        SizeText(FKey.TempBytes)]))
+    else
+      LogOp(TrText('FMx.KeyCompare'), T, 0);
+  end;
+
+begin
+  if FKey.State = hsRunning then
+  begin
+    UpdateStatus;
+    Exit;
+  end;
+  FKey.WaitDone;
+  FKeyBusy := False;
+  if FKey.State = hsDone then
+  begin
+    FKeyPanel.ShowResult(FKey);
+    SetKeyMode(True);
+  end
+  else
+    SetKeyMode(False);
+  ApplyLanguage;
+  LogKey;
+  if FKey.State <> hsFailed then Exit;
+  if FKey.Error = '*longline*' then FastFileMsgWarn(TrText('DiffX.LongLine'))
+  else if FKey.Error = '*changed*' then FastFileMsgWarn(TrText('Merge.FileChanged'))
+  else if FKey.Error = '*space*' then FastFileMsgWarn(TrText('FMx.NoTempSpace'))
+  else FastFileMsgError(FKey.Error);
+end;
+
+procedure TDiffMergePanel.SetKeyMode(AOn: Boolean);
+begin
+  if FKeyMode = AOn then Exit;
+  FKeyMode := AOn;
+  FView.Visible := not AOn;
+  FKeyPanel.Visible := AOn;
+  if not AOn then
+  begin
+    FKeyPanel.ShowResult(nil);
+    FKey.CloseFiles;
+  end;
+  UpdateButtons;
+  UpdateStatus;
+  DoLayout;
+end;
+
+procedure TDiffMergePanel.KeyBack(Sender: TObject);
+begin
+  SetKeyMode(False);
+end;
+
+{ O registro na comparacao por linhas; se ela ainda nao foi feita, compara primeiro. }
+procedure TDiffMergePanel.KeyGoto(ASide: THdSide; const ALine: Int64);
+var
+  L: Int64;
+begin
+  L := ALine;
+  SetKeyMode(False);
+  if (FModel.State in [hsDone, hsStopped]) and PathsMatch and (L <= FModel.EndLine(ASide)) then
+  begin
+    FView.Side := ASide;
+    FView.GotoRow(FView.RowOfLine(ASide, L));
+    if FView.CanFocus and Showing then FView.SetFocus;
+    Exit;
+  end;
+  FGotoSide := ASide;
+  FGotoLine := L;
+  Compare;
+end;
+
+procedure TDiffMergePanel.KeyExport(Sender: TObject);
+var
+  D: TSaveDialog;
+  Path: string;
+  Kinds, Head: TArray<string>;
+begin
+  if Assigned(FJob) then Exit;
+  D := TSaveDialog.Create(nil);
+  try
+    D.Options := D.Options + [ofOverwritePrompt];
+    D.Filter := 'CSV (*.csv)|*.csv';
+    D.DefaultExt := 'csv';
+    D.FileName := ChangeFileExt(ExtractFileName(FKey.Path(hdLeft)), '') + '_diff';
+    if not D.Execute then Exit;
+    Path := ExpandFileName(D.FileName);
+  finally
+    D.Free;
+  end;
+  if SameText(Path, FKey.Path(hdLeft)) or SameText(Path, FKey.Path(hdRight)) then
+  begin
+    FastFileMsgWarn(TrText('ScriptRun.SameFile'));
+    Exit;
+  end;
+  Kinds := [FKeyPanel.KindName(kkChanged), FKeyPanel.KindName(kkOnlyLeft), FKeyPanel.KindName(kkOnlyRight)];
+  Head := [TrText('FMx.Col.Kind'), TrText('FMx.Col.Key'), TrText('FMx.Col.Column'), TrText('Left file'),
+    TrText('Right file'), TrText('FMx.Col.LineL'), TrText('FMx.Col.LineR')];
+  FNote := Path;
+  { A lista e a exportacao leem os mesmos arquivos: a lista espera. }
+  FKeyPanel.Enabled := False;
+  StartJob(djKeyExport,
+    procedure(J: TDiffJob)
+    begin
+      FKey.ExportCsv(Path, JobStop(J), JobProgress(J), Kinds, Head);
+    end);
+end;
+
+{ --- mesclagem por regra, patch, tres arquivos e IA --- }
+
+function TDiffMergePanel.PreviewRule(const ARule: THdMergeRule): string;
+const
+  cShow = 20;
+  cMs = 2000;
+var
+  M: THdMarks;
+  Rows, L: Int64;
+  I: Integer;
+  B: THdBlock;
+  S: THdSide;
+  T: TArray<RawByteString>;
+  Plus: string;
+begin
+  Screen.Cursor := crHourGlass;
+  FModel.MarksMaxMs := cMs;
+  try
+    M := FModel.FindMarks(ARule, nil, nil, Rows);
+    if FModel.MarksCut then Plus := '+' else Plus := '';
+    Result := Format(TrText('FMx.RuleFound: %s %s'), [Num(Rows) + Plus, Num(Length(M)) + Plus]);
+    for I := 0 to Min(Length(M), cShow) - 1 do
+    begin
+      B := FModel.Blocks[M[I].Block];
+      for S := hdLeft to hdRight do
+      begin
+        if M[I].First >= B.Count[S] then Continue;
+        L := B.Line[S] + M[I].First;
+        T := FModel.ReadLines(S, L, 1, 800);
+        if Length(T) = 0 then Continue;
+        if S = hdLeft then Plus := #$25C4' ' else Plus := #$25BA' ';
+        Result := Result + #13#10 + Plus + Num(L) + ': ' + Copy(FModel.DecodeText(S, T[0]), 1, 200);
+      end;
+    end;
+  finally
+    FModel.MarksMaxMs := 0;
+    Screen.Cursor := crDefault;
+  end;
+end;
+
+procedure TDiffMergePanel.MergeByRule;
+var
+  R: THdMergeRule;
+  T: THdTake;
+begin
+  if not FModel.Ready or Assigned(FJob) or not PathsMatch then Exit;
+  R := FRule;
+  T := FRuleTake;
+  if EditMergeRule(Self, R, T, PreviewRule) then StartRule(R, T);
+end;
+
+procedure TDiffMergePanel.StartRule(const ARule: THdMergeRule; ATake: THdTake);
+begin
+  if not FModel.Ready or Assigned(FJob) or not PathsMatch then Exit;
+  FRule := ARule;
+  FRuleTake := ATake;
+  StartJob(djRule,
+    procedure(J: TDiffJob)
+    var
+      M: THdMarks;
+    begin
+      M := FModel.FindMarks(FRule, JobStop(J), JobProgress(J), FRuleRows);
+      FModel.TakeMarks(M, FRuleTake);
+    end);
+end;
+
+procedure TDiffMergePanel.PatchLeft;
+var
+  O: TOpenDialog;
+  D: TSaveDialog;
+  L, P: string;
+begin
+  if Assigned(FJob) or Running or not ConfirmDiscard then Exit;
+  L := ExpandFileName(Trim(FEdit[hdLeft].Text));
+  O := TOpenDialog.Create(nil);
+  D := TSaveDialog.Create(nil);
+  try
+    O.Title := TrText('FMx.Patch');
+    O.Options := O.Options + [ofFileMustExist, ofHideReadOnly];
+    O.Filter := 'Patch (*.patch;*.diff)|*.patch;*.diff|*.*|*.*';
+    O.InitialDir := ExtractFilePath(L);
+    if not O.Execute then Exit;
+    P := ExpandFileName(O.FileName);
+    { O original nunca e' alterado: o resultado e' outro arquivo. }
+    D.Options := D.Options + [ofOverwritePrompt];
+    D.InitialDir := ExtractFilePath(L);
+    D.FileName := ChangeFileExt(L, '') + '_patched' + ExtractFileExt(L);
+    if not D.Execute then Exit;
+    StartPatch(P, ExpandFileName(D.FileName));
+  finally
+    O.Free;
+    D.Free;
+  end;
+end;
+
+procedure TDiffMergePanel.StartPatch(const APatch, AOut: string);
+var
+  L, P, R: string;
+begin
+  L := ExpandFileName(Trim(FEdit[hdLeft].Text));
+  P := APatch;
+  R := AOut;
+  if Assigned(FJob) or Running then Exit;
+  if SameText(R, L) or SameText(R, P) then
+  begin
+    FastFileMsgWarn(TrText('ScriptRun.SameFile'));
+    Exit;
+  end;
+  SetKeyMode(False);
+  FModel.CloseViews;
+  FNote := R;
+  StartJob(djPatch,
+    procedure(J: TDiffJob)
+    begin
+      FPatch := ApplyPatchFile(L, P, R, JobStop(J), JobProgress(J));
+    end);
+end;
+
+procedure TDiffMergePanel.MergeBase;
+var
+  O: TOpenDialog;
+begin
+  O := TOpenDialog.Create(nil);
+  try
+    O.Title := TrText('FMx.BasePick');
+    O.Options := O.Options + [ofFileMustExist, ofHideReadOnly];
+    O.InitialDir := ExtractFilePath(FModel.Info(hdLeft).Path);
+    if O.Execute then StartBase(ExpandFileName(O.FileName));
+  finally
+    O.Free;
+  end;
+end;
+
+procedure TDiffMergePanel.StartBase(const ABase: string);
+var
+  P: string;
+begin
+  P := ABase;
+  if not FModel.Ready or (FModel.State <> hsDone) or Assigned(FJob) or not PathsMatch then Exit;
+  if SameText(P, FModel.Info(hdLeft).Path) or SameText(P, FModel.Info(hdRight).Path) then
+  begin
+    FastFileMsgWarn(TrText('DiffX.SameFile'));
+    Exit;
+  end;
+  StartJob(djBase,
+    procedure(J: TDiffJob)
+    begin
+      FBaseDone := FModel.Merge3(P, JobStop(J), JobProgress(J));
+    end);
+end;
+
+{ Quantidades e algumas diferencas espalhadas pelo arquivo. Sem nomes de arquivo nem pastas. }
+function TDiffMergePanel.AiText(AAnonymous: Boolean): string;
+const
+  cSamples = 30;
+  cLines = 3;
+  cChars = 240;
+  cUtf8 = 'UTF-8 (no BOM)';
+  cNames: array[THdKind] of string = ('FMx.Legend.Changed', 'FMx.Legend.OnlyLeft', 'FMx.Legend.OnlyRight',
+    'FMx.Legend.Moved', 'FMx.Legend.Conflict', 'FMx.Legend.Ignored', 'FMx.Legend.Pending');
+var
+  C: THdKindCounts;
+  K: THdKind;
+  I, N, Step, J: Integer;
+  B: THdBlock;
+  S: THdSide;
+  T: TArray<RawByteString>;
+  E: TAnonEngine;
+  X: string;
+  Hit: Boolean;
+begin
+  C := FModel.KindCounts;
+  Result := TrText('FMx.AiPrompt') + #13#10#13#10;
+  for K := Low(THdKind) to High(THdKind) do
+    if C[K] > 0 then Result := Result + '- ' + TrText(cNames[K]) + ': ' + Num(C[K]) + #13#10;
+  E := nil;
+  if AAnonymous then E := TAnonEngine.Create(AnonDefaultOptions, cUtf8);
+  try
+    Step := Max(1, FModel.Count div cSamples);
+    I := 0;
+    N := 0;
+    while (I < FModel.Count) and (N < cSamples) do
+    begin
+      { O primeiro que conta a partir daqui. }
+      while (I < FModel.Count) and FModel.Blocks[I].Trivial do Inc(I);
+      if I >= FModel.Count then Break;
+      B := FModel.Blocks[I];
+      Inc(N);
+      Result := Result + #13#10 + Format('[%s] %s / %s'#13#10, [TrText(cNames[B.Kind]),
+        Num(B.Line[hdLeft]), Num(B.Line[hdRight])]);
+      for S := hdLeft to hdRight do
+      begin
+        T := FModel.ReadLines(S, B.Line[S], Min(B.Count[S], Int64(cLines)), cChars * 4);
+        for J := 0 to High(T) do
+        begin
+          X := Copy(FModel.DecodeText(S, T[J]), 1, cChars);
+          if Assigned(E) then
+            X := FileBytesToUnicodeText(AnonPreviewBytes(E, UnicodeTextToFileBytes(X, cUtf8), 0, Hit), cUtf8);
+          if S = hdLeft then Result := Result + '- ' + X + #13#10 else Result := Result + '+ ' + X + #13#10;
+        end;
+        if B.Count[S] > cLines then
+          Result := Result + '  (+' + Num(B.Count[S] - cLines) + ')'#13#10;
+      end;
+      Inc(I, Step);
+    end;
+  finally
+    E.Free;
+  end;
+end;
+
+procedure TDiffMergePanel.AskAi;
+var
+  T: string;
+begin
+  if not FModel.Ready or not Assigned(FOnAskAi) then Exit;
+  if ConfirmAiText(Self, AiText, T) then FOnAskAi(T);
 end;
 
 { --- trabalhos em thread ------------------------------------------------------ }
@@ -1094,6 +1935,8 @@ end;
 procedure TDiffMergePanel.StartJob(AKind: TDiffJobKind; const AWork: TProc<TDiffJob>);
 begin
   FJobKind := AKind;
+  { Nestes, FNote e' o arquivo que vai ser criado. }
+  if AKind in [djSaveCopy, djExport, djPatch, djKeyExport] then LogBegin(FNote) else LogBegin('');
   FJobTick := GetTickCount;
   FJobShown := False;
   FView.Busy := True;
@@ -1101,6 +1944,21 @@ begin
   UpdateButtons;
   UpdateStatus;
   if FWaitAfterMs = 0 then JobWait;
+end;
+
+function TDiffMergePanel.JobTitle(AKind: TDiffJobKind): string;
+begin
+  case AKind of
+    djFind: Result := TrText('Searching in file...');
+    djExport, djKeyExport: Result := TrText('Exporting lines to file...');
+    djRule: Result := TrText('FMx.RuleMerge');
+    djPatch: Result := TrText('FMx.Patch');
+    djBase: Result := TrText('FMx.Base');
+    djUndoSave: Result := TrText('FMx.UndoSave');
+    djRedoSave: Result := TrText('FMx.RedoSave');
+  else
+    Result := TrText('Saving file...');
+  end;
 end;
 
 { Trabalho demorado: aviso de espera com porcentagem e Cancelar. }
@@ -1116,12 +1974,7 @@ begin
     if GetTickCount - FJobTick < FWaitAfterMs then Exit;
     FJobShown := True;
     FJobFocus := FView.Focused;
-    case FJobKind of
-      djFind: Title := TrText('Searching in file...');
-      djExport: Title := TrText('Exporting lines to file...');
-    else
-      Title := TrText('Saving file...');
-    end;
+    Title := JobTitle(FJobKind);
     ApplyLanguage;   { o botao Comparar passa a ser Parar }
   end;
   if not Assigned(FOnWait) then Exit;
@@ -1130,7 +1983,10 @@ begin
   if FJob.Total > 0 then
   begin
     Pct := Min(100.0, FJob.Done * 100 / FJob.Total);
-    Detail := FormatFloat('0.0', Pct) + '%  '#$00B7'  ' + SizeText(FJob.Done) + ' / ' +
+    Detail := FormatFloat('0.0', Pct) + '%';
+    { Nestes o total nao e' em bytes. }
+    if not (FJobKind in [djExport, djRule, djKeyExport]) then
+      Detail := FormatFloat('0.0', Pct) + '%  '#$00B7'  ' + SizeText(FJob.Done) + ' / ' +
       SizeText(FJob.Total);
   end;
   Cancel := False;
@@ -1153,8 +2009,10 @@ end;
 
 procedure TDiffMergePanel.SaveSides(ALeft, ARight: Boolean);
 var
-  Which: set of THdSide;
+  Which: THdSides;
   Bak: Boolean;
+  S: THdSide;
+  Keep: array[THdSide] of Boolean;
 begin
   if not FModel.Ready or Assigned(FJob) or not PathsMatch then Exit;
   Which := [];
@@ -1162,6 +2020,7 @@ begin
   if ARight and (FModel.PendingCount(hdRight) > 0) then Include(Which, hdRight);
   if Which = [] then Exit;
   Bak := FBackup;
+  for S := hdLeft to hdRight do Keep[S] := (S in Which) and KeepForUndo(S, Bak);
   FJobSaved[hdLeft] := Default(THdSaveResult);
   FJobSaved[hdRight] := Default(THdSaveResult);
   FReleased[hdLeft] := False;
@@ -1173,32 +2032,89 @@ begin
     begin
       for S := hdLeft to hdRight do
         if S in Which then
-          FJobSaved[S] := FModel.Save(S, '', Bak,
-            function: Boolean
+        begin
+          FModel.KeepUndo := Keep[S];
+          FJobSaved[S] := FModel.Save(S, '', Bak, JobStop(J), JobProgress(J), BeforeSwap(J, Which));
+        end;
+    end);
+end;
+
+{ Quem tiver o arquivo aberto na janela principal precisa solta'-lo antes da troca. }
+function TDiffMergePanel.BeforeSwap(J: TDiffJob; AWhich: THdSides): TProc;
+begin
+  Result :=
+    procedure
+    begin
+      TThread.Synchronize(J,
+        procedure
+        var
+          Q: THdSide;
+        begin
+          for Q := hdLeft to hdRight do
+            if (Q in AWhich) and not FJobSaved[Q].Changed and not FReleased[Q] then
             begin
-              Result := J.Cancel;
-            end,
-            procedure(const ADone, ATotal: Int64)
-            begin
-              J.Done := ADone;
-              J.Total := ATotal;
-            end,
-            procedure
-            begin
-              { Quem tiver o arquivo aberto na janela principal precisa solta'-lo antes da troca. }
-              TThread.Synchronize(J,
-                procedure
-                var
-                  Q: THdSide;
-                begin
-                  for Q := hdLeft to hdRight do
-                    if (Q in Which) and not FJobSaved[Q].Changed and not FReleased[Q] then
-                    begin
-                      FReleased[Q] := True;
-                      if Assigned(FOnFile) then FOnFile(FModel.Info(Q).Path, 0);
-                    end;
-                end);
-            end);
+              FReleased[Q] := True;
+              if Assigned(FOnFile) then FOnFile(FModel.Info(Q).Path, 0);
+            end;
+        end);
+    end;
+end;
+
+{ Guardar a versao anterior inteira ocupa disco: em arquivo grande, o usuario decide. }
+function TDiffMergePanel.KeepForUndo(S: THdSide; ABackup: Boolean): Boolean;
+var
+  Need, Free: Int64;
+  Dont: Boolean;
+begin
+  if not FUndoSaves then Exit(False);
+  Need := FModel.SaveKeeps(S, ABackup);
+  if Need < FAskKeepBytes then Exit(True);
+  if FKeepBig <> 0 then Exit(FKeepBig = 1);
+  if not VolumeFreeBytes(FModel.Info(S).Path, Free) then Free := 0;
+  Dont := False;
+  Result := FastFileMsgYesNoCheck(ExtractFileName(FModel.Info(S).Path) + #13#10#13#10 +
+    Format(TrText('FMx.KeepAsk: %s %s'), [SizeText(Need), SizeText(Free)]), '',
+    TrText('FMx.DontAsk'), Dont);
+  if not Dont then Exit;
+  if Result then FKeepBig := 1 else FKeepBig := 2;
+  SavePrefs;
+end;
+
+{ Desfaz (ou refaz) a ultima gravacao: o arquivo no disco volta ao que era. }
+procedure TDiffMergePanel.SaveBack(AUndo: Boolean);
+var
+  Path, T: string;
+  Dont, Yes: Boolean;
+  K: TDiffJobKind;
+begin
+  Path := FModel.UndoSavePath(AUndo);
+  if (Path = '') or Assigned(FJob) or not PathsMatch then Exit;
+  if FAskUndo then
+  begin
+    if AUndo then T := TrText('FMx.UndoSaveAsk') else T := TrText('FMx.RedoSaveAsk');
+    Dont := False;
+    Yes := FastFileMsgYesNoCheck(T + #13#10#13#10 + FastFileShortenPathForUi(Path, 90) + #13#10 +
+      SizeText(FileSizeOnDisk(Path)), '', TrText('FMx.DontAsk'), Dont);
+    if not Yes then Exit;
+    if Dont then
+    begin
+      FAskUndo := False;
+      SavePrefs;
+    end;
+  end;
+  if SameText(FModel.Info(hdLeft).Path, Path) then FUndoSide := hdLeft else FUndoSide := hdRight;
+  FJobSaved[hdLeft] := Default(THdSaveResult);
+  FJobSaved[hdRight] := Default(THdSaveResult);
+  FReleased[hdLeft] := False;
+  FReleased[hdRight] := False;
+  if AUndo then K := djUndoSave else K := djRedoSave;
+  StartJob(K,
+    procedure(J: TDiffJob)
+    begin
+      if AUndo then
+        FJobSaved[FUndoSide] := FModel.UndoSave(JobStop(J), JobProgress(J), BeforeSwap(J, [FUndoSide]))
+      else
+        FJobSaved[FUndoSide] := FModel.RedoSave(JobStop(J), JobProgress(J), BeforeSwap(J, [FUndoSide]));
     end);
 end;
 
@@ -1365,11 +2281,13 @@ begin
   FJob := nil;
   FJobKind := djNone;
   FView.Busy := False;
+  FKeyPanel.Enabled := True;
   try
     J.WaitFor;
     JobWaitEnd;
+    LogJob(K, J, FNote);
     Msg := '';
-    if K = djSave then
+    if K in [djSave, djUndoSave, djRedoSave] then
     begin
       Lossy := 0;
       for S := hdLeft to hdRight do
@@ -1381,6 +2299,8 @@ begin
           Msg := Format(TrText('DiffX.SavedBak: %s'), [FJobSaved[S].BackupPath])
         else if Msg = '' then
           Msg := Format(TrText('DiffX.Saved: %s'), [FModel.Info(S).Path]);
+        if K = djUndoSave then Msg := Format(TrText('FMx.SaveUndone: %s'), [FModel.Info(S).Path])
+        else if K = djRedoSave then Msg := Format(TrText('FMx.SaveRedone: %s'), [FModel.Info(S).Path]);
         if Assigned(FOnSaved) then FOnSaved(FModel.Info(S).Path);
       end;
       FNote := Msg;
@@ -1397,12 +2317,36 @@ begin
     end
     else if J.Error = nil then
       case K of
-        djSaveCopy, djExport: FNote := Format(TrText('DiffX.Saved: %s'), [FNote]);
+        djSaveCopy, djExport, djKeyExport: FNote := Format(TrText('DiffX.Saved: %s'), [FNote]);
         djFind:
           if FFound > 0 then
             FView.GotoRow(FView.RowOfLine(FFindSide, FFound))
           else
             FNote := Format(TrText('DiffX.NotFound: %s'), [FFindText]);
+        djRule:
+          begin
+            FView.Sync;
+            FNote := Format(TrText('FMx.RuleDone: %s'), [Num(FRuleRows)]);
+          end;
+        djBase:
+          begin
+            FView.Sync;
+            FNote := Format(TrText('FMx.BaseDone: %s %s'), [Num(FBaseDone),
+              Num(FModel.KindCounts[hkConflict])]);
+            if FModel.KindCounts[hkConflict] > 0 then
+            begin
+              FView.GotoRow(0);
+              FView.GotoKind(hkConflict);
+            end;
+          end;
+        djPatch:
+          begin
+            Msg := Format(TrText('FMx.PatchDone: %s %s %s'), [Num(FPatch.Hunks), Num(FPatch.Added),
+              Num(FPatch.Removed)]);
+            if FPatch.Moved > 0 then
+              Msg := Msg + ' ' + Format(TrText('FMx.PatchMoved: %s'), [Num(FPatch.Moved)]);
+            FEdit[hdRight].Text := FNote;
+          end;
       end
     else
       FNote := '';
@@ -1412,12 +2356,31 @@ begin
     J.Free;
     ApplyLanguage;
   end;
+  { O resultado do patch aparece ao lado do original. }
+  if (K = djPatch) and (Msg <> '') then
+  begin
+    Compare;
+    FNote := Msg;
+    UpdateStatus;
+  end;
 end;
 
 procedure TDiffMergePanel.ShowError(E: Exception);
 begin
   if E is EHdChanged then
     FastFileMsgWarn(TrText('Merge.FileChanged'))
+  else if E is EHdUndoGone then
+    FastFileMsgWarn(TrText('FMx.UndoGone'))
+  else if E is EDiffRule then
+  begin
+    if E.Message = '' then FastFileMsgWarn(TrText('FMx.NoDelim'))
+    else FastFileMsgWarn(Format(TrText('FMx.BadCols: %s'), [E.Message]));
+  end
+  else if E is EPatchMismatch then
+    FastFileMsgWarn(Format(TrText('FMx.PatchMismatch: %s %s'), [Num(EPatchMismatch(E).Hunk),
+      Num(EPatchMismatch(E).Line)]))
+  else if E is EPatchFormat then
+    FastFileMsgWarn(TrText('FMx.PatchBad'))
   else if E is EHdNoSpace then
     FastFileMsgWarn(Format(TrText('Merge.NoDiskSpace: %s %s'),
       [SizeText(EHdNoSpace(E).Needed), SizeText(EHdNoSpace(E).FreeBytes)]))
@@ -1501,21 +2464,33 @@ end;
 procedure TDiffMergePanel.UpdateButtons;
 var
   B: TsSpeedButton;
-  Ok, HasBlocks: Boolean;
+  Ok, HasBlocks, Saves: Boolean;
 begin
-  HasBlocks := FModel.Count > 0;
-  Ok := FModel.Ready and not Assigned(FJob) and PathsMatch;
+  HasBlocks := (FModel.Count > 0) and not FKeyMode;
+  Ok := FModel.Ready and not Assigned(FJob) and not FKeyMode and not FKeyBusy and PathsMatch;
+  Saves := not Running and not Assigned(FJob) and not FKeyMode and not FKeyBusy and PathsMatch;
   for B in FBtns do
     case B.Tag of
       cmFirst..cmLast: B.Enabled := HasBlocks;
       cmToLeft..cmAllRight: B.Enabled := Ok and HasBlocks;
-      cmUndo: B.Enabled := Ok and FModel.CanUndo;
-      cmRedo: B.Enabled := Ok and FModel.CanRedo;
+      cmUndo:
+        begin
+          B.Enabled := (Ok and FModel.CanUndo) or (Saves and FModel.CanUndoSave);
+          if FModel.CanUndoSave then B.Hint := TrText('FMx.UndoSave') + ' (Ctrl+Z)'
+          else B.Hint := TrText('Undo') + ' (Ctrl+Z)';
+        end;
+      cmRedo:
+        begin
+          B.Enabled := (Ok and FModel.CanRedo) or (Saves and FModel.CanRedoSave);
+          if FModel.CanRedoSave then B.Hint := TrText('FMx.RedoSave') + ' (Ctrl+Y)'
+          else B.Hint := TrText('Redo') + ' (Ctrl+Y)';
+        end;
       cmSaveLeft: B.Enabled := Ok and (FModel.PendingCount(hdLeft) > 0);
       cmSaveRight: B.Enabled := Ok and (FModel.PendingCount(hdRight) > 0);
-      cmFind, cmGoto: B.Enabled := FView.Total > 0;
+      cmFind, cmGoto, cmOnlyDiffs: B.Enabled := not FKeyMode and ((FView.Total > 0) or (B.Tag = cmOnlyDiffs));
       cmReport: B.Enabled := Ok and HasBlocks;
-      cmSwap, cmOptions: B.Enabled := not Running and not Assigned(FJob);
+      cmSwap: B.Enabled := not Running and not Assigned(FJob) and not FKeyBusy and not FKeyMode;
+      cmOptions, cmTools: B.Enabled := not Running and not Assigned(FJob) and not FKeyBusy;
     end;
 end;
 
@@ -1534,7 +2509,12 @@ var
 
 begin
   T := '';
-  if Assigned(FJob) then
+  UpdateLegend;
+  if FKeyBusy then
+    Add(TrText('FMx.KeyCompare') + ': ' + FormatFloat('0.0', FKey.Percent) + '%')
+  else if FKeyMode then
+    Add(TrText('FMx.KeyCompare'))
+  else if Assigned(FJob) then
   begin
     if FJobKind = djFind then
       Add(TrText('Searching...') + ' ' +
@@ -1570,16 +2550,24 @@ begin
           if FModel.Grouped then Add(TrText('DiffX.Grouped'));
         end;
     end;
+  if not FKeyMode and not FKeyBusy and (FModel.State <> hsIdle) and FModel.Options.Rules.Active then
+    Add(TrText('FMx.RulesOn'));
+  if FModel.HasBase and not FKeyMode then
+    Add(TrText('FMx.BaseLabel') + ' (B): ' + ExtractFileName(FModel.BasePath));
   if not Assigned(FJob) then Add(FNote);
   { Barra: comparacao (a tela continua livre) e trabalhos em andamento. }
-  if FBar.Visible <> (Running or FJobShown) then
+  if FBar.Visible <> (Running or FJobShown or FKeyBusy) then
   begin
     FBar.Position := 0;
-    FBar.Visible := Running or FJobShown;
+    FBar.Visible := Running or FJobShown or FKeyBusy;
+    if FCancel.Focused and not FBar.Visible and FView.CanFocus then FView.SetFocus;
+    FCancel.Visible := FBar.Visible;
     DoLayout;
   end;
   if FBar.Visible then
-    if Assigned(FJob) then
+    if FKeyBusy then
+      FBar.Position := Trunc(FKey.Percent * 10)
+    else if Assigned(FJob) then
       FBar.Position := Trunc(FJob.Done * 1000.0 / Max(Int64(1), FJob.Total))
     else
       FBar.Position := Trunc(FModel.Percent * 10);
@@ -1594,6 +2582,12 @@ end;
 
 function TDiffMergePanel.ScrollAt(const APt: TPoint; ADelta: Integer): Boolean;
 begin
+  if FKeyMode then
+  begin
+    Result := FKeyPanel.HandleAllocated and PtInRect(FKeyPanel.ClientRect, FKeyPanel.ScreenToClient(APt));
+    if Result then FKeyPanel.ScrollWheel(APt, ADelta);
+    Exit;
+  end;
   Result := FView.HandleAllocated and IsWindowVisible(FView.Handle) and
     PtInRect(FView.ClientRect, FView.ScreenToClient(APt));
   if Result then FView.ScrollWheel(ADelta);
@@ -1604,6 +2598,10 @@ var
   Ini: TMemIniFile;
 begin
   FBackup := False;
+  FShowLegend := True;
+  FUndoSaves := True;
+  FAskUndo := True;
+  FKeepBig := 0;
   try
     Ini := TMemIniFile.Create(FastFileTempPath('DiffMerge.ini'), TEncoding.UTF8);
     try
@@ -1613,6 +2611,11 @@ begin
       FOpt.IgnoreBlank := Ini.ReadBool('Diff', 'IgnoreBlank', False);
       FOpt.IgnoreNumbers := Ini.ReadBool('Diff', 'IgnoreNumbers', False);
       FBackup := Ini.ReadBool('Diff', 'Backup', False);
+      FShowLegend := Ini.ReadBool('Diff', 'Legend', True);
+      FUndoSaves := Ini.ReadBool('Diff', 'UndoSaves', True);
+      FAskUndo := Ini.ReadBool('Diff', 'AskUndo', True);
+      FKeepBig := EnsureRange(Ini.ReadInteger('Diff', 'KeepBig', 0), 0, 2);
+      TFmLog.ToFile := Ini.ReadBool('Diff', 'Log', False);
     finally
       Ini.Free;
     end;
@@ -1636,6 +2639,11 @@ begin
       Ini.WriteBool('Diff', 'IgnoreBlank', FOpt.IgnoreBlank);
       Ini.WriteBool('Diff', 'IgnoreNumbers', FOpt.IgnoreNumbers);
       Ini.WriteBool('Diff', 'Backup', FBackup);
+      Ini.WriteBool('Diff', 'Legend', FShowLegend);
+      Ini.WriteBool('Diff', 'UndoSaves', FUndoSaves);
+      Ini.WriteBool('Diff', 'AskUndo', FAskUndo);
+      Ini.WriteInteger('Diff', 'KeepBig', FKeepBig);
+      Ini.WriteBool('Diff', 'Log', TFmLog.ToFile);
       Ini.UpdateFile;
     finally
       Ini.Free;

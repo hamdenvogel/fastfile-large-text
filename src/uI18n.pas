@@ -78,7 +78,7 @@ implementation
 
 uses
   TypInfo, Windows, IniFiles, Controls, Generics.Collections, uFastFileMsgDlg,
-  uI18nRtl, uI18nExtra;
+  uI18nRtl, uI18nExtra, uI18nFastMerge;
 
 type
   TAppLanguageSet = set of TAppLanguage;
@@ -148,6 +148,7 @@ procedure AddListViewNavToolsTranslations; forward;
 procedure AddSearchDockTranslations; forward;
 procedure AddSessionTabsUiTranslations; forward;
 procedure AddZeroScanProgressiveUiTranslations; forward;
+function TextTableForLanguage(const Lang: TAppLanguage): TStringList; forward;
 procedure AddMergeFilesUiTranslations; forward;
 procedure AddHistRestoreDiffNavRtlExtra; forward;
 
@@ -65819,6 +65820,11 @@ begin
   AddLogJsonPreviewTranslations;
   { After AR/HE/Extra tables exist so PutNV reaches all 30 languages. }
   AddZeroScanProgressiveUiTranslations;
+  AddFastMergeTexts(
+    procedure(ALang: TAppLanguage; const AKey, AText: string)
+    begin
+      PutNV(TextTableForLanguage(ALang), AKey, AText);
+    end);
   AddMergeFilesUiTranslations;
   AddHistRestoreDiffNavRtlExtra;
   PutNV(GTextEnglish,

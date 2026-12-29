@@ -304,7 +304,12 @@ Aplicam-se em modo normal; em Zero Scan valem as regras de §4 para Ctrl+F / F3 
 | **F7** / **F8** | Diferença anterior / seguinte |
 | **Alt+←** / **Alt+→** | Copiar a diferença para a esquerda / direita (só marca) |
 | **Ctrl+S** | Salvar os lados alterados, em uma passada cancelável |
-| **Esc** | Fechar a aba; com alterações por salvar, pede confirmação |
+| **Enter** / **duplo clique** | Editar a linha no próprio painel: **Enter** confirma, **Esc** cancela, **↑ ↓** confirma e edita a linha seguinte |
+| **Clique na legenda** | Próxima diferença daquele tipo |
+| **Ferramentas ▾** | Comparar por chave, regras, mesclar por regra, três vias, aplicar patch, resumo com IA |
+| **Ctrl+Z** / **Ctrl+Y** | Desfazer / refazer as decisões e, depois delas, a última gravação (com pergunta) |
+| **Log ▾** | Operações da sessão; gravar em arquivo é opcional |
+| **Esc** | Cancelar o que estiver em andamento; parado, fechar a aba (com alterações por salvar, pede confirmação) |
 
 ### 19.4.1 Barra principal: organizar os botões
 

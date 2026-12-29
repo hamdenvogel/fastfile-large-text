@@ -41,7 +41,9 @@ O botão **▼** de cada lado mostra: arquivos já comparados, arquivos parecido
 
 - Mapa de posição à esquerda: clicar leva ao ponto do arquivo.
 - Dois painéis com números de linha e divisória móvel. Embaixo, a linha atual dos dois lados.
-- Cores: amarelo = diferença, vermelho = diferença atual, cinza = linha inexistente deste lado, claro = palavras alteradas, verde = cópia ainda não gravada.
+- Cores: amarelo = diferença, vermelho = diferença atual, cinza = linha inexistente deste lado, claro = palavras alteradas, laranja = linha sem par, verde = cópia ainda não gravada, azul claro = bloco movido, rosa = conflito (três vias).
+- **Legenda** embaixo dos painéis, com a quantidade de cada tipo. Clicar num tipo vai para a próxima diferença dele.
+- **Edição no próprio painel:** Enter confirma, Esc cancela, ↑ ↓ confirma e edita a linha seguinte. Edita uma linha por vez; não insere linhas novas.
 - **Mostrar só as diferenças** esconde as linhas iguais e deixa 3 de contexto.
 
 | Tecla | Ação |
@@ -51,11 +53,33 @@ O botão **▼** de cada lado mostra: arquivos já comparados, arquivos parecido
 | Alt+Home / Alt+End | Primeira / última diferença |
 | Alt+← / Alt+→ | Copiar para a esquerda / direita |
 | Ctrl+Alt+← / Ctrl+Alt+→ | Copiar e ir para a próxima |
-| Ctrl+Z / Ctrl+Y | Desfazer / refazer |
+| Ctrl+Z / Ctrl+Y | Desfazer / refazer as decisões e, depois delas, a última gravação |
 | Ctrl+S | Salvar os lados alterados |
 | Ctrl+F, F3, Shift+F3 | Localizar no lado atual |
 | Ctrl+G | Ir para linha |
 | Enter ou duplo clique | Editar a linha |
+| Esc | Cancelar o que estiver em andamento; parado, fechar a aba |
+
+**Desfazer uma gravação:** o arquivo no disco volta à versão anterior e as alterações voltam como não salvas. O programa pergunta antes. Se só bytes foram guardados e o tamanho mudou, desfazer regrava o arquivo e leva um tempo parecido com o de salvar, ou maior; com a versão anterior inteira guardada, é imediato. Vale até fechar a aba ou comparar outros arquivos.
+
+**Log ▾** (canto inferior direito): operações da sessão, com tempos e resultados. **Gravar o log em arquivo** guarda também em disco.
+
+---
+
+## Parte C2 — Menu Ferramentas
+
+| Ferramenta | O que faz |
+|------------|-----------|
+| Comparar por chave | Casa os registros pela chave, em qualquer ordem (CSV ou largura fixa). Lista, detalha por campo, filtra e exporta CSV; não mescla. |
+| Regras de colunas e valores | Ignora colunas, datas e horas; compara números pelo valor; aceita uma diferença numérica. Valem até fechar a aba. |
+| Mesclar por regra | Copia as linhas que contêm um texto ou expressão, por tipo e lado. **Pré-visualizar** conta antes de aplicar. |
+| Mesclar em três vias | Usa um arquivo base comum: decide o que só um lado mudou e marca os conflitos. |
+| Aplicar patch | Aplica um patch unificado no arquivo da esquerda e grava em outro arquivo. |
+| Resumir diferenças com IA | Envia quantidades e uma amostra, depois de você revisar o texto. |
+
+Colunas: número, intervalo (`5-7`) ou nome do cabeçalho. Em largura fixa, posições (`1-10, 25-32`).
+
+A comparação por chave só usa a pasta temporária quando falta memória, e apaga tudo no fim.
 
 ---
 
@@ -107,6 +131,14 @@ Cada item guarda o tag em **`Item.Data`** e **`lvHistFileCustomDrawItem`** usa *
 | `uHugeDiff.pas` | Motor: comparação, decisões, desfazer, gravação, relatório |
 | `uDiffMergeView.pas` | Desenho dos painéis, rolagem, seleção |
 | `uDiffMergePanel.pas` | Comandos, menus, trabalhos em thread |
+| `uDiffLegend.pas` | Legenda das cores |
+| `uDiffRules.pas` | Regras de colunas e valores |
+| `uKeyDiff.pas` / `uKeyDiffPanel.pas` | Comparação por chave: motor e tela |
+| `uPatchApply.pas` | Aplicação de patch |
+| `uSaveUndo.pas` | Versão anterior guardada para desfazer uma gravação |
+| `uFastMergeLog.pas` | Log das operações |
+| `uFastMergeDlgs.pas` | Janelas do menu Ferramentas |
+| `uI18nFastMerge.pas` | Textos nos 30 idiomas |
 | `uDiffVersions.pas` | Pares comparados e arquivos parecidos |
 | `uFastMergeUI.pas` | Aba FastMerge: teclas, idioma e aviso de espera |
 | `uCompareMergeUI.pas` | Aba do histórico (ainda contém, escondida, a comparação antiga por faixa de linhas) |

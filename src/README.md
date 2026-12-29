@@ -617,7 +617,7 @@ Users can drag the main toolbar buttons, hide them, lock the positions and resto
 
 Two separate tabs of the main window:
 
-- **FastMerge** (`tabFastMerge`, Ctrl+Alt+H, `uFastMergeUI.pas`): compares and merges two files of any size. Screen in `uDiffMergePanel` / `uDiffMergeView`, engine in `uHugeDiff`. The name is the same in all 30 languages.
+- **FastMerge** (`tabFastMerge`, Ctrl+Alt+H, `uFastMergeUI.pas`): compares and merges two files of any size. Screen in `uDiffMergePanel` / `uDiffMergeView`, engine in `uHugeDiff`. Tools menu: comparison by key (`uKeyDiff`), column rules (`uDiffRules`), merge by rule, three-way merge, patch apply (`uPatchApply`) and AI summary. Saves can be undone (`uSaveUndo`); operations go to an optional log (`uFastMergeLog`). The name is the same in all 30 languages.
 - **Session history** (`tabMerge`, Ctrl+Shift+H, `uCompareMergeUI.pas`): changed lines, session events and file preview, colored by operation. The old range-based diff is still in this unit, hidden.
 
 When FastMerge saves the open file, `CompareMergeFileHook` releases and reopens it in the main window, and `NotifyHistoryTouched` refreshes the history.

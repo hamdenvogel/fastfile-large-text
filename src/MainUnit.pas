@@ -2666,6 +2666,7 @@ type
     procedure CsvColumnsAskAIClick(Sender: TObject);
     procedure SessionAskAIClick(Sender: TObject);
     procedure SearchCommandAskAI(const APrompt: string);
+    procedure FastMergeAskAI(const AText: string);
     procedure FilterRegexAskAI(Sender: TObject);
     procedure miToggleCsvModeClick(Sender: TObject);
     procedure miCsvToggleHeaderRowClick(Sender: TObject);
@@ -24895,6 +24896,7 @@ begin
   Frm.Panel.OnFile := CompareMergeFileHook;
   Frm.Panel.OnSaved := NotifyHistoryTouched;
   Frm.Panel.OnHistoryFiles := CollectHistorySources;
+  Frm.Panel.OnAskAi := FastMergeAskAI;
   Frm.Panel.AutoStart;
 end;
 
@@ -52758,6 +52760,13 @@ begin
   SearchCommandAskAI(Prompt);
 end;
 
+{ Resumo das diferencas: o texto cita linhas dos arquivos, entao so' pede uma resposta. }
+procedure TfrmMain.FastMergeAskAI(const AText: string);
+begin
+  CreateFastFileAssistantPanel;
+  AssistantAskText(AText);
+end;
+
 procedure TfrmMain.SearchCommandAskAI(const APrompt: string);
 begin
   if Trim(APrompt) = '' then Exit;
@@ -72769,6 +72778,7 @@ begin
   Frm.Panel.OnFile := CompareMergeFileHook;
   Frm.Panel.OnSaved := NotifyHistoryTouched;
   Frm.Panel.OnHistoryFiles := CollectHistorySources;
+  Frm.Panel.OnAskAi := FastMergeAskAI;
   { Other side: compared before (or its copy), the open file, another version in the folder. }
   if Frm.Panel.PathEdit(hdRight).Text = '' then
   begin

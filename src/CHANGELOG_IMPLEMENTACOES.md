@@ -7,6 +7,36 @@
 
 ---
 
+## ★ A publicar — FastMerge: mais rápido, cancelar, desfazer gravação e log (29/12/2026)
+
+- **Comparar por chave, cerca de 6 vezes mais rápido:** usa todos os núcleos. Dois arquivos de 200 MB: de 3,05 s para cerca de 0,5 s. Dois arquivos de 5 GB: 19,6 s (522 MB/s).
+- **Menos disco e memória nessa comparação:** com pouca memória livre, lê os arquivos duas vezes e guarda só os registros que importam. A pasta temporária só é usada se ainda assim faltar memória. Limite por arquivo: 2 TB.
+- **Aplicar patch:** cerca de 2 vezes mais rápido (350 MB: de 1,1 s para 0,57 s). Trechos intactos são copiados em blocos.
+- **Cancelar:** botão ao lado da barra de progresso em comparar, comparar por chave, localizar, salvar, exportar, regra, três vias, patch e desfazer gravação. **Esc** cancela primeiro; só fecha a aba se nada estiver em andamento.
+- **Desfazer e refazer a gravação:** depois de esgotar as decisões, **Ctrl+Z** devolve o arquivo no disco à versão anterior, com as alterações de volta como não salvas. **Ctrl+Y** grava de novo. Até 20 gravações, uma por arquivo.
+  - Pergunta antes, com **Não perguntar novamente**. **Opções → Permitir desfazer gravações** liga e desliga; **Voltar a perguntar...** repõe as perguntas.
+  - Na maioria dos casos guarda só os bytes trocados. Quando mais de 64 MB são substituídos (ou mais de 256 MB entram), a versão anterior fica inteira no disco; a partir de 1 GB, o programa pergunta antes e mostra o espaço livre.
+  - A versão guardada some ao fechar a aba ou comparar outros arquivos. Se o programa cair, é apagada na próxima vez que o FastMerge abrir.
+  - Com a cópia `.bak` ligada, é ela que volta.
+  - Se o arquivo mudar por fora, o desfazer é recusado.
+- **Log:** link discreto **Log ▾** no canto inferior direito. Mostra as operações da sessão: hora, arquivos, tamanhos, tempo, velocidade e resultado. Nunca o conteúdo dos arquivos nem o texto procurado. Só vai para o disco (`fastfile_temp\FastMerge.log`, até 2 MB e um anterior) se **Gravar o log em arquivo** for ligado.
+- Textos nos **30 idiomas**. Testes novos: `HugeDiffTest undo1..undo4`, `DiffPanelTest undo | cancel | log`, `FastMergeToolsTest keymodes`.
+
+## ★ A publicar — FastMerge: legenda, chave, regras, patch, três arquivos e resumo com IA (29/12/2026)
+
+- **Legenda das cores** embaixo dos painéis, com a quantidade de cada tipo. Clicar num tipo vai para a próxima diferença dele. **Opções → Mostrar legenda de cores** liga e desliga.
+- **Editar no próprio painel** (Enter ou duplo clique), sem janela. **Enter** confirma, **Esc** cancela, **↑ ↓** confirma e edita a linha seguinte.
+- **Blocos movidos** têm cor própria. Botão direito → **Ir para a outra ponta do bloco movido**.
+- Menu novo **Ferramentas**:
+  - **Comparar por chave:** CSV ou largura fixa, registros em qualquer ordem. Mostra os registros alterados e os que só existem de um lado, campo a campo; filtra por tipo e exporta CSV.
+  - **Regras de colunas e valores:** ignorar colunas, datas e horas; comparar números pelo valor (10,00 = 10,0); aceitar uma diferença numérica. Não são guardadas entre sessões, e a linha de estado avisa quando estão ativas.
+  - **Mesclar por regra:** copia só as linhas que contêm um texto ou expressão, por tipo e lado, com pré-visualização e contagem. Um único **Ctrl+Z** desfaz.
+  - **Mesclar em três vias:** com um arquivo base comum, decide sozinho o que só um lado mudou e marca os conflitos. A linha da base aparece no rodapé dos painéis.
+  - **Aplicar patch** no arquivo da esquerda. O resultado é sempre outro arquivo, e os dois são comparados em seguida.
+  - **Resumir diferenças com IA:** mostra o texto antes de enviar, com dados pessoais anonimizados por padrão. A resposta é só texto: nenhuma linha do arquivo é lida como comando.
+- **Limites:** a comparação por chave mostra e exporta, mas não mescla; cada registro é uma linha (sem quebra de linha entre aspas); a lista guarda até 2 milhões de registros diferentes.
+- Textos nos **30 idiomas**. Testes: `FastMergeToolsTest` (novo), `DiffPanelTest` e `HugeDiffTest`, todos divididos em partes que rodam ao mesmo tempo.
+
 ## ★ A publicar — FastMerge: linha alterada entre linhas repetidas (29/12/2026)
 
 - **Corrigido:** uma linha alterada no meio de linhas idênticas aparecia como "removida" num ponto e "inserida" mais abaixo. Agora aparece como uma linha alterada, como no WinMerge.
