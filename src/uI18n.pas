@@ -78,7 +78,8 @@ implementation
 
 uses
   TypInfo, Windows, IniFiles, Controls, Generics.Collections, uFastFileMsgDlg,
-  uI18nRtl, uI18nExtra, uI18nFastMerge, uI18nFileFormat, uI18nConvert;
+  uI18nRtl, uI18nExtra, uI18nFastMerge, uI18nFileFormat, uI18nConvert,
+  uI18nSmallScreen;
 
 type
   TAppLanguageSet = set of TAppLanguage;
@@ -648,7 +649,7 @@ begin
   PutNV(GTextPortuguese, 'Confirmation', 'Confirma'#231#227'o');
   PutNV(GTextSpanish, 'Confirmation', 'Confirmación');
   PutNV(GTextFrench, 'Confirmation', 'Confirmation');
-  PutNV(GTextGerman, 'Confirmation', 'Bestaetigung');
+  PutNV(GTextGerman, 'Confirmation', 'Bestätigung');
   PutNV(GTextItalian, 'Confirmation', 'Conferma');
   PutNV(GTextPolish, 'Confirmation', 'Potwierdzenie');
   PutNV(GTextRomanian, 'Confirmation', 'Confirmare');
@@ -918,7 +919,7 @@ begin
   PutNV(GTextJapanese, 'List mode: checkbox list', 'リストモード：チェックボックスリスト');
   PutNV(GTextChineseSimplified, 'List mode: checkbox list', '列表模式：复选框列表');
   PutNV(GTextChineseTraditional, 'List mode: checkbox list', '列表模式：核取方塊列表');
-  PutNV(GTextPortuguesePT, 'List mode: checkbox list', 'Modo de lista: lista com caixas de verificacao');
+  PutNV(GTextPortuguesePT, 'List mode: checkbox list', 'Modo de lista: lista com caixas de verificação');
   PutNV(GTextEnglish, 'Max indexed offset:', 'Max indexed offset (bytes):');
   PutNV(GTextPortuguese, 'Max indexed offset:', 'Deslocamento max. indexado (bytes):');
   PutNV(GTextSpanish, 'Max indexed offset:', 'Desplazamiento max. indexado (bytes):');
@@ -1615,7 +1616,7 @@ begin
   PutNV(GTextPortuguese, 'I don''t know', 'N'#227'o sei');
   PutNV(GTextSpanish, 'I don''t know', 'No se');
   PutNV(GTextFrench, 'I don''t know', 'Je ne sais pas');
-  PutNV(GTextGerman, 'I don''t know', 'Ich weiss nicht');
+  PutNV(GTextGerman, 'I don''t know', 'Ich weiß nicht');
   PutNV(GTextItalian, 'I don''t know', 'Non lo so');
   PutNV(GTextPolish, 'I don''t know', 'Nie wiem');
   PutNV(GTextPortuguesePT, 'I don''t know', 'N'#227'o sei');
@@ -2779,7 +2780,7 @@ begin
   PutNV(GTextPortuguese, 'Merge mode', 'Modo de mesclagem');
   PutNV(GTextSpanish, 'Merge mode', 'Modo de combinación');
   PutNV(GTextFrench, 'Merge mode', 'Mode de fusion');
-  PutNV(GTextGerman, 'Merge mode', 'Zusammenfuehrungsmodus');
+  PutNV(GTextGerman, 'Merge mode', 'Zusammenführungsmodus');
   PutNV(GTextItalian, 'Merge mode', 'Modalità di unione');
   PutNV(GTextEnglish, 'Insert source at beginning (first line).', 'Insert source at beginning (first line).');
   PutNV(GTextChineseSimplified, 'Insert source at beginning (first line).', '在开头插入来源（第一行）。');
@@ -2935,7 +2936,7 @@ begin
   PutNV(GTextPortuguese, 'Could not resolve insertion position. Read destination file again and retry.', 'Não foi possível resolver a posição de inserção. Leia novamente o arquivo de destino e tente de novo.');
   PutNV(GTextSpanish, 'Could not resolve insertion position. Read destination file again and retry.', 'No se pudo resolver la posición de inserción. Lea de nuevo el archivo de destino e intente otra vez.');
   PutNV(GTextFrench, 'Could not resolve insertion position. Read destination file again and retry.', 'Impossible de determiner la position d''insertion. Relisez le fichier destination et réessayez.');
-  PutNV(GTextGerman, 'Could not resolve insertion position. Read destination file again and retry.', 'Einfuegeposition konnte nicht bestimmt werden. Zieldatei erneut einlesen und erneut versuchen.');
+  PutNV(GTextGerman, 'Could not resolve insertion position. Read destination file again and retry.', 'Einfügeposition konnte nicht bestimmt werden. Zieldatei erneut einlesen und erneut versuchen.');
   PutNV(GTextItalian, 'Could not resolve insertion position. Read destination file again and retry.', 'Impossibile determinare la posizione di inserimento. Rileggi il file di destinazione e riprova.');
   PutNV(GTextEnglish, 'Merging files...', 'Merging files...');
   PutNV(GTextChineseSimplified, 'Merging files...', '正在合并文件...');
@@ -2972,7 +2973,7 @@ begin
   PutNV(GTextPortuguese, 'Split file into e&qual parts...', 'Dividir arquivo em partes &iguais...');
   PutNV(GTextSpanish, 'Split file into e&qual parts...', 'Dividir archivo en partes &iguales...');
   PutNV(GTextFrench, 'Split file into e&qual parts...', 'Diviser le fichier en parties &égales...');
-  PutNV(GTextGerman, 'Split file into e&qual parts...', 'Datei in &gleich grosse Teile teilen...');
+  PutNV(GTextGerman, 'Split file into e&qual parts...', 'Datei in &gleich große Teile teilen...');
   PutNV(GTextItalian, 'Split file into e&qual parts...', 'Dividi file in parti &uguali...');
   PutNV(GTextPolish, 'Split file into e&qual parts...', 'Podziel plik na &równe czesci...');
   PutNV(GTextPortuguesePT, 'Split file into e&qual parts...', 'Dividir ficheiro em partes &iguais...');
@@ -3030,7 +3031,7 @@ begin
   PutNV(GTextPortuguese, 'Parts are sized evenly by bytes; each part ends only after a complete line (LF). Part sizes may differ slightly.', 'As partes são balanceadas por bytes; cada parte termina somente após uma linha completa (LF). Os tamanhos podem variar um pouco.');
   PutNV(GTextSpanish, 'Parts are sized evenly by bytes; each part ends only after a complete line (LF). Part sizes may differ slightly.', 'Las partes se equilibran por bytes; cada parte termina solo después de una línea completa (LF). Los tamanos pueden variar ligeramente.');
   PutNV(GTextFrench, 'Parts are sized evenly by bytes; each part ends only after a complete line (LF). Part sizes may differ slightly.', 'Les parties sont equilibrees en octets; chaque partie se terminé seulement après une ligne complète (LF). Les tailles peuvent varier legerement.');
-  PutNV(GTextGerman, 'Parts are sized evenly by bytes; each part ends only after a complete line (LF). Part sizes may differ slightly.', 'Die Teile sind nach Bytes ausgeglichen; jedes Teil endet erst nach einer vollständigen Zeile (LF). Groessen können leicht abweichen.');
+  PutNV(GTextGerman, 'Parts are sized evenly by bytes; each part ends only after a complete line (LF). Part sizes may differ slightly.', 'Die Teile sind nach Bytes ausgeglichen; jedes Teil endet erst nach einer vollständigen Zeile (LF). Größen können leicht abweichen.');
   PutNV(GTextItalian, 'Parts are sized evenly by bytes; each part ends only after a complete line (LF). Part sizes may differ slightly.', 'Le parti sono bilanciate per byte; ogni parte termina solo dopo una riga completa (LF). Le dimensioni possono variare leggermente.');
   PutNV(GTextPolish, 'Parts are sized evenly by bytes; each part ends only after a complete line (LF). Part sizes may differ slightly.', 'Czesci sa wyrownane wg bajtów; kazda część konczy się dopiero po pelnej linii (LF). Rozmiary moga się nieznacznie roznic.');
   PutNV(GTextPortuguesePT, 'Parts are sized evenly by bytes; each part ends only after a complete line (LF). Part sizes may differ slightly.', 'As partes são balanceadas por bytes; cada parte termina apenas após uma linha completa (LF). Os tamanhos podem variar ligeiramente.');
@@ -3769,7 +3770,7 @@ begin
   PutNV(GTextPortuguese, 'Could not compute split boundaries: last part would be empty.', 'Não foi possível calcular os limites: a última parte ficaria vazia.');
   PutNV(GTextSpanish, 'Could not compute split boundaries: last part would be empty.', 'No se pudieron calcular los límites: la última parte quedaria vacia.');
   PutNV(GTextFrench, 'Could not compute split boundaries: last part would be empty.', 'Impossible de calculer les limites : la dernière partie serait vide.');
-  PutNV(GTextGerman, 'Could not compute split boundaries: last part would be empty.', 'Teilgrenzen konnten nicht berechnet werden: das letzte Teil waere leer.');
+  PutNV(GTextGerman, 'Could not compute split boundaries: last part would be empty.', 'Teilgrenzen konnten nicht berechnet werden: das letzte Teil wäre leer.');
   PutNV(GTextItalian, 'Could not compute split boundaries: last part would be empty.', 'Impossibile calcolare i confini: l''ultima parte sarebbe vuota.');
   PutNV(GTextPolish, 'Could not compute split boundaries: last part would be empty.', 'Nie można obliczyc granic: ostatnia część bylaby pusta.');
   PutNV(GTextPortuguesePT, 'Could not compute split boundaries: last part would be empty.', 'Não foi possível calcular os limites: a última parte ficaria vazia.');
@@ -3949,7 +3950,7 @@ begin
   PutNV(GTextPortuguese, 'Error: "From line" (%d) exceeds total lines in source file (%d).', 'Erro: "Da linha" (%d) excede o total de linhas no arquivo de origem (%d).');
   PutNV(GTextSpanish, 'Error: "From line" (%d) exceeds total lines in source file (%d).', 'Error: "Desde la línea" (%d) excede el número total de líneas en el archivo de origen (%d).');
   PutNV(GTextFrench, 'Error: "From line" (%d) exceeds total lines in source file (%d).', 'Erreur: "A partir de la ligne" (%d) dépassé le nombre total de lignes du fichier source (%d).');
-  PutNV(GTextGerman, 'Error: "From line" (%d) exceeds total lines in source file (%d).', 'Fehler: "Von Zeile" (%d) uebersteigt die Gesamtzahl der Zeilen in der Quelldatei (%d).');
+  PutNV(GTextGerman, 'Error: "From line" (%d) exceeds total lines in source file (%d).', 'Fehler: "Von Zeile" (%d) übersteigt die Gesamtzahl der Zeilen in der Quelldatei (%d).');
   PutNV(GTextItalian, 'Error: "From line" (%d) exceeds total lines in source file (%d).', 'Errore: "Dalla riga" (%d) supera il numero totale di righe nel file sorgente (%d).');
   PutNV(GTextPolish, 'Error: "From line" (%d) exceeds total lines in source file (%d).', 'Blad: "Od linii" (%d) przekracza calkowita liczbę linii w pliku zrodlowym (%d).');
   PutNV(GTextRomanian, 'Error: "From line" (%d) exceeds total lines in source file (%d).', 'Eroare: "De la linia" (%d) depaseste numărul total de linii din fisierul surs? (%d).');
@@ -3963,7 +3964,7 @@ begin
   PutNV(GTextPortuguese, 'Error: "To line" (%d) exceeds total lines in source file (%d).', 'Erro: "At'#233' a linha" (%d) excede o total de linhas no arquivo de origem (%d).');
   PutNV(GTextSpanish, 'Error: "To line" (%d) exceeds total lines in source file (%d).', 'Error: "Hasta la línea" (%d) excede el número total de líneas en el archivo de origen (%d).');
   PutNV(GTextFrench, 'Error: "To line" (%d) exceeds total lines in source file (%d).', 'Erreur: "Jusqu''a la ligne" (%d) dépassé le nombre total de lignes du fichier source (%d).');
-  PutNV(GTextGerman, 'Error: "To line" (%d) exceeds total lines in source file (%d).', 'Fehler: "Bis Zeile" (%d) uebersteigt die Gesamtzahl der Zeilen in der Quelldatei (%d).');
+  PutNV(GTextGerman, 'Error: "To line" (%d) exceeds total lines in source file (%d).', 'Fehler: "Bis Zeile" (%d) übersteigt die Gesamtzahl der Zeilen in der Quelldatei (%d).');
   PutNV(GTextItalian, 'Error: "To line" (%d) exceeds total lines in source file (%d).', 'Errore: "Alla riga" (%d) supera il numero totale di righe nel file sorgente (%d).');
   PutNV(GTextPolish, 'Error: "To line" (%d) exceeds total lines in source file (%d).', 'Blad: "Do linii" (%d) przekracza calkowita liczbę linii w pliku zrodlowym (%d).');
   PutNV(GTextRomanian, 'Error: "To line" (%d) exceeds total lines in source file (%d).', 'Eroare: "Până la linia" (%d) depaseste numărul total de linii din fisierul surs? (%d).');
@@ -4013,7 +4014,7 @@ begin
   PutNV(GTextPortuguese, 'Could not finalize merge file rename operation.', 'N'#227'o foi poss'#237'vel finalizar a opera'#231#227'o de renomea'#231#227'o do arquivo mesclado.');
   PutNV(GTextSpanish, 'Could not finalize merge file rename operation.', 'No se pudo finalizar la operacion de renombramiento del archivo combinado.');
   PutNV(GTextFrench, 'Could not finalize merge file rename operation.', 'Impossible de finaliser l''opération de renommage du fichier fusionne.');
-  PutNV(GTextGerman, 'Could not finalize merge file rename operation.', 'Benennungsvorgang für zusammengefuehrte Datei konnte nicht abgeschlossen werden.');
+  PutNV(GTextGerman, 'Could not finalize merge file rename operation.', 'Benennungsvorgang für zusammengeführte Datei konnte nicht abgeschlossen werden.');
   PutNV(GTextItalian, 'Could not finalize merge file rename operation.', 'Impossibile finalizzare l''operazione di rinomina del file unito.');
   PutNV(GTextPolish, 'Could not finalize merge file rename operation.', 'Nie można bylo zakończyć operacji zmiany nazwy pliku polaczonego.');
   PutNV(GTextRomanian, 'Could not finalize merge file rename operation.', 'Operația de redenumire a fișierului fuzionat nu a putut fi finalizată.');
@@ -6678,7 +6679,7 @@ begin
   PutNV(GTextPortuguese, 'File changed on disk since load', 'O arquivo foi modificado no disco desde que foi carregado aqui.'#13#10#13#10'Sim = Recarregar do disco e cancelar esta ação.'#13#10'Não = Ignorar e continuar (sobrescrever o arquivo no disco).'#13#10'Cancelar = Abortar.');
   PutNV(GTextSpanish, 'File changed on disk since load', 'El archivo se modifico en el disco desde que se cargo aquí.'#13#10#13#10'Si = Volver a cargar desde el disco y cancelar esta acción.'#13#10'No = Ignorar y continuar (sobrescribir el archivo en el disco).'#13#10'Cancelar = Abortar.');
   PutNV(GTextFrench, 'File changed on disk since load', 'Le fichier a été modifié sur le disque depuis son chargement ici.'#13#10#13#10'Oui = Recharger depuis le disque et annuler cette action.'#13#10'Non = Ignorer et continuer (ecraser le fichier sur le disque).'#13#10'Annuler = Abandonner.');
-  PutNV(GTextGerman, 'File changed on disk since load', 'Die Datei wurde auf dem Datenträger geändert, seit sie hier geladen wurde.'#13#10#13#10'Ja = Von Datenträger neu laden und diese Aktion abbrechen.'#13#10'Nein = Ignorieren und fortfahren (Datei auf dem Datenträger ueberschreiben).'#13#10'Abbrechen = Abbrechen.');
+  PutNV(GTextGerman, 'File changed on disk since load', 'Die Datei wurde auf dem Datenträger geändert, seit sie hier geladen wurde.'#13#10#13#10'Ja = Von Datenträger neu laden und diese Aktion abbrechen.'#13#10'Nein = Ignorieren und fortfahren (Datei auf dem Datenträger überschreiben).'#13#10'Abbrechen = Abbrechen.');
   PutNV(GTextItalian, 'File changed on disk since load', 'Il file e stato modificato su disco da quando e stato caricato qui.'#13#10#13#10 +
     'Si = Ricarica da disco e annulla questa azione.'#13#10 +
     'No = Ignora e continua (sovrascrivi il file su disco).'#13#10 +
@@ -6689,7 +6690,7 @@ begin
   PutNV(GTextPortuguese, 'Not enough free disk space to complete this operation safely.', 'Espaço livre em disco insuficiente para concluir esta operação com segurança.');
   PutNV(GTextSpanish, 'Not enough free disk space to complete this operation safely.', 'No hay espacio libre suficiente en el disco para completar esta operacion con seguridad.');
   PutNV(GTextFrench, 'Not enough free disk space to complete this operation safely.', 'Espace disque libre insuffisant pour terminer cette opération en toute securite.');
-  PutNV(GTextGerman, 'Not enough free disk space to complete this operation safely.', 'Nicht genug freier Speicherplatz, um diesen Vorgang sicher abzuschliessen.');
+  PutNV(GTextGerman, 'Not enough free disk space to complete this operation safely.', 'Nicht genug freier Speicherplatz, um diesen Vorgang sicher abzuschließen.');
   PutNV(GTextItalian, 'Not enough free disk space to complete this operation safely.', 'Spazio su disco insufficiente per completare questa operazione in modo sicuro.');
   PutNV(GTextEnglish, 'Temporary output file was not created.', 'Temporary output file was not created.');
   PutNV(GTextChineseSimplified, 'Temporary output file was not created.', '临时输出文件未创建。');
@@ -6809,7 +6810,7 @@ begin
     'Finalizando...',
     'Finalizando...',
     'Finalisation...',
-    'Abschliessen...',
+    'Abschließen...',
     'Finalizzazione...',
     'Finalizowanie...',
     'A finalizar...',
@@ -6918,13 +6919,13 @@ begin
   Set14(
     'DiskSpace.Op.CompareMerge',
     'Compare / merge (apply changes)',
-    'Comparar / mesclar (aplicar alteracoes)',
+    'Comparar / mesclar (aplicar alterações)',
     'Comparar / combinar (aplicar cambios)',
     'Comparer / fusionner (appliquer les modifications)',
     'Vergleichen / zusammenführen (Änderungen anwenden)',
     'Confronta / unisci (applica modifiche)',
     'Porównaj / scal (zastosuj zmiany)',
-    'Comparar / unir (aplicar alteracoes)',
+    'Comparar / unir (aplicar alterações)',
     'Compară / îmbinare (aplica modificari)',
     'Összehasonlítás / egyesítés (valtoztatasok alkalmazasa)',
     'Porovnat / sloučit (pouzit zmeny)',
@@ -7170,7 +7171,7 @@ begin
     'Desea continuar de todos modos?',
     'Opération : %s'#13#10#13#10'Cette opération peut necessiter %s d''espace disque libre supplementaire.'#13#10'Volume : %s'#13#10'Disponible : %s'#13#10'Manque : %s'#13#10#13#10'Les fichiers temporaires de travail peuvent être enregistres so' +
       'us :'#13#10'%s'#13#10#13#10'Si vous continuez, l''opération peut echouer en cours de route ou laisser des fichiers temporaires sur le disque.'#13#10#13#10'Voulez-vous continuer quand même ?',
-    'Vorgang: %s'#13#10#13#10'Für diesen Vorgang werden %s zusaetzlicher freier Speicherplatz benötigt.'#13#10'Laufwerk: %s'#13#10'Verfügbar: %s'#13#10'Fehlmenge: %s'#13#10#13#10'Temporaere Arbeitsdateien können abgelegt werden unter:'#13#10'%s'#13#10#13#10'W' +
+    'Vorgang: %s'#13#10#13#10'Für diesen Vorgang werden %s zusätzlicher freier Speicherplatz benötigt.'#13#10'Laufwerk: %s'#13#10'Verfügbar: %s'#13#10'Fehlmenge: %s'#13#10#13#10'Temporaere Arbeitsdateien können abgelegt werden unter:'#13#10'%s'#13#10#13#10'W' +
       'enn Sie fortfahren, kann der Vorgang abbrechen oder temporaere Dateien auf der Festplatte hinterlassen.'#13#10#13#10'Möchten Sie trotzdem fortfahren?',
     'Operazione: %s'#13#10#13#10 +
     'Questa operazione potrebbe richiedere %s di spazio libero aggiuntivo su disco.'#13#10 +
@@ -7201,7 +7202,7 @@ begin
     'No se pudo completar la operacion. Puede deberse a espacio en disco insuficiente, carpeta temporal llena o falta de memoria. Se eliminaron archivos temporarios cuando fue posible.',
     'Impossible de terminer l''opération. Cause possible : espace disque insuffisant, dossier temporaire plein ou manque de mémoire. Les fichiers temporaires ont été supprimes lorsque c''' +
       'etait possible.',
-    'Der Vorgang konnte nicht abgeschlossen werden. Moegliche Ursachen: zu wenig Speicherplatz, voller temporarer Ordner oder Speichermangel. Temporaere Dateien wurden nach Moeglichkeit entfernt.',
+    'Der Vorgang konnte nicht abgeschlossen werden. Mögliche Ursachen: zu wenig Speicherplatz, voller temporarer Ordner oder Speichermangel. Temporaere Dateien wurden nach Möglichkeit entfernt.',
     'Impossibile completare l''operazione. Possibili cause: spazio su disco insufficiente, cartella temporanea piena o memoria insufficiente. I file temporanei sono stati rimossi quando possibile.',
     'Nie można zakończyć operacji. Mozliwe przyczyny: brak miejsca na dysku, pelny folder tymczasowy lub brak pamięci. Pliki tymczasowe zostaly usuniete, jeśli to mozliwe.',
     'Não foi possível concluir a operação. Pode dever-se a espaço em disco insuficiente, pasta temporaria cheia ou falta de memória. Ficheiros temporarios foram removidos quando possíve' +
@@ -7666,7 +7667,7 @@ begin
   PutNV(GTextPortuguese, 'Byte position is out of range for this file.', 'Posição em bytes fora do intervalo deste arquivo.');
   PutNV(GTextSpanish, 'Byte position is out of range for this file.', 'Posición en bytes fuera del rango de este archivo.');
   PutNV(GTextFrench, 'Byte position is out of range for this file.', 'Position en octets hors limites pour ce fichier.');
-  PutNV(GTextGerman, 'Byte position is out of range for this file.', 'Byte-Position liegt ausserhalb des Dateibereichs.');
+  PutNV(GTextGerman, 'Byte position is out of range for this file.', 'Byte-Position liegt außerhalb des Dateibereichs.');
   PutNV(GTextItalian, 'Byte position is out of range for this file.', 'Posizione in byte fuori intervallo per questo file.');
   PutNV(GTextPolish, 'Byte position is out of range for this file.', 'Pozycja w bajtach poza zakresem tego pliku.');
   PutNV(GTextPortuguesePT, 'Byte position is out of range for this file.', 'Posição em bytes fora do intervalo deste ficheiro.');
@@ -7771,7 +7772,7 @@ begin
   PutNV(GTextPortuguese, 'Filter: line count too large for filter memory (32-bit limit).', 'Filtro: número de linhas excede a memória segura do filtro (limite 32-bit).');
   PutNV(GTextSpanish, 'Filter: line count too large for filter memory (32-bit limit).', 'Filtro: demasiadas líneas para la memoria del filtro (límite 32-bit).');
   PutNV(GTextFrench, 'Filter: line count too large for filter memory (32-bit limit).', 'Filtre : trop de lignes pour la mémoire du filtre (limite 32 bits).');
-  PutNV(GTextGerman, 'Filter: line count too large for filter memory (32-bit limit).', 'Filter: Zeilenzahl zu gross für Filterspeicher (32-Bit-Grenze).');
+  PutNV(GTextGerman, 'Filter: line count too large for filter memory (32-bit limit).', 'Filter: Zeilenzahl zu groß für Filterspeicher (32-Bit-Grenze).');
   PutNV(GTextItalian, 'Filter: line count too large for filter memory (32-bit limit).', 'Filtro: troppe righe per la memoria del filtro (limite 32-bit).');
   PutNV(GTextPolish, 'Filter: line count too large for filter memory (32-bit limit).', 'Filtr: zbyt wiele linii dla pamięci filtra (limit 32-bit).');
   PutNV(GTextPortuguesePT, 'Filter: line count too large for filter memory (32-bit limit).', 'Filtro: número de linhas excede a memória segura do filtro (limite 32-bit).');
@@ -7793,13 +7794,13 @@ begin
   PutNV(GTextChineseSimplified, 'Search cancelled.', '搜索已取消。');
   PutNV(GTextChineseTraditional, 'Search cancelled.', '搜尋已取消。');
   PutNV(GTextEnglish, 'replacements', 'replacements');
-  PutNV(GTextPortuguese, 'replacements', 'substituicoes');
+  PutNV(GTextPortuguese, 'replacements', 'substituições');
   PutNV(GTextSpanish, 'replacements', 'reemplazos');
   PutNV(GTextFrench, 'replacements', 'remplacements');
   PutNV(GTextGerman, 'replacements', 'Ersetzungen');
   PutNV(GTextItalian, 'replacements', 'sostituzioni');
   PutNV(GTextPolish, 'replacements', 'zamiany');
-  PutNV(GTextPortuguesePT, 'replacements', 'substituicoes');
+  PutNV(GTextPortuguesePT, 'replacements', 'substituições');
   PutNV(GTextRomanian, 'replacements', 'inlocuiri');
   PutNV(GTextHungarian, 'replacements', 'cserek');
   PutNV(GTextCzech, 'replacements', 'nahrazení');
@@ -11988,7 +11989,7 @@ begin
     'Tamanho do arquivo',
     'Tamaño de archivo',
     'Taille du fichier',
-    'Dateigrosse',
+    'Dateigröße',
     'Dimensione file',
     'Rozmiar pliku',
     'Tamanho do ficheiro',
@@ -12276,7 +12277,7 @@ begin
     '11. Apenas letras (incluindo acentos):',
     '11. Solo letras (incluyendo acentos):',
     '11. Lettres uniquement (y compris accents) :',
-    '11. Nur Buchstaben (einschliesslich Akzente):',
+    '11. Nur Buchstaben (einschließlich Akzente):',
     '11. Solo lettere (incluse lettere accentate):',
     '11. Tylko litery (w tym akcentowane):',
     '11. Apenas letras (incluindo acentos):',
@@ -12356,7 +12357,7 @@ begin
     'Delimitador "/" de fechamento ausente.',
     'Falta el delimitador de cierre "/".',
     'Délimiteur de fermeture "/" manquant.',
-    'Schliessender "/"-Begrenzer fehlt.',
+    'Schließender "/"-Begrenzer fehlt.',
     'Delimitatore di chiusura "/" mancante.',
     'Brak zamykajacego delimitera "/".',
     'Delimitador "/" de fecho em falta.',
@@ -12372,7 +12373,7 @@ begin
     'Flag de regex não suportada: %s',
     'Indicador de regex no compatible: %s',
     'Drapeau regex non pris en charge : %s',
-    'Nicht unterstuetztes Regex-Flag: %s',
+    'Nicht unterstütztes Regex-Flag: %s',
     'Flag regex non supportato: %s',
     'Nieobslugiwana flaga regex: %s',
     'Flag de regex não suportada: %s',
@@ -12844,7 +12845,7 @@ begin
     'Busca o título no início da linha, seguido de palavras do nome com inicial maiuscula (com acentuacao).',
     'Busca el título al inicio de la línea, seguido de palabras del nombre con inicial en mayuscula (con acentuacion).',
     'Trouvé le titre en début de ligne, suivi de mots du nom en majuscule initiale (avec accents).',
-    'Findet den Titel am Zeilenanfang, gefolgt von grossgeschriebenen Namenswoertern (mit Akzenten).',
+    'Findet den Titel am Zeilenanfang, gefolgt von großgeschriebenen Namenswoertern (mit Akzenten).',
     'Trova il titolo all''inizio della riga, seguito da parole del nome con iniziale maiuscola (accenti inclusi).',
     'Dopasowuje tytul na początku wiersza, po którym nastepuja slowa nazwy pisane wielka litera (z akcentami).',
     'Busca o título no início da linha, seguido de palavras do nome com inicial maiuscula (com acentuacao).',
@@ -14164,7 +14165,7 @@ begin
     'Modo r'#225'pido em ficheiros grandes (intervalo auto acima de %d MB)',
     'Modo rápido en archivos grandes (rango auto sobre %d MB)',
     'Mode rapide pour gros fichiers (plage auto au-dessus de %d Mo)',
-    'Schnellmodus bei grossen Dateien (Auto-Bereich ab %d MB)',
+    'Schnellmodus bei großen Dateien (Auto-Bereich ab %d MB)',
     'Modalità veloce per file grandi (intervallo auto sopra %d MB)',
     'Tryb szybki dla dużych plików (auto zakres powyzej %d MB)',
     'Modo r'#225'pido em ficheiros grandes (intervalo auto acima de %d MB)',
@@ -14228,7 +14229,7 @@ begin
     'Fechar',
     'Cerrar',
     'Fermer',
-    'Schliessen',
+    'Schließen',
     'Chiudi',
     'Zamknij',
     'Fechar',
@@ -14324,7 +14325,7 @@ begin
     'Use os bot'#245'es Aplicar para gravar no disco (em lote). Linhas verdes (iguais) s'#227'o ignoradas.',
     'Use los botones Aplicar para guardar en disco (por lotes). Las filas verdes (iguales) se ignoran.',
     'Utilisez les boutons Appliquer pour enregistrer sur le disque (par lots). Les lignes vertes (identiques) sont ignorees.',
-    'Verwenden Sie Anwenden, um zusammengefuehrte Zeilen stapelweise zu speichern. Gruene (gleiche) Zeilen werden ignoriert.',
+    'Verwenden Sie Anwenden, um zusammengeführte Zeilen stapelweise zu speichern. Gruene (gleiche) Zeilen werden ignoriert.',
     'Usa Applica per salvare le linee unite su disco (in blocco). Le righe verdi (uguali) sono ignorate.',
     'Użyj przyciskow Zastosuj, by zapisac scalone linie na dysku (partiami). Zielone (identyczne) wiersze sa pomijane.',
     'Use os bot'#245'es Aplicar para gravar no disco (em lote). Linhas verdes (iguais) s'#227'o ignoradas.',
@@ -14658,7 +14659,7 @@ begin
     'Diário muito grande; cores omitidas na pré-visualização.',
     'Diario demasiado grande; colores omitidas en la vista previa.',
     'Journal trop volumineux; couleurs omises dans l''aperçu.',
-    'Journal zu gross; Farben in der Vorschau ausgelassen.',
+    'Journal zu groß; Farben in der Vorschau ausgelassen.',
     'Registro troppo grande; colori omessi nell''anteprima.',
     'Dziennik zbyt duży; kolory w podgladzie pominiete.',
     'Diário demasiado grande; cores omitidas na pré-visualização.',
@@ -16329,7 +16330,7 @@ begin
     'Abrir: limite de tamanho para '#237'ndice (GB)...',
     'Abrir: l'#237'mite de tama'#241'o para '#237'ndice (GB)...',
     'Ouvrir : limite de taille pour index (Go)...',
-    'Öffnen: Groessenlimit für Index (GB)...',
+    'Öffnen: Größenlimit für Index (GB)...',
     'Apri: limite dimensione per indice (GB)...',
     'Otwieranie: limit rozmiaru indeksu (GB)...',
     'Abrir: limite de tamanho para '#237'ndice (GB)...',
@@ -16441,7 +16442,7 @@ begin
     'Abertura rápida (mapa de linhas aproximado)',
     'Apertura rapida (mapa de líneas aproximado)',
     'Ouverture rapide (carte de lignes approximative)',
-    'Schnelles Öffnen (ungefaehre Zeilenkarte)',
+    'Schnelles Öffnen (ungefähre Zeilenkarte)',
     'Apertura rapida (mappa righe approssimativa)',
     'Szybkie otwarcie (przyblizona mapa linii)',
     'Abertura rápida (mapa de linhas aproximado)',
@@ -16457,7 +16458,7 @@ begin
     'Limite de tamanho para índice',
     'Límite de tamaño para índice',
     'Limite de taille pour index',
-    'Groessenlimit für Index',
+    'Größenlimit für Index',
     'Limite dimensione per indice',
     'Limit rozmiaru indeksu',
     'Limite de tamanho para índice',
@@ -16473,7 +16474,7 @@ begin
     'Arquivos até este tamanho (GB) abrem com índice completo de linhas. Maiores usam abertura rápida.',
     'Archivos hasta este tamaño (GB) se abren con índice completo. Los mayores usan apertura rapida.',
     'Fichiers jusqu''a cette taille (Go) : index complet. Au-dela : ouverture rapide.',
-    'Dateien bis zu dieser Groesse (GB) mit vollem Index. Groessere: schnelles Öffnen.',
+    'Dateien bis zu dieser Größe (GB) mit vollem Index. Größere: schnelles Öffnen.',
     'File fino a questa dimensione (GB): indice completo. Più grandi: apertura rapida.',
     'Pliki do tego rozmiaru (GB): pelny indeks. Wieksze: szybkie otwarcie.',
     'Ficheiros até este tamanho (GB): índice completo. Maiores: abertura rápida.',
@@ -16489,7 +16490,7 @@ begin
     'Intervalo válido: %d a %d GB. Padrão se inválido: %d GB.',
     'Rango válido: %d a %d GB. Predeterminado si invalido: %d GB.',
     'Plage valide : %d a %d Go. Défaut si invalide : %d Go.',
-    'Gueltig: %d bis %d GB. Standard bei Fehler: %d GB.',
+    'Gültig: %d bis %d GB. Standard bei Fehler: %d GB.',
     'Intervallo valido: %d-%d GB. Predefinito se non valido: %d GB.',
     'Zakres: %d-%d GB. Domyslnie przy bledzie: %d GB.',
     'Intervalo válido: %d a %d GB. Padrão se inválido: %d GB.',
@@ -16505,7 +16506,7 @@ begin
     'Salvar limite de %d GB para proximas aberturas?',
     'Guardar límite de %d GB para futuras aperturas?',
     'Enregistrer la limite a %d Go pour les prochaines ouvertures ?',
-    'Limit von %d GB für kuenftige Oeffnungen speichern?',
+    'Limit von %d GB für kuenftige Öffnungen speichern?',
     'Salvare il limite di %d GB per le aperture future?',
     'Zapisac limit %d GB dla przyszlych otwarc?',
     'Guardar limite de %d GB para futuras aberturas?',
@@ -16569,7 +16570,7 @@ begin
     'Valor muito grande.',
     'Valor demasiado grande.',
     'Valeur trop grande.',
-    'Wert zu gross.',
+    'Wert zu groß.',
     'Valore troppo grande.',
     'Wartosc za duza.',
     'Valor demasiado grande.',
@@ -16799,7 +16800,7 @@ begin
     '1. Split: Iniciar um novo arquivo quando uma linha casar',
     '1. Split: Iniciar un nuevo archivo cuando una linea coincida',
     '1. Split : Commencer un nouveau fichier quand une ligne correspond',
-    '1. Split: Neue Datei beginnen, wenn eine Zeile uebereinstimmt',
+    '1. Split: Neue Datei beginnen, wenn eine Zeile übereinstimmt',
     '1. Split: Inizia un nuovo file quando una riga corrisponde',
     '1. Split: Rozpocznij nowy plik, gdy wiersz pasuje',
     '1. Split: Iniciar um novo ficheiro quando uma linha casar',
@@ -16815,7 +16816,7 @@ begin
     'Se voc'#234' quiser dividir o arquivo CSV toda vez que encontrar uma nova especialidade/valor %s (supondo que o arquivo esteja ordenado), ou iniciar um novo arquivo para cada estado.',
     'Si desea dividir el archivo CSV cada vez que encuentre un nuevo valor %s (suponiendo que el archivo este ordenado), o iniciar un nuevo archivo para cada estado.',
     'Si vous souhaitez diviser le fichier CSV a chaque fois que vous trouvez une nouvelle valeur %s (en supposant que le fichier est trie), ou commencer un nouveau fichier pour chaque etat.',
-    'Wenn Sie die CSV-Datei jedes Mal aufteilen moechten, wenn Sie einen neuen Wert %s finden (vorausgesetzt, die Datei ist sortiert), oder fuer jeden Status eine neue Datei beginnen.',
+    'Wenn Sie die CSV-Datei jedes Mal aufteilen moechten, wenn Sie einen neuen Wert %s finden (vorausgesetzt, die Datei ist sortiert), oder für jeden Status eine neue Datei beginnen.',
     'Se si desidera dividere il file CSV ogni volta che si trova un nuovo valore %s (presumendo che il file sia ordinato) o avviare un nuovo file per ogni stato.',
     'Jesli chcesz podzielic plik CSV za kazdym razem, gdy znajdziesz nowa wartosc %s (zakladajac, ze plik jest posortowany), lub rozpoczac nowy plik dla kazdego stanu.',
     'Se quiser dividir o ficheiro CSV toda vez que encontrar uma nova especialidade/valor %s (supondo que o ficheiro esteja ordenado), ou iniciar um novo ficheiro para cada estado.',
@@ -16831,7 +16832,7 @@ begin
     'L'#243'gica: Toda vez que a linha contiver a regi'#227'o/valor exato de %s, o sistema iniciaria um novo arquivo.',
     'Logica: Cada vez que la linea contenga el valor exacto de %s, el sistema iniciaria un nuevo archivo.',
     'Logique : Chaque fois que la ligne contient la valeur exacte de %s, le systeme commencerait un nouveau fichier.',
-    'Logik: Jedes Mal, wenn die Zeile den genauen Wert von %s enthaelt, wuerde das System eine neue Datei beginnen.',
+    'Logik: Jedes Mal, wenn die Zeile den genauen Wert von %s enthält, wuerde das System eine neue Datei beginnen.',
     'Logica: Ogni volta che la riga contiene il valore esatto di %s, il sistema avvierebbe un nuovo file.',
     'Logika: Za kazdym razem, gdy wiersz zawiera dokladna wartosc %s, system rozpoczalby nowy plik.',
     'L'#243'gica: Toda vez que a linha contiver a regi'#227'o/valor exato de %s, o sistema iniciaria um novo ficheiro.',
@@ -16970,7 +16971,7 @@ begin
     'Resultado: Se a linha casar com esse padr'#227'o, o teste retornaria true.',
     'Resultado: Si la linea coincide con este patron, la prueba devolveria true.',
     'Resultat : Si la ligne correspond a ce modele, le test renverrait true.',
-    'Ergebnis: Wenn die Zeile mit diesem Muster uebereinstimmt, wuerde der Test true zurueckgeben.',
+    'Ergebnis: Wenn die Zeile mit diesem Muster übereinstimmt, wuerde der Test true zurückgeben.',
     'Risultato: Se la riga corrisponde a questo modello, il test restituirebbe true.',
     'Wynik: Jesli wiersz pasuje do tego wzorca, test zwrocilby true.',
     'Resultado: Se a linha casar com esse padr'#227'o, o teste retornaria true.',
@@ -16986,7 +16987,7 @@ begin
     '5. Regex Replace: Substituir correspond'#234'ncias',
     '5. Regex Replace: Reemplazar coincidencias',
     '5. Regex Replace : Remplacer les correspondances',
-    '5. Regex Replace: Uebereinstimmungen ersetzen',
+    '5. Regex Replace: Übereinstimmungen ersetzen',
     '5. Regex Replace: Sostituire le corrispondenze',
     '5. Regex Replace: Zamien dopasowania',
     '5. Regex Replace: Substituir correspond'#234'ncias',
@@ -17002,7 +17003,7 @@ begin
     'Imagine que voc'#234' queira anonimizar %s (ex: os nomes) para um teste, substituindo por "USER_REDACTED".',
     'Imagine que desea anonimizar %s para una prueba, reemplazandolo con "USER_REDACTED".',
     'Imaginez que vous vouliez anonymiser %s pour un test, en le remplacant par "USER_REDACTED".',
-    'Stellen Sie sich vor, Sie moechten %s fuer einen Test anonymisieren und durch "USER_REDACTED" ersetzen.',
+    'Stellen Sie sich vor, Sie moechten %s für einen Test anonymisieren und durch "USER_REDACTED" ersetzen.',
     'Immagina di voler anonimizzare %s per un test, sostituendolo con "USER_REDACTED".',
     'Wyobraz sobie, ze chcesz zanonimizowac %s na potrzeby testu, zastepujac to "USER_REDACTED".',
     'Imagine que deseja anonimizar %s para um teste, substituindo por "USER_REDACTED".',
@@ -17018,7 +17019,7 @@ begin
     'L'#243'gica: Ele procura o que vem depois de %s at'#233' a pr'#243'xima v'#237'rgula e substitui o valor real.',
     'Logica: Busca lo que viene despues de %s hasta la siguiente coma y reemplaza el valor real.',
     'Logique : Il cherche ce qui vient apres %s jusqu''a la prochaine virgule et remplace la valeur reelle.',
-    'Logik: Es sucht nach dem, was nach %s bis zum naechsten Komma kommt, und ersetzt den tatsaechlichen Wert.',
+    'Logik: Es sucht nach dem, was nach %s bis zum nächsten Komma kommt, und ersetzt den tatsaechlichen Wert.',
     'Logica: Cerca cio che viene dopo %s fino alla virgola successiva e sostituisce il valore reale.',
     'Logika: Szuka tego, co nastepuje po %s do nastepnego przecinka i zastepuje rzeczywista wartosc.',
     'L'#243'gica: Procura o que vem depois de %s at'#233' a pr'#243'xima v'#237'rgula e substitui o valor real.',
@@ -17034,7 +17035,7 @@ begin
     '6. Regex Filter: Manter apenas linhas onde a regex casa',
     '6. Regex Filter: Mantener solo lineas donde la regex coincida',
     '6. Regex Filter : Ne conserver que les lignes ou la regex correspond',
-    '6. Regex Filter: Nur Zeilen behalten, in denen die Regex uebereinstimmt',
+    '6. Regex Filter: Nur Zeilen behalten, in denen die Regex übereinstimmt',
     '6. Regex Filter: Mantieni solo le righe in cui la regex corrisponde',
     '6. Regex Filter: Zachowaj tylko wiersze, w ktorych pasuje regex',
     '6. Regex Filter: Manter apenas linhas onde a regex casar',
@@ -17278,13 +17279,13 @@ begin
   RegexExamples_Set14(
     'Filter — reviews count has 3+ digits before review date (100+). Regex:',
     'Filter — reviews count has 3+ digits before review date (100+). Regex:',
-    'Filter — numero de avaliacoes com 3+ digitos antes da data (100+). Regex:',
+    'Filter — número de avaliações com 3+ dígitos antes da data (100+). Regex:',
     'Filter — numero de resenas con 3+ digitos antes de la fecha (100+). Regex:',
     'Filter — nombre d''avis avec 3+ chiffres avant la date (100+). Regex:',
     'Filter — Bewertungsanzahl mit 3+ Ziffern vor dem Datum (100+). Regex:',
     'Filter — numero recensioni con 3+ cifre prima della data (100+). Regex:',
     'Filter — liczba recenzji z 3+ cyframi przed data (100+). Regex:',
-    'Filter — numero de avaliacoes com 3+ digitos antes da data (100+). Regex:',
+    'Filter — número de avaliações com 3+ dígitos antes da data (100+). Regex:',
     'Filter — numar review-uri cu 3+ cifre inainte de data (100+). Regex:',
     'Filter — ertekelesek szama 3+ szamjegy a datum elott (100+). Regex:',
     'Filter — pocet recenzi s 3+ cislicemi pred datem (100+). Regex:',
@@ -17314,7 +17315,7 @@ begin
     'Exemplos de regex (primeiras 1000 linhas - copiar/colar em Pattern):',
     'Ejemplos de regex (primeras 1000 lineas - copiar/pegar en Pattern):',
     'Exemples Regex (1000 premieres lignes - copier/coller dans Pattern) :',
-    'Regex-Beispiele (erste 1000 Zeilen - in Pattern kopieren/einfugen):',
+    'Regex-Beispiele (erste 1000 Zeilen - in Pattern kopieren/einfügen):',
     'Esempi Regex (prime 1000 righe - copia/incolla in Pattern):',
     'Przyklady Regex (pierwsze 1000 linii - kopiuj/wklej do Pattern):',
     'Exemplos de regex (primeiras 1000 linhas - copiar/colar para Pattern):',
@@ -17327,13 +17328,13 @@ begin
   RegexExamples_Set14(
     'Choose a source file to generate copy-paste regex examples from the first 1000 non-empty lines.',
     'Choose a source file to generate copy-paste regex examples from the first 1000 non-empty lines.',
-    'Escolha um arquivo fonte para gerar exemplos de regex prontos para copiar (primeiras 1000 linhas nao vazias).',
+    'Escolha um arquivo fonte para gerar exemplos de regex prontos para copiar (primeiras 1000 linhas não vazias).',
     'Elija un archivo origen para generar ejemplos regex listos para copiar (primeras 1000 lineas no vacias).',
     'Choisissez un fichier source pour generer des exemples Regex copiables (1000 premieres lignes non vides).',
     'Wahlen Sie eine Quelldatei fur kopierfertige Regex-Beispiele (erste 1000 nicht-leere Zeilen).',
     'Scegliete un file sorgente per esempi Regex da copiare (prime 1000 righe non vuote).',
     'Wybierz plik zrodlowy, aby wygenerowac przyklady Regex do skopiowania (pierwsze 1000 niepustych linii).',
-    'Escolha um ficheiro fonte para gerar exemplos regex para copiar (primeiras 1000 linhas nao vazias).',
+    'Escolha um ficheiro fonte para gerar exemplos regex para copiar (primeiras 1000 linhas não vazias).',
     'Alegeti un fisier sursa pentru exemple Regex de copiat (primele 1000 linii nevide).',
     'Valasszon forrasfajlt masolhato Regex peldakhoz (elso 1000 nem ures sor).',
     'Vyberte zdrojovy soubor pro kopirovatelne priklady Regex (prvnich 1000 neprazdnych radku).',
@@ -17343,13 +17344,13 @@ begin
   RegexExamples_Set14(
     '[Scan] %d non-empty lines (max %d), delimiter [%s], fields: %d.',
     '[Scan] %d non-empty lines (max %d), delimiter [%s], fields: %d.',
-    '[Varredura] %d linhas nao vazias (max %d), delimitador [%s], campos: %d.',
+    '[Varredura] %d linhas não vazias (max %d), delimitador [%s], campos: %d.',
     '[Muestra] %d lineas no vacias (max %d), delimitador [%s], campos: %d.',
     '[Analyse] %d lignes non vides (max %d), delimiteur [%s], champs : %d.',
     '[Scan] %d nicht-leere Zeilen (max. %d), Trennzeichen [%s], Felder: %d.',
     '[Scansione] %d righe non vuote (max %d), delimitatore [%s], campi: %d.',
     '[Skan] %d niepustych linii (max %d), separator [%s], pola: %d.',
-    '[Varredura] %d linhas nao vazias (max %d), delimitador [%s], campos: %d.',
+    '[Varredura] %d linhas não vazias (max %d), delimitador [%s], campos: %d.',
     '[Scan] %d linii care nu sunt goale (max %d), delimitator [%s], campuri: %d.',
     '[Szures] %d nem ures sor (max %d), elvalaszto [%s], mezok: %d.',
     '[Sken] %d neprazdnych radku (max %d), oddelovac [%s], pole: %d.',
@@ -17942,7 +17943,7 @@ begin
     'Copiar para Padrao — cada linha abaixo e um regex pronto para VBScript (cole uma linha de cada vez):',
     'Copiar en Patron — cada linea siguiente es un regex listo para VBScript (pegue una linea cada vez):',
     'Copier dans Motif — chaque ligne ci-dessous est une regex VBScript prete (une ligne a la fois):',
-    'In Muster uebernehmen — jede Zeile unten ist ein VBScript-taugliches Regex (je eine Zeile einfuegen):',
+    'In Muster übernehmen — jede Zeile unten ist ein VBScript-taugliches Regex (je eine Zeile einfügen):',
     'Copia in Pattern — ogni riga qui sotto e una regex pronta VBScript (incolla una riga alla volta):',
     'Wklej do Wzorzec — kazdy ponizszy wiersz to gotowy regex VBScript (po jednym wierszu):',
     'Copiar para Padrao — cada linha abaixo e um regex pronto para VBScript (cole uma linha de cada vez):',
@@ -17955,13 +17956,13 @@ begin
   RegexExamples_Set14(
     'AI_SPLIT_VALIDATION_REJECT_HDR',
     'Suggestions that do not compile in FastFile (VBScript.RegExp):',
-    'Sugestoes que nao compilam no FastFile (VBScript.RegExp):',
+    'Sugestões que não compilam no FastFile (VBScript.RegExp):',
     'Sugerencias que no compilan en FastFile (VBScript.RegExp):',
     'Suggestions qui ne compilent pas dans FastFile (VBScript.RegExp):',
     'Vorschlaege, die in FastFile nicht kompilieren (VBScript.RegExp):',
     'Suggerimenti che non compilano in FastFile (VBScript.RegExp):',
     'Propozycje niekompilujace sie w FastFile (VBScript.RegExp):',
-    'Sugestoes que nao compilam no FastFile (VBScript.RegExp):',
+    'Sugestões que não compilam no FastFile (VBScript.RegExp):',
     'Sugestii care nu compileaza in FastFile (VBScript.RegExp):',
     'Javaslatok, amelyek nem fordulnak le a FastFile-ban (VBScript.RegExp):',
     'Navrhy, ktere ve FastFile nekompiluji (VBScript.RegExp):',
@@ -17974,7 +17975,7 @@ begin
     'Nenhum regex pronto para colar.',
     'No se encontro ningun regex listo para pegar.',
     'Aucune regex prete a coller.',
-    'Kein einfuegbares Regex gefunden.',
+    'Kein einfügbares Regex gefunden.',
     'Nessuna regex pronta da incollare.',
     'Brak gotowego regex do wklejenia.',
     'Nenhum regex pronto para colar.',
@@ -18102,7 +18103,7 @@ begin
     'Regras: trate APENAS de expressoes regulares para dividir ou filtrar linhas de texto no FastFile (regex compativel com VBScript).',
     'Reglas: trate SOLO expresiones regulares para dividir o filtrar lineas de texto en FastFile (regex compatible con VBScript).',
     'Regles : traitez UNIQUEMENT les expressions regulieres pour decouper ou filtrer des lignes de texte dans FastFile (regex compatible VBScript).',
-    'Regeln: NUR regulaere Ausdruecke zum Teilen oder Filtern von Textzeilen in FastFile (VBScript-kompatible Regex).',
+    'Regeln: NUR regulaere Ausdrücke zum Teilen oder Filtern von Textzeilen in FastFile (VBScript-kompatible Regex).',
     'Regole: tratta SOLO espressioni regolari per suddividere o filtrare righe di testo in FastFile (regex compatibile VBScript).',
     'Zasady: omawiaj WYLACZNIE wyrazenia regularne do dzielenia lub filtrowania linii tekstu w FastFile (regex zgodny z VBScript).',
     'Regras: trate APENAS de expressoes regulares para dividir ou filtrar linhas de texto no FastFile (regex compativel com VBScript).',
@@ -18115,13 +18116,13 @@ begin
   RegexExamples_Set14(
     'AI_PROMPT_RULES_P2',
     'Refuse unrelated requests (other languages, SQL, generic coding, other products). Use clear Markdown.',
-    'Recuse pedidos alheios (outras linguagens, SQL, codigo generico, outros produtos). Use Markdown claro.',
-    'Rechace peticiones ajenas (otros lenguajes, SQL, codigo generico, otros productos). Use Markdown claro.',
+    'Recuse pedidos alheios (outras linguagens, SQL, código genérico, outros produtos). Use Markdown claro.',
+    'Rechace peticiones ajenas (otros lenguajes, SQL, código genérico, otros productos). Use Markdown claro.',
     'Refusez les demandes hors sujet (autres langages, SQL, code generique, autres produits). Markdown clair.',
     'Lehnen Sie irrelevante Anfragen ab (andere Sprachen, SQL, allgemeiner Code, andere Produkte). Klares Markdown.',
     'Rifiuta richieste estranee (altri linguaggi, SQL, codice generico, altri prodotti). Markdown chiaro.',
     'Odrzuc niepowiazane prosby (inne jezyki, SQL, ogolny kod, inne produkty). Jasny Markdown.',
-    'Recuse pedidos alheios (outras linguagens, SQL, codigo generico, outros produtos). Use Markdown claro.',
+    'Recuse pedidos alheios (outras linguagens, SQL, código genérico, outros produtos). Use Markdown claro.',
     'Refuzati cereri fara legatura (alte limbaje, SQL, cod generic, alte produse). Markdown clar.',
     'Utasits el nem kapcsolodo kereseket (mas nyelvek, SQL, altalanos kod, mas termekek). Vilagos Markdown.',
     'Odmitnete nesouvisejici pozadavky (jine jazyky, SQL, obecny kod, jine produkty). Pouzijte prehledny Markdown.',
@@ -18131,13 +18132,13 @@ begin
   RegexExamples_Set14(
     'AI_PROMPT_RULES_P3',
     'Formatting: write each suggested regex on its own line as: Regex: <pattern>. FastFile detects these lines to validate against VBScript.RegExp and show copy-ready patterns.',
-    'Formatacao: escreva cada regex sugerido numa linha assim: Regex: <padrao>. O FastFile usa estas linhas para validar no VBScript.RegExp e mostrar padroes prontos para copiar.',
+    'Formatação: escreva cada regex sugerido numa linha assim: Regex: <padrão>. O FastFile usa estas linhas para validar no VBScript.RegExp e mostrar padrões prontos para copiar.',
     'Formato: escriba cada regex sugerido en su propia linea asi: Regex: <patron>. FastFile detecta estas lineas para validar con VBScript.RegExp y mostrar patrones listos para copiar.',
     'Presentation : une suggestion par ligne sous la forme Regex: <motif>. FastFile detecte ces lignes pour valider avec VBScript.RegExp et afficher des motifs prets a copier.',
-    'Format: schreiben Sie jedes vorgeschlagene Regex in einer eigenen Zeile als Regex: <Muster>. FastFile erkennt diese Zeilen fuer VBScript.RegExp-Pruefung und kopierfertige Muster.',
+    'Format: schreiben Sie jedes vorgeschlagene Regex in einer eigenen Zeile als Regex: <Muster>. FastFile erkennt diese Zeilen für VBScript.RegExp-Prüfung und kopierfertige Muster.',
     'Formato: scrivi ogni regex suggerito su una riga cosi: Regex: <pattern>. FastFile rileva queste righe per validare con VBScript.RegExp e mostrare pattern pronti da copiare.',
     'Format: kazda propozycja regex w osobnym wierszu: Regex: <wzor>. FastFile wykrywa te wiersze do walidacji VBScript.RegExp i gotowych do wklejenia wzorcow.',
-    'Formatacao: escreva cada regex sugerido numa linha assim: Regex: <padrao>. O FastFile usa estas linhas para validar no VBScript.RegExp e mostrar padroes prontos para copiar.',
+    'Formatação: escreva cada regex sugerido numa linha assim: Regex: <padrão>. O FastFile usa estas linhas para validar no VBScript.RegExp e mostrar padrões prontos para copiar.',
     'Formatare: cate un regex pe linie astfel: Regex: <model>. FastFile foloseste aceste linii pentru validare VBScript.RegExp si sabloane gata de copiat.',
     'Formatum: minden javasolt regex kulon sorban igy: Regex: <minta>. A FastFile ezeket a sorokat VBScript.RegExp ellenorzeshez es masolasra kesz mintakhoz hasznalja.',
     'Format: kazdy navrh regex na vlastnim radku jako Regex: <vzor>. FastFile tyto radky vyuzije k kontrole VBScript.RegExp a ke kopirovatelnych vzorum.',
@@ -18151,7 +18152,7 @@ begin
     'TAREA: Proponga expresiones regulares practicas compatibles con VBScript para dividir el archivo de origen en partes significativas. Use pistas de columnas/delimitadores del contexto. Para cada una, lineas regex concisas y una linea de justificacion.',
     'TACHE : Proposez des expressions regulieres pratiques compatibles VBScript pour decouper le fichier source en parties pertinentes. Exploitez indices de colonnes/delimiteres du contexte. ' +
     'Pour chaque proposition : lignes regex concises et une ligne de justification.',
-    'AUFGABE: Schlagen Sie praktische VBScript-kompatible regulare Ausdruecke vor, um die Quelldatei in sinnvolle Teile zu teilen. Nutzen Sie Spalten-/Trennzeichen-Hinweise aus dem Kontext. Je Regex: kurze Zeilen und eine Zeile Begruendung.',
+    'AUFGABE: Schlagen Sie praktische VBScript-kompatible regulare Ausdrücke vor, um die Quelldatei in sinnvolle Teile zu teilen. Nutzen Sie Spalten-/Trennzeichen-Hinweise aus dem Kontext. Je Regex: kurze Zeilen und eine Zeile Begruendung.',
     'COMPITO: Proponi espressioni regolari pratiche compatibili VBScript per suddividere il file sorgente in parti significative. Usa suggerimenti su colonne/delimitatori dal contesto. Per ognuna: righe regex concise e una riga di motivazione.',
     'ZADANIE: Zaproponuj praktyczne wyrazenia regularne zgodne z VBScript, aby podzielic plik zrodlowy na sensowne czesci. Wykorzystaj kontekst kolumn/delimiterow. Dla kazdej: zwiezle linie regex i jednowierszowe uzasadnienie.',
     'TAREFA: Proponha expressoes regulares compativeis com VBScript para dividir o ficheiro de origem em partes significativas. Use pistas de colunas/delimitadores do contexto. Para cada uma, linhas regex concisas e uma linha de justificacao.',
@@ -18167,7 +18168,7 @@ begin
     'TAREFA: Revise e melhore o "Padrao atual" para dividir este ficheiro. Explique problemas (se houver) e sugira um regex melhor.',
     'TAREA: Revise y mejore el "Patron actual" para dividir este archivo. Explique problemas (si los hay) y sugiera un mejor regex.',
     'TACHE : Revoyez et ameliorez le "Motif actuel" pour decouper ce fichier. Expliquez les problemes (le cas echeant) et proposez un meilleur regex.',
-    'AUFGABE: Pruefen und verbessern Sie das "Aktuelle Muster" zum Teilen dieser Datei. Erklaeren Sie Probleme (falls vorhanden) und schlagen Sie ein besseres Regex vor.',
+    'AUFGABE: Prüfen und verbessern Sie das "Aktuelle Muster" zum Teilen dieser Datei. Erklären Sie Probleme (falls vorhanden) und schlagen Sie ein besseres Regex vor.',
     'COMPITO: Rivedi e migliora il "Pattern corrente" per dividere questo file. Spiega problemi (se presenti) e suggerisci un regex migliore.',
     'ZADANIE: Popraw lub ulepsz "Biezacy wzorzec" do podzialu tego pliku. Wyjasnij problemy (jesli sa) i zaproponuj lepszy regex.',
     'TAREFA: Revise e melhore o "Padrao atual" para dividir este ficheiro. Explique problemas (se houver) e sugira um regex melhor.',
@@ -18232,13 +18233,13 @@ begin
   RegexExamples_Set14(
     'AI_PROMPT_HDR_PATTERN',
     '--- Current pattern field ---',
-    '--- Campo do padrao atual ---',
+    '--- Campo do padrão atual ---',
     '--- Campo del patron actual ---',
     '--- Champ motif actuel ---',
     '--- Aktuelles Musterfeld ---',
     '--- Campo pattern corrente ---',
     '--- Pole biezacego wzorca ---',
-    '--- Campo do padrao atual ---',
+    '--- Campo do padrão atual ---',
     '--- Camp sablon curent ---',
     '--- Aktualis minta mezo ---',
     '--- Pole aktualniho vzoru ---',
@@ -18328,13 +18329,13 @@ begin
   RegexExamples_Set14(
     'Reviews / count field "%s" is 100+ (3+ digits in that column):',
     'Reviews / count field "%s" is 100+ (3+ digits in that column):',
-    'Campo "%s" de avaliacoes/contagem com 100+ (3 ou mais digitos nessa coluna):',
+    'Campo "%s" de avaliações/contagem com 100+ (3 ou mais dígitos nessa coluna):',
     'Campo "%s" de resenas/conteo con 100+ (3 o mas digitos en esa columna):',
     'Champ "%s" avis/comptage 100+ (3 chiffres ou plus dans cette colonne) :',
     'Feld "%s" Bewertungen/Zahl 100+ (3+ Ziffern in dieser Spalte):',
     'Campo "%s" recensioni/conteggio 100+ (3+ cifre in quella colonna):',
     'Pole "%s" recenzji/licznika 100+ (3+ cyfry w tej kolumnie):',
-    'Campo "%s" de avaliacoes/contagem com 100+ (3+ digitos nessa coluna):',
+    'Campo "%s" de avaliações/contagem com 100+ (3+ dígitos nessa coluna):',
     'Camp "%s" review-uri/numarare 100+ (3+ cifre in coloana):',
     '"%s" ertekeles/szamlalo mezo 100+ (3+ szamjegy az oszlopban):',
     'Pole "%s" hodnoceni/poctu 100+ (3+ cislice v tomto sloupci):',
@@ -18376,13 +18377,13 @@ begin
   RegexExamples_Set14(
     'Logic: broad pattern - narrow it to a specific column if needed.',
     'Logic: broad pattern - narrow it to a specific column if needed.',
-    'Logica: padrao amplo - restrinja a uma coluna especifica se precisar.',
+    'Lógica: padrão amplo - restrinja a uma coluna específica se precisar.',
     'Logica: patron amplio - acote a una columna concreta si hace falta.',
     'Logique : motif large - restreignez a une colonne precise si besoin.',
     'Logik: breites Muster - bei Bedarf auf eine Spalte eingrenzen.',
     'Logica: modello ampio - restringi a una colonna specifica se serve.',
     'Logika: szeroki wzor - wez na konkretna kolumne w razie potrzeby.',
-    'Logica: padrao largo - restrinja a uma coluna se necessario.',
+    'Lógica: padrão largo - restrinja a uma coluna se necessário.',
     'Logica: model lat - restrangeti la o coloana anume daca trebuie.',
     'Logika: szeles minta - szukits egy oszlopra szukseg eseten.',
     'Logika: siroke vzor - v pripade potreby zuzte na konkretni sloupec.',
@@ -18428,7 +18429,7 @@ begin
     'Regex Match - capturar numeros estruturados no inicio',
     'Regex Match - capturar numeros estructurados al inicio',
     'Regex Match - capturer des nombres structures en tete',
-    'Regex Match - fuehrende strukturierte Zahlen erfassen',
+    'Regex Match - führende strukturierte Zahlen erfassen',
     'Regex Match - cattura numeri strutturati iniziali',
     'Regex Match - przechwytuj wiodace liczby strukturalne',
     'Regex Match - capturar numeros estruturados no inicio',
@@ -18524,7 +18525,7 @@ begin
     'Regex Match - primeira coluna / token inicial',
     'Regex Match - primera columna / token inicial',
     'Regex Match - premiere colonne / jeton initial',
-    'Regex Match - erste Spalte / fuehrendes Token',
+    'Regex Match - erste Spalte / führendes Token',
     'Regex Match - prima colonna / token iniziale',
     'Regex Match - pierwsza kolumna / token wiodacy',
     'Regex Match - primeira coluna / token inicial',
@@ -18556,7 +18557,7 @@ begin
     'Regex Test - delimitador / contagem de campos',
     'Regex Test - delimitador / recuento de campos',
     'Regex Test - delimiteur / nombre de champs',
-    'Regex Test - Trennzeichen / Feldanzahl-Pruefung',
+    'Regex Test - Trennzeichen / Feldanzahl-Prüfung',
     'Regex Test - delimitatore / conteggio campi',
     'Regex Test - separator / liczba pol',
     'Regex Test - delimitador / contagem de campos',
@@ -18649,13 +18650,13 @@ begin
   RegexExamples_Set14(
     'Note: the last 8 digits of the trailing numeric island (%s) are the same on every scanned line - do not rely on ''split when the trailer changes'' until trailers differ; prefer this varying-column pattern.',
     'Note: the last 8 digits of the trailing numeric island (%s) are the same on every scanned line - do not rely on ''split when the trailer changes'' until trailers differ; prefer this varying-column pattern.',
-    'Nota: os ultimos 8 digitos da ilha numerica final (%s) sao iguais em todas as linhas analisadas - nao use ''split quando o trailer mudar'' ate os trailers diferirem; prefira o padrao da coluna variavel.',
+    'Nota: os últimos 8 dígitos da ilha numérica final (%s) são iguais em todas as linhas analisadas - não use ''split quando o trailer mudar'' até os trailers diferirem; prefira o padrão da coluna variavel.',
     'Nota: los ultimos 8 digitos de la isla numerica final (%s) son iguales en todas las lineas - no confie en ''split cuando cambie el trailer'' hasta que difieran; prefiera el patron de columna variable.',
     'Note : les 8 derniers chiffres de l''ile numerique finale (%s) sont identiques sur toutes les lignes - n''utilisez pas ''split quand le trailer change'' tant qu''ils different; preferez le motif de colonne variable.',
-    'Hinweis: Die letzten 8 Ziffern der abschliessenden Zahleninsel (%s) sind in allen gescannten Zeilen gleich - verlassen Sie sich nicht auf ''split wenn der Trailer wechselt'', bis Trailer differieren; bevorzugen Sie das Spaltenmuster.',
+    'Hinweis: Die letzten 8 Ziffern der abschließenden Zahleninsel (%s) sind in allen gescannten Zeilen gleich - verlassen Sie sich nicht auf ''split wenn der Trailer wechselt'', bis Trailer differieren; bevorzugen Sie das Spaltenmuster.',
     'Nota: le ultime 8 cifre dell''isola numerica finale (%s) sono uguali su tutte le righe - non affidarsi a ''split quando il trailer cambia'' finche i trailer differiscono; preferire il pattern di colonna variabile.',
     'Uwaga: ostatnie 8 cyfr koncowej wyspy liczbowej (%s) sa takie same we wszystkich liniach - nie polegaj na ''split gdy trailer sie zmienia'' dopoki trailery sie roznia; preferuj wzor zmiennej kolumny.',
-    'Nota: os ultimos 8 digitos da ilha numerica final (%s) sao iguais em todas as linhas - nao use ''split quando o trailer mudar'' ate diferirem; prefira o padrao da coluna variavel.',
+    'Nota: os últimos 8 dígitos da ilha numérica final (%s) são iguais em todas as linhas - não use ''split quando o trailer mudar'' até diferirem; prefira o padrão da coluna variavel.',
     'Nota: ultimele 8 cifre ale insulei numerice finale (%s) sunt identice pe toate liniile - nu va bazati pe ''split cand trailerul se schimba'' pana cand trailerele difera.',
     'Megjegyzes: a vegszamu sziget utolso 8 szamjegye (%s) minden soron azonos - ne a ''split when trailer changes'' modra tamaszkodjon, amig a trailerek elternek; preferalja a valtozo oszlop mintat.',
     'Poznamka: poslednich 8 cislic numerickeho ostrova (%s) je stejnych na vsech radcich - nespolehejte na ''split pri zmene traileru'', dokud se trailery nelisi; uprednostnete vzor promenneho sloupce.',
@@ -18668,7 +18669,7 @@ begin
     'Coluna "%s": manter linhas em que o campo tem tres ou mais digitos comecando por 1-9 (ex.: contagens 100+).',
     'Columna "%s": conservar filas donde el campo tiene tres o mas digitos empezando por 1-9 (ej.: recuentos 100+).',
     'Colonne "%s" : garder les lignes ou le champ a trois chiffres ou plus commencant par 1-9 (ex. : comptes 100+).',
-    'Spalte "%s": Zeilen behalten, in denen das Feld drei oder mehr Ziffern ab 1-9 hat (z. B. Zaehler 100+).',
+    'Spalte "%s": Zeilen behalten, in denen das Feld drei oder mehr Ziffern ab 1-9 hat (z. B. Zähler 100+).',
     'Colonna "%s": tieni righe con tre o piu cifre che iniziano con 1-9 (es.: conteggi 100+).',
     'Kolumna "%s": zostaw wiersze, gdzie pole ma trzy lub wiecej cyfr od 1-9 (np. liczniki 100+).',
     'Coluna "%s": manter linhas em que o campo tem tres ou mais digitos comecando por 1-9 (ex.: contagens 100+).',
@@ -18684,7 +18685,7 @@ begin
     'Regex Filter - inteiros grandes na linha',
     'Regex Filter - enteros grandes en la fila',
     'Regex Filter - grands entiers dans la ligne',
-    'Regex Filter - grosse Ganzzahlen in der Zeile',
+    'Regex Filter - große Ganzzahlen in der Zeile',
     'Regex Filter - grandi interi nella riga',
     'Regex Filter - duze liczby calkowite w wierszu',
     'Regex Filter - inteiros grandes na linha',
@@ -18810,7 +18811,7 @@ begin
     'Descreva o que a macro deve fazer (m'#237'nimo %d caracteres). Ex.: colocar a 3'#170' coluna CSV em mai'#250'sculas, ignorar linhas vazias.',
     'Describa qu'#233' debe hacer la macro (m'#237'nimo %d caracteres). Ej.: may'#250'sculas en la 3.'#170' columna CSV, omitir l'#237'neas vac'#237'as.',
     'Decrivez ce que la macro doit faire (au moins %d caract'#232'res). Ex. : majuscules sur la 3e colonne CSV, ignorer les lignes vides.',
-    'Beschreiben Sie, was das Makro tun soll (mind. %d Zeichen). Z. B. 3. CSV-Spalte gross, leere Zeilen überspringen.',
+    'Beschreiben Sie, was das Makro tun soll (mind. %d Zeichen). Z. B. 3. CSV-Spalte groß, leere Zeilen überspringen.',
     'Descrivi cosa deve fare la macro (almeno %d caratteri). Es.: maiuscole sulla 3a colonna CSV, salta righe vuote.',
     'Opisz dzialanie makra (min. %d znaków). Np.: wielkie litery w 3. kolumnie CSV, pomin puste wiersze.',
     'Descreva o que a macro deve fazer (m'#237'nimo %d caracteres). Ex.: mai'#250'sculas na 3.'#170' coluna CSV, ignorar linhas vazias.',
@@ -19512,7 +19513,7 @@ begin
     'Use apenas a biblioteca padrão Python salvo pedido explicito. Sem E/S de ficheiros salvo necessário para a tarefa.',
     'Use solo la biblioteca estándar de Python salvo peticion explicita. Sin E/S de archivos salvo que la tarea lo requiera.',
     'Utilisez uniquement la bibliotheque standard Python sauf demande explicite. Pas d''E/S fichier sauf besoin de la tâche.',
-    'Nur Python-Standardbibliothek, ausser der Nutzer verlangt anderes. Keine Datei-E/A ausser für die Aufgabe nötig.',
+    'Nur Python-Standardbibliothek, außer der Nutzer verlangt anderes. Keine Datei-E/A außer für die Aufgabe nötig.',
     'Usare solo la libreria standard Python salvo richiesta esplicita. Niente I/O file salvo necessario per il compito.',
     'Tylko biblioteka standardowa Python, chyba ze uzytkownik poprosi inaczej. Bez I/O plików, o ile zadanie tego nie wymaga.',
     'Use apenas a biblioteca padrão Python salvo pedido explicito. Sem E/S de ficheiros salvo necessário para a tarefa.',
@@ -19528,7 +19529,7 @@ begin
     'Recuse perguntas fora do escopo. Responda no idioma da interface FastFile. Entregue script completo com def transform(line, ctx).',
     'Rechace preguntas ajenas. Responda en el idioma de la interfaz FastFile. Entregue script completo con def transform(line, ctx).',
     'Refusez les questions hors sujet. Répondez dans la langue de l''interface FastFile. Script complet avec def transform(line, ctx).',
-    'Unabhaengige Fragen ablehnen. In der Sprache der FastFile-Oberfläche antworten. Vollstaendiges Skript mit def transform(line, ctx).',
+    'Unabhaengige Fragen ablehnen. In der Sprache der FastFile-Oberfläche antworten. Vollständiges Skript mit def transform(line, ctx).',
     'Rifiutare domande estranee. Rispondere nella lingua dell''interfaccia FastFile. Script completo con def transform(line, ctx).',
     'Odrzuc pytania niezwiazane. Odpowiedź w jezyku interfejsu FastFile. Pelny skrypt z def transform(line, ctx).',
     'Recuse perguntas fora do ambito. Responda no idioma da interface FastFile. Script completo com def transform(line, ctx).',
@@ -19541,7 +19542,7 @@ begin
   Set14(
     'AI_PY_PROMPT_RULES_P4',
     'Never paste sample file data lines in the answer. Use exactly one ```python fence. Inside it put only def transform(line, ctx) and helper defs — no # Teste, no print demos, no duplicate ``` lines.',
-    'Nunca cole linhas de dados do ficheiro na resposta. Use exatamente um bloco ```python. Dentro dele apenas def transform(line, ctx) e funcoes auxiliares — sem # Teste, sem print de demonstracao, sem ``` duplicado.',
+    'Nunca cole linhas de dados do ficheiro na resposta. Use exatamente um bloco ```python. Dentro dele apenas def transform(line, ctx) e funções auxiliares — sem # Teste, sem print de demonstracao, sem ``` duplicado.',
     'No pegue líneas de datos del archivo en la respuesta. Un solo bloque ```python. Solo def transform(line, ctx) y ayudas — sin # Teste, sin prints de demo, sin ``` duplicado.',
     'Ne jamais coller des lignes de données du fichier. Un seul bloc ```python. Uniquement def transform(line, ctx) et aides — pas de # Teste, pas de print demo, pas de ``` en double.',
     'Keine Beispieldatenzeilen aus der Datei in die Antwort. Genau ein ```python-Block. Nur def transform(line, ctx) und Hilfsfunktionen — kein # Teste, keine Demo-prints, keine doppelten ```.',
@@ -19809,7 +19810,7 @@ begin
     'Motor de script: a usar índice esparso para ficheiro grande (temp_ckpt.txt).',
     'Motor de script: usando índice disperso para archivo grande (temp_ckpt.txt).',
     'Moteur de script : index clairseme pour gros fichier (temp_ckpt.txt).',
-    'Skript-Engine: sparser Zeilenindex für grosse Datei (temp_ckpt.txt).',
+    'Skript-Engine: sparser Zeilenindex für große Datei (temp_ckpt.txt).',
     'Motore script: indice sparso per file grande (temp_ckpt.txt).',
     'Silnik skryptu: rzadki indeks linii dla duzego pliku (temp_ckpt.txt).',
     'Motor de script: a usar índice esparso para ficheiro grande (temp_ckpt.txt).',
@@ -20095,7 +20096,7 @@ begin
     'FF_DELETE_SCHEDULE_REBOOT_QUESTION',
     'Schedule automatic deletion on the next system restart?',
     'Deseja for'#231'ar a dele'#231#227'o autom'#225'tica no pr'#243'ximo rein'#237'cio do sistema?',
-    'Programar eliminación automatica en el proximo reinicio?',
+    'Programar eliminación automática en el próximo reinicio?',
     'Programmer la suppression au prochain redemarrage ?',
     'Löschung beim nächsten Neustart planen?',
     'Programmare eliminazione al prossimo riavvio?',
@@ -20260,7 +20261,7 @@ begin
       'b.bat, subalo al FTP o copie un dist\ConsumerAI.exe válido en Build.',
     'Le plugin Python Chat avec IA (ConsumerAI.exe) n''a pas demarre (build PyInstaller corrompu). Supprimez ConsumerAI.exe, recompilez avec data-lake-duckdb-main\build_exe_lancedb.bat, mettez sur le FTP ou copiez un dist\ConsumerAI.exe valide dans Build.',
     'Das Python-Plugin KI-Chat (ConsumerAI.exe) startete nicht (beschaedigter PyInstaller-Build). ConsumerAI.exe löschen, mit data-lake-duckdb-main\build_exe_lancedb.bat neu bauen, auf ' +
-      'FTP hochladen oder gueltiges dist\ConsumerAI.exe nach Build kopieren.',
+      'FTP hochladen oder gültiges dist\ConsumerAI.exe nach Build kopieren.',
     'Il plugin Python Chat con IA (ConsumerAI.exe) non e avviato (build PyInstaller corrotto). Eliminare ConsumerAI.exe, ricompilare con data-lake-duckdb-main\build_exe_lancedb.bat, caricare su FTP o copiare un dist\ConsumerAI.exe valido in Build.',
     'Wtyczka Python Czatu z AI (ConsumerAI.exe) nie uruchomila się (uszkodzony build PyInstaller). Usuń ConsumerAI.exe, przebuduj build_exe_lancedb.bat, wgraj na FTP lub skopiuj poprawn' +
       'y dist\ConsumerAI.exe do Build.',
@@ -20281,7 +20282,7 @@ begin
     'O plugin Python %s transferido e inválido ou incompleto (arquivo PyInstaller). Recompile com data-lake-duckdb-main\build_exe_lancedb.bat, envie para o FTP e tente novamente.',
     'El plugin Python %s descargado es invalido o incompleto (archivo PyInstaller). Recompile con data-lake-duckdb-main\build_exe_lancedb.bat, subalo al FTP e intente de nuevo.',
     'Le plugin Python %s telecharge est invalide ou incomplet (archive PyInstaller). Recompilez avec data-lake-duckdb-main\build_exe_lancedb.bat, mettez-le sur le FTP et réessayez.',
-    'Das Python-Plugin %s ist ungueltig oder unvollstaendig (PyInstaller-Archiv). Mit data-lake-duckdb-main\build_exe_lancedb.bat neu erstellen, auf FTP hochladen und erneut versuchen.',
+    'Das Python-Plugin %s ist ungültig oder unvollständig (PyInstaller-Archiv). Mit data-lake-duckdb-main\build_exe_lancedb.bat neu erstellen, auf FTP hochladen und erneut versuchen.',
     'Il plugin Python %s scaricato non e valido o e incompleto (archivio PyInstaller). Ricompilare con data-lake-duckdb-main\build_exe_lancedb.bat, caricare su FTP e riprovare.',
     'Pobrany plugin Python %s jest nieprawidlowy lub niekompletny (archiwum PyInstaller). Przebuduj przez data-lake-duckdb-main\build_exe_lancedb.bat, wgraj na FTP i spróbuj ponownie.',
     'O plugin Python %s transferido e inválido ou incompleto (arquivo PyInstaller). Recompile com data-lake-duckdb-main\build_exe_lancedb.bat, envie para o FTP e tente novamente.',
@@ -20568,7 +20569,7 @@ begin
     '  Retour None   : ignorer (compteur SKIP)'#13#10 +
     '  Exception     : erreur (compteur LINE_ERROR)',
     'Define:  def transform(line, ctx) -> str | None'#13#10'  line          : aktueller Zeilentext'#13#10'  ctx           : Dict mit persistentem Zustand'#13#10'  ctx[''line_number''] : 1-basierte Zeilennummer in der Quelldat' +
-      'ei'#13#10'  Return str    : transformierte Zeile in die Ausgabe'#13#10'  Return None   : überspringen (SKIP-Zaehler)'#13#10'  Exception     : Fehler (LINE_ERROR-Zaehler)',
+      'ei'#13#10'  Return str    : transformierte Zeile in die Ausgabe'#13#10'  Return None   : überspringen (SKIP-Zähler)'#13#10'  Exception     : Fehler (LINE_ERROR-Zähler)',
     'Define:  def transform(line, ctx) -> str | None'#13#10 +
     '  line          : testo della riga corrente'#13#10 +
     '  ctx           : dict con stato persistente tra le righe'#13#10 +
@@ -20595,7 +20596,7 @@ begin
     '# 1 - Converter para mai'#250'sculas',
     '# 1 - Convertir a may'#250'sculas',
     '# 1 - Convertir en majuscules',
-    '# 1 - In Grossbuchstaben umwandeln',
+    '# 1 - In Großbuchstaben umwandeln',
     '# 1 - Converti in maiuscolo',
     '# 1 - Konwertuj na wielkie litery',
     '# 1 - Converter para mai'#250'sculas',
@@ -20643,7 +20644,7 @@ begin
     '# 4 - Filtrar: manter apenas linhas com palavra-chave',
     '# 4 - Filtrar: conservar solo líneas con palabra clave',
     '# 4 - Filtrer : garder les lignes contenant un mot-cle',
-    '# 4 - Filtern: nur Zeilen mit Schluesselwort behalten',
+    '# 4 - Filtern: nur Zeilen mit Schlüsselwort behalten',
     '# 4 - Filtra: tieni solo righe con parola chiave',
     '# 4 - Filtruj: zostaw tylko linie z slowem kluczowym',
     '# 4 - Filtrar: manter apenas linhas com palavra-chave',
@@ -20659,7 +20660,7 @@ begin
     '# 5 - Remover espaços extra (normalizar espaços)',
     '# 5 - Quitar espacios extra (normalizar espacios)',
     '# 5 - Supprimer espaces en trop (normaliser)',
-    '# 5 - Ueberfluessige Leerzeichen entfernen (normalisieren)',
+    '# 5 - Überflüssige Leerzeichen entfernen (normalisieren)',
     '# 5 - Rimuovi spazi extra (normalizza spazi)',
     '# 5 - Usuń nadmiarowe spacje (normalizuj odstepy)',
     '# 5 - Remover espaços extra (normalizar espaços)',
@@ -20723,7 +20724,7 @@ begin
     '# 9 - Contador persistente com ctx',
     '# 9 - Contador persistente con ctx',
     '# 9 - Compteur persistant avec ctx',
-    '# 9 - Persistenter Zaehler mit ctx',
+    '# 9 - Persistenter Zähler mit ctx',
     '# 9 - Contatore persistente con ctx',
     '# 9 - Trwaly licznik z ctx',
     '# 9 - Contador persistente com ctx',
@@ -20755,7 +20756,7 @@ begin
     '# 10 - Provocar erro intencional (testa contador LINE_ERROR)',
     '# 10 - Provocar error intencional (prueba contador LINE_ERROR)',
     '# 10 - Declencher une erreur volontaire (test compteur LINE_ERROR)',
-    '# 10 - Absichtlichen Fehler ausloesen (testet LINE_ERROR-Zaehler)',
+    '# 10 - Absichtlichen Fehler auslösen (testet LINE_ERROR-Zähler)',
     '# 10 - Genera errore intenzionale (test contatore LINE_ERROR)',
     '# 10 - Celowy blad (test licznika LINE_ERROR)',
     '# 10 - Provocar erro intencional (testa contador LINE_ERROR)',
@@ -22306,7 +22307,7 @@ begin
     'Makro-Ergebnisse auch in Datei speichern:',
     'Salva anche i risultati macro su file:',
     'Zapisz wyniki makra takze do pliku:',
-    'Gravar tambem resultados da macro em ficheiro:',
+    'Gravar também resultados da macro em ficheiro:',
     'Salvează rezultatele macro in fisier:',
     'Makro eredmények mentése fájlba is:',
     'Uložit výsledky makra take do souboru:',
@@ -23819,9 +23820,9 @@ begin
     'Scansione file...',
     'Skanowanie pliku...',
     'Varredura do ficheiro...',
-    'Scanare fisier...',
-    'Fájl beolvasasa...',
-    'Prohledavani souboru...',
+    'Scanare fișier...',
+    'Fájl beolvasása...',
+    'Prohledávání souboru...',
     'ファイルをスキャン中...',
     '正在扫描文件...',
     '正在掃描檔案...');
@@ -23833,11 +23834,11 @@ begin
     'Tri des blocs...',
     'Blöcke werden sortiert...',
     'Ordinamento blocchi...',
-    'Sortowanie fragmentow...',
+    'Sortowanie fragmentów...',
     'A ordenar blocos...',
     'Sortare segmente...',
-    'Darabok rendezese...',
-    'Razeni casti...',
+    'Darabok rendezése...',
+    'Řazení částí...',
     'チャンクを並べ替えています...',
     '正在排序块...',
     '正在排序區塊...');
@@ -23846,14 +23847,14 @@ begin
     'Writing results...',
     'Gravando resultados...',
     'Escribiendo resultados...',
-    'Ecriture des résultats...',
+    'Écriture des résultats...',
     'Ergebnisse werden geschrieben...',
     'Scrittura risultati...',
-    'Zapisywanie wynikow...',
+    'Zapisywanie wyników...',
     'A gravar resultados...',
     'Scriere rezultate...',
     'Eredmények írása...',
-    'Zapis vysledku...',
+    'Zapis výsledků...',
     '結果を書き込んでいます...',
     '写入结果...',
     '正在寫入結果...');
@@ -23900,7 +23901,7 @@ begin
     'szacowanie...',
     'a calcular...',
     'estimare...',
-    'becsles...',
+    'becslés...',
     'odhad...',
     '見積もり中...',
     '估计中...',
@@ -23913,10 +23914,10 @@ begin
     'finalisation...',
     'Abschluss...',
     'completamento...',
-    'konczenie...',
+    'kończenie...',
     'a concluir...',
     'finalizare...',
-    'befejezes...',
+    'befejezés...',
     'dokončení...',
     '終了中...',
     '完成中...',
@@ -23961,11 +23962,11 @@ begin
     'Remplacement du fichier original...',
     'Originaldatei wird ersetzt...',
     'Sostituzione file originale...',
-    'Zastepowanie pliku oryginalnego...',
+    'Zastępowanie pliku oryginalnego...',
     'A substituir ficheiro original...',
-    'Înlocuire fisier original...',
-    'Eredeti fájl csere...',
-    'Nahrada puvodniho souboru...',
+    'Înlocuire fișier original...',
+    'Eredeti fájl cseréje...',
+    'Náhrada původního souboru...',
     '元のファイルを置き換えています...',
     '正在替换原始文件...',
     '正在替換原始檔案...');
@@ -23974,14 +23975,14 @@ begin
     'Writing results (bucket %d/%d)...',
     'Gravando resultados (bloco %d/%d)...',
     'Escribiendo resultados (bloque %d/%d)...',
-    'Ecriture des résultats (bloc %d/%d)...',
+    'Écriture des résultats (bloc %d/%d)...',
     'Ergebnisse werden geschrieben (Block %d/%d)...',
     'Scrittura risultati (blocco %d/%d)...',
-    'Zapisywanie wynikow (fragment %d/%d)...',
+    'Zapisywanie wyników (fragment %d/%d)...',
     'A gravar resultados (bloco %d/%d)...',
     'Scriere rezultate (segment %d/%d)...',
     'Eredmények írása (%d/%d blokk)...',
-    'Zapis vysledku (část %d/%d)...',
+    'Zapis výsledků (část %d/%d)...',
     '結果を書き込み中（バケット %d/%d）...',
     '正在写入结果（桶 %d/%d）...',
     '正在寫入結果（桶 %d/%d）...');
@@ -23991,12 +23992,12 @@ begin
     'Modo de contagem',
     'Modo de conteo',
     'Mode de comptage',
-    'Zaehlmodus',
+    'Zählmodus',
     'Modalità conteggio',
     'Tryb zliczania',
     'Modo de contagem',
     'Mod de numărare',
-    'Szamlalas modja',
+    'Számlálás módja',
     'Režim počítání',
     'カウントモード',
     '计数模式',
@@ -24013,7 +24014,7 @@ begin
     'Linhas',
     'Linii',
     'Sorok',
-    'Radky',
+    'Řádky',
     '線',
     '线条',
     '線條');
@@ -24025,7 +24026,7 @@ begin
     'Mots',
     'Wörter',
     'Parole',
-    'Slowa',
+    'Słowa',
     'Palavras',
     'Cuvinte',
     'Szavak',
@@ -24036,16 +24037,16 @@ begin
   Set14(
     'EmEditor.FreqModeCells',
     'CSV cells',
-    'Celulas CSV',
+    'Células CSV',
     'Celdas CSV',
     'Cellules CSV',
     'CSV-Zellen',
     'Celle CSV',
-    'Komorki CSV',
-    'Celulas CSV',
+    'Komórki CSV',
+    'Células CSV',
     'Celule CSV',
-    'CSV cellak',
-    'CSV bunky',
+    'CSV cellák',
+    'CSV buňky',
     'CSVのセル',
     'CSV 单元格',
     'CSV 儲存格');
@@ -24057,7 +24058,7 @@ begin
     'mode CSV désactivé',
     'CSV-Modus aus',
     'modalità CSV disattiva',
-    'tryb CSV wylaczony',
+    'tryb CSV wyłączony',
     'modo CSV desligado',
     'mod CSV oprit',
     'CSV mód kikapcsolva',
@@ -24068,31 +24069,31 @@ begin
   Set14(
     'EmEditor.MinCountLabel',
     'Minimum count:',
-    'Contagem minima:',
+    'Contagem mínima:',
     'Conteo mínimo:',
     'Nombre minimum :',
     'Mindestanzahl:',
     'Conteggio minimo:',
     'Minimalna liczba:',
-    'Contagem minima:',
+    'Contagem mínima:',
     'Număr minim:',
     'Minimum darab:',
-    'Minimalni počet:',
+    'Minimální počet:',
     '最小数：',
     '最小数量：',
     '最少數量：');
   Set14(
     'EmEditor.DedupKeyGroup',
     'Duplicate check',
-    'Verificacao de duplicata',
-    'Comprobacion de duplicados',
-    'Detection des doublons',
-    'Duplikatpruefung',
+    'Verificação de duplicata',
+    'Comprobación de duplicados',
+    'Détection des doublons',
+    'Duplikatprüfung',
     'Controllo duplicati',
     'Sprawdzanie duplikatów',
-    'Verificacao de duplicados',
+    'Verificação de duplicados',
     'Verificare duplicate',
-    'Duplikatum ellenorzes',
+    'Duplikatum ellenőrzés',
     'Kontrola duplicit',
     '重複チェック',
     '重复检查',
@@ -24102,12 +24103,12 @@ begin
     'Whole line',
     'Linha inteira',
     'Línea completa',
-    'Ligne entiere',
+    'Ligne entière',
     'Ganze Zeile',
     'Riga intera',
-    'Caly wiersz',
+    'Cały wiersz',
     'Linha inteira',
-    'Linie intreaga',
+    'Linie întreagă',
     'Egész sor',
     'Celý řádek',
     '全行',
@@ -24121,10 +24122,10 @@ begin
     'Valeur de colonne CSV',
     'CSV-Spaltenwert',
     'Valore colonna CSV',
-    'Wartosc kolumny CSV',
+    'Wartość kolumny CSV',
     'Valor da coluna CSV',
     'Valoare coloana CSV',
-    'CSV oszlop erteke',
+    'CSV oszlop értéke',
     'Hodnota CSV sloupce',
     'CSV列の値',
     'CSV 列值',
@@ -24140,7 +24141,7 @@ begin
     'Kolumna (od 1):',
     'Coluna (base 1):',
     'Coloana (de la 1):',
-    'Oszlop (1-tol):',
+    'Oszlop (1-től):',
     'Sloupec (od 1):',
     '列（1から始まる）:',
     '列（从1开始）:',
@@ -24150,14 +24151,14 @@ begin
     'Enable CSV / Column mode first to deduplicate by column.',
     'Ative o modo CSV / Coluna primeiro para deduplicar por coluna.',
     'Active el modo CSV / Columna primero para deduplicar por columna.',
-    'Activez d''abord le mode CSV / Colonne pour dedupliquer par colonne.',
+    'Activez d''abord le mode CSV / Colonne pour dédupliquer par colonne.',
     'Aktivieren Sie zuerst den CSV-/Spaltenmodus für Spaltendeduplizierung.',
     'Attivare prima la modalità CSV / Colonna per deduplicare per colonna.',
-    'Wlacz najpierw tryb CSV / Kolumna, aby usuwac duplikaty po kolumnie.',
+    'Włącz najpierw tryb CSV / Kolumna, aby usuwać duplikaty po kolumnie.',
     'Ative o modo CSV / Coluna primeiro para deduplicar por coluna.',
-    'Activati mai întâi modul CSV / Coloana pentru deduplicare pe coloana.',
-    'Először kapcsolja be a CSV / Oszlop modot az oszlop szerinti deduplikalashoz.',
-    'Nejprve zapnete režim CSV / Sloupec pro deduplikaci podle sloupce.',
+    'Activați mai întâi modul CSV / Coloana pentru deduplicare pe coloană.',
+    'Először kapcsolja be a CSV / Oszlop módot az oszlop szerinti deduplikáláshoz.',
+    'Nejprve zapněte režim CSV / Sloupec pro deduplikaci podle sloupce.',
     '列ごとに重複を削除するには、まず CSV / 列モードを有効にしてください。',
     '请先启用 CSV / 列模式，以按列去重。',
     '請先啟用 CSV / 列模式以按列去重。');
@@ -24171,7 +24172,7 @@ begin
     'File CSV (*.csv)|*.csv|File di testo (*.txt)|*.txt|Tutti (*.*)|*.*',
     'Pliki CSV (*.csv)|*.csv|Pliki tekstowe (*.txt)|*.txt|Wszystkie (*.*)|*.*',
     'Ficheiros CSV (*.csv)|*.csv|Ficheiros texto (*.txt)|*.txt|Todos (*.*)|*.*',
-    'Fisiere CSV (*.csv)|*.csv|Fisiere text (*.txt)|*.txt|Toate (*.*)|*.*',
+    'Fișiere CSV (*.csv)|*.csv|Fișiere text (*.txt)|*.txt|Toate (*.*)|*.*',
     'CSV fájlok (*.csv)|*.csv|Szövegfájlok (*.txt)|*.txt|Mind (*.*)|*.*',
     'CSV soubory (*.csv)|*.csv|Textové soubory (*.txt)|*.txt|Vše (*.*)|*.*',
     'CSV ファイル (*.csv)|*.csv|テキスト ファイル (*.txt)|*.txt|すべてのファイル (*.*)|*.*',
@@ -24198,30 +24199,30 @@ begin
     'Frequent strings saved to:%s'#13#10'Entries: %d',
     'Strings frequentes gravadas em:%s'#13#10'Entradas: %d',
     'Cadenas frecuentes guardadas en:%s'#13#10'Entradas: %d',
-    'Chaînes fréquentes enregistrees dans :%s'#13#10'Entrées : %d',
+    'Chaînes fréquentes enregistrées dans :%s'#13#10'Entrées : %d',
     'Häufige Zeichenfolgen gespeichert in:%s'#13#10'Einträge: %d',
     'Stringhe frequenti salvate in:%s'#13#10'Voci: %d',
-    'Czeste lancuchy zapisane w:%s'#13#10'Pozycji: %d',
+    'Częste łańcuchy zapisane w:%s'#13#10'Pozycji: %d',
     'Strings frequentes gravadas em:%s'#13#10'Entradas: %d',
-    'Siruri frecvente salvate in:%s'#13#10'Intrari: %d',
-    'Gyakori sztringek mentve ide:%s'#13#10'Bejegyzes: %d',
-    'Caste retezce ulozeny do:%s'#13#10'Položek: %d',
+    'Șiruri frecvente salvate in:%s'#13#10'Intrări: %d',
+    'Gyakori sztringek mentve ide:%s'#13#10'Bejegyzések: %d',
+    'Časté řetězce uloženy do:%s'#13#10'Položek: %d',
     'よく使う文字列が保存されました: %s'#13#10'エントリ: %d',
     '常用字符串已保存到：%s' + #13#10 + '条目：%d',
     '常用字串已儲存至：%s' + #13#10 + '條目數：%d');
   Set14(
     'EmEditor.DedupDone',
     'Duplicate lines removed. Unique lines kept: %d',
-    'Linhas duplicadas removidas. Linhas unicas mantidas: %d',
-    'Líneas duplicadas eliminadas. Líneas unicas conservadas: %d',
-    'Lignes en double supprimées. Lignes uniques conservees : %d',
+    'Linhas duplicadas removidas. Linhas únicas mantidas: %d',
+    'Líneas duplicadas eliminadas. Líneas únicas conservadas: %d',
+    'Lignes en double supprimées. Lignes uniques conservées : %d',
     'Doppelte Zeilen entfernt. Eindeutige Zeilen behalten: %d',
     'Righe duplicate rimosse. Righe uniche mantenute: %d',
     'Usunięto zduplikowane wiersze. Zachowano unikalnych: %d',
-    'Linhas duplicadas removidas. Linhas unicas mantidas: %d',
-    'Linii duplicate sterse. Linii unice pastrate: %d',
-    'Duplikalt sorok törölve. Egyedi sorok megtartva: %d',
-    'Duplicitni radky odstraneny. Zachovano unikatnich: %d',
+    'Linhas duplicadas removidas. Linhas únicas mantidas: %d',
+    'Linii duplicate șterse. Linii unice păstrate: %d',
+    'Duplikált sorok törölve. Egyedi sorok megtartva: %d',
+    'Duplicitní řádky odstraněny. Zachováno unikátních: %d',
     '重複する行は削除されました。ユニークな行は保持されました: %d',
     '已删除重复行。保留的唯一行：%d',
     '已刪除重複行。保留唯一行數：%d');
@@ -24229,13 +24230,13 @@ begin
     'EmEditor.ErrorPrefix',
     'Operation error: ',
     'Erro na operação: ',
-    'Error en la operacion: ',
+    'Error en la operación: ',
     'Erreur d''opération : ',
     'Operationsfehler: ',
     'Errore operazione: ',
-    'Blad operacji: ',
+    'Błąd operacji: ',
     'Erro na operação: ',
-    'Eroare operatiune: ',
+    'Eroare operațiune: ',
     'Művelet hiba: ',
     'Chyba operace: ',
     '操作エラー：',
@@ -24246,14 +24247,14 @@ begin
     'Failed to merge sorted chunks.',
     'Falha ao mesclar blocos ordenados.',
     'Error al combinar bloques ordenados.',
-    'Échec de la fusion des blocs tries.',
+    'Échec de la fusion des blocs triés.',
     'Sortierte Blöcke konnten nicht zusammengeführt werden.',
     'Impossibile unire i blocchi ordinati.',
-    'Nie udalo się scalic posortowanych fragmentow.',
+    'Nie udało się scalić posortowanych fragmentów.',
     'Falha ao unir blocos ordenados.',
     'Nu s-au putut combina segmentele sortate.',
-    'A rendezett darabok osszefuzese sikertelen.',
-    'Sloučení serazenych casti selhalo.',
+    'A rendezett darabok összefűzése sikertelen.',
+    'Sloučení seřazených částí selhalo.',
     'ソートされたチャンクのマージに失敗しました。',
     '合并已排序的块失败。',
     '未能合併已排序的區塊。');
@@ -24267,8 +24268,8 @@ begin
     'Aprire e leggere prima un file.',
     'Najpierw otwórz i wczytaj plik.',
     'Abra e leia um ficheiro primeiro.',
-    'Deschideti si cititi mai întâi un fisier.',
-    'Először nyisson meg es olvasson be egy fájlt.',
+    'Deschideți și citiți mai întâi un fișier.',
+    'Először nyisson meg és olvasson be egy fájlt.',
     'Nejprve otevřete a načtěte soubor.',
     'まずファイルを開いて読んでください。',
     '首先打开并读取文件。',
@@ -24283,7 +24284,7 @@ begin
     'Selezionare prima una riga nell''elenco.',
     'Najpierw wybierz wiersz na liście.',
     'Selecione uma linha na lista primeiro.',
-    'Selectați mai întâi o linie in lista.',
+    'Selectați mai întâi o linie în listă.',
     'Először válasszon ki egy sort a listában.',
     'Nejprve vyberte řádek v seznamu.',
     'まずリストから行を選択してください。',
@@ -26149,7 +26150,7 @@ begin
     'Validando o fonte...',
     'Validando el fuente...',
     'Validation du fichier...',
-    'Quellcode wird geprueft...',
+    'Quellcode wird geprüft...',
     'Validazione del sorgente...',
     'Sprawdzanie zrodla...',
     'A validar o fonte...',
@@ -26165,7 +26166,7 @@ begin
     'Fonte parece válido.',
     'El fuente parece válido.',
     'Le fichier semble valide.',
-    'Quellcode sieht gueltig aus.',
+    'Quellcode sieht gültig aus.',
     'Il sorgente sembra valido.',
     'Zrodlo wyglada na poprawne.',
     'Fonte parece válido.',
@@ -26213,7 +26214,7 @@ begin
     'Este tipo de ficheiro não pode ser validado.',
     'Este tipo de archivo no se puede validar.',
     'Ce type de fichier ne peut pas être valide.',
-    'Dieser Dateityp kann nicht geprueft werden.',
+    'Dieser Dateityp kann nicht geprüft werden.',
     'Questo tipo di file non può essere convalidato.',
     'Tego typu pliku nie można zweryfikowac.',
     'Este tipo de ficheiro não pode ser validado.',
@@ -26238,7 +26239,7 @@ begin
       'lidar una ruta, o "cargar el fuente para validar" para elegir el archivo.',
     'Langages actuellement valides (syntaxe uniquement; n''exécute pas le code):'#13#10'- Python (.py)'#13#10'- JavaScript (.js, .mjs, .cjs)'#13#10'- JSX (.jsx)'#13#10'- TypeScript (.ts)'#13#10'- TSX / React (.tsx)'#13#10'Dans le chat: demand' +
       'ez de valider un chemin, ou "charger le source pour valider" pour choisir le fichier.',
-    'Derzeit gepruefte Sprachen (nur Syntax; Code wird nicht ausgefuehrt):'#13#10'- Python (.py)'#13#10'- JavaScript (.js, .mjs, .cjs)'#13#10'- JSX (.jsx)'#13#10'- TypeScript (.ts)'#13#10'- TSX / React (.tsx)'#13#10'Im Chat: Pfad prüfen lassen, oder "Quelldatei zum Prüfen laden" zum Auswählen.',
+    'Derzeit geprüfte Sprachen (nur Syntax; Code wird nicht ausgeführt):'#13#10'- Python (.py)'#13#10'- JavaScript (.js, .mjs, .cjs)'#13#10'- JSX (.jsx)'#13#10'- TypeScript (.ts)'#13#10'- TSX / React (.tsx)'#13#10'Im Chat: Pfad prüfen lassen, oder "Quelldatei zum Prüfen laden" zum Auswählen.',
     'Linguaggi attualmente validati (solo sintassi; non esegue il codice):' + #13#10 +
     '- Python (.py)' + #13#10 +
     '- JavaScript (.js, .mjs, .cjs)' + #13#10 +
@@ -27704,7 +27705,7 @@ begin
     'Contando linhas por prefixo…',
     'Contando líneas por prefijo…',
     'Comptage des lignes par préfixe…',
-    'Zaehle Zeilen nach Präfix…',
+    'Zähle Zeilen nach Präfix…',
     'Conteggio righe per prefisso…',
     'Liczenie linii po prefiksie…',
     'A contar linhas por prefixo…',
@@ -27720,7 +27721,7 @@ begin
     'Contando linhas por texto (parcial)…',
     'Contando líneas por texto (parcial)…',
     'Comptage des lignes par sous-chaine…',
-    'Zaehle Zeilen nach Teilstring…',
+    'Zähle Zeilen nach Teilstring…',
     'Conteggio righe per sottostringa…',
     'Liczenie linii po fragmencie…',
     'A contar linhas por texto (parcial)…',
@@ -27784,7 +27785,7 @@ begin
     'Tamanho de "%s": %s bytes.',
     'Tamaño de "%s": %s bytes.',
     'Taille de "%s" : %s octets.',
-    'Groesse von "%s": %s Bytes.',
+    'Größe von "%s": %s Bytes.',
     'Dimensione di "%s": %s byte.',
     'Rozmiar "%s": %s bajtów.',
     'Tamanho de "%s": %s bytes.',
@@ -27800,7 +27801,7 @@ begin
     'Arquivo "%s":'#13#10'Criacao: %s'#13#10'Modificacao: %s'#13#10'Acesso: %s'#13#10'Tamanho: %s bytes.',
     'Archivo "%s":'#13#10'Creacion: %s'#13#10'Modificacion: %s'#13#10'Acceso: %s'#13#10'Tamaño: %s bytes.',
     'Fichier "%s" :'#13#10'Création : %s'#13#10'Modification : %s'#13#10'Accès : %s'#13#10'Taille : %s octets.',
-    'Datei "%s":'#13#10'Erstellt: %s'#13#10'Geändert: %s'#13#10'Zugriff: %s'#13#10'Groesse: %s Bytes.',
+    'Datei "%s":'#13#10'Erstellt: %s'#13#10'Geändert: %s'#13#10'Zugriff: %s'#13#10'Größe: %s Bytes.',
     'File "%s":'#13#10'Creazione: %s'#13#10'Modifica: %s'#13#10'Accesso: %s'#13#10'Dimensione: %s byte.',
     'Plik "%s":'#13#10'Utworzony: %s'#13#10'Zmodyfikowany: %s'#13#10'Dostęp: %s'#13#10'Rozmiar: %s bajtów.',
     'Ficheiro "%s":'#13#10'Criacao: %s'#13#10'Modificacao: %s'#13#10'Acesso: %s'#13#10'Tamanho: %s bytes.',
@@ -27816,7 +27817,7 @@ begin
     'Não foi possível ler datas/tamanho deste arquivo no disco.',
     'No se pudieron leer fechas/tamaño de este archivo en disco.',
     'Impossible de lire les dates/taille de ce fichier sur le disque.',
-    'Daten/Groesse dieser Datei konnten nicht gelesen werden.',
+    'Daten/Größe dieser Datei konnten nicht gelesen werden.',
     'Impossibile leggere date/dimensione di questo file su disco.',
     'Nie można odczytac dat/rozmiaru tego pliku z dysku.',
     'Não foi possível ler datas/tamanho deste ficheiro no disco.',
@@ -28480,7 +28481,7 @@ begin
     'Ir para linha executado.',
     'Ir a línea ejecutado.',
     'Aller a la ligne exécute.',
-    'Gehe zu Zeile ausgefuehrt.',
+    'Gehe zu Zeile ausgeführt.',
     'Vai a riga eseguito.',
     'Przejscie do linii wykonane.',
     'Ir para linha executado.',
@@ -28557,13 +28558,13 @@ begin
   Set14(
     'Assistant.Status.ChainDone',
     'All planned actions were started.',
-    'Todas as acoes planeadas foram iniciadas.',
+    'Todas as ações planeadas foram iniciadas.',
     'Todas las acciones planificadas se iniciaron.',
     'Toutes les actions prevues ont demarre.',
     'Alle geplanten Aktionen gestartet.',
     'Tutte le azioni pianificate avviate.',
     'Wszystkie zaplanowane akcje uruchomione.',
-    'Todas as acoes planeadas foram iniciadas.',
+    'Todas as ações planeadas foram iniciadas.',
     'Toate actiunile planificate au pornit.',
     'Minden tervezett művelet elindult.',
     'Všechny planovane akce spusteny.',
@@ -28608,7 +28609,7 @@ begin
     'O número de linha esta fora do intervalo do arquivo aberto.',
     'El número de línea esta fuera del rango del archivo abierto.',
     'Le numéro de ligne est hors de la plage du fichier ouvert.',
-    'Zeilennummer liegt ausserhalb des geöffneten Dateibereichs.',
+    'Zeilennummer liegt außerhalb des geöffneten Dateibereichs.',
     'Il numero di riga e fuori intervallo per il file aperto.',
     'Numer linii poza zakresem otwartego pliku.',
     'O número de linha esta fora do intervalo do ficheiro aberto.',
@@ -28816,7 +28817,7 @@ begin
     'A corrigir o arquivo gerado. O FastFile vai sobrescrever; este painel so mostra o caminho.',
     'Corrigiendo el archivo generado. FastFile lo sobrescribira; este panel solo muestra la ruta.',
     'Correction du fichier généré. FastFile l''ecrasera; ce panneau affiche seulement le chemin.',
-    'Die erzeugte Datei wird korrigiert und ueberschrieben; dieses Panel zeigt nur den Pfad.',
+    'Die erzeugte Datei wird korrigiert und überschrieben; dieses Panel zeigt nur den Pfad.',
     'Correzione del file generato. FastFile lo sovrascrivera; questo pannello mostra solo il percorso.',
     'Poprawianie wygenerowanego pliku. FastFile nadpisze go; ten panel pokaze tylko ścieżkę.',
     'A corrigir o ficheiro gerado. O FastFile vai sobrescrever; este painel so mostra o caminho.',
@@ -28960,7 +28961,7 @@ begin
     'Gravar o arquivo gerado fora da pasta temp do FastFile?' + #13#10 + '%s',
     'Escribir el archivo generado fuera de la carpeta temp de FastFile?' + #13#10 + '%s',
     'Écrire le fichier généré hors du dossier temp FastFile ?'#13#10'%s',
-    'Die erzeugte Datei ausserhalb des FastFile-Temp-Ordners schreiben?' + #13#10 + '%s',
+    'Die erzeugte Datei außerhalb des FastFile-Temp-Ordners schreiben?' + #13#10 + '%s',
     'Scrivere il file generato fuori dalla cartella temp di FastFile?' + #13#10 + '%s',
     'Zapisac wygenerowany plik poza folderem temp FastFile?' + #13#10 + '%s',
     'Gravar o ficheiro gerado fora da pasta temp do FastFile?' + #13#10 + '%s',
@@ -29248,7 +29249,7 @@ begin
     'Exclusão de linha iniciada.',
     'Eliminación de línea iniciada.',
     'Suppression de ligne demarree.',
-    'Zeilenloeschung gestartet.',
+    'Zeilenlöschung gestartet.',
     'Eliminazione riga avviata.',
     'Usuwanie wiersza rozpoczete.',
     'Eliminacao de linha iniciada.',
@@ -29312,7 +29313,7 @@ begin
     'Dividir o arquivo aberto em partes iguais (confirmação necessaria).',
     'Dividir el archivo abierto en partes iguales (se requiere confirmación).',
     'Diviser le fichier ouvert en parties égales (confirmation requise).',
-    'Die geöffnete Datei in gleiche Teile teilen (Bestaetigung erforderlich).',
+    'Die geöffnete Datei in gleiche Teile teilen (Bestätigung erforderlich).',
     'Dividere il file aperto in parti uguali (conferma richiesta).',
     'Podzielic otwarty plik na równe czesci (wymagane potwierdzenie).',
     'Dividir o ficheiro aberto em partes iguais (confirmação necessaria).',
@@ -29360,7 +29361,7 @@ begin
     'Extrair uma parte do arquivo (estilo Ctrl+Shift+Q, confirma'#231#227'o necessaria).',
     'Extraer una parte del archivo (estilo Ctrl+Shift+Q, confirmación requerida).',
     'Extraire une partie du fichier (comme Ctrl+Shift+Q, confirmation requise).',
-    'Einen Dateiteil extrahieren (wie Ctrl+Shift+Q, Bestaetigung erforderlich).',
+    'Einen Dateiteil extrahieren (wie Ctrl+Shift+Q, Bestätigung erforderlich).',
     'Estrarre una parte del file (come Ctrl+Shift+Q, conferma richiesta).',
     'Wyodrebnic część pliku (jak Ctrl+Shift+Q, wymagane potwierdzenie).',
     'Extrair uma parte do ficheiro (estilo Ctrl+Shift+Q, confirma'#231#227'o necessaria).',
@@ -29440,7 +29441,7 @@ begin
     'Substituir tudo no arquivo aberto (confirmação necessaria).',
     'Reemplazar todo en el archivo abierto (se requiere confirmación).',
     'Remplacer tout dans le fichier ouvert (confirmation requise).',
-    'Alles in der geöffneten Datei ersetzen (Bestaetigung erforderlich).',
+    'Alles in der geöffneten Datei ersetzen (Bestätigung erforderlich).',
     'Sostituisci tutto nel file aperto (conferma richiesta).',
     'Zamień wszystko w otwartym pliku (wymagane potwierdzenie).',
     'Substituir tudo no ficheiro aberto (confirmação necessaria).',
@@ -29565,13 +29566,13 @@ begin
   Set14(
     'Assistant.ReplyTruncated',
     '[Reply shortened: the assistant panel cannot show large file dumps. Use FastFile actions (export, filter, replace) on the file.]',
-    '[Resposta reduzida: o painel do assistente não pode mostrar grandes volumes de linhas do arquivo. Use as acoes do FastFile (exportar, filtrar, substituir) no arquivo.]',
+    '[Resposta reduzida: o painel do assistente não pode mostrar grandes volumes de linhas do arquivo. Use as ações do FastFile (exportar, filtrar, substituir) no arquivo.]',
     '[Respuesta acortada: el panel del asistente no puede mostrar volcados grandes de líneas. Use acciones de FastFile (exportar, filtrar, reemplazar) en el archivo.]',
     '[Réponse raccourcie: le panneau assistant ne peut pas afficher de gros extraits de fichier. Utilisez les actions FastFile (export, filtre, remplacement).]',
-    '[Antwort gekürzt: Das Assistentenfeld kann keine grossen Datei-Auszuege anzeigen. Nutzen Sie FastFile-Aktionen (Export, Filter, Ersetzen).]',
+    '[Antwort gekürzt: Das Assistentenfeld kann keine großen Datei-Auszüge anzeigen. Nutzen Sie FastFile-Aktionen (Export, Filter, Ersetzen).]',
     '[Risposta abbreviata: il pannello assistente non può mostrare grandi dump di righe. Usare le azioni FastFile (esporta, filtro, sostituisci).]',
     '[Odpowiedź skrocona: panel asystenta nie może pokazywac dużych zrzutow pliku. Użyj akcji FastFile (eksport, filtr, zamiana).]',
-    '[Resposta reduzida: o painel do assistente não pode mostrar grandes volumes de linhas do ficheiro. Use as acoes do FastFile no ficheiro.]',
+    '[Resposta reduzida: o painel do assistente não pode mostrar grandes volumes de linhas do ficheiro. Use as ações do FastFile no ficheiro.]',
     '[Răspuns scurtat: panoul asistent nu poate afisa volume mari de linii. Folositi actiunile FastFile (export, filtru, înlocuire).]',
     '[Válasz roviditve: az asszisztens panel nem jelenithet meg nagy fájl-kimentet. Használja a FastFile muveleteket (export, szűrő, csere).]',
     '[Odpoved zkracena: panel asistenta nemuze zobrazit velke vypisy souboru. Použijte akce FastFile (export, filtr, nahrazení).]',
@@ -29600,7 +29601,7 @@ begin
     'Tempo de execução: %s',
     'Tiempo de ejecución: %s',
     'Temps d''exécution : %s',
-    'Ausfuehrungszeit: %s',
+    'Ausführungszeit: %s',
     'Tempo di esecuzione: %s',
     'Czas wykonania: %s',
     'Tempo de execução: %s',
@@ -29613,13 +29614,13 @@ begin
   Set14(
     'Assistant.ReplyTooLargeFallback',
     'The model returned a very large reply. FastFile will not display file contents here — use execute actions on the open file instead.',
-    'A resposta da IA era demasiado grande. O FastFile não mostra conteúdo do ficheiro neste painel — use acoes de execução no ficheiro aberto.',
+    'A resposta da IA era demasiado grande. O FastFile não mostra conteúdo do ficheiro neste painel — use ações de execução no ficheiro aberto.',
     'La respuesta del modelo era demasiado grande. FastFile no muestra contenido del archivo aquí — use acciones de ejecución en el archivo abierto.',
     'La réponse du modèle etait trop volumineuse. FastFile n affiche pas le contenu du fichier ici — utilisez les actions sur le fichier ouvert.',
-    'Die Modellantwort war zu gross. FastFile zeigt hier keinen Dateiinhalt — fuehren Sie Aktionen auf der geöffneten Datei aus.',
+    'Die Modellantwort war zu groß. FastFile zeigt hier keinen Dateiinhalt — führen Sie Aktionen auf der geöffneten Datei aus.',
     'La risposta del modello era troppo grande. FastFile non mostra il contenuto del file qui — usare azioni sul file aperto.',
     'Odpowiedź modelu byla zbyt duza. FastFile nie wyswietla tutaj tresci pliku — użyj akcji na otwartym pliku.',
-    'A resposta da IA era demasiado grande. O FastFile não mostra conteúdo do ficheiro neste painel — use acoes no ficheiro aberto.',
+    'A resposta da IA era demasiado grande. O FastFile não mostra conteúdo do ficheiro neste painel — use ações no ficheiro aberto.',
     'Răspunsul modelului era prea mare. FastFile nu afiseaza conținutul fișierului aici — folositi actiuni pe fisierul deschis.',
     'A modell valasza tul nagy volt. A FastFile nem jelenit meg fajltartalmat itt — hasznaljon muveleteket a megnyitott fajlon.',
     'Odpoved modelu byla prilis velká. FastFile zde nezobrazuje obsah souboru — použijte akce na otevrenem souboru.',
@@ -31334,13 +31335,13 @@ begin
   Set14(
     'Replacing... (part %d of %d) - %d replacements',
     'Replacing... (part %d of %d) - %d replacements',
-    'Substituindo... (parte %d de %d) - %d substituicoes',
+    'Substituindo... (parte %d de %d) - %d substituições',
     'Reemplazando... (parte %d de %d) - %d reemplazos',
     'Remplacement... (partie %d sur %d) - %d remplacements',
     'Ersetzen... (Teil %d von %d) - %d Ersetzungen',
     'Sostituzione... (parte %d di %d) - %d sostituzioni',
     'Zamiana... (część %d z %d) - %d zamian',
-    'A substituir... (parte %d de %d) - %d substituicoes',
+    'A substituir... (parte %d de %d) - %d substituições',
     'Înlocuire... (partea %d din %d) - %d inlocuiri',
     'Csere... (%d / %d rész) - %d csere',
     'Nahrazovani... (část %d z %d) - %d nahrad',
@@ -32299,7 +32300,7 @@ begin
     'O destino ja existe:'#13#10'%s'#13#10#13#10'Sobrescrever?',
     'El destino ya existe:'#13#10'%s'#13#10#13#10'Sobrescribir?',
     'La destination existe déjà:'#13#10'%s'#13#10#13#10'Ecraser?',
-    'Ziel existiert bereits:'#13#10'%s'#13#10#13#10'Ueberschreiben?',
+    'Ziel existiert bereits:'#13#10'%s'#13#10#13#10'Überschreiben?',
     'La destinazione esiste già:'#13#10'%s'#13#10#13#10'Sovrascrivere?',
     'Plik docelowy już istnieje:'#13#10'%s'#13#10#13#10'Nadpisac?',
     'O destino ja existe:'#13#10'%s'#13#10#13#10'Substituir?',
@@ -50687,7 +50688,7 @@ begin
     It('TypeScript / Angular (.ts)', 'Interfaces, types, classes et services. Dites « TypeScript », « Angular » ou « .ts ».',
       'crée une interface TypeScript Client et une classe ClientService avec les méthodes ajouter et chercher'),
     It('TypeScript / Angular (.ts)', 'Interfaces, Typen, Klassen und Services. Sagen Sie „TypeScript“, „Angular“ oder „.ts“.',
-      'erstelle ein TypeScript-Interface Kunde und eine Klasse KundeService mit den Methoden hinzufuegen und suchen'),
+      'erstelle ein TypeScript-Interface Kunde und eine Klasse KundeService mit den Methoden hinzufügen und suchen'),
     It('TypeScript / Angular (.ts)', 'Interfacce, tipi, classi e servizi. Scrivi "TypeScript", "Angular" o ".ts".',
       'crea un''interfaccia TypeScript Cliente e una classe ClienteService con i metodi aggiungi e cerca'),
     It('TypeScript / Angular (.ts)', 'Interfejsy, typy, klasy i serwisy. Napisz „TypeScript”, „Angular” lub „.ts”.',
@@ -65831,6 +65832,11 @@ begin
       PutNV(TextTableForLanguage(ALang), AKey, AText);
     end);
   AddConvertTexts(
+    procedure(ALang: TAppLanguage; const AKey, AText: string)
+    begin
+      PutNV(TextTableForLanguage(ALang), AKey, AText);
+    end);
+  AddSmallScreenTexts(
     procedure(ALang: TAppLanguage; const AKey, AText: string)
     begin
       PutNV(TextTableForLanguage(ALang), AKey, AText);

@@ -39,7 +39,7 @@ var
 
 implementation
 
-uses UnUtils, unMoreInfo, uI18n;
+uses UnUtils, unMoreInfo, uI18n, uBidiLayout;
 
 {$R *.DFM}
 
@@ -52,6 +52,8 @@ var
 begin
   inherited Create(AOwner);
   btnClose.Caption := TrText('Close');
+  { Wider than the box in the form: the mirrored side was cut. }
+  sLabel5.Width := sGroupBox1.ClientWidth - sLabel5.Left - 6;
   KeyPreview := True;
   OnKeyDown  := FormKeyDown;
   { Add Copy and Export buttons alongside the existing Close button }

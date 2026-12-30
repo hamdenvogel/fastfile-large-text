@@ -10,7 +10,7 @@ const
   APPLICATION_NAME = 'FastFile';
   APPLICATION_EDITION = 'Professional';
   APPLICATION_DISPLAY_NAME = APPLICATION_NAME + ' ' + APPLICATION_EDITION;
-  APPLICATION_VERSION = '3.0.5.301';
+  APPLICATION_VERSION = '3.0.5.302';
   APPLICATION_FULLNAME = 'Professional editor for huge text files';
   APPLICATION_DEVELOPER = 'Copyright (c) 2025 - 2026, Hamden Vogel.' + #13#10 + 'All rights reserved.';
   ASKIN_INI = 'ASkin.ini';
@@ -472,7 +472,21 @@ const
     '*******************************************************'#13#10 +
     ''#13#10 +
     '-------------------------------------------------------'#13#10 +
-    '  v3.0.5.301  (2026-12-30)  (current)'#13#10 +
+    '  v3.0.5.302  (2026-12-30)  (current)'#13#10 +
+    '-------------------------------------------------------'#13#10 +
+    '  Small windows (from 800x600):'#13#10 +
+    '    The top bars take less room in a low window; every tab, side'#13#10 +
+    '      panel and dialog fits or scrolls, in all 30 languages.'#13#10 +
+    '    AI Assistant panel scrolls: question and answer within reach.'#13#10 +
+    '    AI Agent: actions that do not fit go to a More menu.'#13#10 +
+    '    Fix: opening a small file could freeze the window for about'#13#10 +
+    '      25 seconds when the list was resized in a small window.'#13#10 +
+    '    Fix: CSV mode kept the whole line in the first column in files'#13#10 +
+    '      opened instantly.'#13#10 +
+    '    Fix: accents missing in Portuguese and German texts.'#13#10 +
+    ''#13#10 +
+    '-------------------------------------------------------'#13#10 +
+    '  v3.0.5.301  (2026-12-30)'#13#10 +
     '-------------------------------------------------------'#13#10 +
     '  Convert encoding and line endings of many files:'#13#10 +
     '    New screen (Ctrl+Alt+F): add files or a whole folder and choose'#13#10 +

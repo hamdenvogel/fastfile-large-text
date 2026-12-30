@@ -183,6 +183,7 @@ type
     FSourceEditDefaultColor: TColor;
     FEditContextMenu: TPopupMenu;
     FStackCtrls: TList;
+    FStackLefts: array of Integer; { design Left of each FStackCtrls item }
     FStackSB: TScrollBox;
     FStackReflowing: Boolean;
     FHalfSplitHost: TWinControl;
@@ -1229,6 +1230,18 @@ type
     FRibbonFitBusy: Boolean;
     { Shared side (px) of the square main toolbar tiles; 0 until measured. }
     FMainTileSide: Integer;
+    { Low window (800x600...): tiles without icon, see CompactBars. }
+    FMainTileH: Integer;
+    FCompactBars: Boolean;
+    FCompactIconBtns: TList;
+    FFileButtonsShrunk: Boolean;
+    FReadOptionsW: Integer;
+    FFlowHeaderBusy: Boolean;
+    FListResizeBusy: Boolean;
+    FListResizeAgain: Boolean;
+    FFileNameOldWnd: TWndMethod;
+    FFileNameIconsIn: Boolean;
+    FStatusModeShort: Boolean;
     { TMainToolbar: order, visibility and drag of the main toolbar buttons. }
     FMainToolbar: TObject;
     FUIScaleBoundsTimer: TTimer;
@@ -1800,6 +1813,7 @@ type
     FSplitLinesEmptyHint: TsLabel;
     FSplitLinesOfTotal: TsLabel;
     FSplitLinesActions: TsPanel;
+    FSplitLinesScroll: TScrollBox;
     FSplitLinesFooterHint: TsLabel;
     FSplitLinesBtnAskAI: TButton;
     FSplitLinesBtnExecute: TButton;
@@ -3250,6 +3264,8 @@ type
     procedure WMOfferChosenFile(var Msg: TMessage); message WM_USER + 449;
     procedure WMTypedFileChecked(var Msg: TMessage); message WM_USER + 450;
     procedure WMMruFileAction(var Msg: TMessage); message WM_USER + 451;
+    procedure WMKeepListRoom(var Msg: TMessage); message WM_USER + 452;
+    function FileListRoom: Integer;
     procedure LvOverflowBtnClick(Sender: TObject);
     procedure LvOverflowItemClick(Sender: TObject);
     procedure ListViewLineTranslateClick(Sender: TObject);
@@ -3482,6 +3498,19 @@ type
     function IsMainRibbonSquareTile(ABtn: TsSpeedButton): Boolean;
     procedure FitMainRibbonSquareTiles;
     procedure FitMainRibbons;
+    function CompactBars: Boolean;
+    procedure ApplyCompactIcons;
+    procedure LayoutTopHost;
+    function AddSidePanelScroll(APanel: TsPanel; AMinH: Integer): TsPanel;
+    procedure SidePanelScrollResize(Sender: TObject);
+    procedure KeepListScrollBesideList(APanel: TWinControl);
+    procedure FlowPanelHeader(Sender: TObject);
+    procedure TailMacroOptionsResize(Sender: TObject);
+    procedure ListViewResized;
+    procedure FileNameEditWndProc(var Message: TMessage);
+    procedure LayoutFindFilesPage;
+    function MainRibbonTilePad(ABtn: TsSpeedButton): Integer;
+    function MainRibbonTileWidth(ABtn: TsSpeedButton): Integer;
     function BuildSimpleComponentHint(const AControl: TControl): string;
     function BuildLineContentHoverHint(const Line1Based: Int64; const Content: string): string;
     procedure ClearFileLineHoverHint;
@@ -3707,6 +3736,9 @@ type
     procedure AppendOperationTimerLog(const ALine: string);
     procedure ScrollTimerLogToLatest;
     procedure CopyTimerLogTextToClipboard;
+    procedure mmTimerDrawItem(Control: TWinControl; Index: Integer; Rect: TRect;
+      State: TOwnerDrawState);
+    procedure UpdateTimerLogHint;
     procedure mmTimerContextPopup(Sender: TObject; MousePos: TPoint;
       var Handled: Boolean);
     function CurrentTimerLogText: string;
@@ -4214,6 +4246,7 @@ begin
   Bmp := TBitmap.Create;
   try
     Bmp.Canvas.Font.Assign(AFont);
+    FfFixMeasureFont(Bmp.Canvas.Font, S);
     Result := Bmp.Canvas.TextWidth(StripHotkey(S));
   finally
     Bmp.Free;
@@ -4266,8 +4299,39 @@ var
   Btn: TsSpeedButton;
   Buttons: array[0..7] of TsSpeedButton;
   BL: IInterface;
+
+  function ChecksRight(ACenter: Boolean): Integer;
+  var
+    J: Integer;
+    C: TsCheckBox;
+  begin
+    Result := 0;
+    for J := 0 to 2 do
+    begin
+      case J of
+        0: C := chkWordWrap;
+        1: C := chkShowLineHints;
+      else
+        C := chkShowAssistant;
+      end;
+      if not Assigned(C) or not C.Visible then Continue;
+      if ACenter then
+        C.Top := Max(0, (pnlReadToolbarOptions.ClientHeight - C.Height) div 2);
+      Result := Max(Result, C.Left + C.Width);
+    end;
+  end;
+
+  procedure ChecksTop;
+  begin
+    if Assigned(chkWordWrap) then chkWordWrap.Top := FfPx(4);
+    if Assigned(chkShowLineHints) then chkShowLineHints.Top := FfPx(4);
+    if Assigned(chkShowAssistant) then chkShowAssistant.Top := FfPx(4);
+  end;
+
 begin
   if not Assigned(pnlReadToolbarOptions) then Exit;
+  if not FCompactBars then
+    ChecksTop;
   BL := BidiLayoutScope([pnlReadToolbarOptions, BidiParentOf(chkWordWrap)]);
   LayoutReadToolbarCheckboxes;
   if not Assigned(FReadTbZoomIn) then Exit;
@@ -4296,6 +4360,12 @@ begin
     BtnTop := Max(ChkGap, pnlReadToolbarOptions.ClientHeight - BtnH - 2);
 
   L := Margin;
+  { Low window: check boxes and buttons on one row. }
+  if FCompactBars then
+  begin
+    L := Max(Margin, ChecksRight(True) + FfPx(8));
+    BtnTop := Max(0, (pnlReadToolbarOptions.ClientHeight - BtnH) div 2);
+  end;
   for I := 0 to High(Buttons) do
   begin
     Btn := Buttons[I];
@@ -4306,6 +4376,7 @@ begin
       Inc(L, BtnW + BtnGap);
     end;
   end;
+  FReadOptionsW := Max(L, ChecksRight(False)) + Margin;
   if Assigned(chkWordWrap) then
     chkWordWrap.SendToBack;
 end;
@@ -4579,6 +4650,18 @@ begin
   RefreshTopFileQuickActionCaptions;
 end;
 
+{ The text of the path stops before the icons (Read, X) that sit inside the field. }
+procedure TfrmMain.FileNameEditWndProc(var Message: TMessage);
+begin
+  FFileNameOldWnd(Message);
+  if (Message.Msg = WM_NCCALCSIZE) and FFileNameIconsIn then
+    with TWMNCCalcSize(Message).CalcSize_Params^ do
+      if BidiIsRtl then
+        Inc(rgrc[0].Left, 38)
+      else
+        Dec(rgrc[0].Right, 38);
+end;
+
 procedure TfrmMain.LayoutFileNameBarButtons;
 var
   X, H, TopY: Integer;
@@ -4638,6 +4721,18 @@ begin
           X := btnClearFileName.Left - 18;
         btnReadInFileName.SetBounds(X, TopY, 16, 16);
         btnReadInFileName.Anchors := [akTop, akRight];
+      end;
+      if not Assigned(FFileNameOldWnd) then
+      begin
+        FFileNameOldWnd := edtFileName.WindowProc;
+        edtFileName.WindowProc := FileNameEditWndProc;
+      end;
+      if FFileNameIconsIn <> not FileNameEditIsBlank then
+      begin
+        FFileNameIconsIn := not FileNameEditIsBlank;
+        if edtFileName.HandleAllocated then
+          SetWindowPos(edtFileName.Handle, 0, 0, 0, 0, 0, SWP_NOMOVE or SWP_NOSIZE or
+            SWP_NOZORDER or SWP_NOACTIVATE or SWP_FRAMECHANGED);
       end;
     end;
   finally
@@ -12622,6 +12717,7 @@ end;
 
 procedure TfrmMain.EnsureScriptEnginePanel;
 var
+  Inner: TsPanel;
   TargetParent: TWinControl;
   ContentPanel: TsPanel;
   EditorLabel: TsLabel;
@@ -12659,15 +12755,17 @@ begin
     FScriptEnginePanel.Visible := False;
     FScriptEnginePanel.DoubleBuffered := True;
     FScriptEnginePanel.ParentColor := True;
+    Inner := AddSidePanelScroll(FScriptEnginePanel, 460);
 
     { --- Title bar (topmost, like Script Examples header) ------------------ }
     TitleBar := TsPanel.Create(Self);
-    TitleBar.Parent := FScriptEnginePanel;
+    TitleBar.Parent := Inner;
     TitleBar.Align := alTop;
     TitleBar.Height := 40;
     TitleBar.Caption := '';
     TitleBar.BevelOuter := bvLowered;
     TitleBar.ParentColor := True;
+    TitleBar.OnResize := FlowPanelHeader;
 
     TitleExportBtn := TsSpeedButton.Create(Self);
     TitleExportBtn.Parent := TitleBar;
@@ -12718,13 +12816,14 @@ begin
 
     { --- Action buttons bar (below the title bar) -------------------------- }
     FScriptEngineHeaderPanel := TsPanel.Create(Self);
-    FScriptEngineHeaderPanel.Parent := FScriptEnginePanel;
+    FScriptEngineHeaderPanel.Parent := Inner;
     FScriptEngineHeaderPanel.Align := alTop;
     FScriptEngineHeaderPanel.Height := 38;
     FScriptEngineHeaderPanel.Caption := '';
     FScriptEngineHeaderPanel.Alignment := taLeftJustify;
     FScriptEngineHeaderPanel.BevelOuter := bvLowered;
     FScriptEngineHeaderPanel.ParentColor := True;
+    FScriptEngineHeaderPanel.OnResize := FlowPanelHeader;
 
     FScriptEngineCloseButton := TsSpeedButton.Create(Self);
     FScriptEngineCloseButton.Parent := FScriptEngineHeaderPanel;
@@ -12783,13 +12882,14 @@ begin
 
     { --- Recipes bar (below the action buttons) ----------------------------- }
     FScriptRecipesPanel := TsPanel.Create(Self);
-    FScriptRecipesPanel.Parent := FScriptEnginePanel;
+    FScriptRecipesPanel.Parent := Inner;
     FScriptRecipesPanel.Top := FScriptEngineHeaderPanel.Top + FScriptEngineHeaderPanel.Height + 1;
     FScriptRecipesPanel.Align := alTop;
     FScriptRecipesPanel.Height := 30;
     FScriptRecipesPanel.Caption := '';
     FScriptRecipesPanel.BevelOuter := bvLowered;
     FScriptRecipesPanel.ParentColor := True;
+    FScriptRecipesPanel.OnResize := FlowPanelHeader;
 
     FScriptSaveRecipeBtn := TsSpeedButton.Create(Self);
     FScriptSaveRecipeBtn.Parent := FScriptRecipesPanel;
@@ -12817,7 +12917,7 @@ begin
 
     { --- Bottom panel (scope selector + status) ---------------------------- }
     FScriptBottomPanel := TsPanel.Create(Self);
-    FScriptBottomPanel.Parent := FScriptEnginePanel;
+    FScriptBottomPanel.Parent := Inner;
     FScriptBottomPanel.Align := alBottom;
     FScriptBottomPanel.Height := 96;
     FScriptBottomPanel.BevelOuter := bvLowered;
@@ -12862,7 +12962,7 @@ begin
 
     { Content area sits between top bars and bottom status/scope panel. }
     ContentPanel := TsPanel.Create(Self);
-    ContentPanel.Parent := FScriptEnginePanel;
+    ContentPanel.Parent := Inner;
     ContentPanel.Align := alClient;
     ContentPanel.BevelOuter := bvLowered;
     ContentPanel.Caption := '';
@@ -12888,6 +12988,7 @@ begin
     SuggestHdr.BevelOuter := bvLowered;
     SuggestHdr.Caption := '';
     SuggestHdr.ParentColor := True;
+    SuggestHdr.OnResize := FlowPanelHeader;
 
     with TsLabel.Create(Self) do
     begin
@@ -13122,7 +13223,15 @@ begin
 
     if Assigned(FScriptContentPanel) and Assigned(FScriptEditorMemo) then
     begin
-      if Assigned(FScriptEditorLabel) then FScriptEditorLabel.Height := LH + 6;
+      if Assigned(FScriptEditorLabel) then
+      begin
+        FScriptEditorLabel.WordWrap := True;
+        if FFMeasureTextWidth(FScriptEditorLabel.Font, FScriptEditorLabel.Caption) >
+           FScriptContentPanel.ClientWidth then
+          FScriptEditorLabel.Height := LH * 2 + 6
+        else
+          FScriptEditorLabel.Height := LH + 6;
+      end;
       if Assigned(FScriptOutputLabel) then FScriptOutputLabel.Height := LH + 6;
       Bmp.Canvas.Font.Assign(FScriptEditorMemo.Font);
       CodeLH := Max(Bmp.Canvas.TextHeight('Ay'), 12);
@@ -13203,6 +13312,12 @@ begin
   FitScriptEngineHeaderButtons;
   FScriptEngineWritesDirectOutput := False;
   if not Assigned(FScriptEnginePanel) then Exit;
+  { One macro panel at a time (ShowTailMacroPanel does the same): both do not fit. }
+  if Assigned(FTailMacroPanel) and FTailMacroPanel.Visible then
+  begin
+    SaveTailMacroSettings;
+    HideTailMacroPanel;
+  end;
   if Assigned(FScriptOutputMemo) then
   begin
     FScriptOutputMemo.WordWrap := True;
@@ -13224,6 +13339,7 @@ begin
     splListview.Visible := True;
     splListview.BringToFront;
   end;
+  KeepListScrollBesideList(FScriptEnginePanel);
   { Same as Consumer AI/RAG: download ScriptEngine.exe if missing, then start process. }
   if not FScriptEngineProcessRunning then
     StartScriptEngineProcess;
@@ -13253,6 +13369,7 @@ end;
 
 procedure TfrmMain.EnsureTailMacroPanel;
 var
+  Inner: TsPanel;
   TargetParent: TWinControl;
   ContentPanel, SuggestHdr, OptPanel: TsPanel;
   OutLbl, EdLbl: TsLabel;
@@ -13295,23 +13412,19 @@ begin
   FTailMacroPanel.Caption := '';
   FTailMacroPanel.Visible := False;
   FTailMacroPanel.ParentColor := True;
+  Inner := AddSidePanelScroll(FTailMacroPanel, 540);
 
   FTailMacroHeaderPanel := TsPanel.Create(Self);
-  FTailMacroHeaderPanel.Parent := FTailMacroPanel;
+  FTailMacroHeaderPanel.Parent := Inner;
   FTailMacroHeaderPanel.Align := alTop;
   FTailMacroHeaderPanel.Height := 36;
   FTailMacroHeaderPanel.BevelOuter := bvLowered;
   FTailMacroHeaderPanel.Caption := '';
   FTailMacroHeaderPanel.ParentColor := True;
 
-  { Barra de botoes a direita: o titulo (alClient) nao sobrepoe as legendas. }
-  FTailMacroHeaderBtns := TsPanel.Create(Self);
-  FTailMacroHeaderBtns.Parent := FTailMacroHeaderPanel;
-  FTailMacroHeaderBtns.Align := alRight;
-  FTailMacroHeaderBtns.BevelOuter := bvNone;
-  FTailMacroHeaderBtns.Caption := '';
-  FTailMacroHeaderBtns.ParentColor := True;
-  FTailMacroHeaderBtns.Width := 360;
+  { Titulo e botoes: FlowPanelHeader quebra em linhas quando o painel e estreito. }
+  FTailMacroHeaderBtns := FTailMacroHeaderPanel;
+  FTailMacroHeaderPanel.OnResize := FlowPanelHeader;
 
   with TsLabel.Create(Self) do
   begin
@@ -13361,7 +13474,7 @@ begin
   FitTailMacroHeaderButtons;
 
   FTailMacroInfoLabel := TsLabel.Create(Self);
-  FTailMacroInfoLabel.Parent := FTailMacroPanel;
+  FTailMacroInfoLabel.Parent := Inner;
   FTailMacroInfoLabel.Align := alTop;
   FTailMacroInfoLabel.Height := 28;
   FTailMacroInfoLabel.Caption := TrText('Tail is ON - new lines at end of file are followed.');
@@ -13369,12 +13482,13 @@ begin
   FTailMacroInfoLabel.Transparent := True;
 
   OptPanel := TsPanel.Create(Self);
-  OptPanel.Parent := FTailMacroPanel;
+  OptPanel.Parent := Inner;
   OptPanel.Align := alTop;
   OptPanel.Height := 108;
   OptPanel.BevelOuter := bvNone;
   OptPanel.Caption := '';
   OptPanel.ParentColor := True;
+  OptPanel.OnResize := TailMacroOptionsResize;
 
   FTailMacroEnabledCB := TsCheckBox.Create(Self);
   FTailMacroEnabledCB.Parent := OptPanel;
@@ -13434,15 +13548,21 @@ begin
   FTailMacroResultsBrowseBtn.OnClick := TailMacroResultsBrowseClick;
 
   FTailMacroClearOutputBtn := TsSpeedButton.Create(Self);
-  FTailMacroClearOutputBtn.Parent := FTailMacroPanel;
+  FTailMacroClearOutputBtn.Parent := Inner;
   FTailMacroClearOutputBtn.Align := alTop;
   FTailMacroClearOutputBtn.Height := 22;
   FTailMacroClearOutputBtn.Caption := TrText('Clear macro output');
   FTailMacroClearOutputBtn.Flat := True;
   FTailMacroClearOutputBtn.OnClick := TailMacroClearOutputClick;
 
+  { alTop follows Top: header, notice, options, clear. }
+  FTailMacroHeaderPanel.Top := 0;
+  FTailMacroInfoLabel.Top := FTailMacroHeaderPanel.Top + FTailMacroHeaderPanel.Height + 1;
+  OptPanel.Top := FTailMacroInfoLabel.Top + FTailMacroInfoLabel.Height + 1;
+  FTailMacroClearOutputBtn.Top := OptPanel.Top + OptPanel.Height + 1;
+
   FTailMacroStatusLabel := TsLabel.Create(Self);
-  FTailMacroStatusLabel.Parent := FTailMacroPanel;
+  FTailMacroStatusLabel.Parent := Inner;
   FTailMacroStatusLabel.Align := alBottom;
   FTailMacroStatusLabel.Height := 18;
   FTailMacroStatusLabel.Caption := TrText('Tail macro idle');
@@ -13450,7 +13570,7 @@ begin
   FTailMacroStatusLabel.Transparent := True;
 
   ContentPanel := TsPanel.Create(Self);
-  ContentPanel.Parent := FTailMacroPanel;
+  ContentPanel.Parent := Inner;
   ContentPanel.Align := alClient;
   ContentPanel.BevelOuter := bvLowered;
   ContentPanel.Caption := '';
@@ -13508,6 +13628,7 @@ begin
   SuggestHdr.BevelOuter := bvLowered;
   SuggestHdr.Caption := '';
   SuggestHdr.ParentColor := True;
+  SuggestHdr.OnResize := FlowPanelHeader;
 
   with TsLabel.Create(Self) do
   begin
@@ -13583,10 +13704,251 @@ begin
   FTailMacroSuggestionsPopup.OnPopup := TailMacroSuggestionsPopupPopup;
   FTailMacroSuggestionsMemo.PopupMenu := FTailMacroSuggestionsPopup;
 
+  TailMacroOptionsResize(OptPanel);
   TailMacroSuggestionsLoadContent;
   LoadTailMacroSettings;
   EnsureTailMacroReprocessControls;
   UpdateTailMacroPanelState;
+end;
+
+{ Side panels (macros) in a low window: the content keeps a usable height and scrolls. }
+function TfrmMain.AddSidePanelScroll(APanel: TsPanel; AMinH: Integer): TsPanel;
+var
+  SB: TScrollBox;
+begin
+  SB := TScrollBox.Create(Self);
+  SB.Parent := APanel;
+  SB.Align := alClient;
+  SB.BorderStyle := Forms.bsNone;
+  SB.HorzScrollBar.Visible := False;
+  SB.VertScrollBar.Tracking := True;
+  Result := TsPanel.Create(Self);
+  Result.Parent := SB;
+  Result.Align := alNone;
+  Result.BevelOuter := bvNone;
+  Result.Caption := '';
+  Result.ParentColor := True;
+  Result.Tag := AMinH;
+  Result.SetBounds(0, 0, Max(SB.ClientWidth, 60), FfPx(AMinH));
+  SB.OnResize := SidePanelScrollResize;
+end;
+
+{ Order beside an open side panel: list, list scroll bar, splitter, panel. With the
+  bar outside the panel it looked like a second bar of the panel, and the splitter
+  on the wrong side did nothing. }
+procedure TfrmMain.KeepListScrollBesideList(APanel: TWinControl);
+
+  procedure Innermost(AControl: TControl);
+  begin
+    if AControl.Visible and (AControl.Align = alRight) then
+      AControl.Left := 0;
+  end;
+
+var
+  I: Integer;
+  BL: IInterface;
+begin
+  BL := BidiLayoutScope([APanel.Parent, BidiParentOf(splListview)]);
+  if Assigned(splListview) then
+  begin
+    if splListview.Parent <> APanel.Parent then
+      splListview.Parent := APanel.Parent;
+    Innermost(splListview);
+  end;
+  if ScrollBarVertical.Parent = APanel.Parent then
+    Innermost(ScrollBarVertical);
+  { The content was built before the panel had its final size. }
+  for I := 0 to APanel.ControlCount - 1 do
+    if (APanel.Controls[I] is TScrollBox) and (TScrollBox(APanel.Controls[I]).Align = alClient) then
+      SidePanelScrollResize(APanel.Controls[I]);
+  PostMessage(Handle, WM_USER + 452, 0, 0);
+end;
+
+{ Width left for the file list beside the open side panels (negative: none). }
+function TfrmMain.FileListRoom: Integer;
+var
+  P: TWinControl;
+  I, W: Integer;
+begin
+  Result := MaxInt;
+  P := ListView1.Parent;
+  while Assigned(P) and (P <> tabReadFile) do
+  begin
+    W := P.ClientWidth;
+    for I := 0 to P.ControlCount - 1 do
+      if P.Controls[I].Visible and (P.Controls[I].Align in [alLeft, alRight]) then
+        Dec(W, P.Controls[I].Width);
+    Result := Min(Result, W);
+    P := P.Parent;
+  end;
+end;
+
+{ Posted after a side panel opens (WParam = 1: the assistant). In a small window three
+  of them side by side leave no place for the file list: the older one is closed. }
+procedure TfrmMain.WMKeepListRoom(var Msg: TMessage);
+const
+  cMinList = 50;
+begin
+  if (csDestroying in ComponentState) or (pgMain.ActivePage <> tabReadFile) then Exit;
+  if FileListRoom >= FfPx(cMinList) then Exit;
+  if (Msg.WParam <> 1) and FastFileAssistantPanelVisible and
+     Assigned(FAssistantSideDock) and FAssistantSideDock.Visible then
+  begin
+    HideFastFileAssistantPanel;
+    { Closed for lack of room, not by choice: it still opens with the next session. }
+    if IniName <> '' then
+    begin
+      SaveAssistantShowOnStartup(IniName, True);
+      with TIniFile.Create(IniName) do
+      try
+        WriteBool('UIPrefs', 'ShowAssistantPanel', True);
+      finally
+        Free;
+      end;
+    end;
+  end;
+  if (Msg.WParam = 1) and (FileListRoom < FfPx(cMinList)) then
+  begin
+    if Assigned(FTailMacroPanel) and FTailMacroPanel.Visible then
+      HideTailMacroPanel;
+    if Assigned(FScriptEnginePanel) and FScriptEnginePanel.Visible then
+      HideScriptEnginePanel;
+  end;
+end;
+
+procedure TfrmMain.SidePanelScrollResize(Sender: TObject);
+var
+  SB: TScrollBox;
+begin
+  SB := TScrollBox(Sender);
+  if SB.ControlCount > 0 then
+    FfFitScrolled(SB, SB.Controls[0], FfPx(SB.Controls[0].Tag));
+end;
+
+{ Options of the tail macro: a long caption takes a second line in a narrow panel. }
+procedure TfrmMain.TailMacroOptionsResize(Sender: TObject);
+var
+  P: TWinControl;
+  Y, BW: Integer;
+  BL: IInterface;
+
+  procedure PlaceCheck(ACb: TsCheckBox; ALeft: Integer);
+  var
+    W, H: Integer;
+  begin
+    if not Assigned(ACb) then Exit;
+    W := P.ClientWidth - ALeft - FfPx(4);
+    H := FfPx(18);
+    ACb.AutoSize := False;
+    ACb.WordWrap := True;
+    ACb.Anchors := [akLeft, akTop];
+    if FFMeasureTextWidth(ACb.Font, ACb.Caption) + FfPx(26) > W then
+      H := FfPx(32);
+    ACb.SetBounds(ALeft, Y, W, H);
+    Inc(Y, H);
+  end;
+
+begin
+  P := TWinControl(Sender);
+  if (P.ClientWidth < 60) or not Assigned(FTailMacroResultsBrowseBtn) then Exit;
+  BL := BidiLayoutScope([P]);
+  Y := FfPx(4);
+  PlaceCheck(FTailMacroEnabledCB, FfPx(4));
+  PlaceCheck(FTailMacroShowInPanelCB, FfPx(18));
+  PlaceCheck(FTailMacroIncludeInExportCB, FfPx(18));
+  PlaceCheck(FTailMacroSaveResultsCB, FfPx(18));
+  Inc(Y, FfPx(2));
+  BW := FFMeasureTextWidth(FTailMacroResultsBrowseBtn.Font, FTailMacroResultsBrowseBtn.Caption) + FfPx(20);
+  FTailMacroResultsBrowseBtn.Anchors := [akLeft, akTop];
+  FTailMacroResultsPathEdt.Anchors := [akLeft, akTop];
+  FTailMacroResultsBrowseBtn.SetBounds(P.ClientWidth - BW - FfPx(4), Y - 1, BW, FfPx(25));
+  FTailMacroResultsPathEdt.SetBounds(FfPx(18), Y, Max(FfPx(60),
+    P.ClientWidth - BW - FfPx(28)), FfPx(22));
+  if P.Height <> Y + FfPx(28) then
+    P.Height := Y + FfPx(28);
+end;
+
+{ Title + buttons of a side panel. One row when everything fits; otherwise the
+  title takes the first row and the buttons flow below it, never cut. }
+procedure TfrmMain.FlowPanelHeader(Sender: TObject);
+var
+  P: TWinControl;
+  I, N, X, Y, W, Sum, RowH, BtnH, TitleW: Integer;
+  Title: TsLabel;
+  Btns: array of TsSpeedButton;
+  Widths: array of Integer;
+  BL: IInterface;
+begin
+  if FFlowHeaderBusy or not (Sender is TWinControl) then Exit;
+  P := TWinControl(Sender);
+  if P.ClientWidth < 40 then Exit;
+  FFlowHeaderBusy := True;
+  try
+    BL := BidiLayoutScope([P]);
+    Title := nil;
+    N := 0;
+    Sum := 0;
+    SetLength(Btns, P.ControlCount);
+    SetLength(Widths, P.ControlCount);
+    { Created from right to left: the last one is the leftmost. }
+    for I := P.ControlCount - 1 downto 0 do
+      if P.Controls[I] is TsLabel then
+        Title := TsLabel(P.Controls[I])
+      else if (P.Controls[I] is TsSpeedButton) and P.Controls[I].Visible then
+      begin
+        Btns[N] := TsSpeedButton(P.Controls[I]);
+        Widths[N] := Max(FfPx(56), FFMeasureTextWidth(Btns[N].Font, Btns[N].Caption) + FfPx(22));
+        Inc(Sum, Widths[N]);
+        Inc(N);
+      end;
+    TitleW := 0;
+    if Assigned(Title) then
+      TitleW := FFMeasureTextWidth(Title.Font, Title.Caption) + FfPx(16);
+    RowH := FfPx(30);
+    BtnH := FfPx(28);
+    P.DisableAlign;
+    try
+      Y := 1;
+      if Assigned(Title) then
+      begin
+        Title.Align := alNone;
+        Title.AutoSize := False;
+        Title.Layout := tlCenter;
+        Title.EllipsisPosition := epEndEllipsis;
+        Title.Alignment := taLeftJustify;
+        if TitleW + Sum <= P.ClientWidth - 4 then
+          Title.SetBounds(FfPx(6), Y, P.ClientWidth - Sum - FfPx(10), BtnH)
+        else
+        begin
+          Title.SetBounds(FfPx(6), Y, P.ClientWidth - FfPx(12), BtnH);
+          Inc(Y, RowH);
+        end;
+      end;
+      if TitleW + Sum <= P.ClientWidth - 4 then
+        X := P.ClientWidth - 2 - Sum
+      else
+        X := 2;
+      for I := 0 to N - 1 do
+      begin
+        W := Min(Widths[I], P.ClientWidth - 4);
+        if (X > 2) and (X + W > P.ClientWidth - 2) then
+        begin
+          X := 2;
+          Inc(Y, RowH);
+        end;
+        Btns[I].Align := alNone;
+        Btns[I].SetBounds(X, Y, W, BtnH);
+        Inc(X, W);
+      end;
+    finally
+      P.EnableAlign;
+    end;
+    I := Y + BtnH + 4 + (P.Height - P.ClientHeight);
+    if P.Height <> I then
+      P.Height := I;
+  finally
+    FFlowHeaderBusy := False;
+  end;
 end;
 
 procedure TfrmMain.FitSpeedButtonWidth(ABtn: TsSpeedButton; AMinWidth, AExtraPad: Integer);
@@ -13639,7 +14001,10 @@ begin
   if Assigned(FTailMacroReprocessBtn) then Inc(TotalW, FTailMacroReprocessBtn.Width);
   if Assigned(FTailMacroAIBtn) then Inc(TotalW, FTailMacroAIBtn.Width);
   if Assigned(FTailMacroExamplesBtn) then Inc(TotalW, FTailMacroExamplesBtn.Width);
-  FTailMacroHeaderBtns.Width := TotalW;
+  if FTailMacroHeaderBtns = FTailMacroHeaderPanel then
+    FlowPanelHeader(FTailMacroHeaderPanel)
+  else
+    FTailMacroHeaderBtns.Width := TotalW;
 end;
 
 const
@@ -14205,7 +14570,6 @@ begin
   begin
     { Align is re-assigned here in left-to-right terms: run on the un-mirrored picture. }
     BL := BidiLayoutScope([BidiParentOf(FScriptSuggestionsButton)]);
-    FScriptSuggestionsButton.Align := alRight;
     FScriptSuggestionsButton.Caption := TrText('Examples');
     FitSpeedButtonWidth(FScriptSuggestionsButton, 70, 24);
   end;
@@ -14247,6 +14611,11 @@ begin
     FScriptParamsBtn.Hint := TrText('Param.Title');
     FitSpeedButtonWidth(FScriptParamsBtn, 100, 24);
   end;
+  BL := nil;
+  if Assigned(FScriptTitleLabel) then
+    FlowPanelHeader(FScriptTitleLabel.Parent);
+  FlowPanelHeader(FScriptEngineHeaderPanel);
+  FlowPanelHeader(FScriptRecipesPanel);
 end;
 
 procedure TfrmMain.EnsureTailMacroAIButton;
@@ -14310,6 +14679,8 @@ begin
 end;
 
 procedure TfrmMain.ShowTailMacroPanel;
+var
+  Room: Integer;
 begin
   ClearFileLineHoverHint;
   if Assigned(tabReadFile) then
@@ -14326,7 +14697,15 @@ begin
   FitTailMacroHeaderButtons;
   if Assigned(FScriptEnginePanel) and FScriptEnginePanel.Visible then
     HideScriptEnginePanel;
-  if Assigned(FTailMacroSuggestionsPanel) then
+  { The examples open by themselves only when the file list keeps its place beside the
+    panels already open; otherwise on request (button Examples). }
+  Room := ListView1.Width;
+  if Assigned(FTailMacroPanel) and not FTailMacroPanel.Visible then
+    Dec(Room, FTailMacroPanel.Width);
+  if Assigned(FTailMacroSuggestionsPanel) and not FTailMacroSuggestionsPanel.Visible then
+    Dec(Room, FTailMacroSuggestionsPanel.Width);
+  if Assigned(FTailMacroSuggestionsPanel) and Assigned(pnlMain) and
+     (pnlMain.ClientWidth >= FfPx(1000)) and (Room >= FfPx(240)) then
   begin
     TailMacroSuggestionsLoadContent;
     FTailMacroSuggestionsPanel.Visible := True;
@@ -14342,6 +14721,8 @@ begin
     splListview.Visible := True;
     splListview.BringToFront;
   end;
+  if Assigned(FTailMacroPanel) then
+    KeepListScrollBesideList(FTailMacroPanel);
   UpdateTailMacroPanelState;
 end;
 
@@ -14379,6 +14760,7 @@ begin
       FTailMacroPanel.BringToFront;
     if Assigned(splListview) and Assigned(FTailMacroPanel) and FTailMacroPanel.Visible then
       splListview.Visible := True;
+    KeepListScrollBesideList(FTailMacroSuggestionsPanel);
   end;
 end;
 
@@ -21174,10 +21556,12 @@ var
   Btn: TsSpeedButton;
   S, Part: string;
   P, GlyphW, Extra, LineW, Want: Integer;
-  Scalable, WantW: array of Integer;
+  Scalable, WantW, MinOf: array of Integer;
   BL: IInterface;
 begin
   if (APanel = nil) or (csDestroying in ComponentState) then Exit;
+  if APanel = pnlButtons then
+    LayoutReadToolbarQuickButtons;
   BL := BidiLayoutScope([APanel]);
   if Assigned(AScroller) and AScroller.HandleAllocated and (AScroller.ClientWidth > 48) then
     Avail := AScroller.ClientWidth
@@ -21192,6 +21576,7 @@ begin
   N := 0;
   SetLength(Scalable, APanel.ControlCount);
   SetLength(WantW, APanel.ControlCount);
+  SetLength(MinOf, APanel.ControlCount);
   Sum := 0;
   for I := 0 to APanel.ControlCount - 1 do
   begin
@@ -21203,8 +21588,8 @@ begin
       Btn := TsSpeedButton(Ctl);
       if (FMainTileSide > 0) and IsMainRibbonSquareTile(Btn) then
       begin
-        Btn.Width := FMainTileSide;
-        Inc(Sum, FMainTileSide);
+        Btn.Width := MainRibbonTileWidth(Btn);
+        Inc(Sum, Btn.Width);
         Continue;
       end;
       GlyphW := 0;
@@ -21240,9 +21625,16 @@ begin
         Want := MinW;
       Scalable[N] := I;
       WantW[N] := Want;
+      { A button may lose its slack, never a letter of its caption: what does not
+        fit is reached with the arrows of the scroller. }
+      MinOf[N] := Min(Want, LineW + GlyphW + FfPx(14));
+      if Btn.ButtonStyle = tbsDropDown then
+        MinOf[N] := Min(Want, MinOf[N] + 18);
       Inc(N);
       Inc(Sum, Want);
     end
+    else if (Ctl = pnlReadToolbarOptions) and (FReadOptionsW > 0) then
+      Inc(Sum, FReadOptionsW)
     else
       Inc(Sum, Ctl.Width);
   end;
@@ -21252,18 +21644,14 @@ begin
     Excess := Sum - Avail;
     Slack := 0;
     for I := 0 to N - 1 do
-      if WantW[I] > MinW then
-        Inc(Slack, WantW[I] - MinW);
+      Inc(Slack, WantW[I] - MinOf[I]);
     if (Slack > 0) and (Excess > 0) then
     begin
       if Excess > Slack then
         Excess := Slack;
       for I := 0 to N - 1 do
       begin
-        if WantW[I] <= MinW then Continue;
-        Take := MulDiv(WantW[I] - MinW, Excess, Slack);
-        if Take > WantW[I] - MinW then
-          Take := WantW[I] - MinW;
+        Take := Min(MulDiv(WantW[I] - MinOf[I], Excess, Slack), WantW[I] - MinOf[I]);
         Dec(WantW[I], Take);
       end;
     end;
@@ -21277,7 +21665,12 @@ begin
     Sum := 2;
     for I := 0 to APanel.ControlCount - 1 do
       if (APanel.Controls[I] <> nil) and APanel.Controls[I].Visible then
-        Inc(Sum, APanel.Controls[I].Width);
+      begin
+        if (APanel.Controls[I] = pnlReadToolbarOptions) and (FReadOptionsW > 0) then
+          Inc(Sum, FReadOptionsW)
+        else
+          Inc(Sum, APanel.Controls[I].Width);
+      end;
     if Sum < 40 then
       Sum := 40;
     { Right-to-left: the buttons hug the right edge of the scroller, so the panel
@@ -21301,19 +21694,123 @@ begin
      (ABtn = btnClose) or (ABtn = btnSplash));
 end;
 
-{ Compact square side from glyph + caption. Cap hard so the ribbon stays near
-  the original ~71 design px — never a tall empty face that "floats". }
+{ Low window (800x600, or a bigger one with a large scale): the bars above the
+  file would leave no room for the file itself. The bars keep every button and
+  the whole caption, but without the 32 px icon. }
+function TfrmMain.CompactBars: Boolean;
+begin
+  if HandleAllocated and not IsIconic(Handle) and (ClientHeight > 0) then
+    FCompactBars := ClientHeight < FfPx(640);
+  Result := FCompactBars;
+end;
+
+procedure TfrmMain.ApplyCompactIcons;
+var
+  I: Integer;
+  Btn: TsSpeedButton;
+
+  procedure DropIcons(APanel: TWinControl);
+  var
+    J: Integer;
+  begin
+    if not Assigned(APanel) then Exit;
+    for J := 0 to APanel.ControlCount - 1 do
+      if APanel.Controls[J] is TsSpeedButton then
+      begin
+        Btn := TsSpeedButton(APanel.Controls[J]);
+        if (Btn.Images <> ImageList32) or (Trim(Btn.Caption) = '') then Continue;
+        if FCompactIconBtns.IndexOf(Btn) < 0 then
+          FCompactIconBtns.Add(Btn);
+        Btn.Images := nil;
+      end;
+  end;
+
+begin
+  if CompactBars then
+  begin
+    if not Assigned(FCompactIconBtns) then
+      FCompactIconBtns := TList.Create;
+    DropIcons(PanelToolButtons);
+    DropIcons(pnlButtons);
+  end
+  else if Assigned(FCompactIconBtns) then
+  begin
+    for I := 0 to FCompactIconBtns.Count - 1 do
+      TsSpeedButton(FCompactIconBtns[I]).Images := ImageList32;
+    FCompactIconBtns.Clear;
+  end;
+end;
+
+function TfrmMain.MainRibbonTilePad(ABtn: TsSpeedButton): Integer;
+begin
+  Result := FfPx(14);
+  if ABtn.ButtonStyle = tbsDropDown then
+    Inc(Result, FfPx(12))
+  else if FCompactBars then
+    { No icon row: the check mark of an open tab sits beside the first line. }
+    Inc(Result, FfPx(28));
+end;
+
+{ Width for the whole caption: the base side, or more when a word (or the
+  shortcut) is longer or the text would need more than three lines. }
+function TfrmMain.MainRibbonTileWidth(ABtn: TsSpeedButton): Integer;
+var
+  Bmp: TBitmap;
+  Words: string;
+  I, Start, Pad, MaxTextH, W: Integer;
+  R: TRect;
+begin
+  Result := FMainTileSide;
+  if not Assigned(ABtn) or (ABtn.Caption = '') then Exit;
+  Pad := MainRibbonTilePad(ABtn);
+  Bmp := TBitmap.Create;
+  try
+    Bmp.Canvas.Font.Assign(ABtn.Font);
+    Words := ABtn.Caption + ' ';
+    Start := 1;
+    for I := 1 to Length(Words) do
+      if CharInSet(Words[I], [' ', #13, #10]) then
+      begin
+        if I > Start then
+          Result := Max(Result, Bmp.Canvas.TextWidth(Copy(Words, Start, I - Start)) + Pad);
+        Start := I + 1;
+      end;
+    MaxTextH := 3 * Bmp.Canvas.TextHeight('Wg') + 2;
+    W := Result;
+    while W < FfPx(200) do
+    begin
+      R := Rect(0, 0, W - Pad, 0);
+      DrawText(Bmp.Canvas.Handle, PChar(ABtn.Caption), -1, R,
+        DT_CALCRECT or DT_WORDBREAK or DT_CENTER or DT_EXPANDTABS);
+      if R.Bottom <= MaxTextH then
+      begin
+        if not FCompactBars then Break;
+        { The text is centered in the whole tile: keep it off the check mark. }
+        R := Rect(0, 0, W - FfPx(8), 0);
+        DrawText(Bmp.Canvas.Handle, PChar(ABtn.Caption), -1, R,
+          DT_CALCRECT or DT_WORDBREAK or DT_CENTER or DT_EXPANDTABS);
+        if (W - R.Right) div 2 >= FfPx(17) then Break;
+      end;
+      Inc(W, FfPx(4));
+    end;
+    Result := W;
+  finally
+    Bmp.Free;
+  end;
+end;
+
+{ Base side of the tiles from glyph + caption, and the height that shows the
+  icon and the three lines of the longest caption. }
 procedure TfrmMain.FitMainRibbonSquareTiles;
 var
-  I, S, Side, GH, TextW, NeedH, NeedW, MaxLine, Ppi, Arrow, Sp, P: Integer;
-  MinS, MaxS: Integer;
+  I, GH, Pad, Ppi: Integer;
   Ctl: TControl;
   Btn: TsSpeedButton;
   Bmp: TBitmap;
   R: TRect;
-  Cap, Line, Rest: string;
 begin
   FMainTileSide := 0;
+  FMainTileH := 0;
   if not Assigned(PanelToolButtons) then Exit;
 
   Ppi := 96;
@@ -21322,9 +21819,10 @@ begin
   if Ppi < 96 then
     Ppi := 96;
 
-  MinS := FfPx(68);
-  MaxS := FfPx(76);
-  Side := MinS;
+  if FCompactBars then
+    FMainTileSide := FfPx(60)
+  else
+    FMainTileSide := FfPx(76);
   Bmp := TBitmap.Create;
   try
     Bmp.SetSize(8, 8);
@@ -21337,69 +21835,30 @@ begin
       Btn.Layout := blGlyphTop;
       Btn.WordWrap := True;
       Btn.UseEllipsis := False;
+      Btn.Reflected := False;
       Btn.Margin := 2;
       Btn.Spacing := 1;
       Btn.ShowCaption := True;
 
       GH := 0;
       if Assigned(Btn.Images) and (Btn.ImageIndex >= 0) then
-        GH := MulDiv(Btn.Images.Height, Ppi, 96)
+        GH := MulDiv(Btn.Images.Height, Ppi, 96) + FfPx(1)
       else if (Btn.Glyph <> nil) and (Btn.Glyph.Height > 0) then
-        GH := MulDiv(Btn.Glyph.Height, Ppi, 96);
-      if Btn.Reflected and (GH > 0) then
-        Inc(GH, GH div 6);
-      Arrow := 0;
-      if Btn.ButtonStyle = tbsDropDown then
-        Arrow := FfPx(12);
-      Sp := 0;
-      if (GH > 0) and (Btn.Caption <> '') then
-        Sp := FfPx(1);
-
+        GH := MulDiv(Btn.Glyph.Height, Ppi, 96) + FfPx(1);
+      Pad := MainRibbonTilePad(Btn);
       Bmp.Canvas.Font.Assign(Btn.Font);
-      Cap := Btn.Caption;
-      MaxLine := 0;
-      Rest := Cap;
-      while Rest <> '' do
-      begin
-        P := PosBMH(#10, Rest);
-        if P = 0 then
-        begin
-          Line := Rest;
-          Rest := '';
-        end
-        else
-        begin
-          Line := Copy(Rest, 1, P - 1);
-          Delete(Rest, 1, P);
-        end;
-        if (Line <> '') and (Line[Length(Line)] = #13) then
-          Delete(Line, Length(Line), 1);
-        MaxLine := Max(MaxLine, Bmp.Canvas.TextWidth(Line));
-      end;
-      NeedW := MaxLine + Arrow + FfPx(6);
-
-      S := Max(MinS, NeedW);
-      if S > MaxS then
-        S := MaxS;
-      TextW := Max(8, S - Arrow - FfPx(2));
-      R := Rect(0, 0, TextW, 0);
-      DrawText(Bmp.Canvas.Handle, PChar(Cap), -1, R,
+      R := Rect(0, 0, MainRibbonTileWidth(Btn) - Pad, 0);
+      DrawText(Bmp.Canvas.Handle, PChar(Btn.Caption), -1, R,
         DT_CALCRECT or DT_WORDBREAK or DT_CENTER or DT_EXPANDTABS);
-      { GenMargin = ScaleInt(Margin+3) on the top; keep a little bottom slack. }
-      NeedH := FfPx(Btn.Margin + 3) + GH + Sp + Max(R.Bottom, 0) + FfPx(4);
-      if NeedH > S then
-      begin
-        S := NeedH;
-        if S > MaxS then
-          S := MaxS;
-      end;
-      if S > Side then
-        Side := S;
+      FMainTileH := Max(FMainTileH, FfPx(5) + GH + R.Bottom + FfPx(4));
     end;
   finally
     Bmp.Free;
   end;
-  FMainTileSide := Side;
+  if FMainTileH = 0 then
+    FMainTileSide := 0
+  else if not FCompactBars then
+    FMainTileH := Max(FMainTileH, FfPx(76));
 end;
 
 procedure TfrmMain.FitMainRibbons;
@@ -21439,8 +21898,7 @@ var
       SL.AddObject(ABtn.Name, ABtn);
   end;
 
-  { alLeft makes Height = panel height. Panel height is forced to Side, so
-    Width=Side yields a true square flush with the band (no float). }
+  { alLeft makes Height = panel height; the panel height is forced to Side. }
   procedure PackAlLeft;
   var
     K: Integer;
@@ -21464,8 +21922,8 @@ var
       Btn.Align := alLeft;
       Btn.Left := X;
       Btn.Top := 0;
-      Btn.Width := Side;
-      Inc(X, Side);
+      Btn.Width := MainRibbonTileWidth(Btn);
+      Inc(X, Btn.Width);
     end;
     PanelToolButtons.Width := Max(X + FfPx(4), Side);
     { Right-to-left: with room to spare, the buttons start at the right edge. }
@@ -21497,8 +21955,9 @@ begin
     BindMainToolbar;
     TB := TMainToolbar(FMainToolbar);
     TB.ApplyVisibility;
+    ApplyCompactIcons;
     FitMainRibbonSquareTiles;
-    Side := FMainTileSide;
+    Side := FMainTileH;
     if Side <= 0 then
     begin
       FitRibbonToClient(sPageScroller1, PanelToolButtons);
@@ -21553,11 +22012,6 @@ begin
         end;
       end;
 
-      { Lock W=H to the live panel height so alLeft cannot leave a 100×85 float. }
-      if PanelToolButtons.Height > FfPx(40) then
-        Side := PanelToolButtons.Height;
-      FMainTileSide := Side;
-
       PanelToolButtons.DisableAlign;
       try
         PackAlLeft;
@@ -21568,6 +22022,15 @@ begin
       SL.Free;
     end;
 
+    if Assigned(sPageControl2) then
+    begin
+      I := FfPx(108);
+      if FCompactBars then
+        I := sPageControl2.TabHeight + FfPx(10) + FfPx(34);
+      if FCompactBars or (sPageControl2.Tag = 1) then
+        sPageControl2.Height := I;
+      sPageControl2.Tag := Ord(FCompactBars);
+    end;
     FitRibbonToClient(sPageScroller2, pnlButtons);
   finally
     FRibbonFitBusy := False;
@@ -23480,6 +23943,9 @@ begin
   for i := 0 to ASB.ControlCount - 1 do
     FStackCtrls.Add(ASB.Controls[i]);
   FStackCtrls.Sort(StackCompareTop);
+  SetLength(FStackLefts, FStackCtrls.Count);
+  for i := 0 to FStackCtrls.Count - 1 do
+    FStackLefts[i] := TControl(FStackCtrls[i]).Left;
   for i := 0 to FStackCtrls.Count - 1 do
   begin
     C := TControl(FStackCtrls[i]);
@@ -23542,16 +24008,19 @@ procedure TMergeFilesDialogForm.ReflowStack;
 var
   i, Y, W: Integer;
   C: TControl;
+  BL: IInterface;
 begin
   if FStackReflowing then Exit;
   if not Assigned(FStackSB) or not Assigned(FStackCtrls) or (FStackCtrls.Count = 0) then Exit;
   FStackReflowing := True;
   try
+    BL := BidiLayoutScope([FStackSB]);
     Y := TControl(FStackCtrls[0]).Top;
     for i := 0 to FStackCtrls.Count - 1 do
     begin
       C := TControl(FStackCtrls[i]);
       C.Top := Y;
+      C.Left := FStackLefts[i];
       { Own width here — do not trust akRight margins captured while the tab
         was still hidden (ClientWidth=0 → negative right margin → overflow). }
       if FStackSB.ClientWidth > 0 then
@@ -26786,6 +27255,7 @@ begin
   FSearchDockActive := ABar;
   FSearchDockAllCollapsed := False;
   LayoutSearchDock;
+  PostMessage(Handle, WM_USER + 452, 0, 0);
 end;
 
 procedure TfrmMain.SearchDockHeaderClick(Sender: TObject);
@@ -28103,6 +28573,7 @@ begin
       Agent.HideChat;
   end;
   RelayoutFastFileAssistantAfterDock;
+  PostMessage(Handle, WM_USER + 452, 1, 0);
 end;
 
 procedure TfrmMain.AssistantCbNotifyPanelVisible(AVisible: Boolean);
@@ -30902,6 +31373,15 @@ begin
     // Get Dimensions
     IconWidth := ImageList1.Width;
     TextWidth := StatusBar.Canvas.TextWidth(TextContent);
+    { A long message ends in "..." and never runs under the next panel. }
+    if TextWidth > Rect.Right - Rect.Left - LeftMargin - Spacing - IconWidth then
+    begin
+      while (TextContent <> '') and (StatusBar.Canvas.TextWidth(TextContent + #$2026) >
+        Rect.Right - Rect.Left - LeftMargin - Spacing - IconWidth) do
+        Delete(TextContent, Length(TextContent), 1);
+      TextContent := TrimRight(TextContent) + #$2026;
+      TextWidth := StatusBar.Canvas.TextWidth(TextContent);
+    end;
 
     // 3. Calculate Vertical Centering
     // Formula: Top + ((TotalHeight - ObjectHeight) / 2)
@@ -33785,6 +34265,7 @@ procedure TfrmMain.LayoutTabMenuButton;
 var
   R: TRect;
   StripH, BH, BWMenu, BWClose, Gap, Y, MenuX, CloseX: Integer;
+  Crowded: Boolean;
   Cap, HintClose, HintMenu: string;
   Vis: Boolean;
   Host: TWinControl;
@@ -33799,6 +34280,20 @@ var
       ABtn.Anchors := AAnchors;
     if not ABtn.Visible then
       ABtn.Visible := True;
+  end;
+
+  { True when the row of tabs (scrolled or not) needs the room of the button. }
+  function TabsReach(ALimit: Integer): Boolean;
+  var
+    N: Integer;
+    A, B: TRect;
+  begin
+    Result := False;
+    N := SendMessage(pgMain.Handle, TCM_GETITEMCOUNT, 0, 0);
+    if N <= 0 then Exit;
+    if SendMessage(pgMain.Handle, TCM_GETITEMRECT, 0, LPARAM(@A)) = 0 then Exit;
+    if SendMessage(pgMain.Handle, TCM_GETITEMRECT, N - 1, LPARAM(@B)) = 0 then Exit;
+    Result := Max(A.Right, B.Right) - Min(A.Left, B.Left) > ALimit;
   end;
 
 begin
@@ -33868,14 +34363,25 @@ begin
     BWMenu := BH + FfPx(8);
     Gap := FfPx(2);
     Y := Max(0, (StripH - BH) div 2);
-    BWClose := Max(FfPx(56), FFMeasureTextWidth(FTabCloseAllBtn.Font, Cap) + FfPx(16));
+    FTabCloseAllBtn.WordWrap := False;
+    BWClose := Max(FfPx(56), FFMeasureTextWidth(FTabCloseAllBtn.Font, Cap) + FfPx(26));
+    { More tabs than room: the wide button would sit on the last ones. The menu
+      button beside it has the same command. }
+    Crowded := TabsReach(pgMain.ClientWidth - BWMenu - FfPx(2) - Gap - BWClose);
+    if Crowded and FTabCloseAllBtn.Visible then
+    begin
+      FTabCloseAllBtn.Visible := False;
+      R := Rect(0, 0, pgMain.ClientWidth, StripH);
+      InvalidateRect(pgMain.Handle, @R, True);
+    end;
     { Overlay on the form (sibling of pgMain): map strip coords → Host. }
     if BidiIsRtl then
     begin
       MenuX := FfPx(2);
       CloseX := MenuX + BWMenu + Gap;
       Pt := pgMain.ClientToParent(Point(CloseX, Y), Host);
-      PlaceBtn(FTabCloseAllBtn, Pt.X, Pt.Y, BWClose, BH, [akTop, akLeft]);
+      if not Crowded then
+        PlaceBtn(FTabCloseAllBtn, Pt.X, Pt.Y, BWClose, BH, [akTop, akLeft]);
       Pt := pgMain.ClientToParent(Point(MenuX, Y), Host);
       PlaceBtn(FTabMenuBtn, Pt.X, Pt.Y, BWMenu, BH, [akTop, akLeft]);
     end
@@ -33884,11 +34390,13 @@ begin
       MenuX := pgMain.ClientWidth - BWMenu - FfPx(2);
       CloseX := MenuX - Gap - BWClose;
       Pt := pgMain.ClientToParent(Point(CloseX, Y), Host);
-      PlaceBtn(FTabCloseAllBtn, Pt.X, Pt.Y, BWClose, BH, [akTop, akRight]);
+      if not Crowded then
+        PlaceBtn(FTabCloseAllBtn, Pt.X, Pt.Y, BWClose, BH, [akTop, akRight]);
       Pt := pgMain.ClientToParent(Point(MenuX, Y), Host);
       PlaceBtn(FTabMenuBtn, Pt.X, Pt.Y, BWMenu, BH, [akTop, akRight]);
     end;
-    FTabCloseAllBtn.BringToFront;
+    if not Crowded then
+      FTabCloseAllBtn.BringToFront;
     FTabMenuBtn.BringToFront;
   finally
     FTabChromeBusy := False;
@@ -35346,6 +35854,7 @@ begin
     TrText('You can drag and drop the source file into this window.');
 
   UpdateSplitFractionPreview;
+  BidiFixNewLabels(SB, Mm);
   Frm.FreezeStackLayout(SB, Gap);
   Frm.Visible := True;
   Frm.ReflowStack;
@@ -35462,7 +35971,9 @@ procedure TfrmMain.LocalizeFileInfoRow;
 var
   Bmp: TBitmap;
   W: Integer;
+  BL: IInterface;
 begin
+  BL := BidiLayoutScope([pnlFileButtons, pnlCheck]);
   if Assigned(chCheckedAll) then
   begin
     chCheckedAll.Caption := TrText('All');
@@ -35490,10 +36001,13 @@ end;
 procedure TfrmMain.LayoutFileInfoRow;
 var
   RightEdge, DescWidth, Gap: Integer;
+  BL: IInterface;
 begin
   if not Assigned(pnlFileButtons) or not Assigned(pnlCheck) or
     not Assigned(lblTimeDesc) or not Assigned(lblInfoFileTime) then Exit;
 
+  BL := BidiLayoutScope([pnlFileButtons]);
+  pnlCheck.Left := 3;
   Gap := FfPx(5);
   RightEdge := pnlFileButtons.ClientWidth - Gap;
   if Assigned(pnlTopButtons) and pnlTopButtons.Visible then
@@ -35506,6 +36020,10 @@ begin
       (edtGoToLine.BoundLabel.FTheLabel.Parent = pnlFileButtons) and
       (edtGoToLine.BoundLabel.FTheLabel.Left < edtGoToLine.Left) then
       RightEdge := Min(RightEdge, edtGoToLine.BoundLabel.FTheLabel.Left - Gap);
+    { Right-to-left the skin places that label by itself, later: keep its room free. }
+    if BidiIsRtl and edtGoToLine.BoundLabel.Active then
+      RightEdge := Min(RightEdge, edtGoToLine.Left - 2 * Gap -
+        FFMeasureTextWidth(edtGoToLine.Font, edtGoToLine.BoundLabel.Caption));
   end;
 
   lblTimeDesc.AutoSize := False;
@@ -35647,6 +36165,7 @@ begin
   PnlBottom.Align := alBottom;
   PnlBottom.Height := FfPx(80);
   PnlBottom.BevelOuter := bvNone;
+  PnlBottom.ParentBackground := False;
   PnlBottom.Caption := '';
   PnlBottom.HelpKeyword := 'ff-nofit';
 
@@ -35655,6 +36174,7 @@ begin
   PnlBtn.Align := alRight;
   PnlBtn.Width := FfPx(272);
   PnlBtn.BevelOuter := bvNone;
+  PnlBtn.ParentBackground := False;
   PnlBtn.Caption := '';
   PnlBtn.HelpKeyword := 'ff-nofit';
 
@@ -35934,6 +36454,7 @@ begin
 
   SplitPatternComboModeChange(nil);
 
+  BidiFixNewLabels(SB, Mm);
   Frm.Visible := True;
   if Assigned(tabSplitByPatternTab) then
     tabSplitByPatternTab.OnResize := SplitByPatternTabSheetResize;
@@ -35982,6 +36503,8 @@ begin
   begin
     PBottom := Frm.BtnRegexSuggestAI.Parent;
     RightReserve := FfPx(272) + FfPx(24) + FfPx(8);
+    if Assigned(Frm.BtnPreview) and Assigned(Frm.BtnPreview.Parent) then
+      RightReserve := Frm.BtnPreview.Parent.Width + FfPx(24);
     AvailBar := PBottom.ClientWidth - RightReserve;
     WSuggest := FFMeasureTextWidth(Frm.BtnRegexSuggestAI.Font, Frm.BtnRegexSuggestAI.Caption) + FfPx(28);
     WTalk := FFMeasureTextWidth(Frm.BtnRegexAI.Font, Frm.BtnRegexAI.Caption) + FfPx(28);
@@ -35994,8 +36517,10 @@ begin
     Frm.BtnRegexAI.Width := Max(FfPx(56), WTalk);
     Frm.BtnRegexSuggestAI.Left := FfPx(8);
     Frm.BtnRegexAI.Left := Frm.BtnRegexSuggestAI.Left + Frm.BtnRegexSuggestAI.Width + FfPx(8);
-    Frm.BtnRegexSuggestAI.Top := FfPx(44);
-    Frm.BtnRegexAI.Top := FfPx(44);
+    Frm.BtnRegexSuggestAI.Top := FfPx(11);
+    Frm.BtnRegexAI.Top := FfPx(11);
+    if PBottom.Height <> FfPx(48) then
+      PBottom.Height := FfPx(48);
   end;
 
   Y := Frm.FSplitPatternMemoAnchorY;
@@ -37983,7 +38508,28 @@ begin
   PostMessage(Handle, WM_USER + 206, 0, 0);
 end;
 
+{ Changing a column width or the row count may show or hide a native scroll bar,
+  which resizes the list again. At some heights the two states alternated without
+  end and froze the window: nested calls are now only noted and get one more pass. }
 procedure TfrmMain.ListView1Resize(Sender: TObject);
+begin
+  if FListResizeBusy then
+  begin
+    FListResizeAgain := True;
+    Exit;
+  end;
+  FListResizeBusy := True;
+  try
+    FListResizeAgain := False;
+    ListViewResized;
+    if FListResizeAgain then
+      ListViewResized;
+  finally
+    FListResizeBusy := False;
+  end;
+end;
+
+procedure TfrmMain.ListViewResized;
 var
   VI, CH, RH, ItemCount: Integer;
   OldVisibleItems: Int64;
@@ -38176,6 +38722,7 @@ end;
 procedure TfrmMain.FormDestroy(Sender: TObject);
 begin
   FreeAndNil(FTabContentZoomPct);
+  FreeAndNil(FCompactIconBtns);
   FreeAndNil(FWorkflowActionIds);
   FreeAndNil(FSplitLinesSampleLines);
   FreeAndNil(FSplitLinesForcedLines);
@@ -43517,7 +44064,11 @@ begin
 
     M := FfPx(16);
     if Assigned(pnlSplitMain) then
+    begin
       pnlSplitMain.Height := FfPx(84);
+      if FCompactBars then
+        pnlSplitMain.Height := FfPx(66);
+    end;
     gbxInfoFileSplit.Align := alClient;
     PlaceLabel(lblFileName, M, FfPx(20));
     if Assigned(lblFileName) then
@@ -43553,6 +44104,8 @@ begin
     if (W1 + W2 + W3 + (2 * Gap)) > Avail then
       Gap := FfPx(16);
     Y := FfPx(46);
+    if FCompactBars then
+      Y := FfPx(40);
     XPos := M;
     PlacePair(lblTotalLines, lblTotalLinesValue, XPos, Y);
     XPos := XPos + W1 + Gap;
@@ -43638,12 +44191,15 @@ begin
     begin
       FSplitLinesActions.Align := alBottom;
       FSplitLinesActions.Height := FfPx(52);
+      if FCompactBars then
+        FSplitLinesActions.Height := FfPx(38);
     end;
     if Assigned(FSplitLinesPreview) then
     begin
       FSplitLinesPreview.Align := alClient;
       FSplitLinesPreview.Caption := TrText('SplitByLines.Preview.Title');
     end;
+    FfFitScrolled(FSplitLinesScroll, pnlSplitByLines, gbxSplitByLines.Height + FfPx(280));
     pnlSplitByLines.Realign;
 
     if Assigned(FSplitLinesPreview) then
@@ -43743,10 +44299,24 @@ procedure TfrmMain.EnsureSplitLinesPreview;
 begin
   if not Assigned(pnlSplitByLines) then Exit;
 
+  { Low window: range and preview scroll; the footer buttons stay in sight. }
+  if not Assigned(FSplitLinesScroll) then
+  begin
+    FSplitLinesScroll := TScrollBox.Create(Self);
+    FSplitLinesScroll.Parent := tabSplitByLines;
+    FSplitLinesScroll.Align := alClient;
+    FSplitLinesScroll.BorderStyle := Forms.bsNone;
+    FSplitLinesScroll.HorzScrollBar.Visible := False;
+    FSplitLinesScroll.VertScrollBar.Tracking := True;
+    pnlSplitByLines.Align := alNone;
+    pnlSplitByLines.Parent := FSplitLinesScroll;
+    pnlSplitByLines.SetBounds(0, 0, FSplitLinesScroll.ClientWidth, FSplitLinesScroll.ClientHeight);
+  end;
+
   if not Assigned(FSplitLinesActions) then
   begin
     FSplitLinesActions := TsPanel.Create(Self);
-    FSplitLinesActions.Parent := pnlSplitByLines;
+    FSplitLinesActions.Parent := tabSplitByLines;
     FSplitLinesActions.Align := alBottom;
     FSplitLinesActions.BevelOuter := bvNone;
     FSplitLinesActions.Height := FfPx(52);
@@ -45484,8 +46054,55 @@ begin
   pgFindFiles.ActivePageIndex := TAB_FINDFILE_INDEX;
 end;
 
+{ The criteria need a fixed height; the list of results takes what is left. }
+procedure TfrmMain.LayoutFindFilesPage;
+var
+  Need, Page, X: Integer;
+  BL: IInterface;
+
+  procedure PlaceCheck(AChk: TCheckBox);
+  var
+    W: Integer;
+  begin
+    if not Assigned(AChk) then Exit;
+    W := FFMeasureTextWidth(AChk.Font, AChk.Caption) + FfPx(24);
+    AChk.SetBounds(X - W, AChk.Top, W, AChk.Height);
+    Dec(X, W + FfPx(12));
+  end;
+
+begin
+  if not Assigned(tabFindFiles) or not Assigned(pnlBottomFindFiles) or
+     not Assigned(Negate) or not Assigned(pgFindFiles) then Exit;
+  BL := BidiLayoutScope([tabFindFilesName, BidiParentOf(Threaded)]);
+  { Check boxes from the right edge of the field, each as wide as its caption. }
+  X := Phrase.Left + Phrase.Width;
+  PlaceCheck(CaseSenstitive);
+  PlaceCheck(WholeWord);
+  PlaceCheck(Negate);
+  X := Location.Left + Location.Width;
+  PlaceCheck(Subfolders);
+  { Beside the buttons the room is fixed: a long caption takes two lines. }
+  if Assigned(Threaded) then
+  begin
+    Threaded.WordWrap := True;
+    X := Threaded.Parent.ClientWidth - FfPx(16);
+    if FFMeasureTextWidth(Threaded.Font, Threaded.Caption) + FfPx(24) > X then
+      Threaded.SetBounds(FfPx(8), FfPx(12), X, FfPx(34))
+    else
+      Threaded.SetBounds(FfPx(8), FfPx(18), X, FfPx(18));
+  end;
+  Page := tabFindFiles.ClientHeight;
+  if Page < FfPx(120) then Exit;
+  Need := Negate.Top + Negate.Height + FfPx(8) + pgFindFiles.Height -
+    tabFindFilesName.Height + FfPx(4);
+  if Page - pnlBottomFindFiles.Height - StatusBar.Height - sSplitter2.Height < Need then
+    pnlBottomFindFiles.Height := Max(FfPx(60),
+      Page - StatusBar.Height - sSplitter2.Height - Need);
+end;
+
 procedure TfrmMain.tabFindFilesShow(Sender: TObject);
 begin
+  LayoutFindFilesPage;
   with FoundFiles do
   begin
     Columns[0].Width := 400;
@@ -45858,7 +46475,10 @@ begin
   mmTimer.ItemHeight := 13;
   mmTimer.ShowHint := True;
   mmTimer.ParentShowHint := False;
-  mmTimer.Hint := TrText('TimerLog.CopyHint');
+  if mmTimer.Style <> lbOwnerDrawFixed then
+    mmTimer.Style := lbOwnerDrawFixed;
+  mmTimer.OnDrawItem := mmTimerDrawItem;
+  UpdateTimerLogHint;
   mmTimer.OnContextPopup := mmTimerContextPopup;
   EnsureTopFileQuickActions;
 end;
@@ -45916,7 +46536,6 @@ begin
     FPopupTopFileOptions.OnPopup := TopFileOptionsPopup;
   end;
 
-  pnlTop.Height := TOP_HOST_H;
   if Assigned(pnlFileButtons) then
   begin
     pnlFileButtons.Align := alLeft;
@@ -45937,7 +46556,6 @@ begin
   FTopQuickActions.BorderWidth := 0;
   FTopQuickActions.Align := alNone;
   FTopQuickActions.Width := StripHost.ClientWidth;
-  FTopQuickActions.Height := STRIP_H;
   FTopQuickActions.Align := alBottom;
   FTopQuickActions.Padding.Left := 8;
   FTopQuickActions.Padding.Top := 5;
@@ -46013,10 +46631,53 @@ begin
   RefreshTopFileQuickActionCaptions;
 end;
 
-procedure TfrmMain.LayoutTopFileOptionsButton;
+{ File name row + information row at the left, log + its buttons at the right.
+  The left block gives up width so the log buttons are never cut. }
+procedure TfrmMain.LayoutTopHost;
 const
   STRIP_H = 34;
   TOP_HOST_H = 92;
+var
+  Need, FullW, V: Integer;
+  BL: IInterface;
+begin
+  if not Assigned(pnlTop) or not Assigned(pnlFileButtons) then Exit;
+  BL := BidiLayoutScope([pnlTop, pnlTimerLog, pnlFileButtons]);
+  if FCompactBars then
+    pnlTop.Height := FfPx(52)
+  else
+    pnlTop.Height := TOP_HOST_H;
+  Need := FfPx(150);
+  if Assigned(FTopQuickActions) then
+  begin
+    if FCompactBars then
+    begin
+      FTopQuickActions.Height := FfPx(25);
+      V := 1;
+    end
+    else
+    begin
+      FTopQuickActions.Height := STRIP_H;
+      V := 5;
+    end;
+    FTopQuickActions.Padding.Top := V;
+    FTopQuickActions.Padding.Bottom := V;
+    if Assigned(FBtnTopTimerClear) and Assigned(FBtnTopTimerCopy) and
+       Assigned(FBtnTopFileOptions) then
+      Need := FBtnTopTimerClear.Width + FBtnTopTimerCopy.Width +
+        FBtnTopFileOptions.Width + 3 * 4 + 16 + FfPx(6);
+  end;
+  FullW := FfPx(638);
+  if FFileButtonsShrunk or (pnlTop.ClientWidth - Need < pnlFileButtons.Width) then
+  begin
+    pnlFileButtons.Width := Max(FfPx(400), Min(FullW, pnlTop.ClientWidth - Need));
+    FFileButtonsShrunk := pnlFileButtons.Width < FullW;
+    if Assigned(edtGoToLine) and Assigned(pnlTopButtons) then
+      edtGoToLine.Left := pnlTopButtons.Left - edtGoToLine.Width + FfPx(4);
+  end;
+end;
+
+procedure TfrmMain.LayoutTopFileOptionsButton;
 var
   ClearW, CopyW, MoreW: Integer;
   BL: IInterface;
@@ -46041,13 +46702,10 @@ var
 begin
   if not Assigned(FTopQuickActions) or not Assigned(pnlTimerLog) then Exit;
   BL := BidiLayoutScope([pnlTop, pnlTimerLog, FTopQuickActions]);
-  if Assigned(pnlTop) then
-    pnlTop.Height := TOP_HOST_H;
   if not Assigned(FTopQuickActions.Parent) or (FTopQuickActions.Parent <> pnlTimerLog) then
     FTopQuickActions.Parent := pnlTimerLog;
   FTopQuickActions.Caption := '';
   FTopQuickActions.Align := alNone;
-  FTopQuickActions.Height := STRIP_H;
   FTopQuickActions.Align := alBottom;
   FTopQuickActions.Visible := True;
   if Assigned(FTopQuickSep) then
@@ -46100,6 +46758,8 @@ begin
     FBtnTopTimerClear.Align := alRight;
 
   FTopQuickActions.BringToFront;
+  BL := nil;
+  LayoutTopHost;
 end;
 
 procedure TfrmMain.BuildTopFileOptionsPopup;
@@ -46350,6 +47010,7 @@ begin
     SendMessage(mmTimer.Handle, WM_SETREDRAW, 1, 0);
     RedrawWindow(mmTimer.Handle, nil, 0, RDW_INVALIDATE or RDW_UPDATENOW or RDW_ERASE);
   end;
+  UpdateTimerLogHint;
 end;
 
 procedure TfrmMain.ScrollTimerLogToLatest;
@@ -46374,6 +47035,7 @@ begin
   else
     TopIdx := 0;
   SendMessage(mmTimer.Handle, LB_SETTOPINDEX, TopIdx, 0);
+  UpdateTimerLogHint;
   RedrawWindow(mmTimer.Handle, nil, 0, RDW_INVALIDATE or RDW_UPDATENOW or RDW_ERASE);
 end;
 
@@ -46500,6 +47162,35 @@ begin
   if S = '' then Exit;
   Clipboard.AsText := S;
   UpdateStatusBar(TrText('Text copied to clipboard!'), iaRight);
+end;
+
+{ A line longer than the box ends with "..."; the hint has the whole line. }
+procedure TfrmMain.mmTimerDrawItem(Control: TWinControl; Index: Integer; Rect: TRect;
+  State: TOwnerDrawState);
+var
+  C: TCanvas;
+  S: string;
+begin
+  C := mmTimer.Canvas;
+  C.FillRect(Rect);
+  if (Index < 0) or (Index >= mmTimer.Items.Count) then Exit;
+  S := mmTimer.Items[Index];
+  Inc(Rect.Left, 2);
+  DrawText(C.Handle, PChar(S), Length(S), Rect,
+    DT_SINGLELINE or DT_VCENTER or DT_END_ELLIPSIS or DT_NOPREFIX);
+end;
+
+procedure TfrmMain.UpdateTimerLogHint;
+var
+  S: string;
+begin
+  if not Assigned(mmTimer) then Exit;
+  S := '';
+  if mmTimer.HandleAllocated and (mmTimer.Items.Count > 0) then
+    S := Trim(StringReplace(mmTimer.Items[mmTimer.Items.Count - 1], '|', '/', [rfReplaceAll]));
+  if S <> '' then
+    S := S + sLineBreak;
+  mmTimer.Hint := S + TrText('TimerLog.CopyHint');
 end;
 
 procedure TfrmMain.mmTimerContextPopup(Sender: TObject; MousePos: TPoint;
@@ -46828,6 +47519,7 @@ end;
 
 procedure TfrmMain.LayoutStatusBarPanels;
 var
+  Narrow: Boolean;
   W0, W1, W2, W3, W4, W5, W6, W7, W8, W9: Integer;
   Need, Avail, Excess, Pad: Integer;
   ModeTxt, EolTxt, LineTxt, LinesTxt: string;
@@ -46881,8 +47573,13 @@ begin
   W9 := FfPx(96);
 
   ModeTxt := Trim(StatusPanelAt(4).Text);
-  if ModeTxt = '' then
+  if (ModeTxt = '') or FStatusModeShort then
+  begin
     ModeTxt := BuildStatusModeText;
+    if FStatusModeShort then
+      StatusPanelAt(4).Text := ModeTxt;
+    FStatusModeShort := False;
+  end;
   W4 := Max(FfPx(300), StatusBarTextWidth(ModeTxt) + Pad);
 
   EolTxt := Trim(StatusPanelAt(5).Text);
@@ -46924,8 +47621,45 @@ begin
     Need := W1 + W2 + W3 + W4 + W5 + W6 + W7 + W8 + W9;
   end;
 
-  W0 := Avail - Need;
-  if W0 < FfPx(90) then
+  Narrow := (Avail < FfPx(1000)) or (Avail - Need < FfPx(90));
+  if Narrow then
+  begin
+    { Narrow window: each panel takes just its text, and the mode label drops
+      whole items from the end (they stay in the View menu) instead of being cut. }
+    if Assigned(comboLanguage) then
+      W2 := Min(W2, FFMeasureTextWidth(comboLanguage.Font, comboLanguage.Text) + FfPx(36));
+    if Assigned(comboViewEncoding) then
+      W8 := Min(W8, Max(FfPx(88),
+        FFMeasureTextWidth(comboViewEncoding.Font, comboViewEncoding.Text) + FfPx(36)));
+    W9 := FfPx(74);
+    W5 := StatusBarTextWidth(EolTxt) + Pad;
+    W6 := StatusBarTextWidth(LineTxt) + Pad;
+    W7 := StatusBarTextWidth(LinesTxt) + Pad;
+    W0 := Min(FfPx(220), Max(FfPx(90), StatusBarTextWidth(StatusPanelAt(0).Text) + Pad));
+    Need := W0 + W1 + W2 + W3 + W5 + W6 + W7 + W8 + W9;
+    ModeTxt := CompactModeText;
+    while (ModeTxt <> '') and (Need + StatusBarTextWidth(ModeTxt) + Pad > Avail) do
+    begin
+      { Items are joined with two spaces. }
+      Excess := Length(ModeTxt);
+      while (Excess > 1) and not ((ModeTxt[Excess] = ' ') and (ModeTxt[Excess - 1] = ' ')) do
+        Dec(Excess);
+      ModeTxt := TrimRight(Copy(ModeTxt, 1, Max(0, Excess - 2)));
+    end;
+    FStatusModeShort := True;
+    if StatusPanelAt(4).Text <> ModeTxt then
+      StatusPanelAt(4).Text := ModeTxt;
+    W4 := 0;
+    if ModeTxt <> '' then
+      W4 := StatusBarTextWidth(ModeTxt) + Pad;
+    if Need + W4 > Avail then
+      W0 := Max(FfPx(48), W0 - (Need + W4 - Avail));
+    Need := W1 + W2 + W3 + W4 + W5 + W6 + W7 + W8 + W9;
+    W0 := Max(W0, Avail - Need);
+  end
+  else
+    W0 := Avail - Need;
+  if (W0 < FfPx(90)) and not Narrow then
   begin
     Excess := FfPx(90) - W0;
     W0 := FfPx(90);
@@ -49423,10 +50157,31 @@ var
   LineContent: string;
   S_WW: AnsiString;
   Cells: TStringList;
-  I: Integer;
   LinePrefix: string;
   Start0, End0: Int64;
   ProgressiveState: TProgressiveLineState;
+
+  procedure FillCsvCells;
+  var
+    K: Integer;
+  begin
+    Cells := TStringList.Create;
+    try
+      ParseDelimitedLine(LineContent, FCsvDelimiter, Cells);
+      while Item.SubItems.Count < FCsvColumnCount do
+        Item.SubItems.Add('');
+      while Item.SubItems.Count > FCsvColumnCount do
+        Item.SubItems.Delete(Item.SubItems.Count - 1);
+      for K := 0 to FCsvColumnCount - 1 do
+        if K < Cells.Count then
+          Item.SubItems[K] := Cells[K]
+        else
+          Item.SubItems[K] := '';
+    finally
+      Cells.Free;
+    end;
+  end;
+
 begin
   if not Assigned(FSourceFileStream) then Exit;
 
@@ -49484,7 +50239,10 @@ begin
       Item.Caption := LinePrefix + ' ' + FormatFloat('#,', Index + 1);
       LineContent := GetLineContent(Index);
     end;
-    if Item.SubItems.Count = 0 then
+    if FCsvMode and (FCsvColumnCount > 0) then
+      { The columns of the CSV mode, also when the file opened with Zero Scan. }
+      FillCsvCells
+    else if Item.SubItems.Count = 0 then
       Item.SubItems.Add(LineContent)
     else
       Item.SubItems[0] := LineContent;
@@ -49541,23 +50299,7 @@ begin
   if FCsvMode and (FCsvColumnCount > 0) then
   begin
     Item.Caption := LinePrefix + ' ' + FormatFloat('#,', Index);
-    Cells := TStringList.Create;
-    try
-      ParseDelimitedLine(LineContent, FCsvDelimiter, Cells);
-      while Item.SubItems.Count < FCsvColumnCount do
-        Item.SubItems.Add('');
-      while Item.SubItems.Count > FCsvColumnCount do
-        Item.SubItems.Delete(Item.SubItems.Count - 1);
-      for I := 0 to FCsvColumnCount - 1 do
-      begin
-        if I < Cells.Count then
-          Item.SubItems[I] := Cells[I]
-        else
-          Item.SubItems[I] := '';
-      end;
-    finally
-      Cells.Free;
-    end;
+    FillCsvCells;
     Item.ImageIndex := -1;
     Exit;
   end;
@@ -51614,6 +52356,7 @@ begin
   LayoutViewEncodingCombo;
   LayoutZoomCombo;
   LayoutReadToolbarQuickButtons;
+  LayoutTopHost;
   LayoutFileInfoRow;
   if isChecked and Assigned(FCheckListBox) and FFastVisualWordWrap then
     FCheckListBox.Invalidate;
@@ -51621,6 +52364,8 @@ begin
   if IsReadFileTabActive and (FListViewZoomBatchDepth = 0) then
     RelayoutReadFileFrame;
   LayoutSplitFilePage;
+  if Assigned(pgMain) and (pgMain.ActivePage = tabFindFiles) then
+    LayoutFindFilesPage;
   SyncFindOccSplitter;
   SyncFilterSplitterVisible;
   SyncBookmarkSplitter;
@@ -59357,6 +60102,7 @@ begin
   Frm := TfrmFindReplace.Create(nil);
   try
     ApplyTranslationsToForm(Frm);
+    Frm.FitTexts;
     Frm.edtFind.Text := FFindText;
 
     Done := False;
@@ -65869,6 +66615,12 @@ begin
   FBtnLvOverflow.Hint := TrText('More');
   FBtnLvOverflow.Width := FFMeasureTextWidth(FBtnLvOverflow.Font,
     FBtnLvOverflow.Caption) + 24;
+  { Very narrow list (side panels open): keep the arrow, the hint has the text. }
+  if (Avail > 0) and (FBtnLvOverflow.Width > Avail) then
+  begin
+    FBtnLvOverflow.Caption := #$25BE;
+    FBtnLvOverflow.Width := Min(Avail, FFMeasureTextWidth(FBtnLvOverflow.Font, #$25BE) + 24);
+  end;
   OvW := FBtnLvOverflow.Width + 4;
 
   { Always overflow when captions/resolution do not fit — never clip the last
@@ -71194,7 +71946,12 @@ var
         FRecentSessionTip.Align := alNone;
         if FRecentSessionTip.Left <> FfPx(10) then FRecentSessionTip.Left := FfPx(10);
         if FRecentSessionTip.Top <> FfPx(24) then FRecentSessionTip.Top := FfPx(24);
-        FRecentSessionTip.AutoSize := True;
+        { One line; what does not fit ends with an ellipsis (the hint explains it all). }
+        FRecentSessionTip.AutoSize := False;
+        FRecentSessionTip.EllipsisPosition := epEndEllipsis;
+        FRecentSessionTip.Height := FfPx(16);
+        FRecentSessionTip.Width := Max(FfPx(80), AHead.ClientWidth - FfPx(20));
+        FRecentSessionTip.Anchors := [akLeft, akTop, akRight];
         FRecentSessionTip.Transparent := True;
         FRecentSessionTip.WordWrap := False;
         FRecentSessionTip.Font.Name := FONT_SEGOE_UI;
@@ -71381,7 +72138,7 @@ var
   Pnl: TPanel;
   Chk: TCheckBox;
   B1, B2, B3: TButton;
-  Gap, Y, X, W1, W2, W3, Total, WantH, BtnH: Integer;
+  Gap, Y, X, W1, W2, W3, Total, WantH, BtnH, ChkW, ChkY: Integer;
 
   procedure PlaceIfChanged(ACtrl: TControl; AX, AY, AW, AH: Integer);
   begin
@@ -71393,9 +72150,6 @@ begin
   if not (Assigned(RecentFilesTabFind('pnlBottom')) and (RecentFilesTabFind('pnlBottom') is TPanel)) then Exit;
   Pnl := RecentFilesTabFind('pnlBottom') as TPanel;
   if Pnl.ClientWidth < FfPx(120) then Exit;
-  WantH := FfPx(56);
-  if Pnl.Height <> WantH then
-    Pnl.Height := WantH;
   try
     Pnl.ParentBackground := False;
     Pnl.ParentColor := False;
@@ -71425,6 +72179,29 @@ begin
     W3 := Max(W3, FFMeasureTextWidth(B3.Font, B3.Caption) + FfPx(28));
   Total := W1 + Gap + W2 + Gap + W3;
   X := Max(FfPx(12), (Pnl.ClientWidth - Total) div 2);
+  WantH := FfPx(56);
+  ChkW := 0;
+  ChkY := Y + FfPx(4);
+  if Assigned(Chk) then
+  begin
+    { The buttons leave the centre to make room for the check box; when even that is
+      not enough, it takes a row of its own. }
+    ChkW := FFMeasureTextWidth(Chk.Font, Chk.Caption) + FfPx(28);
+    if FfPx(12) + ChkW + Gap > X then
+    begin
+      X := FfPx(12) + ChkW + Gap;
+      if X + Total > Pnl.ClientWidth - FfPx(8) then
+      begin
+        X := Max(FfPx(12), (Pnl.ClientWidth - Total) div 2);
+        Y := FfPx(8);
+        ChkY := Y + BtnH + FfPx(6);
+        WantH := FfPx(68);
+        ChkW := Min(ChkW, Pnl.ClientWidth - FfPx(24));
+      end;
+    end;
+  end;
+  if Pnl.Height <> WantH then
+    Pnl.Height := WantH;
   PlaceIfChanged(B1, X, Y, W1, BtnH);
   Inc(X, W1 + Gap);
   PlaceIfChanged(B2, X, Y, W2, BtnH);
@@ -71432,10 +72209,7 @@ begin
   PlaceIfChanged(B3, X, Y, W3, BtnH);
   if Assigned(Chk) then
   begin
-    Chk.Left := FfPx(12);
-    Chk.Top := Y + FfPx(4);
-    Chk.Width := Max(FfPx(160), Min(X - Gap - FfPx(16),
-      FFMeasureTextWidth(Chk.Font, Chk.Caption) + FfPx(28)));
+    PlaceIfChanged(Chk, FfPx(12), ChkY, ChkW, Chk.Height);
   end;
 end;
 
@@ -73740,6 +74514,7 @@ begin
     HelpBody := StringReplace(HelpBody, MK_HELP_VERSION,
       'Version ' + APPLICATION_VERSION, [rfReplaceAll]);
     HelpBody := StringReplace(HelpBody, MK_HELP_RECENT,
+      TrText('FF_HELP.RecentFeaturesBlock15') + #13#10 +
       TrText('FF_HELP.RecentFeaturesBlock14') + #13#10 +
       TrText('FF_HELP.RecentFeaturesBlock13') + #13#10 +
       TrText('FF_HELP.RecentFeaturesBlock12') + #13#10 +
@@ -74951,27 +75726,26 @@ begin
     LblPrompt.Parent := Frm;
     LblPrompt.Left := 16;
     LblPrompt.Top := 16;
+    LblPrompt.WordWrap := True; { before the caption: the width stays, the height follows }
     LblPrompt.Width := Frm.ClientWidth - 32;
     LblPrompt.Caption := TrText('Open.MaxGbLimit.Prompt');
-    LblPrompt.AutoSize := False;
-    LblPrompt.WordWrap := True;
 
     EdGb := TEdit.Create(Frm);
     EdGb.Parent := Frm;
     EdGb.Left := 16;
-    EdGb.Top := 56;
+    EdGb.Top := LblPrompt.Top + LblPrompt.Height + 10;
     EdGb.Width := 120;
     EdGb.Text := IntToStr(CurGb);
 
     LblHint := TLabel.Create(Frm);
     LblHint.Parent := Frm;
     LblHint.Left := 16;
-    LblHint.Top := 88;
+    LblHint.Top := EdGb.Top + EdGb.Height + 10;
+    LblHint.WordWrap := True;
     LblHint.Width := Frm.ClientWidth - 32;
     LblHint.Caption := Format(TrText('Open.MaxGbLimit.RangeHint'),
       [MAX_GB_FILE_INDEXED_MIN, MAX_GB_FILE_INDEXED_MAX, MAX_GB_FILE_INDEXED_DEFAULT]);
-    LblHint.AutoSize := False;
-    LblHint.WordWrap := True;
+    Frm.ClientHeight := Max(Frm.ClientHeight, LblHint.Top + LblHint.Height + 60);
 
     BtnOk := TButton.Create(Frm);
     BtnOk.Parent := Frm;

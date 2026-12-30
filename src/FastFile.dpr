@@ -67,6 +67,7 @@ uses
   uI18nFastMerge in 'uI18nFastMerge.pas',
   uI18nFileFormat in 'uI18nFileFormat.pas',
   uI18nConvert in 'uI18nConvert.pas',
+  uI18nSmallScreen in 'uI18nSmallScreen.pas',
   uConvertBatch in 'uConvertBatch.pas',
   uConvertTab in 'uConvertTab.pas',
   uNewFileDlg in 'uNewFileDlg.pas',

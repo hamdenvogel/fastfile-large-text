@@ -39,6 +39,7 @@ type
     Geo: Boolean;    { geometry of this control is mirrored inside its parent }
     Inner: Boolean;  { padding / inner structure of this container is mirrored }
     Keep: Boolean;   { content control: text direction forced to left-to-right }
+    Still: Boolean;  { fills its parent (scrolled content): never moved or re-anchored }
     Fixed: Boolean;  { left/right are physical sides: nothing inside is mirrored }
     Scope: Integer;  { nesting depth of BidiBeginLayout (children shown left-to-right) }
   end;
@@ -72,6 +73,15 @@ procedure BidiKeepLtr(AControl: TControl);
 { Container whose left and right are physical sides (two-file diff): text direction and
   positions of everything inside stay left-to-right. }
 procedure BidiKeepLayout(AContainer: TWinControl);
+
+{ Content that fills a scroll box: its place inside the parent is not mirrored (the
+  scroll bar changes the client width, so mirroring would shift it). What is inside is. }
+procedure BidiKeepPlace(AControl: TControl);
+
+{ AutoSize labels created while the UI is already right-to-left grow to the LEFT when
+  they get their caption. Puts them back at the left-to-right margin AMinLeft; call it
+  when the container is built, before it is shown / mirrored. }
+procedure BidiFixNewLabels(AContainer: TWinControl; AMinLeft: Integer);
 
 procedure BidiBeginLayout(AContainer: TWinControl);
 procedure BidiEndLayout(AContainer: TWinControl);
@@ -284,7 +294,8 @@ begin
         CM := FindMark(Ctl, False);
         if (CM <> nil) and CM.Geo then
         begin
-          FlipChild(Ctl, W);
+          if not CM.Still then
+            FlipChild(Ctl, W);
           CM.Geo := False;
         end;
       end;
@@ -294,7 +305,8 @@ begin
       CM := FindMark(Ctl, ARtl);
       if (CM <> nil) and (CM.Geo <> ARtl) then
       begin
-        FlipChild(Ctl, W);
+        if not CM.Still then
+          FlipChild(Ctl, W);
         CM.Geo := ARtl;
       end;
     end;
@@ -360,6 +372,41 @@ begin
   BidiKeepLtr(AContainer);
   M := FindMark(AContainer, True);
   if M <> nil then M.Fixed := True;
+end;
+
+procedure BidiFixNewLabels(AContainer: TWinControl; AMinLeft: Integer);
+var
+  I: Integer;
+  M: TBidiMark;
+  BL: IInterface;
+begin
+  if (AContainer = nil) or not BidiIsRtl then Exit;
+  { The safety timer may have mirrored it already. If not, no scope: ending one would
+    mirror now, with a width that is not final yet. }
+  for I := 0 to AContainer.ControlCount - 1 do
+  begin
+    M := FindMark(AContainer.Controls[I], False);
+    if (M <> nil) and M.Geo then
+    begin
+      BL := BidiLayoutScope([AContainer]);
+      Break;
+    end;
+  end;
+  for I := 0 to AContainer.ControlCount - 1 do
+    if (AContainer.Controls[I] is TCustomLabel) and (AContainer.Controls[I].Align = alNone) and
+       (AContainer.Controls[I].Left < AMinLeft) then
+      AContainer.Controls[I].Left := AMinLeft;
+end;
+
+procedure BidiKeepPlace(AControl: TControl);
+var
+  M: TBidiMark;
+begin
+  if AControl = nil then Exit;
+  M := FindMark(AControl, True);
+  if (M = nil) or M.Still then Exit;
+  M.Still := True;
+  AControl.Anchors := [akLeft, akTop];
 end;
 
 procedure ReapplyKeepLtr(C: TWinControl);

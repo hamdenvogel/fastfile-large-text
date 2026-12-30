@@ -39,6 +39,8 @@ type
     function GetCaseSensitive: boolean;
     function GetWholeWord: boolean;
 
+    { Call once after the translation, before showing. }
+    procedure FitTexts;
     procedure SetStatus(const S: string);
     procedure SetReplaceEnabled(const AEnabled: Boolean);
   end;
@@ -49,9 +51,75 @@ var
 implementation
 
 uses
-  uI18n, uBidiLayout;
+  Math, uI18n, uBidiLayout, uFastFileScale;
 
 {$R *.dfm}
+
+{ Labels, check boxes and buttons follow the translated captions; the window
+  grows when a language needs more room. }
+procedure TfrmFindReplace.FitTexts;
+var
+  X, Y, L, W, I, Gap: Integer;
+  Btns: array[0..3] of TButton;
+  Bmp: TBitmap;
+  BL: IInterface;
+
+  function TextW(AFont: TFont; const S: string): Integer;
+  begin
+    Bmp.Canvas.Font.Assign(AFont);
+    FfFixMeasureFont(Bmp.Canvas.Font, S);
+    Result := Bmp.Canvas.TextWidth(StringReplace(S, '&', '', [rfReplaceAll]));
+  end;
+
+begin
+  Bmp := TBitmap.Create;
+  try
+  Gap := FfPx(8);
+  BL := BidiLayoutScope([Self]);
+  { Not read from the labels: right-to-left, AutoSize already moved them. }
+  L := FfPx(16);
+  Btns[0] := btnFindNext;
+  Btns[1] := btnReplace;
+  Btns[2] := btnReplaceAll;
+  Btns[3] := btnClose;
+  W := 0;
+  for I := 0 to 3 do
+  begin
+    Btns[I].Width := Max(FfPx(90), TextW(Btns[I].Font, Btns[I].Caption) + FfPx(24));
+    Inc(W, Btns[I].Width + Gap);
+  end;
+  X := Max(FfPx(108), L + Gap +
+    Max(TextW(lblFind.Font, lblFind.Caption), TextW(lblReplace.Font, lblReplace.Caption)));
+  W := Max(W - Gap, Max(X - L + FfPx(260), FfPx(425)));
+  if ClientWidth < W + 2 * L then
+    ClientWidth := W + 2 * L;
+  edtFind.SetBounds(X, edtFind.Top, L + W - X, edtFind.Height);
+  edtReplace.SetBounds(X, edtReplace.Top, L + W - X, edtReplace.Height);
+  lblFind.Left := L;
+  lblReplace.Left := L;
+  chkCaseSensitive.Left := L;
+  Bevel1.SetBounds(L, Bevel1.Top, W, Bevel1.Height);
+  chkCaseSensitive.Width := TextW(chkCaseSensitive.Font, chkCaseSensitive.Caption) + FfPx(24);
+  chkWholeWord.Width := TextW(chkWholeWord.Font, chkWholeWord.Caption) + FfPx(24);
+  X := chkCaseSensitive.Left + chkCaseSensitive.Width + FfPx(16);
+  Y := chkCaseSensitive.Top;
+  if X + chkWholeWord.Width > L + W then
+  begin
+    X := L;
+    Y := Y + chkCaseSensitive.Height + FfPx(2);
+  end;
+  chkWholeWord.SetBounds(X, Y, chkWholeWord.Width, chkWholeWord.Height);
+  X := L;
+  for I := 0 to 2 do
+  begin
+    Btns[I].Left := X;
+    Inc(X, Btns[I].Width + Gap);
+  end;
+  btnClose.Left := L + W - btnClose.Width;
+  finally
+    Bmp.Free;
+  end;
+end;
 
 procedure TfrmFindReplace.DoShow;
 begin

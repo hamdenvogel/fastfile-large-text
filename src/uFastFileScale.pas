@@ -8,7 +8,7 @@ unit uFastFileScale;
 interface
 
 uses
-  Windows, Messages, Types, Classes, Controls, Forms, SysUtils,
+  Windows, Messages, Types, Classes, Graphics, Controls, Forms, SysUtils,
   uPosBMH;
 
 function FfCurrentPPI: Integer;
@@ -26,11 +26,18 @@ procedure FfClampSizeToWorkArea(var ALeft, ATop, AWidth, AHeight: Integer);
   the language, the PPI or the layout of AForm changed, unless AForce.
   Opt-out: HelpKeyword = 'ff-nofit' on a control skips it and its children. }
 procedure FfFitCaptions(AForm: TCustomForm; AForce: Boolean = False);
+{ AContent (Align = alNone, only child of AScroll) fills the scroll box, but never gets
+  shorter than AMinH: a low window scrolls the content instead of cutting it. }
+procedure FfFitScrolled(AScroll: TScrollingWinControl; AContent: TControl; AMinH: Integer);
+
+{ Call after assigning a font that will only measure S. The raster font MS Sans Serif has no
+  Cyrillic, Greek, Asian... letters: Windows draws them with another, wider font. }
+procedure FfFixMeasureFont(AFont: TFont; const S: string);
 
 implementation
 
 uses
-  Math, Graphics, StdCtrls, Buttons, ComCtrls, ExtCtrls, TypInfo, uI18n, uBidiLayout;
+  Math, StdCtrls, Buttons, ComCtrls, ExtCtrls, TypInfo, uI18n, uBidiLayout;
 
 type
   TFfFormLayoutManager = class
@@ -164,6 +171,16 @@ begin
   inherited Destroy;
 end;
 
+{ InputQuery (VCL) brings its Cancel button in the language of the compiler. }
+procedure TranslateInputQuery(AForm: TCustomForm);
+var
+  I: Integer;
+begin
+  for I := 0 to AForm.ControlCount - 1 do
+    if (AForm.Controls[I] is TButton) and (TButton(AForm.Controls[I]).ModalResult = mrCancel) then
+      TButton(AForm.Controls[I]).Caption := TrText('Cancel');
+end;
+
 procedure TFfFormLayoutManager.ActiveFormChanged(Sender: TObject);
 var
   ActiveForm: TCustomForm;
@@ -179,6 +196,8 @@ begin
   if ActiveForm.Parent <> nil then Exit;
   FAdjusting := True;
   try
+    if ActiveForm.ClassNameIs('TInputQueryForm') then
+      TranslateInputQuery(ActiveForm);
     FfFitFormToWorkArea(ActiveForm);
     FfFitCaptions(ActiveForm);
   finally
@@ -427,6 +446,7 @@ begin
     not ((C.Align = alNone) and (akLeft in C.Anchors) and (akRight in C.Anchors));
 
   FFMeasure.Canvas.Font.Assign(THackControl(C).Font);
+  FfFixMeasureFont(FFMeasure.Canvas.Font, Cap);
   R := Rect(0, 0, 0, 0);
   DrawText(FFMeasure.Canvas.Handle, PChar(Cap), Length(Cap), R, DT_CALCRECT or DT_SINGLELINE);
   Need := R.Right - R.Left;
@@ -539,6 +559,43 @@ begin
     Result := Screen.PixelsPerInch;
   if Result < 96 then
     Result := 96;
+end;
+
+procedure FfFixMeasureFont(AFont: TFont; const S: string);
+var
+  I: Integer;
+begin
+  if not SameText(AFont.Name, 'MS Sans Serif') then Exit;
+  for I := 1 to Length(S) do
+    if Ord(S[I]) > $24F then
+    begin
+      AFont.Name := 'Microsoft Sans Serif';
+      Exit;
+    end;
+end;
+
+procedure FfFitScrolled(AScroll: TScrollingWinControl; AContent: TControl; AMinH: Integer);
+var
+  Pass, W, H: Integer;
+begin
+  if (AScroll = nil) or (AContent = nil) or not AScroll.HandleAllocated then Exit;
+  if (AScroll.Width < 20) or (AScroll.Height < 20) then Exit;
+  BidiKeepPlace(AContent);
+  { The second pass sees the client width with (or without) the scroll bar. }
+  for Pass := 1 to 2 do
+  begin
+    H := Max(AScroll.ClientHeight, AMinH);
+    W := AScroll.ClientWidth;
+    { The scroll bar may still not be there when this runs. }
+    if AMinH > AScroll.Height then
+      W := Min(W, AScroll.Width - GetSystemMetrics(SM_CXVSCROLL));
+    if (AContent.Width <> W) or (AContent.Height <> H) then
+      AContent.SetBounds(0, AContent.Top, W, H);
+  end;
+  if AContent.Left <> 0 then
+    AContent.Left := 0;
+  if (AMinH <= AScroll.ClientHeight) and (AContent.Top <> 0) then
+    AContent.Top := 0;
 end;
 
 function FfPx(ADesignPx: Integer): Integer;

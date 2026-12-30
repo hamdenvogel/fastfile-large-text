@@ -251,6 +251,7 @@ type
     FAnonDropLine: Integer;
     FJrnSort: Integer;
     FpnJrnTools: TPanel;
+    FHistScroll: TScrollBox;
     FbtnJrnAll, FbtnJrnDel, FbtnJrnSort, FbtnJrnExport, FbtnJrnAI, FbtnJrnRestore: TButton;
     { Diff WinMerge-like: Prev/Next + location pane (mapa da faixa atual, nao do ficheiro GB). }
     FbtnDiffPrev, FbtnDiffNext: TButton;
@@ -397,6 +398,9 @@ type
     procedure UpdateHistPagedView;
     procedure EnsureHistExportBar;
     procedure LayoutHistExportBar;
+    procedure HistScrollResize(Sender: TObject);
+    procedure FitJournalHint(AWidth: Integer);
+    procedure FitHistPreviewTitle;
     procedure ApplyHistExportCaptions;
     procedure UpdateHistExportGlyph(ABtn: TsSpeedButton; AColor: TColor);
     procedure HistExportKindClick(Sender: TObject);
@@ -1400,6 +1404,26 @@ begin
     ReleaseCapture;
 end;
 
+{ The help text above the lists takes as many lines as the translation needs. }
+procedure TfrmCompareMerge.FitJournalHint(AWidth: Integer);
+var
+  Bmp: TBitmap;
+  R: TRect;
+begin
+  if AWidth < 60 then Exit;
+  Bmp := TBitmap.Create;
+  try
+    Bmp.Canvas.Font.Assign(lblJournalHint.Font);
+    R := Rect(0, 0, AWidth, 0);
+    DrawText(Bmp.Canvas.Handle, PChar(lblJournalHint.Caption), -1, R,
+      DT_CALCRECT or DT_WORDBREAK or DT_NOPREFIX);
+  finally
+    Bmp.Free;
+  end;
+  if lblJournalHint.Height <> R.Bottom + 4 then
+    lblJournalHint.Height := R.Bottom + 4;
+end;
+
 procedure TfrmCompareMerge.TabSheetHistoryResize(Sender: TObject);
 var
   topBase, hAvail, hHint, hLegend, hJournal, hLv, paneAvail, desiredJournalH,
@@ -1411,7 +1435,9 @@ begin
   if FClosing or (csDestroying in ComponentState) then Exit;
   if not Assigned(TabSheetHistory) or not Assigned(mmoJournal) then Exit;
   cw := TabSheetHistory.ClientWidth - 16;
+  LayoutHistSourceMru; { may move the hint down }
   topBase := lblJournalHint.Top;
+  FitJournalHint(cw);
   hAvail := TabSheetHistory.ClientHeight - topBase - 8 - cHistExportBarH;
   if hAvail < 120 then Exit;
   DidFreeze := BidiIsRtl and TabSheetHistory.HandleAllocated;
@@ -1422,6 +1448,10 @@ begin
   end;
   try
   BL := BidiLayoutScope([TabSheetHistory]);
+  { A long log path shows its end (the file name); the hint has it all. }
+  lblHistPath.AutoSize := False;
+  lblHistPath.EllipsisPosition := epPathEllipsis;
+  lblHistPath.SetBounds(8, lblHistPath.Top, cw, lblHistPath.Height);
   EnsureJournalGrid;
   EnsureChangedLinesList;
   EnsureHistPreviewGrid;
@@ -1432,7 +1462,7 @@ begin
   topArea := listVis or jDocked;
   hHint := lblJournalHint.Height + 4;
   hLegend := cHistJournalLegendRowH;
-  wList := Min(300, Max(236, cw div 4));
+  wList := Min(300, Max(272, cw div 4)); { 272: the date filter shows the whole year }
   if not jDocked then
     wList := cw;
   if listVis then
@@ -1597,6 +1627,7 @@ begin
   Bmp := TBitmap.Create;
   try
     Bmp.Canvas.Font.Assign(Font);
+    FfFixMeasureFont(Bmp.Canvas.Font, S);
     Result := Bmp.Canvas.TextWidth(StringReplace(S, '&', '', [rfReplaceAll]));
   finally
     Bmp.Free;
@@ -1780,6 +1811,18 @@ begin
   UpdateHistDockCaptions;
 end;
 
+{ Long title: ellipsis before the float button, whole text in the hint. }
+procedure TfrmCompareMerge.FitHistPreviewTitle;
+var
+  BL: IInterface;
+begin
+  if not Assigned(FpnlPreviewHdr) or (FpnlPreviewHdr.ClientWidth < 60) then Exit;
+  BL := BidiLayoutScope([FpnlPreviewHdr]);
+  lblHistPreview.AutoSize := False;
+  lblHistPreview.EllipsisPosition := epEndEllipsis;
+  lblHistPreview.SetBounds(4, 2, FpnlPreviewHdr.ClientWidth - 34, 14);
+end;
+
 procedure TfrmCompareMerge.HistBoxResize(Sender: TObject);
 begin
   if Sender = FpnlJournalBox then
@@ -1791,6 +1834,7 @@ begin
   begin
     LayoutHistExportBar;
     UpdateHistPreviewColWidths(FpnlPreviewBox.ClientWidth);
+    FitHistPreviewTitle;
   end;
 end;
 
@@ -3513,6 +3557,8 @@ begin
   if Assigned(FForm.btnReloadHist) then
     FForm.btnReloadHist.Enabled := True;
   FForm.lblHistPath.Caption := TrText('History log path:') + ' ' + FJournalPath;
+  FForm.lblHistPath.Hint := FJournalPath;
+  FForm.lblHistPath.ShowHint := True;
 
   FForm.JournalCacheClear;
   if FMemoLines.Count = 0 then
@@ -4114,7 +4160,7 @@ end;
 
 procedure TfrmCompareMerge.LayoutHistSourceMru;
 var
-  cw, x, w: Integer;
+  cw, x, y, w: Integer;
   BL: IInterface;
 begin
   if not Assigned(FedtHistSource) or not Assigned(TabSheetHistory) then Exit;
@@ -4124,10 +4170,23 @@ begin
   FedtHistSource.SetBounds(8, 5, cw - 30, 22);
   FbtnHistSourceMru.SetBounds(8 + cw - 28, 4, 28, 24);
   if not Assigned(FchkHistShowAll) or not Assigned(FchkHistChangedList) then Exit;
-  FchkHistShowAll.Width := HistTextW(FchkHistShowAll.Caption) + 28;
-  x := FchkHistShowAll.Left + FchkHistShowAll.Width + 12;
-  w := HistTextW(FchkHistChangedList.Caption) + 28;
-  FchkHistChangedList.SetBounds(x, FchkHistShowAll.Top, w, FchkHistShowAll.Height);
+  FchkHistShowAll.Width := HistTextW(FchkHistShowAll.Caption) + 36;
+  w := HistTextW(FchkHistChangedList.Caption) + 36;
+  { Beside the buttons, or on a row of their own when the captions are long. }
+  x := 264;
+  y := 36;
+  if x + FchkHistShowAll.Width + 12 + w > cw + 8 then
+  begin
+    x := 8;
+    y := 62;
+  end;
+  FchkHistShowAll.SetBounds(x, y, FchkHistShowAll.Width, FchkHistShowAll.Height);
+  Inc(x, FchkHistShowAll.Width + 12);
+  FchkHistChangedList.SetBounds(x, y, w, FchkHistShowAll.Height);
+  if Assigned(lblHistPath) then
+    lblHistPath.Top := y + 26;
+  if Assigned(lblJournalHint) then
+    lblJournalHint.Top := y + 44;
 end;
 
 procedure TfrmCompareMerge.UpdateHistSourceEdit;
@@ -5169,7 +5228,7 @@ end;
 procedure TfrmCompareMerge.LayoutJrnTools;
 var
   Btns: array[0..5] of TButton;
-  i, x, w, n: Integer;
+  i, x, w, n, y: Integer;
   Bmp: TBitmap;
   BL: IInterface;
 begin
@@ -5194,14 +5253,23 @@ begin
       w := Bmp.Canvas.TextWidth(Btns[i].Caption) + 18;
       if w < 52 then
         w := 52;
-      Btns[i].SetBounds(x, 2, w, FpnJrnTools.ClientHeight - 4);
+      Btns[i].SetBounds(x, 2, w, 22);
       Inc(x, w + 4);
     end;
   finally
     Bmp.Free;
   end;
-  LayoutHistDateRow(x + 6, 2, Max(230, Min(330, FpnJrnTools.ClientWidth - x - 10)),
-    FpnJrnTools.ClientHeight - 4, FlblJrnFrom, FlblJrnTo, FdeJrnFrom, FdeJrnTo, FbtnJrnDateClr);
+  { No room beside the buttons: the date filter takes a second row. }
+  y := 2;
+  if FpnJrnTools.ClientWidth - x - 10 < 250 then
+  begin
+    x := -2;
+    y := 28;
+  end;
+  if FpnJrnTools.Height <> y + 24 then
+    FpnJrnTools.Height := y + 24;
+  LayoutHistDateRow(x + 6, y, Max(230, Min(330, FpnJrnTools.ClientWidth - x - 10)),
+    22, FlblJrnFrom, FlblJrnTo, FdeJrnFrom, FdeJrnTo, FbtnJrnDateClr);
 end;
 
 procedure TfrmCompareMerge.RebuildChgOrder;
@@ -6155,6 +6223,7 @@ begin
   Bmp := TBitmap.Create;
   try
     Bmp.Canvas.Font.Assign(ALblFrom.Font);
+    FfFixMeasureFont(Bmp.Canvas.Font, ALblFrom.Caption + ALblTo.Caption);
     wF := Bmp.Canvas.TextWidth(ALblFrom.Caption) + 3;
     wT := Bmp.Canvas.TextWidth(ALblTo.Caption) + 3;
   finally
@@ -7828,11 +7897,18 @@ end;
 procedure TfrmCompareMerge.pbHistLegendPaint(Sender: TObject);
 var
   C: TCanvas;
-  x, h, w, PW: Integer;
+  x, h, w, PW, Pass: Integer;
   R: TRect;
+  Drawing: Boolean;
+  Title, CodesIns, CodesDel, CodesEdt: string;
   procedure Chip(const Cap: string; Bg: TColor);
   begin
     w := C.TextWidth(Cap) + 12;
+    if not Drawing then
+    begin
+      Inc(x, w + 6);
+      Exit;
+    end;
     R := BidiRect(Rect(x, 1, x + w, h - 2), PW);
     C.Brush.Color := Bg;
     C.Brush.Style := bsSolid;
@@ -7853,19 +7929,41 @@ begin
   C.Font.Size := 8;
   C.Font.Color := clWindowText;
   PW := TPaintBox(Sender).Width;
-  x := 0;
-  C.Brush.Style := bsClear;
-  { chips are laid out left-to-right and mirrored (right-to-left) in RTL }
-  if BidiIsRtl then
-    C.TextOut(PW - C.TextWidth(TrText('Journal colors:') + ' '), 2, TrText('Journal colors:') + ' ')
-  else
-    C.TextOut(x, 2, TrText('Journal colors:') + ' ');
-  Inc(x, C.TextWidth(TrText('Journal colors:') + ' ') + 4);
-  Chip(' ' + TrText('HistLegend.Inserted') + ' (INS/BINS/BAUT/MRGF) ', BrushForHistTag(2));
-  Chip(' ' + TrText('HistLegend.Deleted') + ' (DEL/BDEL) ', BrushForHistTag(3));
-  Chip(' ' + TrText('HistLegend.Edited') + ' (EDT) ', BrushForHistTag(1));
-  Chip(' ' + TrText('HistLegend.UndoRedo') + ' ', BrushForHistTag(5));
-  Chip(' ' + TrText('HistLegend.Equal') + ' ', BrushForHistTag(0));
+  Title := TrText('Journal colors:') + ' ';
+  CodesIns := ' (INS/BINS/BAUT/MRGF) ';
+  CodesDel := ' (DEL/BDEL) ';
+  CodesEdt := ' (EDT) ';
+  { chips are laid out left-to-right and mirrored (right-to-left) in RTL.
+    Passes 1..3 only measure: without room the title goes, then the codes. }
+  for Pass := 1 to 4 do
+  begin
+    Drawing := Pass = 4;
+    C.Brush.Style := bsClear;
+    x := 0;
+    if Title <> '' then
+    begin
+      if Drawing then
+        if BidiIsRtl then
+          C.TextOut(PW - C.TextWidth(Title), 2, Title)
+        else
+          C.TextOut(x, 2, Title);
+      Inc(x, C.TextWidth(Title) + 4);
+    end;
+    Chip(' ' + TrText('HistLegend.Inserted') + CodesIns, BrushForHistTag(2));
+    Chip(' ' + TrText('HistLegend.Deleted') + CodesDel, BrushForHistTag(3));
+    Chip(' ' + TrText('HistLegend.Edited') + CodesEdt, BrushForHistTag(1));
+    Chip(' ' + TrText('HistLegend.UndoRedo') + ' ', BrushForHistTag(5));
+    Chip(' ' + TrText('HistLegend.Equal') + ' ', BrushForHistTag(0));
+    if not Drawing and (x - 6 > PW) then
+      if Title <> '' then
+        Title := ''
+      else
+      begin
+        CodesIns := ' ';
+        CodesDel := ' ';
+        CodesEdt := ' ';
+      end;
+  end;
 end;
 
 procedure TfrmCompareMerge.BuildHistoryJournalLegend;
@@ -9039,12 +9137,17 @@ end;
 
 procedure TfrmCompareMerge.LayoutHistExportBar;
 var
-  i, x, h: Integer;
+  i, x, y, h: Integer;
   BL: IInterface;
 
   procedure Place(ACtrl: TControl; AWidth: Integer);
   begin
-    ACtrl.SetBounds(x, (h - 24) div 2, AWidth, 24);
+    if (x > 0) and (x + AWidth > FHistExportBar.ClientWidth) then
+    begin
+      x := 0;
+      Inc(y, 26);
+    end;
+    ACtrl.SetBounds(x, y + (h - 24) div 2, AWidth, 24);
     Inc(x, AWidth + 4);
   end;
 
@@ -9065,8 +9168,9 @@ var
 begin
   if not Assigned(FHistExportBar) then Exit;
   BL := BidiLayoutScope([FHistExportBar]);
-  h := FHistExportBar.ClientHeight;
+  h := cHistExportBarH;
   x := 0;
+  y := 0;
   FHistExportLbl.SetBounds(x, (h - FHistExportLbl.Height) div 2, FHistExportLbl.Width, FHistExportLbl.Height);
   Inc(x, FHistExportLbl.Width + 6);
   for i := 0 to High(FHistExportKindBtns) do
@@ -9075,8 +9179,10 @@ begin
   Place(FHistExportPrefixBtn, BtnW(FHistExportPrefixBtn, False));
   Place(FHistExportBtn, Max(80, BtnW(FHistExportBtn, False)));
   Inc(x, 4);
-  FHistExportStatus.SetBounds(x, (h - FHistExportStatus.Height) div 2,
+  FHistExportStatus.SetBounds(x, y + (h - FHistExportStatus.Height) div 2,
     Max(40, FHistExportBar.ClientWidth - x), FHistExportStatus.Height);
+  if FHistExportBar.Height <> y + h then
+    FHistExportBar.Height := y + h;
 end;
 
 procedure TfrmCompareMerge.ApplyHistExportCaptions;
@@ -10514,6 +10620,22 @@ begin
   lvRight.MultiSelect := False;
   chkDiffByLinesClick(nil);
   HideLegacyDiff;
+  { Low window: the page keeps a usable height and scrolls. }
+  FHistScroll := TScrollBox.Create(Self);
+  FHistScroll.Parent := Self;
+  FHistScroll.Align := alClient;
+  FHistScroll.BorderStyle := Forms.bsNone;
+  FHistScroll.HorzScrollBar.Visible := False;
+  FHistScroll.VertScrollBar.Tracking := True;
+  PageControl1.Align := alNone;
+  PageControl1.Parent := FHistScroll;
+  FHistScroll.OnResize := HistScrollResize;
+end;
+
+procedure TfrmCompareMerge.HistScrollResize(Sender: TObject);
+begin
+  if FClosing or (csDestroying in ComponentState) then Exit;
+  FfFitScrolled(FHistScroll, PageControl1, FfPx(520));
 end;
 
 procedure TfrmCompareMerge.tmrHistReloadUITimer(Sender: TObject);

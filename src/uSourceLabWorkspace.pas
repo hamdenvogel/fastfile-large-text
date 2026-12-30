@@ -35,8 +35,10 @@ type
     FSourceUserSized: Boolean;
     FLangUserSized: Boolean;
     FLogUserSized: Boolean;
+    FChipTextW: Integer;
     FLogRatio: Double;
 
+    scrRoot: TsScrollBox;
     pnlRoot: TsPanel;
     pnlGuide: TsPanel;
     pbGuide: TPaintBox;
@@ -181,7 +183,7 @@ implementation
 uses
   UnConsts, Types, ShellAPI, Clipbrd, IOUtils,
   uI18n, uFastFileAIClient, uFastFileAIScreenHelp, uSourceCodeHelpDlg,
-  uFastFileMsgDlg, uFastFileAssistantHost, uBidiLayout;
+  uFastFileMsgDlg, uFastFileAssistantHost, uBidiLayout, uFastFileScale;
 
 type
   TLabJob = (ljGenerate, ljFix);
@@ -328,7 +330,8 @@ end;
 
 function TfrmSourceLabWorkspace.LangChipCols: Integer;
 var
-  W: Integer;
+  W, I: Integer;
+  Bmp: TBitmap;
 begin
   W := Dpi(320);
   if Assigned(pbLangs) and (pbLangs.ClientWidth > Dpi(80)) then
@@ -340,6 +343,21 @@ begin
     Result := 6
   else
     Result := 5;
+  { The longest name (TypeScript, JavaScript) must fit its chip. }
+  if FChipTextW = 0 then
+  begin
+    Bmp := TBitmap.Create;
+    try
+      Bmp.Canvas.Font.Assign(Font);
+      Bmp.Canvas.Font.Style := [fsBold];
+      for I := 0 to LangCount - 1 do
+        FChipTextW := Max(FChipTextW, Bmp.Canvas.TextWidth(LangTitle(TSourceLabLang(I))));
+    finally
+      Bmp.Free;
+    end;
+  end;
+  while (Result > 2) and ((W - Dpi(5)) div Result - Dpi(6) < FChipTextW + Dpi(8)) do
+    Dec(Result);
 end;
 
 function TfrmSourceLabWorkspace.LangChipRows: Integer;
@@ -486,7 +504,7 @@ end;
 function TfrmSourceLabWorkspace.LayoutButtonGrid(APanel: TsPanel;
   const ABtns: array of TsButton; ACols: Integer): Integer;
 var
-  I, N, Cols, Rows, Col, Row, Pad, Gap, CellW, CellH, H: Integer;
+  I, N, Cols, Rows, Col, Row, Pad, Gap, CellW, CellH, H, W: Integer;
 begin
   Result := Dpi(34);
   if (APanel = nil) or (Length(ABtns) = 0) then Exit;
@@ -504,6 +522,13 @@ begin
   Pad := Dpi(4);
   Gap := Dpi(4);
   CellH := Dpi(28);
+  { Fewer columns when a translated caption does not fit in its cell. }
+  W := 0;
+  for I := 0 to N - 1 do
+    if ABtns[I] <> nil then
+      W := Max(W, TextPx(ABtns[I].Font, ABtns[I].Caption) + Dpi(14));
+  while (Cols > 1) and ((APanel.ClientWidth - Pad * 2 - Gap * (Cols - 1)) div Cols < W) do
+    Dec(Cols);
   Rows := (N + Cols - 1) div Cols;
   H := Pad + Rows * (CellH + Gap) - Gap + Pad;
   if H < Dpi(34) then
@@ -601,7 +626,17 @@ begin
   DoubleBuffered := True;
   OnResize := RootResize;
 
-  pnlRoot := MakePanel(Self, alClient, 0);
+  { Low window: the tab scrolls. pnlRoot is alNone so its minimum heights never
+    push the main window beyond the monitor. }
+  scrRoot := TsScrollBox.Create(Self);
+  scrRoot.Parent := Self;
+  scrRoot.Align := alClient;
+  scrRoot.BorderStyle := bsNone;
+  scrRoot.AutoMouseWheel := True;
+  scrRoot.HorzScrollBar.Visible := False;
+  scrRoot.VertScrollBar.Tracking := True;
+  scrRoot.OnResize := RootResize;
+  pnlRoot := MakePanel(scrRoot, alNone, 0);
   pnlRoot.OnResize := RootResize;
 
   pnlGuide := MakePanel(pnlRoot, alTop, Dpi(48));
@@ -1026,7 +1061,7 @@ end;
 
 procedure TfrmSourceLabWorkspace.LayoutLeftColumn;
 var
-  ChkH, ListMin, FileBtnH, PromptBtnH: Integer;
+  ChkH, SelH, ListMin, FileBtnH, PromptBtnH: Integer;
   ChipH, SrcH, LangH: Integer;
   ShowFiles: Boolean;
 begin
@@ -1034,6 +1069,8 @@ begin
      (grpPrompt = nil) then
     Exit;
   if FLeftLayoutBusy then Exit;
+  if scrLeft.ClientHeight < Dpi(40) then
+    FfFitScrolled(scrRoot, pnlRoot, Dpi(480));
   if scrLeft.ClientHeight < Dpi(40) then Exit;
   FLeftLayoutBusy := True;
   try
@@ -1043,6 +1080,14 @@ begin
     ShowFiles := UsingExtraFiles;
 
     ChkH := Dpi(22);
+    SelH := ChkH;
+    { A long caption takes a second line instead of being cut. }
+    rbSelectedLines.WordWrap := True;
+    if (pnlSourceHost.ClientWidth > Dpi(80)) and
+       (TextPx(rbSelectedLines.Font, rbSelectedLines.Caption) + Dpi(28) > pnlSourceHost.ClientWidth) then
+      SelH := Dpi(36);
+    if rbSelectedLines.Height <> SelH then
+      rbSelectedLines.Height := SelH;
     ListMin := Dpi(48);
     FileBtnH := 0;
     if ShowFiles then
@@ -1054,9 +1099,9 @@ begin
     ChipH := Dpi(10) + LangChipRows * Dpi(34) + Dpi(10);
 
     if ShowFiles then
-      SrcH := GroupChrome + HostPadV + ChkH * 3 + FileBtnH + ListMin + Dpi(4)
+      SrcH := GroupChrome + HostPadV + ChkH * 2 + SelH + FileBtnH + ListMin + Dpi(4)
     else
-      SrcH := GroupChrome + HostPadV + ChkH * 3 + Dpi(4);
+      SrcH := GroupChrome + HostPadV + ChkH * 2 + SelH + Dpi(4);
     SrcH := Max(SrcH, grpSource.Constraints.MinHeight);
     LangH := GroupChrome + HostPadV + ChipH;
     LangH := Max(LangH, grpLang.Constraints.MinHeight);
@@ -1067,6 +1112,8 @@ begin
     if (not FLangUserSized) and (grpLang.Height <> LangH) then
       grpLang.Height := LangH;
     { Ask the AI is alClient — splitters give it the remaining space. }
+    FfFitScrolled(scrRoot, pnlRoot, pnlGuide.Height + grpSource.Height + grpLang.Height +
+      Max(grpPrompt.Constraints.MinHeight + Dpi(70), Dpi(156) + PromptBtnH));
 
     if ShowFiles then
     begin

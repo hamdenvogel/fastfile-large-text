@@ -410,7 +410,8 @@ var
   Info: TMruIconTipInfo;
   Act, C, Ppi: Integer;
   W, R, A: TRect;
-  Fg: HWND;
+  Fg, NowFg: HWND;
+  Pid: DWORD;
 begin
   Tip := TMruIconTip.Create(nil);
   Tip.Animate := False;
@@ -448,7 +449,12 @@ begin
       Tip.ShowFor(Info, A, 'Segoe UI', 96);
       if ASnap then SaveShot(Tip, Format('cartao_%s_%d', [ACode, Act]));
     end;
-    Check(GetForegroundWindow = Fg, 'o cartao tomou o foco');
+    { Outro programa pode vir para a frente durante o teste; so conta janela deste processo. }
+    NowFg := GetForegroundWindow;
+    Pid := 0;
+    if NowFg <> 0 then GetWindowThreadProcessId(NowFg, @Pid);
+    Check((NowFg = Fg) or (Pid <> GetCurrentProcessId), 'o cartao tomou o foco');
+    Check(GetActiveWindow <> Tip.Handle, 'o cartao ficou ativo');
     Tip.HideTip;
     Check(not Tip.Showing, 'o cartao nao some');
   finally

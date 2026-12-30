@@ -3,11 +3,30 @@
 **Data:** 30 de dezembro de 2026  
 **Projeto:** FastFile (Delphi 7 / Delphi 10.4.2 Win64)  
 **Pasta:** `FileReadThread-2\Src` (host D10: `delphi10_4_2\FastFile\src`)  
-**Versão publicada actual:** **`3.0.5.301`** — converter codificação e fim de linha de vários arquivos ou de uma pasta. As entregas **3.0.5.300** (padrão de arquivos novos, conversão em segundo plano e avisos de perda), **3.0.5.292–299** (FastMerge, arquivos recentes, dividir e mesclar, Localizar e Filtro, barra personalizável), **3.0.5.291** (diff de dois arquivos), **3.0.5.281–290** (receitas de macro Python, IA, SQL com join, varreduras paralelas, proteção de arquivos gigantes), **3.0.5.275–280** (UTF-16, ribbon, Recent Files, seleção suave) e anteriores permanecem no histórico, sem repetição.
+**Versão publicada actual:** **`3.0.5.302`** — o programa inteiro em janelas pequenas (800x600). As entregas **3.0.5.301** (converter codificação e fim de linha de vários arquivos ou de uma pasta), **3.0.5.300** (padrão de arquivos novos, conversão em segundo plano e avisos de perda), **3.0.5.292–299** (FastMerge, arquivos recentes, dividir e mesclar, Localizar e Filtro, barra personalizável), **3.0.5.291** (diff de dois arquivos), **3.0.5.281–290** (receitas de macro Python, IA, SQL com join, varreduras paralelas, proteção de arquivos gigantes), **3.0.5.275–280** (UTF-16, ribbon, Recent Files, seleção suave) e anteriores permanecem no histórico, sem repetição.
 
 ---
 
-## ★ FastFile 3.0.5.301 (atual) — Converter vários arquivos, prévia e cópia `.bak` (30/12/2026)
+## ★ FastFile 3.0.5.302 (atual) — Janelas pequenas, a partir de 800x600 (30/12/2026)
+
+- **Barras compactas:** em janelas baixas, a faixa de botões fica sem os ícones grandes e a barra do arquivo ocupa menos linhas. Em janelas maiores nada muda.
+- **Abas e painéis:** o que não cabe rola, e nada fica cortado:
+  - **Assistente IA:** a pergunta, os botões e a resposta não apareciam em janelas baixas. Agora o painel rola e vai até a resposta ao enviar.
+  - **Agente IA:** as ações que não cabem vão para o menu **Mais**.
+  - **Desenvolvedor IA**, **Diagnóstico**, **Histórico**, **Dividir**, **Localizar arquivos**, **Tail** e **Macro Python**: rolagem, textos em duas linhas e botões que mudam de linha.
+  - **Painéis laterais:** quando não sobra lugar para a lista do arquivo, abrir um painel fecha o assistente; abrir o assistente fecha o Tail ou a Macro Python. A preferência de abrir o assistente ao iniciar não muda.
+  - **Tail:** os exemplos só abrem sozinhos se a lista do arquivo continuar com espaço.
+- **Diálogos:** Localizar e substituir, Descaracterizar dados, limite de tamanho e contagens se ajustam ao texto de cada idioma.
+- **Barra de status e registro de tempo:** textos longos terminam em "…", com o texto inteiro na dica.
+- **Da direita para a esquerda (árabe, hebraico):** o conteúdo com rolagem e os rótulos criados depois não saem mais do lugar.
+- **Corrigido:**
+  - Abrir um arquivo pequeno em janela pequena podia travar a tela por cerca de 25 s.
+  - No modo CSV, os arquivos de abertura instantânea mostravam a linha inteira na primeira coluna.
+  - Acentos que faltavam em textos em português e alemão.
+- **Verificação:** abas e diálogos abertos com área de trabalho simulada de 800x560 e, em português, também de 1024x728 e em janela maximizada. Idiomas vistos em imagem: português e, no todo ou em parte, alemão, árabe, russo, grego, vietnamita e hindi. Não foi usado um monitor real de 800x600.
+- **Sync:** `APPLICATION_VERSION` **3.0.5.302**, `HISTORY`, F1 (`FF_HELP.RecentFeaturesBlock15`, em `uI18nSmallScreen`) nos **30 idiomas** e metadados do executável.
+
+## ★ FastFile 3.0.5.301 — Converter vários arquivos, prévia e cópia `.bak` (30/12/2026)
 
 - **Converter codificação e final de linha (Ctrl+Alt+F)**, em **Editar**, **Ferramentas** e nos menus da barra de status (`uConvertTab`, motor em `uConvertBatch`):
   - Aceita arquivos ou uma pasta, com subpastas e máscara; também arrastando. Arquivos binários são reconhecidos e ficam de fora.

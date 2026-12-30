@@ -192,6 +192,8 @@ type
     CbWords: TComboBox;
     ChkConsistent, ChkSkipHeader, ChkKeepUndo: TCheckBox;
     LblDelim, LblKeep, LblKey: TLabel;
+    FNarrow: Boolean;
+    FWhatW, FWideNeed: Integer; { client width with the three groups side by side }
     CbDelim: TComboBox;
     EdColumns, EdKeep, EdKey: TEdit;
     BtnNewKey: TButton;
@@ -202,6 +204,7 @@ type
     BtnRefresh, BtnApply, BtnCancel: TButton;
 
     function S(AValue: Integer): Integer;
+    procedure ArrangeGroups;
     function NewLabel(AParent: TWinControl; X, Y: Integer; const ACaption: string): TLabel;
     function NewCheck(AParent: TWinControl; X, Y, W: Integer; const ACaption: string): TCheckBox;
     function NewEdit(AParent: TWinControl; X, Y, W: Integer): TEdit;
@@ -316,17 +319,58 @@ begin
   W := Max(W, TextW(LblWords.Caption) + S(8) + S(170));
   GrpWhat.Width := EnsureRange(W + S(30), S(310), S(440));
 
-  Constraints.MinWidth := Max(S(860), GrpScope.Width + GrpWhat.Width + S(400));
-  if Width < Constraints.MinWidth then
-    Width := Constraints.MinWidth;
+  FWhatW := GrpWhat.Width;
+  FWideNeed := Max(S(844), GrpScope.Width + FWhatW + S(400));
+  Constraints.MinWidth := Max(S(640), GrpScope.Width + FWhatW + S(48));
+  { Three groups side by side when the monitor has the room; else ArrangeGroups uses two rows. }
+  W := FWideNeed + Width - ClientWidth;
+  if (Width < W) and (Monitor.WorkareaRect.Right - Monitor.WorkareaRect.Left >= W) then
+    Width := W;
+end;
+
+{ Narrow window: the options go to a second row, full width, in two columns. }
+procedure TAnonDialogForm.ArrangeGroups;
+var
+  Narrow: Boolean;
+  BL: IInterface;
+begin
+  Narrow := ClientWidth < FWideNeed;
+  if (Narrow = FNarrow) or (FWideNeed = 0) then Exit;
+  FNarrow := Narrow;
+  BL := BidiLayoutScope([PnlTop, GrpOpt]);
+  PnlTop.DisableAlign;
+  try
+    if Narrow then
+    begin
+      PnlTop.Height := S(210) + S(112);
+      GrpOpt.Align := alBottom;
+      GrpOpt.Height := S(106);
+      GrpOpt.Margins.SetBounds(0, S(4), 0, 0);
+      GrpWhat.Align := alClient;
+      MemoDetail.Height := S(36);
+    end
+    else
+    begin
+      PnlTop.Height := S(222);
+      GrpWhat.Align := alLeft;
+      GrpWhat.Width := FWhatW;
+      GrpWhat.Left := GrpScope.Left + GrpScope.Width + 1;
+      GrpOpt.Margins.SetBounds(S(8), 0, 0, 0);
+      GrpOpt.Align := alClient;
+      MemoDetail.Height := S(78);
+    end;
+  finally
+    PnlTop.EnableAlign;
+  end;
 end;
 
 { Places controls inside the groups after their labels, so long translations do not overlap. }
 procedure TAnonDialogForm.LayoutOptions;
 var
-  CW, C, I, W: Integer;
+  CW, C, I, W, X0, Y0: Integer;
   BL: IInterface;
 begin
+  ArrangeGroups;
   BL := BidiLayoutScope([GrpWhat, GrpOpt]);
   CW := GrpWhat.ClientWidth;
   W := CheckW(ChkNumbers.Caption);
@@ -342,10 +386,31 @@ begin
   CbWords.Width := Max(S(120), CW - C - S(10));
 
   CW := GrpOpt.ClientWidth;
-  ChkConsistent.Width := CW - S(16);
-  ChkSkipHeader.Width := CW - S(16);
-  ChkKeepUndo.Width := CW - S(16);
-  C := LblDelim.Left + Max(Max(LblDelim.Width, LblKeep.Width), LblKey.Width) + S(8);
+  X0 := S(12);
+  Y0 := S(72);
+  W := CW - S(16);
+  ChkKeepUndo.Top := S(166);
+  if FNarrow then
+  begin
+    { check boxes on the first column, fields on the second }
+    W := Min(CW div 2, Max(Max(CheckW(ChkConsistent.Caption), CheckW(ChkSkipHeader.Caption)),
+      CheckW(ChkKeepUndo.Caption)) + S(4));
+    X0 := S(12) + W + S(12);
+    Y0 := S(18);
+    ChkKeepUndo.Top := S(70);
+  end;
+  ChkConsistent.Width := W;
+  ChkSkipHeader.Width := W;
+  ChkKeepUndo.Width := W;
+  LblDelim.SetBounds(X0, Y0 + S(4), LblDelim.Width, LblDelim.Height);
+  LblKeep.SetBounds(X0, Y0 + S(32), LblKeep.Width, LblKeep.Height);
+  LblKey.SetBounds(X0, Y0 + S(60), LblKey.Width, LblKey.Height);
+  CbDelim.Top := Y0;
+  EdColumns.Top := Y0;
+  EdKeep.Top := Y0 + S(28);
+  EdKey.Top := Y0 + S(56);
+  BtnNewKey.Top := Y0 + S(55);
+  C := X0 + Max(Max(LblDelim.Width, LblKeep.Width), LblKey.Width) + S(8);
   W := 0;
   for I := 0 to CbDelim.Items.Count - 1 do
     W := Max(W, TextW(CbDelim.Items[I]));

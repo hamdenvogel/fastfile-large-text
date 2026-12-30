@@ -107,6 +107,8 @@ type
     btnPartial: TsButton;
     lblSendHint: TsLabel;
     lblStatus: TsLabel;
+    scrRoot: TsScrollBox;
+    pnlRoot: TsPanel;
     grpResults: TsGroupBox;
     pcMain: TsPageControl;
     tabAnswer: TsTabSheet;
@@ -226,6 +228,7 @@ type
     { After Preferences saved MaxFiles / MaxReadLines / MaxSearchHits. }
     procedure ReloadScanCaps;
     procedure FitTexts;
+    procedure FitHeight;
     procedure ShowCapabilities;
     class function ExecuteEmbedded(AOwner: TComponent; AHost: TWinControl): TfrmAgentHubWorkspace;
   end;
@@ -237,7 +240,7 @@ uses
   Types, Math, uI18n, uFastFileMsgDlg, uFastFileAIClient,
   uFastFileAssistant, uAICapabilitiesDlg, UnitPopupMruList, uMruFind,
   uFastFileAssistantHost, uFolderPickDlg, uSearchCommands, uSearchCommandDialog,
-  uBidiLayout, uAgentRunHistory, uAgentRunHistoryDlg, uAgentLoop, uAgentFolderCompare,
+  uFastFileScale, uBidiLayout, uAgentRunHistory, uAgentRunHistoryDlg, uAgentLoop, uAgentFolderCompare,
   uAgentLogScan;
 
 type
@@ -631,7 +634,17 @@ begin
   FScanState := SCAN_STATE_IDLE;
   Def := LoadAgentPrefs;
 
-  pnlGuide := MakePanel(Self, alTop, Dpi(56));
+  { Low window: everything below the tab scrolls instead of being cut. }
+  scrRoot := TsScrollBox.Create(Self);
+  scrRoot.Parent := Self;
+  scrRoot.Align := alClient;
+  scrRoot.BorderStyle := bsNone;
+  scrRoot.AutoMouseWheel := True;
+  scrRoot.HorzScrollBar.Visible := False;
+  scrRoot.VertScrollBar.Tracking := True;
+  pnlRoot := MakePanel(scrRoot, alNone, 0);
+
+  pnlGuide := MakePanel(pnlRoot, alTop, Dpi(56));
   pnlGuide.Padding.SetBounds(Dpi(10), Dpi(6), Dpi(10), Dpi(4));
   pbGuide := TPaintBox.Create(Self);
   pbGuide.Parent := pnlGuide;
@@ -648,7 +661,7 @@ begin
   lblGuide.Font.Color := $00603A1E;
 
   scrLeft := TsScrollBox.Create(Self);
-  scrLeft.Parent := Self;
+  scrLeft.Parent := pnlRoot;
   scrLeft.Align := alLeft;
   scrLeft.Width := Dpi(400);
   scrLeft.Constraints.MinWidth := Dpi(320);
@@ -760,13 +773,14 @@ begin
   lstRoots.ExtendedSelect := True;
 
   splLeft := TsSplitter.Create(Self);
-  splLeft.Parent := Self;
+  splLeft.Parent := pnlRoot;
   splLeft.Left := scrLeft.Width;
   splLeft.Align := alLeft;
   splLeft.Width := Dpi(5);
   splLeft.MinSize := Dpi(260);
 
-  pnlRight := MakePanel(Self, alClient, 0);
+  pnlRight := MakePanel(pnlRoot, alClient, 0);
+  scrRoot.OnResize := LeftColumnResize;
 
   grpPrompt := MakeGroup(pnlRight, alTop, Dpi(180));
   grpPrompt.Margins.SetBounds(Dpi(4), Dpi(4), Dpi(8), Dpi(4));
@@ -1242,8 +1256,23 @@ begin
     LayoutLeftColumn;
 end;
 
+{ Smallest height that still shows the request (some lines) and the answer. }
+procedure TfrmAgentHubWorkspace.FitHeight;
+var
+  PromptH: Integer;
+begin
+  if (scrRoot = nil) or (memPrompt = nil) or (grpResults = nil) or (lblStatus = nil) then Exit;
+  PromptH := Max(Dpi(180), Dpi(38) + pnlRecentRow.Height + Dpi(54) + pnlSend.Height +
+    pnlPromptTools.Height);
+  if grpPrompt.Height <> PromptH then
+    grpPrompt.Height := PromptH;
+  FfFitScrolled(scrRoot, pnlRoot, pnlGuide.Height + grpPrompt.Height + Dpi(8) +
+    Dpi(200) + lblStatus.Height + Dpi(8));
+end;
+
 procedure TfrmAgentHubWorkspace.LeftColumnResize(Sender: TObject);
 begin
+  FitHeight;
   LayoutLeftColumn;
 end;
 
@@ -1441,6 +1470,7 @@ begin
   LayoutLeftColumn;
   LayoutSendBar;
   LayoutGuide;
+  FitHeight;
   if HandleAllocated then
   begin
     Realign;

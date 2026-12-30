@@ -69,7 +69,8 @@ begin
       A := P.Controls[I];
       if not A.Visible or (A is TPaintBox) then Continue;
       Check((A.Left >= 0) and (A.Top >= 0) and (A.BoundsRect.Right <= P.ClientWidth) and
-        (A.BoundsRect.Bottom <= P.ClientHeight), 'fora do cartao: ' + NameOf(A));
+        (A.BoundsRect.Bottom <= P.ClientHeight), Format('fora do cartao: %s em %d,%d %dx%d de %dx%d (janela %d)',
+        [NameOf(A), A.Left, A.Top, A.Width, A.Height, P.ClientWidth, P.ClientHeight, Host.ClientWidth]));
       for J := I + 1 to P.ControlCount - 1 do
       begin
         B := P.Controls[J];
@@ -109,7 +110,9 @@ begin
       if F.Controls[I] is TToolStrip then
         Check(F.Controls[I].BoundsRect.Bottom < F.ClientHeight, 'resumo abaixo dos botoes')
       else
-        Check(F.Controls[I].BoundsRect.Bottom = F.ClientHeight, 'botoes fora do fim');
+        Check(F.Controls[I].BoundsRect.Bottom = F.ClientHeight, Format('botoes fora do fim: %s em %d,%d %dx%d de %dx%d (janela %dx%d)',
+          [NameOf(F.Controls[I]), F.Controls[I].Left, F.Controls[I].Top, F.Controls[I].Width, F.Controls[I].Height,
+          F.ClientWidth, F.ClientHeight, Host.ClientWidth, Host.ClientHeight]));
   B := TToolHack(F).Body;
   Check(B.Height >= 40, Format('area util com %d px', [B.Height]));
   for I := 0 to B.ControlCount - 1 do

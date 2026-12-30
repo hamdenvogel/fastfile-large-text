@@ -49,6 +49,9 @@ type
     procedure EndWait;
     procedure WaitTimer(Sender: TObject);
     procedure SizeToolButtons;
+    procedure FitToolBar(AFirst: TsSpeedButton);
+    procedure ToolMoreClick(Sender: TObject);
+    procedure ToolMoreItemClick(Sender: TObject);
     procedure RunCoreActions(AList: TObjectList);
     { Hands ARequest to the Assistant panel; its reply is appended to the answer (AssistantReplied). }
     procedure PromptHelpClick(Sender: TObject);
@@ -198,6 +201,8 @@ type
     pnlSourceBtns: TsPanel;
     pnlSendBar: TsPanel;
     pnlActions: TsPanel;
+    FFitKey: Integer;
+    mnuToolMore: TPopupMenu;
     splLeft: TsSplitter;
     grpSources: TsGroupBox;
     lstRoots: TsListBox;
@@ -1313,12 +1318,24 @@ end;
 { Widths follow the translated captions: no language may clip a label or button. }
 procedure TfrmAgentWorkspace.FitTexts;
 var
-  W, X, Gap: Integer;
+  W, X, Y, Gap: Integer;
   BL: IInterface;
 
   function BtnW(B: TsButton; AMin: Integer): Integer;
   begin
     Result := Max(Dpi(AMin), TextPx(B.Font, B.Caption) + Dpi(28));
+  end;
+
+  { Decision buttons flow to a second row when the tab is narrow. }
+  procedure PlaceAction(C: TControl; AW, AGap: Integer);
+  begin
+    if (X > Dpi(6)) and (pnlActions.ClientWidth > Dpi(120)) and (X + AW > pnlActions.ClientWidth) then
+    begin
+      X := Dpi(6);
+      Inc(Y, Dpi(36));
+    end;
+    C.SetBounds(X, Y, AW, Dpi(30));
+    Inc(X, AW + AGap);
   end;
 
 begin
@@ -1352,26 +1369,32 @@ begin
       pnlSendBar.Height := W;
   end;
 
-  btnSend.Width := BtnW(btnSend, 120);
-  btnStop.Width := BtnW(btnStop, 96);
-  btnChat.Width := BtnW(btnChat, 96);
+  if pnlRecentRow.Parent = FPromptHost then
+  begin
+    btnSend.Width := BtnW(btnSend, 120);
+    btnStop.Width := BtnW(btnStop, 96);
+    btnChat.Width := BtnW(btnChat, 96);
+  end
+  else
+  begin
+    { Low window: the recent requests share this row and need the room. }
+    btnSend.Width := BtnW(btnSend, 60) - Dpi(14);
+    btnStop.Width := BtnW(btnStop, 60) - Dpi(14);
+    btnChat.Width := BtnW(btnChat, 60) - Dpi(14);
+  end;
 
   Gap := Dpi(6);
   X := Gap;
-  btnAccept.SetBounds(X, Gap, BtnW(btnAccept, 110), Dpi(30));
-  Inc(X, btnAccept.Width + Gap);
-  btnReject.SetBounds(X, Gap, BtnW(btnReject, 110), Dpi(30));
-  Inc(X, btnReject.Width + Gap);
-  btnAcceptAll.SetBounds(X, Gap, BtnW(btnAcceptAll, 130), Dpi(30));
-  pnlActions.Height := Dpi(42);
-  X := btnAcceptAll.Left + btnAcceptAll.Width + Dpi(10);
+  Y := Gap;
+  PlaceAction(btnAccept, BtnW(btnAccept, 110), Gap);
+  PlaceAction(btnReject, BtnW(btnReject, 110), Gap);
+  PlaceAction(btnAcceptAll, BtnW(btnAcceptAll, 130), Dpi(10));
   if (btnPause <> nil) and btnPause.Visible then
   begin
     { Same width for both captions, so nothing moves when the time is paused or resumed. }
     W := Max(Dpi(110), Max(TextPx(btnPause.Font, PauseCaption(False)),
       TextPx(btnPause.Font, PauseCaption(True))) + Dpi(28));
-    btnPause.SetBounds(X, Gap, W, Dpi(30));
-    Inc(X, W + Dpi(10));
+    PlaceAction(btnPause, W, Dpi(10));
   end;
   if (pbExpire <> nil) and pbExpire.Visible then
   begin
@@ -1381,10 +1404,17 @@ begin
       TextPx(pbExpire.Font, TrText('Agent.ExpiredShort')));
     W := Max(W, TextPx(pbExpire.Font, Format(TrText('Agent.PausedLeft'), [MAX_AGENT_DECISION_SECONDS]))) +
       Dpi(12) + Dpi(18) + Dpi(7) + Dpi(14);
-    pbExpire.SetBounds(X, Gap, W, Dpi(30));
-    Inc(X, W + Dpi(10));
+    PlaceAction(pbExpire, W, Dpi(10));
   end;
+  { The note follows the last button; with little room left it gets a row of its own. }
+  if (Y > Gap) and (pnlActions.ClientWidth - X < Dpi(120)) and (Trim(lblEditsNote.Caption) <> '') then
+  begin
+    X := Gap;
+    Inc(Y, Dpi(36));
+  end;
+  pnlActions.Height := Y + Dpi(36);
   lblEditsNote.Margins.Left := X;
+  lblEditsNote.Margins.Top := Max(0, Y - Gap);
   { Narrow window: shrink the list so the preview keeps most of the room (only shrinks; the splitter still works). }
   if (splEdits <> nil) and (EditsTop <> nil) and (tabEdits.ClientWidth > Dpi(300)) then
   begin
@@ -1580,6 +1610,13 @@ end;
 procedure TfrmAgentWorkspace.FormResize(Sender: TObject);
 begin
   FitWrapped;
+  { The decision buttons wrap by width and the send row depends on the compact level. }
+  if (pnlActions <> nil) and not FFitting and
+     (pnlActions.ClientWidth * 10 + FCompact <> FFitKey) then
+  begin
+    FFitKey := pnlActions.ClientWidth * 10 + FCompact;
+    FitTexts;
+  end;
 end;
 
 procedure TfrmAgentWorkspace.SetCompact(ALevel: Integer);
@@ -2255,6 +2292,122 @@ begin
   Fit(btnAnswerCopy);
   Fit(btnAnswerAsk);
   Fit(btnAnswerLastFile);
+  FitToolBar(btnPromptNew);
+  FitToolBar(btnRootsNew);
+  FitToolBar(btnAnswerNew);
+end;
+
+const
+  TOOL_MORE = 90; { Tag of the "More" button of a tool bar }
+
+{ Buttons that do not fit in the bar go to the menu of a "More" button at its end.
+  HelpContext = 1 marks the ones hidden here. }
+procedure TfrmAgentWorkspace.FitToolBar(AFirst: TsSpeedButton);
+var
+  Bar: TWinControl;
+  Btns: TList;
+  More: TsSpeedButton;
+  I, Sum, Room: Integer;
+  BL: IInterface;
+
+  function Need(B: TControl): Integer;
+  begin
+    Result := B.Width + B.Margins.Left + B.Margins.Right;
+  end;
+
+begin
+  if AFirst = nil then Exit;
+  Bar := AFirst.Parent;
+  if (Bar = nil) or (Bar.ClientWidth < Dpi(120)) then Exit;
+  BL := BidiLayoutScope([Bar]);
+  Btns := TList.Create;
+  try
+    More := nil;
+    Sum := 0;
+    for I := 0 to Bar.ControlCount - 1 do
+      if Bar.Controls[I] is TsSpeedButton then
+      begin
+        if Bar.Controls[I].Tag = TOOL_MORE then
+          More := TsSpeedButton(Bar.Controls[I])
+        else if Bar.Controls[I].Visible or (Bar.Controls[I].HelpContext = 1) then
+        begin
+          Btns.Add(Bar.Controls[I]);
+          Inc(Sum, Need(Bar.Controls[I]));
+        end;
+      end;
+    Room := Bar.ClientWidth;
+    if (Sum > Room) and (More = nil) then
+    begin
+      More := TsSpeedButton.Create(Self);
+      More.Parent := Bar;
+      More.Tag := TOOL_MORE;
+      More.Flat := True;
+      More.Cursor := crHandPoint;
+      More.ParentFont := False;
+      More.Font.Assign(AFirst.Font);
+      More.SkinData.SkinSection := AFirst.SkinData.SkinSection;
+      More.AlignWithMargins := True;
+      More.Margins.SetBounds(6, 4, 2, 4);
+      More.OnClick := ToolMoreClick;
+    end;
+    if More <> nil then
+    begin
+      More.Caption := TrText('More') + ' ' + #$25BE;
+      More.Width := TextPx(More.Font, More.Caption) + Dpi(20);
+    end;
+    if Sum > Room then
+      Dec(Room, Need(More));
+    Sum := 0;
+    for I := 0 to Btns.Count - 1 do
+    begin
+      Inc(Sum, Need(TControl(Btns[I])));
+      TControl(Btns[I]).Visible := Sum <= Room;
+      TControl(Btns[I]).HelpContext := Ord(Sum > Room);
+      if Sum <= Room then
+        TControl(Btns[I]).Left := 100000; { keeps the order of creation }
+    end;
+    if More <> nil then
+    begin
+      More.Visible := Sum > Room;
+      More.Align := alLeft;
+      More.Left := 100000;
+    end;
+  finally
+    Btns.Free;
+  end;
+end;
+
+procedure TfrmAgentWorkspace.ToolMoreClick(Sender: TObject);
+var
+  Bar: TWinControl;
+  I: Integer;
+  It: TMenuItem;
+  Pt: TPoint;
+begin
+  Bar := TControl(Sender).Parent;
+  if mnuToolMore = nil then
+  begin
+    mnuToolMore := TPopupMenu.Create(Self);
+    mnuToolMore.AutoHotkeys := maManual;
+  end;
+  mnuToolMore.Items.Clear;
+  for I := 0 to Bar.ControlCount - 1 do
+    if (Bar.Controls[I] is TsSpeedButton) and (Bar.Controls[I].HelpContext = 1) then
+    begin
+      It := TMenuItem.Create(mnuToolMore);
+      It.Caption := TsSpeedButton(Bar.Controls[I]).Caption;
+      It.Enabled := Bar.Controls[I].Enabled;
+      It.Tag := NativeInt(Bar.Controls[I]);
+      It.OnClick := ToolMoreItemClick;
+      mnuToolMore.Items.Add(It);
+    end;
+  Pt := TControl(Sender).ClientToScreen(Point(0, TControl(Sender).Height));
+  mnuToolMore.Popup(Pt.X, Pt.Y);
+end;
+
+procedure TfrmAgentWorkspace.ToolMoreItemClick(Sender: TObject);
+begin
+  TsSpeedButton(TMenuItem(Sender).Tag).Click;
 end;
 
 { ATag: 1 = prompt, 2 = sources (selected ones, or all), 3 = answer. Memos give the selection when asked. }

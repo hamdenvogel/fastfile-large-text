@@ -353,6 +353,10 @@ type
   TFastFileAssistantCtrl = class(TsPanel)
   private
     FHostPanel: TWinControl;
+    { Low window: the chat keeps its natural height and scrolls. }
+    FHostScroll: TScrollBox;
+    FNeedH: Integer;
+    FHostFitting: Boolean;
     PnlAccent: TsPanel;
     PnlHeader: TAssistantHeaderPanel;
     PnlHeaderSep: TsPanel;
@@ -564,6 +568,7 @@ type
     procedure ApplyHeaderDragFrame;
     procedure PlaceAssistantGrips;
     procedure AssistantGripResized(Sender: TObject);
+    procedure HostScrollResize(Sender: TObject);
     procedure RestoreDockedStack;
     procedure LoadAssistantInputHeight;
     procedure SaveAssistantInputHeight;
@@ -6549,7 +6554,10 @@ begin
     PromptTitle := TrText('Assistant.WhatDoYouWant');
   PromptTextW := 0;
   if Assigned(LblPrompt) then
-    PromptTextW := LblPrompt.Canvas.TextWidth(PromptTitle) + 6;
+  begin
+    LblPrompt.Canvas.Font := LblPrompt.Font;
+    PromptTextW := LblPrompt.Canvas.TextWidth(PromptTitle) + 8;
+  end;
 
   { Keep the full question (incl. "?") visible: same row when it fits, else
     title uses full width and shortcut/close go on the next line. }
@@ -6732,7 +6740,8 @@ begin
     Extra := (MemoTop + QuestionH + 12 + BH + 8) + OfferH - (ClientHeight - Reserve);
     if Extra > 0 then
     begin
-      if Assigned(PnlOfferNext) and PnlOfferNext.Visible and (OfferH > S(72)) then
+      if (FHostScroll = nil) and Assigned(PnlOfferNext) and PnlOfferNext.Visible and
+         (OfferH > S(72)) then
       begin
         OfferCut := Extra;
         if OfferH - OfferCut < S(72) then
@@ -6821,6 +6830,8 @@ begin
 
   { Keep Send / Execute on screen, but never by eating the reply pane. }
   RowMinH := BtnRowTop + BH + 8;
+  { Smallest height with everything readable; below it the chat scrolls. }
+  FNeedH := RowMinH - QuestionH + Min(QuestionH, ToolsBarH + S(48)) + Reserve + OfferH;
   MaxInput := ClientHeight - Reserve - OfferH;
   if MaxInput < S(80) then
     MaxInput := S(80);
@@ -6841,6 +6852,29 @@ begin
   BL := nil; { mirror the children again while the busy flag is still set }
   finally
     FInputLayoutBusy := False;
+  end;
+  if Assigned(FHostScroll) and
+     (Height <> Max(FHostScroll.ClientHeight, FNeedH)) then
+    HostScrollResize(FHostScroll);
+end;
+
+procedure TFastFileAssistantCtrl.HostScrollResize(Sender: TObject);
+var
+  Pass, Was: Integer;
+begin
+  { The needed height changes with the width (tools on one or two rows) and the width
+    with the scroll bar: a fixed number of passes, never one call inside another. }
+  if FHostFitting or not Assigned(FHostScroll) then Exit;
+  FHostFitting := True;
+  try
+    for Pass := 1 to 3 do
+    begin
+      Was := FNeedH;
+      FfFitScrolled(FHostScroll, Self, FNeedH);
+      if FNeedH = Was then Break;
+    end;
+  finally
+    FHostFitting := False;
   end;
 end;
 
@@ -7779,6 +7813,7 @@ begin
   LayoutOfferActionButtons;
   PnlOfferNext.Visible := True;
   PnlOfferNext.BringToFront;
+  LayoutInputControls(nil);
 end;
 
 { Captions come from the action ids, so this also re-localizes the chips. }
@@ -7820,7 +7855,11 @@ begin
     NeedH := 22 + LblOfferNext.Height + Y + RowH + 18;
     if NeedH < 88 then NeedH := 88;
     if NeedH > 220 then NeedH := 220;
-    PnlOfferNext.Height := NeedH;
+    if PnlOfferNext.Height <> NeedH then
+    begin
+      PnlOfferNext.Height := NeedH;
+      LayoutInputControls(nil);
+    end;
   end;
 end;
 
@@ -8762,7 +8801,10 @@ begin
     end;
     if Assigned(PnlReply) then
       PnlReply.Align := alClient;
-    Align := alClient;
+    if Assigned(FHostScroll) then
+      Align := alNone
+    else
+      Align := alClient;
   finally
     EnableAlign;
   end;
@@ -11979,6 +12021,9 @@ begin
   { AI-first: NL always goes to the model. Ctrl/F-key shortcuts may skip it. }
   if TryHandleLocalSendQuery then Exit;
   FBusy := True;
+  { Low window: bring the reply into view. }
+  if Assigned(FHostScroll) and (Height > FHostScroll.ClientHeight) then
+    FHostScroll.VertScrollBar.Position := FHostScroll.VertScrollBar.Range;
   FHasPlan := False;
   FMsLastAi := 0;
   FMsLastExec := 0;
@@ -12352,8 +12397,15 @@ begin
   GAssistantCtrl.FIniPath := ExtractFilePath(Application.ExeName) + ASKIN_INI;
   PipelineSetStoragePath(GAssistantCtrl.FIniPath);
   PipelineLoad;
-  GAssistantCtrl.Parent := AHostPanel;
-  GAssistantCtrl.Align := alClient;
+  GAssistantCtrl.FHostScroll := TScrollBox.Create(AOwner);
+  GAssistantCtrl.FHostScroll.Parent := AHostPanel;
+  GAssistantCtrl.FHostScroll.Align := alClient;
+  GAssistantCtrl.FHostScroll.BorderStyle := Forms.bsNone;
+  GAssistantCtrl.FHostScroll.HorzScrollBar.Visible := False;
+  GAssistantCtrl.FHostScroll.VertScrollBar.Tracking := True;
+  GAssistantCtrl.Parent := GAssistantCtrl.FHostScroll;
+  GAssistantCtrl.Align := alNone;
+  GAssistantCtrl.FHostScroll.OnResize := GAssistantCtrl.HostScrollResize;
   GAssistantCtrl.Visible := True;
   GAssistantCtrl.BringToFront;
   GAssistantCtrl.BuildFormLayout;
@@ -12720,7 +12772,7 @@ end;
 procedure RelayoutFastFileAssistantAfterDock;
 begin
   if not Assigned(GAssistantCtrl) then Exit;
-  GAssistantCtrl.Align := alClient;
+  GAssistantCtrl.HostScrollResize(nil);
   GAssistantCtrl.RestoreDockedStack;
   GAssistantCtrl.ApplyAssistantUiTexts;
 end;
