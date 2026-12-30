@@ -6,10 +6,16 @@
 
 **Data:** 30 de dezembro de 2026  
 **Projeto:** FastFile (Delphi 7 / Delphi 10.4.2 Win64) — editor de arquivos de texto enormes (GB+)  
-**Versão atual:** **3.0.5.302** — programa inteiro em janelas pequenas (800x600); conversão de vários arquivos ou de uma pasta, com prévia e cópia `.bak`; codificação e fim de linha padrão para arquivos novos, conversão em segundo plano com aviso de perda; FastMerge completo; diff de dois arquivos com mesclagem para qualquer tamanho; receitas de macro Python, histórico das execuções de IA, Desenvolvedor IA, SQL com join, varreduras paralelas e proteção de arquivos gigantes; interface em **30 idiomas**.  
+**Versão atual:** **3.0.5.303** — edição de várias linhas selecionadas de uma vez; programa inteiro em janelas pequenas (800x600); conversão de vários arquivos ou de uma pasta, com prévia e cópia `.bak`; codificação e fim de linha padrão para arquivos novos, conversão em segundo plano com aviso de perda; FastMerge completo; diff de dois arquivos com mesclagem para qualquer tamanho; receitas de macro Python, histórico das execuções de IA, Desenvolvedor IA, SQL com join, varreduras paralelas e proteção de arquivos gigantes; interface em **30 idiomas**.  
 **Objetivo deste documento:** consolidar sugestões técnicas, de UX e de negócio para tornar o FastFile um produto comercialmente competitivo.
 
 ---
+
+## ★ Actualização 3.0.5.303 (30/12/2026)
+
+| Trilha interna | Entrega |
+|---|---|
+| **3.0.5.303** | Editar várias linhas de uma vez (menu da lista, Ctrl+Shift+Y): limite próprio nas Preferências, número de cada linha, prévia, gravação em uma só passada e um único desfazer, também na abertura instantânea; F1 (`FF_HELP.RecentFeaturesBlock16`) nos 30 idiomas. |
 
 ## ★ Actualização 3.0.5.302 (30/12/2026)
 

@@ -117,6 +117,10 @@ dcc64 -B -Q -NS%NS% -U%S% -I%S% -R%S% -E. -NUdcu ..\agent\SplitLineTest.dpr
 if errorlevel 1 exit /b 1
 SplitLineTest.exe
 if errorlevel 1 exit /b 1
+dcc64 -B -Q -NS%NS% -U%S% -I%S% -R%S% -E. -NUdcu ..\agent\MultiEditTest.dpr
+if errorlevel 1 exit /b 1
+MultiEditTest.exe
+if errorlevel 1 exit /b 1
 dcc64 -B -Q -NS%NS% -U%S% -I%S% -R%S% -E. -NUdcu ..\agent\OccurrenceScanTest.dpr
 if errorlevel 1 exit /b 1
 OccurrenceScanTest.exe

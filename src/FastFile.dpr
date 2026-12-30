@@ -68,6 +68,7 @@ uses
   uI18nFileFormat in 'uI18nFileFormat.pas',
   uI18nConvert in 'uI18nConvert.pas',
   uI18nSmallScreen in 'uI18nSmallScreen.pas',
+  uI18nMultiEdit in 'uI18nMultiEdit.pas',
   uConvertBatch in 'uConvertBatch.pas',
   uConvertTab in 'uConvertTab.pas',
   uNewFileDlg in 'uNewFileDlg.pas',

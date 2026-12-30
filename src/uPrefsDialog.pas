@@ -86,6 +86,9 @@ type
     FLblSelLinesMax: TLabel;
     FEdtSelLinesMax: TEdit;
     FLblSelLinesMaxHint: TLabel;
+    FLblEditMax: TLabel;
+    FEdtEditMax: TEdit;
+    FLblEditMaxHint: TLabel;
     FLblAnonMax: TLabel;
     FEdtAnonMax: TEdit;
     FLblAnonMaxHint: TLabel;
@@ -139,7 +142,7 @@ implementation
 
 uses
   Graphics, Windows, Dialogs, Math, Menus, uI18n, UnConsts, uUserPrefs, uAppLocale,
-  uFastFileAIClient, uAgentPrefs;
+  uFastFileAIClient, uAgentPrefs, uFastFileMsgDlg;
 
 function RangeHint(AMin, AMax, ADef: Integer): string;
 begin
@@ -476,7 +479,7 @@ begin
 
   FGrpSelLines := TGroupBox.Create(Self);
   FGrpSelLines.Parent := FScroll;
-  FGrpSelLines.SetBounds(L, 936, W, 192);
+  FGrpSelLines.SetBounds(L, 936, W, 234);
 
   FLblSelLinesMax := TLabel.Create(Self);
   FLblSelLinesMax.Parent := FGrpSelLines;
@@ -490,45 +493,57 @@ begin
   FLblSelLinesMaxHint.SetBounds(12, 42, 420, 13);
   FLblSelLinesMaxHint.Font.Color := clGrayText;
 
+  FLblEditMax := TLabel.Create(Self);
+  FLblEditMax.Parent := FGrpSelLines;
+  FLblEditMax.SetBounds(12, 66, 290, 13);
+  FEdtEditMax := TEdit.Create(Self);
+  FEdtEditMax.Parent := FGrpSelLines;
+  FEdtEditMax.SetBounds(310, 62, EDIT_W, 21);
+  FEdtEditMax.MaxLength := 5;
+  FLblEditMaxHint := TLabel.Create(Self);
+  FLblEditMaxHint.Parent := FGrpSelLines;
+  FLblEditMaxHint.SetBounds(12, 84, 420, 13);
+  FLblEditMaxHint.Font.Color := clGrayText;
+
   FLblAnonMax := TLabel.Create(Self);
   FLblAnonMax.Parent := FGrpSelLines;
-  FLblAnonMax.SetBounds(12, 66, 290, 13);
+  FLblAnonMax.SetBounds(12, 108, 290, 13);
   FEdtAnonMax := TEdit.Create(Self);
   FEdtAnonMax.Parent := FGrpSelLines;
-  FEdtAnonMax.SetBounds(310, 62, EDIT_W, 21);
+  FEdtAnonMax.SetBounds(310, 104, EDIT_W, 21);
   FEdtAnonMax.MaxLength := 5;
   FLblAnonMaxHint := TLabel.Create(Self);
   FLblAnonMaxHint.Parent := FGrpSelLines;
-  FLblAnonMaxHint.SetBounds(12, 84, 420, 13);
+  FLblAnonMaxHint.SetBounds(12, 126, 420, 13);
   FLblAnonMaxHint.Font.Color := clGrayText;
 
   FLblMergeMax := TLabel.Create(Self);
   FLblMergeMax.Parent := FGrpSelLines;
-  FLblMergeMax.SetBounds(12, 108, 290, 13);
+  FLblMergeMax.SetBounds(12, 150, 290, 13);
   FEdtMergeMax := TEdit.Create(Self);
   FEdtMergeMax.Parent := FGrpSelLines;
-  FEdtMergeMax.SetBounds(310, 104, EDIT_W, 21);
+  FEdtMergeMax.SetBounds(310, 146, EDIT_W, 21);
   FEdtMergeMax.MaxLength := 5;
   FLblMergeMaxHint := TLabel.Create(Self);
   FLblMergeMaxHint.Parent := FGrpSelLines;
-  FLblMergeMaxHint.SetBounds(12, 126, 420, 13);
+  FLblMergeMaxHint.SetBounds(12, 168, 420, 13);
   FLblMergeMaxHint.Font.Color := clGrayText;
 
   FLblTranslateMax := TLabel.Create(Self);
   FLblTranslateMax.Parent := FGrpSelLines;
-  FLblTranslateMax.SetBounds(12, 150, 290, 13);
+  FLblTranslateMax.SetBounds(12, 192, 290, 13);
   FEdtTranslateMax := TEdit.Create(Self);
   FEdtTranslateMax.Parent := FGrpSelLines;
-  FEdtTranslateMax.SetBounds(310, 146, EDIT_W, 21);
+  FEdtTranslateMax.SetBounds(310, 188, EDIT_W, 21);
   FEdtTranslateMax.MaxLength := 4;
   FLblTranslateMaxHint := TLabel.Create(Self);
   FLblTranslateMaxHint.Parent := FGrpSelLines;
-  FLblTranslateMaxHint.SetBounds(12, 168, 420, 13);
+  FLblTranslateMaxHint.SetBounds(12, 210, 420, 13);
   FLblTranslateMaxHint.Font.Color := clGrayText;
 
   FGrpMore := TGroupBox.Create(Self);
   FGrpMore.Parent := FScroll;
-  FGrpMore.SetBounds(L, 1138, W, 234);
+  FGrpMore.SetBounds(L, 1180, W, 234);
 
   FLblExportClip := TLabel.Create(Self);
   FLblExportClip.Parent := FGrpMore;
@@ -941,9 +956,11 @@ begin
   FLblAgentSampleWarn.Caption := TrText('Prefs.AgentLargeFileSampleHint');
   FLblAgentSampleWarn.Tag := 1;
   FGrpSelLines.Caption := TrText('Prefs.Section.SelLines');
-  FLblSelLinesMax.Caption := WithDefault(TrText('Prefs.SelectedLinesActionMax'), DEF_SELECTED_LINES_ACTION_MAX);
+  FLblSelLinesMax.Caption := WithDefault(TrText('MultiEdit.PrefOtherActions'), DEF_SELECTED_LINES_ACTION_MAX);
   FLblSelLinesMaxHint.Caption := RangeHint(MIN_SELECTED_LINES_ACTION_MAX,
     MAX_SELECTED_LINES_ACTION_MAX, DEF_SELECTED_LINES_ACTION_MAX);
+  FLblEditMax.Caption := WithDefault(TrText('MultiEdit.PrefMaxLines'), DEF_EDIT_MAX_LINES);
+  FLblEditMaxHint.Caption := RangeHint(MIN_EDIT_MAX_LINES, MAX_EDIT_MAX_LINES, DEF_EDIT_MAX_LINES);
   FLblAnonMax.Caption := WithDefault(TrText('Prefs.AnonymizeMaxLines'), DEF_ANONYMIZE_MAX_LINES);
   FLblAnonMaxHint.Caption := RangeHint(MIN_ANONYMIZE_MAX_LINES,
     MAX_ANONYMIZE_MAX_LINES, DEF_ANONYMIZE_MAX_LINES);
@@ -1066,6 +1083,7 @@ begin
   FEdtAgentMaxReadLines.Text := IntToStr(P.MaxReadLines);
   FEdtAgentMaxSearchHits.Text := IntToStr(P.MaxSearchHits);
   FEdtSelLinesMax.Text := IntToStr(V.SelectedLinesActionMax);
+  FEdtEditMax.Text := IntToStr(V.EditMaxLines);
   FEdtAnonMax.Text := IntToStr(V.AnonymizeMaxLines);
   FEdtMergeMax.Text := IntToStr(V.MergeMaxLines);
   FEdtTranslateMax.Text := IntToStr(V.TranslateMaxLines);
@@ -1111,7 +1129,8 @@ begin
   end;
   if Msg <> '' then
   begin
-    MessageDlg(Msg + #13#10#13#10 + Format(TrText('Prefs.DefaultRestored'), [ADefault]), mtError, [mbOK], 0);
+    FastFileMessageBox(Msg + #13#10#13#10 + Format(TrText('Prefs.DefaultRestored'), [ADefault]),
+      APPLICATION_NAME, MB_OK or MB_ICONWARNING);
     Edt.Text := IntToStr(ADefault);
     if Edt.CanFocus then
     begin
@@ -1141,13 +1160,15 @@ begin
   N := StrToIntDef(S, -MaxInt);
   if N = -MaxInt then
   begin
-    MessageDlg(Format(TrText('Prefs.InvalidNumber'), [ALabel]), mtError, [mbOK], 0);
+    FastFileMessageBox(Format(TrText('Prefs.InvalidNumber'), [ALabel]),
+      APPLICATION_NAME, MB_OK or MB_ICONWARNING);
     if Edt.CanFocus then Edt.SetFocus;
     Exit;
   end;
   if (N < AMin) or (N > AMax) then
   begin
-    MessageDlg(Format(TrText('Prefs.OutOfRange'), [ALabel, AMin, AMax]), mtError, [mbOK], 0);
+    FastFileMessageBox(Format(TrText('Prefs.OutOfRange'), [ALabel, AMin, AMax]),
+      APPLICATION_NAME, MB_OK or MB_ICONWARNING);
     if Edt.CanFocus then Edt.SetFocus;
     Exit;
   end;
@@ -1163,7 +1184,8 @@ begin
   Result := AUrl = '';
   if Result then Exit;
   if not FastFileAIParseServerUrl(AUrl, Server) then
-    MessageDlg(Format(TrText('AI.ServerUrlInvalid'), [AUrl]), mtError, [mbOK], 0)
+    FastFileMessageBox(Format(TrText('AI.ServerUrlInvalid'), [AUrl]),
+      APPLICATION_NAME, MB_OK or MB_ICONWARNING)
   else
     Result := Server.Secure or Server.Loopback or
       (AUrl = GetUserPrefValues.AiServerUrl) or
@@ -1232,7 +1254,9 @@ begin
   if not ParseStrictField(FEdtAgentMaxSearchHits, AGENT_MIN_MAX_SEARCH_HITS, AGENT_MAX_MAX_SEARCH_HITS,
     AGENT_DEF_MAX_SEARCH_HITS, TrText('Prefs.AgentMaxSearchHits'), MaxSearchHits) then Exit;
   if not ParseStrictField(FEdtSelLinesMax, MIN_SELECTED_LINES_ACTION_MAX, MAX_SELECTED_LINES_ACTION_MAX,
-    DEF_SELECTED_LINES_ACTION_MAX, TrText('Prefs.SelectedLinesActionMax'), V.SelectedLinesActionMax) then Exit;
+    DEF_SELECTED_LINES_ACTION_MAX, TrText('MultiEdit.PrefOtherActions'), V.SelectedLinesActionMax) then Exit;
+  if not ParseStrictField(FEdtEditMax, MIN_EDIT_MAX_LINES, MAX_EDIT_MAX_LINES,
+    DEF_EDIT_MAX_LINES, TrText('MultiEdit.PrefMaxLines'), V.EditMaxLines) then Exit;
   if not ParseStrictField(FEdtAnonMax, MIN_ANONYMIZE_MAX_LINES, MAX_ANONYMIZE_MAX_LINES,
     DEF_ANONYMIZE_MAX_LINES, TrText('Prefs.AnonymizeMaxLines'), V.AnonymizeMaxLines) then Exit;
   if not ParseStrictField(FEdtMergeMax, MIN_MERGE_MAX_LINES, MAX_MERGE_MAX_LINES,

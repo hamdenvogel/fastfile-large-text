@@ -166,6 +166,16 @@ type
     FMultiLines: TArray<Int64>;
     FMultiOld: TStrings;
     FMultiResult: TStringList;
+    { Numero da linha do arquivo ao lado de cada linha do memo (so' com varias linhas). }
+    FGutter: TPaintBox;
+    FGutterFirst, FGutterRow, FGutterRows: Integer;
+    FLabelColor: TColor;
+    procedure CreateLineGutter;
+    function GutterWidth: Integer;
+    function MultiRowCount: Integer;
+    procedure GutterPaint(Sender: TObject);
+    procedure SyncGutter;
+    procedure SetMemoColor(AColor: TColor);
     procedure ConfirmMulti;
     function ResolveLineBreaks: Boolean;
     function MultiLineSummary(AMaxShown: Integer): string;
@@ -991,6 +1001,123 @@ begin
   FOldMemoWndProc(Msg);
   if (Msg.Msg = WM_PAINT) and (Length(FFindHits) > 0) then
     PaintFindHits;
+  if Assigned(FGutter) then
+    case Msg.Msg of
+      WM_PAINT, WM_VSCROLL, WM_MOUSEWHEEL, WM_KEYDOWN, WM_KEYUP, WM_CHAR,
+      WM_LBUTTONDOWN, WM_LBUTTONUP, WM_SETTEXT, WM_CUT, WM_PASTE, WM_CLEAR, WM_UNDO,
+      EM_REPLACESEL, EM_UNDO, EM_SETSEL, EM_LINESCROLL, EM_SCROLLCARET:
+        SyncGutter;
+    end;
+end;
+
+{ O tema escuro troca a cor da letra: so' com o fundo branco ela ficaria ilegivel. }
+procedure TfrmLineEditor.SetMemoColor(AColor: TColor);
+begin
+  mmContent.Color := AColor;
+  mmContent.Font.Color := clWindowText;
+end;
+
+procedure TfrmLineEditor.CreateLineGutter;
+begin
+  FGutterFirst := -1;
+  FGutter := TPaintBox.Create(Self);
+  FGutter.Parent := Self;
+  FGutter.OnPaint := GutterPaint;
+end;
+
+function TfrmLineEditor.GutterWidth: Integer;
+begin
+  Result := 0;
+  if not Assigned(FGutter) or (Length(FMultiLines) = 0) then Exit;
+  Canvas.Font.Assign(mmContent.Font);
+  { A lista vem ordenada: o ultimo numero e' o mais largo. }
+  Result := Canvas.TextWidth(IntToStr(FMultiLines[High(FMultiLines)])) + FfPx(12);
+end;
+
+{ Mesma regra de ConfirmMulti: uma linha vazia sobrando no fim nao conta. }
+function TfrmLineEditor.MultiRowCount: Integer;
+var
+  P: Integer;
+begin
+  if not mmContent.HandleAllocated then Exit(Length(FMultiLines));
+  Result := SendMessage(mmContent.Handle, EM_GETLINECOUNT, 0, 0);
+  if Result <> Length(FMultiLines) + 1 then Exit;
+  P := SendMessage(mmContent.Handle, EM_LINEINDEX, Result - 1, 0);
+  if (P >= 0) and (SendMessage(mmContent.Handle, EM_LINELENGTH, P, 0) = 0) then
+    Dec(Result);
+end;
+
+procedure TfrmLineEditor.SyncGutter;
+var
+  First, Row, Rows: Integer;
+begin
+  if not mmContent.HandleAllocated then Exit;
+  First := SendMessage(mmContent.Handle, EM_GETFIRSTVISIBLELINE, 0, 0);
+  Row := SendMessage(mmContent.Handle, EM_LINEFROMCHAR, WPARAM(-1), 0);
+  Rows := MultiRowCount;
+  if (First = FGutterFirst) and (Row = FGutterRow) and (Rows = FGutterRows) then Exit;
+  if Rows <> FGutterRows then
+  begin
+    { Linhas a mais ou a menos aparecem enquanto se digita, e nao so' ao confirmar. }
+    Label3.Caption := Format('%d / %d  -  %s', [Rows, Length(FMultiLines),
+      TrText('LineEditor.MultiContent')]);
+    Label3.Hint := Label3.Caption;
+    { A cor normal e' a do tema em uso. }
+    if (Rows <> Length(FMultiLines)) and (Label3.Font.Color <> clRed) then
+    begin
+      FLabelColor := Label3.Font.Color;
+      Label3.Font.Color := clRed;
+    end
+    else if (Rows = Length(FMultiLines)) and (Label3.Font.Color = clRed) then
+      Label3.Font.Color := FLabelColor;
+  end;
+  FGutterFirst := First;
+  FGutterRow := Row;
+  FGutterRows := Rows;
+  FGutter.Invalidate;
+end;
+
+procedure TfrmLineEditor.GutterPaint(Sender: TObject);
+var
+  C: TCanvas;
+  LineH, Y, Row: Integer;
+  S: string;
+  R: TRect;
+begin
+  C := FGutter.Canvas;
+  C.Brush.Color := clBtnFace;
+  C.FillRect(FGutter.ClientRect);
+  if not mmContent.HandleAllocated then Exit;
+  C.Font.Assign(mmContent.Font);
+  LineH := C.TextHeight('Wg');
+  if LineH < 1 then Exit;
+  SendMessage(mmContent.Handle, EM_GETRECT, 0, LPARAM(@R));
+  Y := mmContent.ClientOrigin.Y - FGutter.ClientOrigin.Y + R.Top;
+  Row := Max(0, FGutterFirst);
+  while (Row < FGutterRows) and (Y < FGutter.Height) do
+  begin
+    if Row <= High(FMultiLines) then
+    begin
+      S := IntToStr(FMultiLines[Row]);
+      C.Font.Color := clGrayText;
+    end
+    else
+    begin
+      S := '+';
+      C.Font.Color := clRed;
+    end;
+    C.Font.Style := [];
+    if Row = FGutterRow then
+    begin
+      C.Font.Style := [fsBold];
+      if Row <= High(FMultiLines) then C.Font.Color := clWindowText;
+    end;
+    R := Rect(0, Y, FGutter.Width - FfPx(5), Y + LineH);
+    DrawText(C.Handle, PChar(S), Length(S), R,
+      DT_RIGHT or DT_SINGLELINE or DT_NOPREFIX or DT_NOCLIP);
+    Inc(Y, LineH);
+    Inc(Row);
+  end;
 end;
 
 procedure TfrmLineEditor.FindEditWndProc(var Msg: TMessage);
@@ -2239,7 +2366,7 @@ procedure TfrmLineEditor.LayoutMergePanel(AShow: Boolean;
   AAdjustHeight: Boolean);
 var
   ContentBottom, MemoH, NeedH, MergeH, Gap, Margin, MinMemo: Integer;
-  MaxClientH, FrameH: Integer;
+  MaxClientH, FrameH, GutterW, LabelH: Integer;
   WorkArea: TRect;
   BL: IInterface;
 begin
@@ -2320,10 +2447,27 @@ begin
 
   if not AAdjustHeight and (MemoH < FfPx(48)) then
     MemoH := Max(0, MemoH);
-  mmContent.SetBounds(Margin, mmContent.Top, ClientWidth - 2 * Margin, MemoH);
-  mmContent.Color := clWindow;
-  pnlMemoTools.Width := mmContent.Width;
-  cbOperation.Width := mmContent.Width;
+  GutterW := GutterWidth;
+  if GutterW > 0 then
+  begin
+    FGutter.SetBounds(Margin, mmContent.Top, GutterW, MemoH);
+    edtLineNumber.SetBounds(Margin, edtLineNumber.Top, ClientWidth - 2 * Margin,
+      edtLineNumber.Height);
+    Label2.Left := Margin;
+    pnlMemoTools.Left := Margin;
+    { O texto explica a regra e e' longo: em janela estreita termina em reticencias e fica na dica. }
+    Label3.AutoSize := False;
+    Label3.EllipsisPosition := epEndEllipsis;
+    Label3.ShowHint := True;
+    Canvas.Font.Assign(Label3.Font);
+    LabelH := Canvas.TextHeight('Wg');
+    Label3.SetBounds(Margin, Min(Label3.Top, pnlMemoTools.Top - LabelH - 1),
+      ClientWidth - 2 * Margin, LabelH);
+  end;
+  mmContent.SetBounds(Margin + GutterW, mmContent.Top, ClientWidth - 2 * Margin - GutterW, MemoH);
+  SetMemoColor(clWindow);
+  pnlMemoTools.Width := ClientWidth - 2 * Margin;
+  cbOperation.Width := pnlMemoTools.Width;
   LayoutFindBar;
 end;
 
@@ -2930,7 +3074,7 @@ end;
 class function TfrmLineEditor.ExecuteMulti(const ALineNos: array of Int64;
   AOld, ANew: TStrings): Boolean;
 var
-  I: Integer;
+  I, Shift: Integer;
   SB: TStringBuilder;
   Frm: TfrmLineEditor;
 begin
@@ -2955,6 +3099,14 @@ begin
     Frm.CreateUndo;
     Frm.CreateFindBar;
     Frm.CreateAdjacentButtons;
+    Frm.CreateLineGutter;
+    { A operacao e' fixa e o titulo ja' diz qual e': a altura fica para o texto. }
+    Shift := Frm.Label2.Top - Frm.Label1.Top;
+    for I := 0 to Frm.ControlCount - 1 do
+      if (Frm.Controls[I].Align = alNone) and (Frm.Controls[I].Top >= Frm.Label2.Top) then
+        Frm.Controls[I].Top := Frm.Controls[I].Top - Shift;
+    Frm.Label1.Visible := False;
+    Frm.cbOperation.Visible := False;
     FfPrepareDialog(Frm, 760, 520);
     Frm.ApplyUiLanguage;
 
@@ -2990,6 +3142,7 @@ begin
     Frm.UndoReset;
     Frm.UpdateMemoToolButtons;
     Frm.UpdateAdjacentButtons;
+    Frm.ActiveControl := Frm.mmContent;
 
     if (Frm.ShowModal = mrOk) and Assigned(Frm.FMultiResult) then
     begin
@@ -3074,16 +3227,16 @@ begin
   if FMultiMode or chkMergeLines.Checked then
   begin
     mmContent.Enabled := True;
-    mmContent.Color := clWindow;
+    SetMemoColor(clWindow);
     UpdateMemoToolButtons;
     UpdateAdjacentButtons;
     Exit;
   end;
   mmContent.Enabled := (cbOperation.ItemIndex in [2, 3, 4]);
   if not mmContent.Enabled then
-    mmContent.Color := clBtnFace
+    SetMemoColor(clBtnFace)
   else
-    mmContent.Color := clWindow;
+    SetMemoColor(clWindow);
   if Sender <> nil then
   begin
     UndoBegin;

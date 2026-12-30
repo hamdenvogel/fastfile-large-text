@@ -3,11 +3,27 @@
 **Data:** 30 de dezembro de 2026  
 **Projeto:** FastFile (Delphi 7 / Delphi 10.4.2 Win64)  
 **Pasta:** `FileReadThread-2\Src` (host D10: `delphi10_4_2\FastFile\src`)  
-**Versão publicada actual:** **`3.0.5.302`** — o programa inteiro em janelas pequenas (800x600). As entregas **3.0.5.301** (converter codificação e fim de linha de vários arquivos ou de uma pasta), **3.0.5.300** (padrão de arquivos novos, conversão em segundo plano e avisos de perda), **3.0.5.292–299** (FastMerge, arquivos recentes, dividir e mesclar, Localizar e Filtro, barra personalizável), **3.0.5.291** (diff de dois arquivos), **3.0.5.281–290** (receitas de macro Python, IA, SQL com join, varreduras paralelas, proteção de arquivos gigantes), **3.0.5.275–280** (UTF-16, ribbon, Recent Files, seleção suave) e anteriores permanecem no histórico, sem repetição.
+**Versão publicada actual:** **`3.0.5.303`** — editar várias linhas selecionadas de uma vez. As entregas **3.0.5.302** (o programa inteiro em janelas pequenas, 800x600), **3.0.5.301** (converter codificação e fim de linha de vários arquivos ou de uma pasta), **3.0.5.300** (padrão de arquivos novos, conversão em segundo plano e avisos de perda), **3.0.5.292–299** (FastMerge, arquivos recentes, dividir e mesclar, Localizar e Filtro, barra personalizável), **3.0.5.291** (diff de dois arquivos), **3.0.5.281–290** (receitas de macro Python, IA, SQL com join, varreduras paralelas, proteção de arquivos gigantes), **3.0.5.275–280** (UTF-16, ribbon, Recent Files, seleção suave) e anteriores permanecem no histórico, sem repetição.
 
 ---
 
-## ★ FastFile 3.0.5.302 (atual) — Janelas pequenas, a partir de 800x600 (30/12/2026)
+## ★ FastFile 3.0.5.303 (atual) — Editar várias linhas de uma vez (30/12/2026)
+
+- **Editar linhas selecionadas (Ctrl+Shift+Y):** no botão direito da lista, em **Ferramentas > Linhas** e no botão **Editar linhas**. As linhas podem ser seguidas ou salteadas.
+- **Editor:** cada linha mostra o seu número no arquivo. Linhas a mais ou a menos são contadas enquanto se digita. Antes de gravar, uma prévia mostra o antes e o depois.
+- **Limite próprio:** **Opções > Preferências > Limites de linhas**, com padrão **100** e faixa de 1 a 10000; um valor fora da faixa é recusado com aviso. Antes, valia o limite geral de 1000 linhas, que continua para copiar, limpar, exportar e perguntar à IA.
+- **Arquivos grandes:** todas as linhas são gravadas em uma só passada, com um único desfazer. Na abertura instantânea (Zero Scan) o arquivo não é mais regravado inteiro.
+- **Proteção:** antes de abrir o editor são verificados arquivo somente leitura, índice, mudança externa e codificação. Linhas com mais de 256 KB ou com caracteres de controle, e seleções acima de 16 MB, são recusadas, sem gravar texto cortado. Caracteres que não cabem na codificação do arquivo são avisados.
+- **Corrigido:**
+  - O desfazer dessas edições dizia que linhas coladas seriam removidas.
+  - Cancelar a gravação de várias linhas deixava o arquivo fechado.
+  - Nos temas escuros, o texto do editor de linha ficava quase ilegível.
+  - A prévia das alterações tinha uma grande área vazia no alto.
+  - Os avisos de valor inválido nas Preferências tinham o título em inglês.
+- **Verificação:** `MultiEditTest` (novo): gravar e desfazer em ANSI, UTF-8 e UTF-16, com CRLF e LF, textos nos 30 idiomas e a tela em inglês, português, alemão e árabe. No programa: editar, desfazer e refazer 4 linhas de um arquivo de 6 milhões de linhas na abertura instantânea, comparando os bytes. Não foi testado com um arquivo de 50 GB ou mais.
+- **Sync:** `APPLICATION_VERSION` **3.0.5.303**, `HISTORY`, F1 (`FF_HELP.RecentFeaturesBlock16`, em `uI18nMultiEdit`) nos **30 idiomas** e metadados do executável.
+
+## ★ FastFile 3.0.5.302 — Janelas pequenas, a partir de 800x600 (30/12/2026)
 
 - **Barras compactas:** em janelas baixas, a faixa de botões fica sem os ícones grandes e a barra do arquivo ocupa menos linhas. Em janelas maiores nada muda.
 - **Abas e painéis:** o que não cabe rola, e nada fica cortado:

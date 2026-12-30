@@ -196,6 +196,19 @@ begin
   ActiveControl := BtnSave;
 end;
 
+{ Com alTop, AutoSize e WordWrap o rotulo guardava a altura da largura inicial, bem estreita. }
+procedure FitWrappedLabel(ALabel: TLabel; AWidth: Integer);
+var
+  R: TRect;
+begin
+  ALabel.AutoSize := False;
+  ALabel.Canvas.Font.Assign(ALabel.Font);
+  R := Rect(0, 0, Max(1, AWidth), 0);
+  DrawText(ALabel.Canvas.Handle, PChar(ALabel.Caption), Length(ALabel.Caption), R,
+    DT_CALCRECT or DT_WORDBREAK or DT_NOPREFIX);
+  ALabel.Height := R.Bottom + FfPx(2);
+end;
+
 procedure TLinesPreviewForm.FormResizePreview(Sender: TObject);
 var
   M, W, H, BtnW, LblH: Integer;
@@ -204,6 +217,8 @@ begin
   if not Assigned(PnlFooter) then Exit;
   BL := BidiLayoutScope([PnlFooter, PnlDetail]);
   M := FfPx(10);
+  FitWrappedLabel(LblSummary, ClientWidth - 2 * M);
+  FitWrappedLabel(LblUndo, ClientWidth - 2 * M);
   H := FfPx(28);
   BtnW := Max(FfPx(110), Canvas.TextWidth(BtnSave.Caption) + FfPx(28));
   BtnSave.SetBounds(PnlFooter.ClientWidth - M - BtnW - FfPx(8) -

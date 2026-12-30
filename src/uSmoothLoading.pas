@@ -325,6 +325,8 @@ type
     Ranges: TFastByteRanges;
     Identity: TByHandleFileInformation;
     OldContent: string;
+    { Varias linhas numa gravacao: desfazer e historico em CommitPendingMergeDeltaUndoIfNeeded. }
+    Batch: Boolean;
   end;
 
   TEditFileThread = class(TThread)
@@ -2212,7 +2214,8 @@ begin
           else
             FFHistoryAppendLineOp(FFileName, 'DEL', FTargetLine, FOldLineText, '');
         otEdit, otReplace:
-          LogEditHistory;
+          if not (FHasProgressiveEdit and FProgressiveEdit.Batch) then
+            LogEditHistory;
       end;
       if Assigned(frmMain) then
         frmMain.NotifyHistoryTouched(FFileName);
@@ -2296,6 +2299,7 @@ begin
   end;
   if Assigned(frmMain) then
   begin
+    frmMain.CommitPendingMergeDeltaUndoIfNeeded(FSuccess);
     frmMain.CommitPendingEditUndoIfNeeded(FSuccess);
     frmMain.CommitPendingUndoRedoIfNeeded(FSuccess);
   end;
@@ -2870,6 +2874,7 @@ begin
       FErrorMsg := 'Delta file not found: ' + FDeltaFileName;
       FSuccess := False;
       Synchronize(SyncError);
+      Synchronize(FinishThread);
       Exit;
     end;
   finally
@@ -2986,9 +2991,9 @@ begin
         FreeAndNil(DestWriter);
         FreeAndNil(MMF);
         sw.Stop;
-        if FAutoHide and FShowLoadingUI then
-          Synchronize(SyncHideLoading);
         TfrmSmoothLoading.ResetCancel;
+        { Arquivo intacto: reabre e descarta o desfazer pendente. }
+        Synchronize(FinishThread);
         Exit;
       end;
 
@@ -3177,6 +3182,7 @@ begin
     else if Assigned(frmMain) then
     begin
       frmMain.CommitPendingMergeDeltaUndoIfNeeded(True);
+      frmMain.CommitPendingUndoRedoIfNeeded(True);
       frmMain.AppendOperationTimerLog(TimeStr);
       if FFastMode = femInPlace then
         { Mesmos inicios de linha: indices continuam validos. }
@@ -3191,9 +3197,12 @@ begin
   else if Assigned(frmMain) then
   begin
     frmMain.CommitPendingMergeDeltaUndoIfNeeded(False);
-    { Caminho rapido falhou ou foi cancelado: ficheiro e indices intactos; reabrir. }
+    { Falhou ou foi cancelado: ficheiro intacto; reabrir. Os indices so' se mantem no caminho rapido. }
     if FFastAttempted then
-      frmMain.ApplyMetadataOnlyPostEdit(0);
+      frmMain.ApplyMetadataOnlyPostEdit(0)
+    else if FOutputFile = '' then
+      frmMain.RequestPostEditRefresh;
+    frmMain.CommitPendingUndoRedoIfNeeded(False);
   end;
 end;
 

@@ -10,7 +10,7 @@ const
   APPLICATION_NAME = 'FastFile';
   APPLICATION_EDITION = 'Professional';
   APPLICATION_DISPLAY_NAME = APPLICATION_NAME + ' ' + APPLICATION_EDITION;
-  APPLICATION_VERSION = '3.0.5.302';
+  APPLICATION_VERSION = '3.0.5.303';
   APPLICATION_FULLNAME = 'Professional editor for huge text files';
   APPLICATION_DEVELOPER = 'Copyright (c) 2025 - 2026, Hamden Vogel.' + #13#10 + 'All rights reserved.';
   ASKIN_INI = 'ASkin.ini';
@@ -439,6 +439,7 @@ const
   MK_HELP_FILTER_ROW = '<<<FF_HELP_FILTER_ROW>>>';
   MK_HELP_FILTER_FEATURE = '<<<FF_HELP_FILTER_FEATURE>>>';
   MK_HELP_READONLY_ROW = '<<<FF_HELP_READONLY_ROW>>>';
+  MK_HELP_MULTI_EDIT = '<<<FF_HELP_MULTI_EDIT>>>';
   MK_HELP_COPY_INSERT_ROW = '<<<FF_HELP_COPY_INSERT_ROW>>>';
   MK_HELP_PASTE_INSERT_ROW = '<<<FF_HELP_PASTE_INSERT_ROW>>>';
   MK_HELP_MENUBAR_L1 = '<<<FF_HELP_MENUBAR_L1>>>';
@@ -472,7 +473,26 @@ const
     '*******************************************************'#13#10 +
     ''#13#10 +
     '-------------------------------------------------------'#13#10 +
-    '  v3.0.5.302  (2026-12-30)  (current)'#13#10 +
+    '  v3.0.5.303  (2026-12-30)  (current)'#13#10 +
+    '-------------------------------------------------------'#13#10 +
+    '  Edit several lines at once:'#13#10 +
+    '    Select the lines and choose "Edit selected lines" in the'#13#10 +
+    '      right-click menu of the list, or press Ctrl+Shift+Y.'#13#10 +
+    '    Each row shows its line number; extra or missing rows are'#13#10 +
+    '      counted while you type. Before/after preview before saving.'#13#10 +
+    '    Own limit in Options > Preferences: 100 lines by default,'#13#10 +
+    '      from 1 to 10000.'#13#10 +
+    '    One pass and a single undo, also in huge files opened'#13#10 +
+    '      instantly (before, the whole file was rewritten).'#13#10 +
+    '    Lines over 256 KB or with control characters are refused'#13#10 +
+    '      instead of being saved cut.'#13#10 +
+    '    Fix: undo and redo of these edits now show the right message.'#13#10 +
+    '    Fix: a canceled save of several lines left the file closed.'#13#10 +
+    '    Fix: unreadable text in the line editor with dark themes.'#13#10 +
+    '    Fix: large empty area at the top of the changes preview.'#13#10 +
+    ''#13#10 +
+    '-------------------------------------------------------'#13#10 +
+    '  v3.0.5.302  (2026-12-30)'#13#10 +
     '-------------------------------------------------------'#13#10 +
     '  Small windows (from 800x600):'#13#10 +
     '    The top bars take less room in a low window; every tab, side'#13#10 +
@@ -3157,6 +3177,9 @@ const
   DEF_UI_SCALE_PPI = 0;
   DEF_AGENT_DECISION_SECONDS = 20;
   DEF_SELECTED_LINES_ACTION_MAX = 1000;
+  DEF_EDIT_MAX_LINES = 100;
+  { Soma das linhas abertas juntas no editor de linhas. }
+  EDIT_LINES_MAX_TOTAL_MB = 16;
   DEF_ANONYMIZE_MAX_LINES = 1000;
   DEF_MERGE_MAX_LINES = 1000;
   DEF_TRANSLATE_MAX_LINES = 40;

@@ -31,6 +31,8 @@ const
   MAX_AGENT_DECISION_SECONDS = 600;
   MIN_SELECTED_LINES_ACTION_MAX = 1;
   MAX_SELECTED_LINES_ACTION_MAX = 10000;
+  MIN_EDIT_MAX_LINES = 1;
+  MAX_EDIT_MAX_LINES = 10000;
   MIN_ANONYMIZE_MAX_LINES = 1;
   MAX_ANONYMIZE_MAX_LINES = 10000;
   MIN_MERGE_MAX_LINES = 1;
@@ -65,6 +67,8 @@ type
     DefaultUIScalePPI: Integer;
     AgentDecisionSeconds: Integer;
     SelectedLinesActionMax: Integer;
+    { Editar varias linhas de uma vez. }
+    EditMaxLines: Integer;
     AnonymizeMaxLines: Integer;
     MergeMaxLines: Integer;
     TranslateMaxLines: Integer;
@@ -108,6 +112,7 @@ function PrefHistoryLineExcerptMax: Integer;
 function PrefDefaultUIScalePPI: Integer;
 function PrefAgentDecisionSeconds: Integer;
 function PrefSelectedLinesActionMax: Integer;
+function PrefEditMaxLines: Integer;
 function PrefAnonymizeMaxLines: Integer;
 function PrefMergeMaxLines: Integer;
 function PrefTranslateMaxLines: Integer;
@@ -195,6 +200,7 @@ begin
   V.DefaultUIScalePPI := DEF_UI_SCALE_PPI;
   V.AgentDecisionSeconds := DEF_AGENT_DECISION_SECONDS;
   V.SelectedLinesActionMax := DEF_SELECTED_LINES_ACTION_MAX;
+  V.EditMaxLines := DEF_EDIT_MAX_LINES;
   V.AnonymizeMaxLines := DEF_ANONYMIZE_MAX_LINES;
   V.MergeMaxLines := DEF_MERGE_MAX_LINES;
   V.TranslateMaxLines := DEF_TRANSLATE_MAX_LINES;
@@ -257,6 +263,8 @@ begin
     MIN_AGENT_DECISION_SECONDS, MAX_AGENT_DECISION_SECONDS, DEF_AGENT_DECISION_SECONDS);
   V.SelectedLinesActionMax := ClampUserPrefInt(V.SelectedLinesActionMax,
     MIN_SELECTED_LINES_ACTION_MAX, MAX_SELECTED_LINES_ACTION_MAX, DEF_SELECTED_LINES_ACTION_MAX);
+  V.EditMaxLines := ClampUserPrefInt(V.EditMaxLines,
+    MIN_EDIT_MAX_LINES, MAX_EDIT_MAX_LINES, DEF_EDIT_MAX_LINES);
   V.AnonymizeMaxLines := ClampUserPrefInt(V.AnonymizeMaxLines,
     MIN_ANONYMIZE_MAX_LINES, MAX_ANONYMIZE_MAX_LINES, DEF_ANONYMIZE_MAX_LINES);
   V.MergeMaxLines := ClampUserPrefInt(V.MergeMaxLines,
@@ -346,6 +354,8 @@ begin
       DEF_AGENT_DECISION_SECONDS, MIN_AGENT_DECISION_SECONDS, MAX_AGENT_DECISION_SECONDS);
     GPrefs.SelectedLinesActionMax := ReadPrefInt(Ini, 'SelectedLinesActionMax',
       DEF_SELECTED_LINES_ACTION_MAX, MIN_SELECTED_LINES_ACTION_MAX, MAX_SELECTED_LINES_ACTION_MAX);
+    GPrefs.EditMaxLines := ReadPrefInt(Ini, 'EditMaxLines',
+      DEF_EDIT_MAX_LINES, MIN_EDIT_MAX_LINES, MAX_EDIT_MAX_LINES);
     GPrefs.AnonymizeMaxLines := ReadPrefInt(Ini, 'AnonymizeMaxLines',
       DEF_ANONYMIZE_MAX_LINES, MIN_ANONYMIZE_MAX_LINES, MAX_ANONYMIZE_MAX_LINES);
     GPrefs.MergeMaxLines := ReadPrefInt(Ini, 'MergeMaxLines',
@@ -410,6 +420,7 @@ begin
     Ini.WriteInteger(INI_SECTION_USER_PREFS, 'DefaultUIScalePPI', GPrefs.DefaultUIScalePPI);
     Ini.WriteInteger(INI_SECTION_USER_PREFS, 'AgentDecisionSeconds', GPrefs.AgentDecisionSeconds);
     Ini.WriteInteger(INI_SECTION_USER_PREFS, 'SelectedLinesActionMax', GPrefs.SelectedLinesActionMax);
+    Ini.WriteInteger(INI_SECTION_USER_PREFS, 'EditMaxLines', GPrefs.EditMaxLines);
     Ini.WriteInteger(INI_SECTION_USER_PREFS, 'AnonymizeMaxLines', GPrefs.AnonymizeMaxLines);
     Ini.WriteInteger(INI_SECTION_USER_PREFS, 'MergeMaxLines', GPrefs.MergeMaxLines);
     Ini.WriteInteger(INI_SECTION_USER_PREFS, 'TranslateMaxLines', GPrefs.TranslateMaxLines);
@@ -517,6 +528,12 @@ function PrefSelectedLinesActionMax: Integer;
 begin
   EnsureLoaded;
   Result := GPrefs.SelectedLinesActionMax;
+end;
+
+function PrefEditMaxLines: Integer;
+begin
+  EnsureLoaded;
+  Result := GPrefs.EditMaxLines;
 end;
 
 function PrefAnonymizeMaxLines: Integer;

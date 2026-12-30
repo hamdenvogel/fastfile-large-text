@@ -1314,6 +1314,8 @@ type
     FIdleLogoPaintCacheW: Integer;
     FIdleLogoPaintCacheH: Integer;
     FPendingMergeDeltaUndo: Boolean;
+    { Veio do editor de linhas (e nao de Mesclar linhas): historico linha a linha. }
+    FPendingMergeDeltaIsEdit: Boolean;
     FPendingMergeDeltaForward: String;
     FPendingMergeDeltaInverse: String;
     FPendingMergeDeltaFirstLine: Int64;
@@ -1337,6 +1339,8 @@ type
     FForceSegmentHeavyOps: Boolean;
     FPopupLVSegmentedHeavyOpsItem: TMenuItem;
     FMenuTailPauseItem: TMenuItem;
+    FMenuEditSelLinesItem: TMenuItem;
+    FPopupLVEditSelLinesItem: TMenuItem;
     { Itens extra no Tools (title bar / PopupMenu1), antes do separador final. }
     FToolsExtrasSep: TMenuItem;
     FToolsExtrasWordWrap: TMenuItem;
@@ -3487,6 +3491,9 @@ type
     procedure miInsertMultipleLinesClick(Sender: TObject);
     procedure miDuplicateLineClick(Sender: TObject);
     procedure miEditLineClick(Sender: TObject);
+    procedure miEditSelectedLinesClick(Sender: TObject);
+    procedure UpdateMultiEditMenuItems;
+    function MultiEditHint: string;
     procedure miDeleteLinesClick(Sender: TObject);
     procedure miExportClick(Sender: TObject);
     procedure miClearClick(Sender: TObject);
@@ -3797,7 +3804,13 @@ type
       const ASelfMerge: Boolean);
     procedure CommitPendingMergeFilesUndoIfNeeded(const ASuccess: Boolean;
       const ADest, ASource, ABackupPath: string);
-    procedure ApplyStoredMergeDelta(const ADeltaText: string);
+    function ApplyStoredMergeDelta(const ADeltaText: string): Boolean;
+    { Indice progressivo pronto: grava as linhas numa so' passada, sem varrer o arquivo.
+      AOld vazio = desfazer / refazer (sem conferir o texto anterior). }
+    function StartProgressiveLineBatch(const ALines: TArray<Int64>;
+      const AOld, ANew: TArray<string>): Boolean;
+    function CheckLinesEditable(ALines: TInt64List): Boolean;
+    function LineTextEditable(const ALine1: Int64; const AText: string): Boolean;
     function FormatWhitespaceMarks(const S: string): string;
     function WhitespaceMarkGlyph(const C: Char): string;
     function WhitespaceMarkColor(const C: Char; const NormalFg: TColor): TColor;
@@ -19042,6 +19055,7 @@ begin
 
   popupmenuListView.Items.Clear;
   FPopupLVSelectItem   := nil;
+  FPopupLVEditSelLinesItem := nil;
   FPopupLVWordWrapItem := nil;
   FPopupLVShowMarksItem := nil;
   FPopupLVCsvModeItem := nil;
@@ -19075,6 +19089,9 @@ begin
     ShortCut(Ord('U'), [ssCtrl, ssShift]), MenuIconIndex('plus.bmp', 17));
   AddItem(TrText('&Edit line'), miEditLineClick,
     ShortCut(Ord('E'), [ssCtrl, ssShift]), MenuIconIndex('edit.bmp', 17));
+  FPopupLVEditSelLinesItem :=
+    AddItem(TrText('MultiEdit.Menu'), miEditSelectedLinesClick,
+      ShortCut(Ord('Y'), [ssCtrl, ssShift]), MenuIconIndex('edit.bmp', 17));
   AddItem(TrText('&Delete line'), miDeleteLinesClick,
     ShortCut(Ord('D'), [ssCtrl, ssShift]), MenuIconIndex('delete.bmp', 16));
   AddSep;
@@ -19176,6 +19193,7 @@ begin
   { Sync "Select (checkbox list)" checked state with current mode. }
   if Assigned(FPopupLVSelectItem) then
     FPopupLVSelectItem.Checked := isChecked;
+  UpdateMultiEditMenuItems;
   { Sync "Word wrap" checked state. }
   if Assigned(FPopupLVWordWrapItem) then
     FPopupLVWordWrapItem.Checked := Assigned(chkWordWrap) and chkWordWrap.Checked;
@@ -26179,6 +26197,36 @@ begin
     editFile(otEdit);
 end;
 
+procedure TfrmMain.miEditSelectedLinesClick(Sender: TObject);
+begin
+  EnsureReadTabVisible;
+  if ListviewIsEmpty then Exit;
+  ListViewLineEditClick(Sender);
+end;
+
+procedure TfrmMain.UpdateMultiEditMenuItems;
+var
+  S: string;
+begin
+  S := Format(TrText('MultiEdit.Menu'), [PrefEditMaxLines]);
+  if Assigned(FMenuEditSelLinesItem) then
+    FMenuEditSelLinesItem.Caption := S;
+  if Assigned(FPopupLVEditSelLinesItem) then
+  begin
+    FPopupLVEditSelLinesItem.Caption := S;
+    FPopupLVEditSelLinesItem.Enabled := (not ListviewIsEmpty) and
+      (SelectedFileLineCountFast > 0) and (not FLvTextJobBusy);
+  end;
+end;
+
+function TfrmMain.MultiEditHint: string;
+begin
+  { A dica cita o atalho do editor de uma linha. }
+  Result := StringReplace(Format(TrText('ListView.EditLinesHint'), [PrefEditMaxLines]),
+    '+E)', '+Y)', []) +
+    ' (' + Format(TrText('Limit.DefaultValue'), [DEF_EDIT_MAX_LINES]) + ')';
+end;
+
 procedure TfrmMain.miDeleteLinesClick(Sender: TObject);
 begin
   { Do not gate on btnEditFile.Enabled: during Instant Open / indexing the
@@ -30822,6 +30870,10 @@ begin
       MenuIconIndex('plus.bmp', 17));
     AddItem(MToolsLn, TrText('&Edit line'), miEditLineClick, ShortCut(Ord('E'), [ssCtrl, ssShift]),
       MenuIconIndex('edit.bmp', 17));
+    FMenuEditSelLinesItem :=
+      AddItem(MToolsLn, TrText('MultiEdit.Menu'), miEditSelectedLinesClick,
+        ShortCut(Ord('Y'), [ssCtrl, ssShift]), MenuIconIndex('edit.bmp', 17));
+    UpdateMultiEditMenuItems;
     AddItem(MToolsLn, TrText('&Delete line'), miDeleteLinesClick, ShortCut(Ord('D'), [ssCtrl, ssShift]),
       MenuIconIndex('delete.bmp', 16));
 
@@ -44594,8 +44646,7 @@ begin
   if Assigned(AEdit) then
   begin
     AEdit.Caption := TrText('ListView.EditLines');
-    AEdit.Hint := Format(TrText('ListView.EditLinesHint'), [PrefSelectedLinesActionMax]) +
-      ' (' + Format(TrText('Limit.DefaultValue'), [DEF_SELECTED_LINES_ACTION_MAX]) + ')';
+    AEdit.Hint := MultiEditHint;
     AEdit.ShowHint := True;
   end;
   if Assigned(AMerge) then
@@ -44658,7 +44709,7 @@ begin
   end;
   Lbl.Caption := Format(TrText('Limit.ActionLines'), [PrefSelectedLinesActionMax]) +
     ' (' + Format(TrText('Limit.DefaultValue'), [DEF_SELECTED_LINES_ACTION_MAX]) + ')';
-  Lbl.Hint := TrText('Limit.ActionLinesHint');
+  Lbl.Hint := TrText('MultiEdit.OtherLimitsHint');
   Lbl.Width := FFMeasureTextWidth(Lbl.Font, Lbl.Caption) + 8;
   Lbl.SendToBack;
 end;
@@ -56126,6 +56177,10 @@ begin
   SyncLogViewMenuChecks;
   if Assigned(ListView1) then
     ListView1.Invalidate;
+  { Os limites aparecem no menu, nas dicas e nas barras. }
+  UpdateMultiEditMenuItems;
+  ApplyListViewLineToolCaptions;
+  ApplySplitLinesToolCaptions;
   if not PrefShowWorkflowWizard then
     HideWorkflowNextSteps;
   if ShowWorkflowWizardNow then
@@ -62342,7 +62397,9 @@ begin
   case P^.Op of
     3: begin
          LineCount := ClipboardLineCountFromUndoRecord(P);
-         if P^.BatchKind = 1 then
+         if P^.BatchKind = 4 then
+           Result := Format(TrText('MultiEdit.UndoAsk'), [LineCount, P^.Line])
+         else if P^.BatchKind = 1 then
            Result := Format(TrText('Undo line autofill of %d blank line(s) at line %d? The added lines will be removed.'),
              [LineCount, P^.Line])
          else
@@ -62385,7 +62442,9 @@ begin
   case P^.Op of
     3: begin
          LineCount := ClipboardLineCountFromUndoRecord(P);
-         if P^.BatchKind = 1 then
+         if P^.BatchKind = 4 then
+           Result := Format(TrText('MultiEdit.RedoAsk'), [LineCount, P^.Line])
+         else if P^.BatchKind = 1 then
            Result := Format(TrText('Redo line autofill of %d blank line(s) at line %d?'),
              [LineCount, P^.Line])
          else
@@ -65029,17 +65088,41 @@ begin
   ToggleShowWhitespaceMarks;
 end;
 
-procedure TfrmMain.ApplyStoredMergeDelta(const ADeltaText: string);
+function TfrmMain.ApplyStoredMergeDelta(const ADeltaText: string): Boolean;
 var
   DeltaFile: string;
   SL: TStringList;
+  Nums: TArray<Int64>;
+  News: TArray<string>;
+  I, P: Integer;
 begin
+  Result := False;
   if Trim(ADeltaText) = '' then Exit;
   if not EnsureWritableSession then Exit;
   if not EnsureOpenFileNotStaleForMutate then Exit;
   SL := TStringList.Create;
   try
     SL.Text := ADeltaText;
+    if Assigned(FProgressiveIndex) then
+    begin
+      SetLength(Nums, SL.Count);
+      SetLength(News, SL.Count);
+      for I := 0 to SL.Count - 1 do
+      begin
+        P := Pos(': ', SL[I]);
+        Nums[I] := StrToInt64Def(Copy(SL[I], 1, P - 1), 0);
+        News[I] := Copy(SL[I], P + 2, MaxInt);
+        { Mesclar linhas aceita linhas fora de ordem ou alem do fim: caminho completo. }
+        if (P = 0) or (Nums[I] < 1) or (Nums[I] > totalLines) or
+           ((I > 0) and (Nums[I] <= Nums[I - 1])) then
+        begin
+          Nums := nil;
+          Break;
+        end;
+      end;
+      if Length(Nums) > 0 then
+        Exit(StartProgressiveLineBatch(Nums, nil, News));
+    end;
     DeltaFile := FastFileTempPath('mdelta_undo.dlt');
     SL.SaveToFile(DeltaFile, TEncoding.UTF8);
     if not ConfirmDiskSpaceForMergeLines(CurrentEffectiveFilePath) then
@@ -65049,6 +65132,7 @@ begin
   end;
   CloseFileStreams;
   TMergeDeltaThread.Create(CurrentEffectiveFilePath, DeltaFile, True, True);
+  Result := True;
 end;
 
 procedure TfrmMain.PrepareMergeDeltaUndo(const DeltaLines: TStringList);
@@ -65061,6 +65145,7 @@ begin
   FPendingMergeDeltaForward := '';
   FPendingMergeDeltaInverse := '';
   FPendingMergeDeltaUndo := False;
+  FPendingMergeDeltaIsEdit := False;
   FPendingMergeDeltaLineCount := 0;
   FPendingMergeDeltaFirstLine := 0;
   if (DeltaLines = nil) or (DeltaLines.Count = 0) then Exit;
@@ -65102,7 +65187,7 @@ var
   P: PUndoRecord;
   I: Integer;
   FirstEx, LastEx: string;
-  Parts: TStringList;
+  Parts, OldParts: TStringList;
 begin
   if not FPendingMergeDeltaUndo then Exit;
   if not ASuccess then
@@ -65116,7 +65201,22 @@ begin
     Parts := TStringList.Create;
     try
       Parts.Text := FPendingMergeDeltaForward;
-      if Parts.Count > 0 then
+      if FPendingMergeDeltaIsEdit and (Parts.Count <= 200) then
+      begin
+        OldParts := TStringList.Create;
+        try
+          OldParts.Text := FPendingMergeDeltaInverse;
+          for I := 0 to Min(Parts.Count, OldParts.Count) - 1 do
+            FFHistoryAppendLineOp(CurrentEffectiveFilePath, 'EDT',
+              StrToInt64Def(Copy(Parts[I], 1, Pos(':', Parts[I]) - 1), 0),
+              Copy(OldParts[I], Pos(': ', OldParts[I]) + 2, MaxInt),
+              Copy(Parts[I], Pos(': ', Parts[I]) + 2, MaxInt));
+        finally
+          OldParts.Free;
+        end;
+        NotifyHistoryTouched(CurrentEffectiveFilePath);
+      end
+      else if Parts.Count > 0 then
       begin
         FirstEx := Parts[0];
         LastEx := Parts[Parts.Count - 1];
@@ -65322,7 +65422,14 @@ begin
         EffPath := CurrentEffectiveFilePath;
         if (EffPath <> '') and FileExists(EffPath) then
         begin
-          if Rest^.BatchKind = 1 then
+          if Rest^.BatchKind = 4 then
+          begin
+            if FPendingUndoRedo = purUndo then
+              FFHistoryAppendSessionNote(EffPath, 'UNDO', TrText('Merge lines (delta)'))
+            else
+              FFHistoryAppendSessionNote(EffPath, 'REDO', TrText('Merge lines (delta)'));
+          end
+          else if Rest^.BatchKind = 1 then
           begin
             if FPendingUndoRedo = purUndo then
               FFHistoryAppendSessionNote(EffPath, 'UNDO',
@@ -65581,10 +65688,13 @@ begin
     R^.Line := P^.Line;
     R^.OldContent := P^.NewContent;
     R^.NewContent := P^.OldContent;
-    if not Assigned(FRedoStack) then FRedoStack := TList.Create;
-    FRedoStack.Add(R);
-    ApplyStoredMergeDelta(P^.OldContent);
-    FFHistoryAppendSessionNote(EffPath, 'UNDO', TrText('Merge lines (delta)'));
+    { O registro so' muda de pilha quando a gravacao termina bem. }
+    FPendingUndoRedoPartner := R;
+    FPendingUndoRedoRestore := P;
+    FPendingUndoRedoStatusMsg := '';
+    FPendingUndoRedo := purUndo;
+    if not ApplyStoredMergeDelta(P^.OldContent) then
+      CommitPendingUndoRedoIfNeeded(False);
     Exit;
   end;
 
@@ -65734,10 +65844,13 @@ begin
     U^.Line := P^.Line;
     U^.OldContent := P^.NewContent;
     U^.NewContent := P^.OldContent;
-    if not Assigned(FUndoStack) then FUndoStack := TList.Create;
-    FUndoStack.Add(U);
-    ApplyStoredMergeDelta(P^.OldContent);
-    FFHistoryAppendSessionNote(EffPath, 'REDO', TrText('Merge lines (delta)'));
+    { O registro so' muda de pilha quando a gravacao termina bem. }
+    FPendingUndoRedoPartner := U;
+    FPendingUndoRedoRestore := P;
+    FPendingUndoRedoStatusMsg := '';
+    FPendingUndoRedo := purRedo;
+    if not ApplyStoredMergeDelta(P^.OldContent) then
+      CommitPendingUndoRedoIfNeeded(False);
     Exit;
   end;
 
@@ -66421,8 +66534,7 @@ begin
   if Assigned(FBtnLvEditLines) then
   begin
     FBtnLvEditLines.Caption := TrText('ListView.EditLines');
-    FBtnLvEditLines.Hint := Format(TrText('ListView.EditLinesHint'), [PrefSelectedLinesActionMax]) +
-      ' (' + Format(TrText('Limit.DefaultValue'), [DEF_SELECTED_LINES_ACTION_MAX]) + ')';
+    FBtnLvEditLines.Hint := MultiEditHint;
     FBtnLvEditLines.ShowHint := True;
   end;
   if Assigned(FBtnLvAnon) then
@@ -67720,9 +67832,11 @@ procedure TfrmMain.ApplyListViewLineReplacements(ALines: TInt64List; ANewTexts: 
 var
   I: Integer;
   Line1: Int64;
-  PrevS, NewS, Path, DeltaFile: string;
+  NewS, Path, DeltaFile: string;
   N: Integer;
   SavedTexts, Fwd, Inv: TStringList;
+  Nums: TArray<Int64>;
+  Olds, NewTexts: TArray<string>;
 begin
   if not Assigned(ALines) or not Assigned(ANewTexts) then Exit;
   N := ALines.Count;
@@ -67739,71 +67853,171 @@ begin
   if not EnsureOpenFileNotStaleForMutate then Exit;
   Path := CurrentEffectiveFilePath;
   if (Path = '') or (not FileExists(Path)) then Exit;
+  if not ViewEncodingAllowsEdit then Exit;
+  { Uma linha cortada na leitura seria gravada (e desfeita) cortada. }
+  if not CheckLinesEditable(ALines) then Exit;
   SavedTexts := TStringList.Create;
+  Fwd := TStringList.Create;
+  Inv := TStringList.Create;
   try
     for I := 0 to N - 1 do
-      SavedTexts.Add(StripTrailingLineBreaks(GetLineContent(ALines.Items[I] - 1)));
-    { Uma unica passada pelo arquivo (delta), com desfazer em bloco; UTF-16 fica no
-      caminho linha a linha porque o delta grava terminador de 1 byte. }
-    if PosBMH('16', ResolveTextEncoding(Path, CurrentViewEncoding)) = 0 then
     begin
-      Fwd := TStringList.Create;
-      Inv := TStringList.Create;
-      try
-        for I := 0 to N - 1 do
-        begin
-          NewS := StringReplace(StringReplace(ANewTexts[I], #13, ' ', [rfReplaceAll]),
-            #10, ' ', [rfReplaceAll]);
-          if NewS = SavedTexts[I] then Continue;
-          Line1 := ALines.Items[I];
-          if UsesProportionalZeroScanScroll and (not HasLineSearchIndex) then
-            Line1 := PhysicalLine1BasedForListLine0(Line1 - 1);
-          Fwd.Add(IntToStr(Line1) + ': ' + NewS);
-          Inv.Add(IntToStr(Line1) + ': ' + SavedTexts[I]);
-        end;
-        if Fwd.Count = 0 then
-        begin
-          UpdateStatusBar(TrText('LineEditor.MultiNoChange'), iaRight);
-          Exit;
-        end;
-        DeltaFile := FastFileTempPath('lvlines_batch.dlt');
-        Fwd.SaveToFile(DeltaFile, TEncoding.UTF8);
-        if not ConfirmDiskSpaceForMergeLines(Path) then Exit;
-        FPendingMergeDeltaForward := Fwd.Text;
-        FPendingMergeDeltaInverse := Inv.Text;
-        FPendingMergeDeltaLineCount := Fwd.Count;
-        FPendingMergeDeltaFirstLine := StrToInt64Def(Copy(Fwd[0], 1, PosBMH(':', Fwd[0]) - 1), 1);
-        FPendingMergeDeltaUndo := True;
-        CloseFileStreams;
-        TMergeDeltaThread.Create(Path, DeltaFile);
-        UpdateStatusBar(Format(TrText('ListView.LinesSaving'), [Fwd.Count]), iaRight);
-      finally
-        Inv.Free;
-        Fwd.Free;
-      end;
+      SavedTexts.Add(StripTrailingLineBreaks(GetLineContent(ALines.Items[I] - 1)));
+      if not LineTextEditable(ALines.Items[I], SavedTexts[I]) then Exit;
+    end;
+    { Uma unica passada pelo arquivo, com desfazer em bloco. }
+    for I := 0 to N - 1 do
+    begin
+      NewS := StringReplace(StringReplace(ANewTexts[I], #13, ' ', [rfReplaceAll]),
+        #10, ' ', [rfReplaceAll]);
+      if NewS = SavedTexts[I] then Continue;
+      if not TextFitsFileEncoding(NewS) then Exit;
+      Line1 := ALines.Items[I];
+      if UsesProportionalZeroScanScroll and (not HasLineSearchIndex) then
+        Line1 := PhysicalLine1BasedForListLine0(Line1 - 1);
+      Fwd.Add(IntToStr(Line1) + ': ' + NewS);
+      Inv.Add(IntToStr(Line1) + ': ' + SavedTexts[I]);
+      Nums := Nums + [Line1];
+      Olds := Olds + [SavedTexts[I]];
+      NewTexts := NewTexts + [NewS];
+    end;
+    if Fwd.Count = 0 then
+    begin
+      UpdateStatusBar(TrText('LineEditor.MultiNoChange'), iaRight);
       Exit;
     end;
-    CloseFileStreams;
-    FSuppressPostEditRefresh := True;
-    try
-      for I := N - 1 downto 0 do
-      begin
-        Line1 := ALines.Items[I];
-        PrevS := SavedTexts[I];
-        if UsesProportionalZeroScanScroll and (not HasLineSearchIndex) then
-          Line1 := PhysicalLine1BasedForListLine0(Line1 - 1);
-        NewS := ANewTexts[I];
-        if PrevS = NewS then Continue;
-        RecordForUndo(otEdit, Line1, PrevS, NewS);
-        TEditFileThread.RunEditWait(Path, otEdit, Line1, NewS, False, True);
-      end;
-    finally
-      FSuppressPostEditRefresh := False;
+    if not Assigned(FProgressiveIndex) then
+    begin
+      DeltaFile := FastFileTempPath('lvlines_batch.dlt');
+      Fwd.SaveToFile(DeltaFile, TEncoding.UTF8);
+      if not ConfirmDiskSpaceForMergeLines(Path) then Exit;
     end;
+    FPendingMergeDeltaForward := Fwd.Text;
+    FPendingMergeDeltaInverse := Inv.Text;
+    FPendingMergeDeltaLineCount := Fwd.Count;
+    FPendingMergeDeltaFirstLine := Nums[0];
+    FPendingMergeDeltaIsEdit := True;
+    FPendingMergeDeltaUndo := True;
+    if Assigned(FProgressiveIndex) then
+    begin
+      if not StartProgressiveLineBatch(Nums, Olds, NewTexts) then
+      begin
+        CommitPendingMergeDeltaUndoIfNeeded(False);
+        Exit;
+      end;
+    end
+    else
+    begin
+      CloseFileStreams;
+      TMergeDeltaThread.Create(Path, DeltaFile);
+    end;
+    UpdateStatusBar(Format(TrText('ListView.LinesSaving'), [Fwd.Count]), iaRight);
   finally
+    Inv.Free;
+    Fwd.Free;
     SavedTexts.Free;
   end;
-  RequestPostEditRefresh;
+end;
+
+function TfrmMain.LineTextEditable(const ALine1: Int64; const AText: string): Boolean;
+begin
+  { O memo corta o texto no NUL e quebraria a linha num CR solto. }
+  Result := (Pos(#0, AText) = 0) and (Pos(#13, AText) = 0) and (Pos(#10, AText) = 0);
+  if not Result then
+    FastFileMessageBox(PChar(Format(TrText('MultiEdit.LineBlocked'),
+      [ALine1, MAX_LINE_LEN_DISPLAY div 1024])), APPLICATION_NAME, MB_OK or MB_ICONWARNING);
+end;
+
+{ So' os limites de cada linha: nada e' lido alem do que o editor aceita. }
+function TfrmMain.CheckLinesEditable(ALines: TInt64List): Boolean;
+var
+  I: Integer;
+  S0, E0, Total: Int64;
+begin
+  Result := False;
+  Total := 0;
+  for I := 0 to ALines.Count - 1 do
+  begin
+    if not ResolveLineByteBounds(ALines.Items[I] - 1, S0, E0) then
+      Continue;
+    if E0 - S0 > MAX_LINE_LEN_DISPLAY then
+    begin
+      FastFileMessageBox(PChar(Format(TrText('MultiEdit.LineBlocked'),
+        [ALines.Items[I], MAX_LINE_LEN_DISPLAY div 1024])), APPLICATION_NAME, MB_OK or MB_ICONWARNING);
+      Exit;
+    end;
+    Inc(Total, E0 - S0);
+    if Total > Int64(EDIT_LINES_MAX_TOTAL_MB) * 1024 * 1024 then
+    begin
+      FastFileMessageBox(PChar(Format(TrText('MultiEdit.TooBig'), [EDIT_LINES_MAX_TOTAL_MB])),
+        APPLICATION_NAME, MB_OK or MB_ICONWARNING);
+      Exit;
+    end;
+  end;
+  Result := True;
+end;
+
+function TfrmMain.StartProgressiveLineBatch(const ALines: TArray<Int64>;
+  const AOld, ANew: TArray<string>): Boolean;
+var
+  Edits: TProgressiveTextEdits;
+  Params: TProgressiveEditParams;
+  Raw: RawByteString;
+  FileName: string;
+  I: Integer;
+begin
+  Result := False;
+  if Length(ALines) = 0 then Exit;
+  try
+    if not Assigned(FSourceFileStream) or
+       not FProgressiveIndex.MatchesSourceHandle(FSourceFileStream.Handle) then
+      raise EReadError.Create('The open source does not match the progressive index');
+    SetLength(Edits, Length(ALines));
+    for I := 0 to High(ALines) do
+    begin
+      Edits[I].Line0 := ALines[I] - 1;
+      Edits[I].Text := ANew[I];
+    end;
+    Params.Ranges := PrepareProgressiveTextEdits(FProgressiveIndex, FDetectedEncoding,
+      Edits, Params.Identity);
+    { A linha tem de voltar aos mesmos bytes: senao a gravacao mudaria o que o usuario nao viu. }
+    for I := 0 to High(AOld) do
+    begin
+      SetLength(Raw, Integer(Params.Ranges[I].End0 - Params.Ranges[I].Start0));
+      if Length(Raw) > 0 then
+      begin
+        FileStreamSeek64(FSourceFileStream, Params.Ranges[I].Start0, Word(soFromBeginning));
+        FSourceFileStream.ReadBuffer(Raw[1], Length(Raw));
+      end;
+      if (FileBytesToUnicodeText(Raw, FDetectedEncoding) <> AOld[I]) or
+         (UnicodeTextToFileBytes(AOld[I], FDetectedEncoding) <> Raw) then
+        raise EConvertError.CreateFmt('Line %d: the displayed text does not match the original bytes',
+          [ALines[I]]);
+    end;
+  except
+    on E: Exception do
+    begin
+      ReportFastFileException('ProgressiveBatch.Prepare', E, True);
+      Exit;
+    end;
+  end;
+  Params.OldContent := '';
+  Params.Batch := True;
+  FileName := CurrentEffectiveFilePath;
+  FProgressiveWriteActive := True;
+  FFileReloadInProgress := True;
+  try
+    CloseFileStreams;
+    TEditFileThread.Create(FileName, otEdit, ALines[0], '', True, True, True, False,
+      False, nil, 1, 0, @Params);
+    Result := True;
+  except
+    on E: Exception do
+    begin
+      FinishProgressiveEdit(FileName, ALines[0], otEdit);
+      ReportFastFileException('ProgressiveBatch.Start', E, True);
+    end;
+  end;
 end;
 
 procedure TfrmMain.ListViewNextStepsClick(Sender: TObject);
@@ -68262,19 +68476,29 @@ var
 begin
   EnsureListViewLineTools;
   if FLvTextJobBusy then Exit;
-  if FFileSessionReadOnly then
-  begin
-    ShowAppMessage(TrText('Read-only session is enabled. Turn it off to modify the file.'));
-    Exit;
-  end;
   Lines := TInt64List.Create;
   OldTexts := TStringList.Create;
   NewTexts := TStringList.Create;
   try
-    if not CollectSelectedLinesForAction(Lines) then Exit;
+    if not CollectSelectedLinesForAction(Lines, PrefEditMaxLines) then Exit;
+    { Tudo o que impediria a gravacao e' avisado antes de o usuario digitar. }
+    if not EnsureWritableSession then Exit;
+    if UndoRedoBusy then
+    begin
+      FastFileMessageBox(PChar(TrText('Another edit or undo is still in progress. Please wait.')),
+        APPLICATION_NAME, MB_OK or MB_ICONINFORMATION);
+      Exit;
+    end;
+    if TryStartAutoIndexForMutation then Exit;
+    if not EnsureOpenFileNotStaleForMutate then Exit;
+    if not ViewEncodingAllowsEdit then Exit;
+    if not CheckLinesEditable(Lines) then Exit;
     if not LoadSelectedLineTexts(Lines, OldTexts) then Exit;
     for I := 0 to OldTexts.Count - 1 do
+    begin
       OldTexts[I] := StripTrailingLineBreaks(OldTexts[I]);
+      if not LineTextEditable(Lines.Items[I], OldTexts[I]) then Exit;
+    end;
     SetLength(Nums, Lines.Count);
     for I := 0 to Lines.Count - 1 do
       Nums[I] := Lines.Items[I];
@@ -74386,6 +74610,7 @@ const
     '  Ctrl+Shift+I ....... Insert line (line editor)' + CRLF +
     '  Ctrl+Shift+U ....... Duplicate line (line editor)' + CRLF +
     '  Ctrl+Shift+E ....... Edit line (line editor)' + CRLF +
+    MK_HELP_MULTI_EDIT + CRLF +
     '  Ctrl+Shift+D ....... Delete line (line editor)' + CRLF +
     '  Ctrl+Shift+O ....... Export' + CRLF +
     '  Ctrl+Shift+W ....... Close (when Return button visible)' + CRLF +
@@ -74473,6 +74698,8 @@ begin
       TrText('  Filter (Ctrl+L) .... View over index; Yes=prefix / No=contains / OK=VBScript regex'), [rfReplaceAll]);
     HelpBody := StringReplace(HelpBody, MK_HELP_FILTER_FEATURE,
       TrText('  Filter is view-only (no disk rewrite). Regex uses Windows VBScript.RegExp on each line preview.'), [rfReplaceAll]);
+    HelpBody := StringReplace(HelpBody, MK_HELP_MULTI_EDIT,
+      '  Ctrl+Shift+Y ....... ' + Format(TrText('MultiEdit.Menu'), [PrefEditMaxLines]), [rfReplaceAll]);
     HelpBody := StringReplace(HelpBody, MK_HELP_READONLY_ROW,
       '  Ctrl+Alt+R ........ Toggle read-only session (blocks disk writes from the Read tab)', [rfReplaceAll]);
     HelpBody := StringReplace(HelpBody, MK_HELP_COPY_INSERT_ROW,
@@ -74514,6 +74741,7 @@ begin
     HelpBody := StringReplace(HelpBody, MK_HELP_VERSION,
       'Version ' + APPLICATION_VERSION, [rfReplaceAll]);
     HelpBody := StringReplace(HelpBody, MK_HELP_RECENT,
+      TrText('FF_HELP.RecentFeaturesBlock16') + #13#10 +
       TrText('FF_HELP.RecentFeaturesBlock15') + #13#10 +
       TrText('FF_HELP.RecentFeaturesBlock14') + #13#10 +
       TrText('FF_HELP.RecentFeaturesBlock13') + #13#10 +
@@ -74874,6 +75102,11 @@ begin
       Ord('E'), Ord('e'):
         begin
           if Assigned(btnEditFile) and btnEditFile.Enabled then editFile(otEdit);
+          Key := 0; Exit;
+        end;
+      Ord('Y'), Ord('y'):
+        begin
+          miEditSelectedLinesClick(Self);
           Key := 0; Exit;
         end;
       Ord('D'), Ord('d'):
