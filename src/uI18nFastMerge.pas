@@ -16,7 +16,7 @@ procedure AddFastMergeTexts(const APut: TFMxPut);
 implementation
 
 const
-  cFMxKeys: array[0..94] of string = (
+  cFMxKeys: array[0..106] of string = (
     'FMx.Legend.Changed',
     'FMx.Legend.OnlyLeft',
     'FMx.Legend.OnlyRight',
@@ -111,9 +111,21 @@ const
     'FMx.DontAsk',
     'FMx.SaveUndone: %s',
     'FMx.SaveRedone: %s',
-    'FMx.UndoGone');
+    'FMx.UndoGone',
+    'FMx.Reset',
+    'FMx.ResetHint',
+    'FMx.ExpDiffs',
+    'FMx.ExpSide',
+    'FMx.ExpBoth1',
+    'FMx.ExpBoth2',
+    'FMx.ExpFormat',
+    'FMx.ExpPlain',
+    'FMx.ExpMarked',
+    'FMx.ExpLines: %s',
+    'FMx.ExpInfo',
+    'FMx.ExpGo');
 
-  cEnglish: array[0..94] of string = (
+  cEnglish: array[0..106] of string = (
     'Changed',
     'Only on the left',
     'Only on the right',
@@ -211,9 +223,21 @@ const
     'Don''t ask again',
     'Save undone: %s',
     'Save redone: %s',
-    'The previous version is no longer on disk. This save cannot be undone.');
+    'The previous version is no longer on disk. This save cannot be undone.',
+    'Clear',
+    'Clear everything and start over: files, differences and results. No file is changed on disk.',
+    'Export only the differences',
+    'Side',
+    'Both, in one file',
+    'Both, one file for each side',
+    'Format',
+    'Only the lines, as they are in the file',
+    'Lines with type, side and number',
+    'Lines to export: %s',
+    'The lines are exported as they are on disk. Changes not saved yet are left out.',
+    'Export');
 
-  cPortuguese: array[0..94] of string = (
+  cPortuguese: array[0..106] of string = (
     'Alterada',
     'Só na esquerda',
     'Só na direita',
@@ -311,9 +335,21 @@ const
     'Não perguntar novamente',
     'Gravação desfeita: %s',
     'Gravação refeita: %s',
-    'A versão anterior não está mais no disco. Esta gravação não pode ser desfeita.');
+    'A versão anterior não está mais no disco. Esta gravação não pode ser desfeita.',
+    'Limpar',
+    'Limpar tudo e recomeçar: arquivos, diferenças e resultados. Nenhum arquivo é alterado no disco.',
+    'Exportar somente as diferenças',
+    'Lado',
+    'Ambos, em um arquivo',
+    'Ambos, um arquivo para cada lado',
+    'Formato',
+    'Somente as linhas, como estão no arquivo',
+    'Linhas com tipo, lado e número',
+    'Linhas a exportar: %s',
+    'As linhas são exportadas como estão no disco. Alterações ainda não salvas ficam de fora.',
+    'Exportar');
 
-  cSpanish: array[0..94] of string = (
+  cSpanish: array[0..106] of string = (
     'Modificada',
     'Solo a la izquierda',
     'Solo a la derecha',
@@ -412,9 +448,22 @@ const
     'No volver a preguntar',
     'Guardado deshecho: %s',
     'Guardado rehecho: %s',
-    'La versión anterior ya no está en el disco. Este guardado no se puede deshacer.');
+    'La versión anterior ya no está en el disco. Este guardado no se puede deshacer.',
+    'Limpiar',
+    'Limpiar todo y empezar de nuevo: archivos, diferencias y resultados. No se modifica ningún archivo en el disco' +
+      '.',
+    'Exportar solo las diferencias',
+    'Lado',
+    'Ambos, en un archivo',
+    'Ambos, un archivo por lado',
+    'Formato',
+    'Solo las líneas, tal como están en el archivo',
+    'Líneas con tipo, lado y número',
+    'Líneas que se exportarán: %s',
+    'Las líneas se exportan tal como están en el disco. Los cambios aún no guardados no se incluyen.',
+    'Exportar');
 
-  cFrench: array[0..94] of string = (
+  cFrench: array[0..106] of string = (
     'Modifiée',
     'Seulement à gauche',
     'Seulement à droite',
@@ -514,9 +563,22 @@ const
     'Ne plus demander',
     'Enregistrement annulé : %s',
     'Enregistrement rétabli : %s',
-    'La version précédente n''est plus sur le disque. Cet enregistrement ne peut pas être annulé.');
+    'La version précédente n''est plus sur le disque. Cet enregistrement ne peut pas être annulé.',
+    'Effacer',
+    'Tout effacer et recommencer : fichiers, différences et résultats. Aucun fichier n''est modifié sur le disque.',
+    'Exporter uniquement les différences',
+    'Côté',
+    'Les deux, dans un seul fichier',
+    'Les deux, un fichier par côté',
+    'Format',
+    'Seulement les lignes, telles qu''elles sont dans le fichier',
+    'Lignes avec type, côté et numéro',
+    'Lignes à exporter : %s',
+    'Les lignes sont exportées telles qu''elles sont sur le disque. Les modifications non enregistrées ne sont pas i' +
+      'ncluses.',
+    'Exporter');
 
-  cGerman: array[0..94] of string = (
+  cGerman: array[0..106] of string = (
     'Geändert',
     'Nur links',
     'Nur rechts',
@@ -616,9 +678,22 @@ const
     'Speichern rückgängig gemacht: %s',
     'Speichern wiederhergestellt: %s',
     'Die vorherige Version ist nicht mehr auf dem Datenträger. Dieses Speichern kann nicht rückgängig gemacht werde' +
-      'n.');
+      'n.',
+    'Leeren',
+    'Alles leeren und neu beginnen: Dateien, Unterschiede und Ergebnisse. Auf der Festplatte wird keine Datei geänd' +
+      'ert.',
+    'Nur die Unterschiede exportieren',
+    'Seite',
+    'Beide, in einer Datei',
+    'Beide, eine Datei pro Seite',
+    'Format',
+    'Nur die Zeilen, wie sie in der Datei stehen',
+    'Zeilen mit Typ, Seite und Nummer',
+    'Zu exportierende Zeilen: %s',
+    'Die Zeilen werden so exportiert, wie sie auf der Festplatte stehen. Noch nicht gespeicherte Änderungen fehlen.',
+    'Exportieren');
 
-  cItalian: array[0..94] of string = (
+  cItalian: array[0..106] of string = (
     'Modificata',
     'Solo a sinistra',
     'Solo a destra',
@@ -718,9 +793,21 @@ const
     'Non chiedere più',
     'Salvataggio annullato: %s',
     'Salvataggio ripetuto: %s',
-    'La versione precedente non è più sul disco. Questo salvataggio non può essere annullato.');
+    'La versione precedente non è più sul disco. Questo salvataggio non può essere annullato.',
+    'Svuota',
+    'Svuota tutto e ricomincia: file, differenze e risultati. Nessun file viene modificato sul disco.',
+    'Esporta solo le differenze',
+    'Lato',
+    'Entrambi, in un file',
+    'Entrambi, un file per ogni lato',
+    'Formato',
+    'Solo le righe, come sono nel file',
+    'Righe con tipo, lato e numero',
+    'Righe da esportare: %s',
+    'Le righe vengono esportate come sono sul disco. Le modifiche non ancora salvate sono escluse.',
+    'Esporta');
 
-  cPolish: array[0..94] of string = (
+  cPolish: array[0..106] of string = (
     'Zmienione',
     'Tylko po lewej',
     'Tylko po prawej',
@@ -818,9 +905,21 @@ const
     'Nie pytaj ponownie',
     'Cofnięto zapis: %s',
     'Ponowiono zapis: %s',
-    'Poprzedniej wersji nie ma już na dysku. Tego zapisu nie można cofnąć.');
+    'Poprzedniej wersji nie ma już na dysku. Tego zapisu nie można cofnąć.',
+    'Wyczyść',
+    'Wyczyść wszystko i zacznij od nowa: pliki, różnice i wyniki. Żaden plik na dysku nie zostanie zmieniony.',
+    'Eksportuj tylko różnice',
+    'Strona',
+    'Obie, w jednym pliku',
+    'Obie, osobny plik dla każdej strony',
+    'Format',
+    'Tylko wiersze, tak jak w pliku',
+    'Wiersze z typem, stroną i numerem',
+    'Wiersze do wyeksportowania: %s',
+    'Wiersze są eksportowane tak, jak są zapisane na dysku. Niezapisane zmiany są pomijane.',
+    'Eksportuj');
 
-  cPortuguesePT: array[0..94] of string = (
+  cPortuguesePT: array[0..106] of string = (
     'Alterada',
     'Só à esquerda',
     'Só à direita',
@@ -918,9 +1017,21 @@ const
     'Não voltar a perguntar',
     'Gravação anulada: %s',
     'Gravação refeita: %s',
-    'A versão anterior já não está no disco. Esta gravação não pode ser anulada.');
+    'A versão anterior já não está no disco. Esta gravação não pode ser anulada.',
+    'Limpar',
+    'Limpar tudo e recomeçar: ficheiros, diferenças e resultados. Nenhum ficheiro é alterado no disco.',
+    'Exportar apenas as diferenças',
+    'Lado',
+    'Ambos, num ficheiro',
+    'Ambos, um ficheiro para cada lado',
+    'Formato',
+    'Apenas as linhas, como estão no ficheiro',
+    'Linhas com tipo, lado e número',
+    'Linhas a exportar: %s',
+    'As linhas são exportadas como estão no disco. As alterações ainda não guardadas ficam de fora.',
+    'Exportar');
 
-  cRomanian: array[0..94] of string = (
+  cRomanian: array[0..106] of string = (
     'Modificată',
     'Doar în stânga',
     'Doar în dreapta',
@@ -1019,9 +1130,21 @@ const
     'Nu mai întreba',
     'Salvare anulată: %s',
     'Salvare refăcută: %s',
-    'Versiunea anterioară nu mai este pe disc. Această salvare nu poate fi anulată.');
+    'Versiunea anterioară nu mai este pe disc. Această salvare nu poate fi anulată.',
+    'Golește',
+    'Golește tot și începe din nou: fișiere, diferențe și rezultate. Niciun fișier nu este modificat pe disc.',
+    'Exportă doar diferențele',
+    'Partea',
+    'Ambele, într-un singur fișier',
+    'Ambele, câte un fișier pentru fiecare parte',
+    'Format',
+    'Doar liniile, așa cum sunt în fișier',
+    'Linii cu tip, parte și număr',
+    'Linii de exportat: %s',
+    'Liniile sunt exportate așa cum sunt pe disc. Modificările nesalvate nu sunt incluse.',
+    'Exportă');
 
-  cHungarian: array[0..94] of string = (
+  cHungarian: array[0..106] of string = (
     'Módosult',
     'Csak a bal oldalon',
     'Csak a jobb oldalon',
@@ -1120,9 +1243,21 @@ const
     'Ne kérdezze újra',
     'Mentés visszavonva: %s',
     'Mentés megismételve: %s',
-    'Az előző változat már nincs a lemezen. Ez a mentés nem vonható vissza.');
+    'Az előző változat már nincs a lemezen. Ez a mentés nem vonható vissza.',
+    'Törlés',
+    'Minden törlése és újrakezdés: fájlok, eltérések és eredmények. A lemezen egyetlen fájl sem változik.',
+    'Csak az eltérések exportálása',
+    'Oldal',
+    'Mindkettő, egy fájlban',
+    'Mindkettő, oldalanként külön fájlban',
+    'Formátum',
+    'Csak a sorok, ahogy a fájlban vannak',
+    'Sorok típussal, oldallal és sorszámmal',
+    'Exportálandó sorok: %s',
+    'A sorok a lemezen lévő állapotukban kerülnek exportálásra. A még nem mentett módosítások kimaradnak.',
+    'Exportálás');
 
-  cCzech: array[0..94] of string = (
+  cCzech: array[0..106] of string = (
     'Změněno',
     'Jen vlevo',
     'Jen vpravo',
@@ -1219,9 +1354,21 @@ const
     'Příště se neptat',
     'Uložení vráceno: %s',
     'Uložení znovu provedeno: %s',
-    'Předchozí verze již není na disku. Toto uložení nelze vrátit.');
+    'Předchozí verze již není na disku. Toto uložení nelze vrátit.',
+    'Vymazat',
+    'Vymazat vše a začít znovu: soubory, rozdíly a výsledky. Žádný soubor na disku se nezmění.',
+    'Exportovat pouze rozdíly',
+    'Strana',
+    'Obě, v jednom souboru',
+    'Obě, pro každou stranu jeden soubor',
+    'Formát',
+    'Pouze řádky, jak jsou v souboru',
+    'Řádky s typem, stranou a číslem',
+    'Řádky k exportu: %s',
+    'Řádky se exportují tak, jak jsou na disku. Dosud neuložené změny se nezahrnou.',
+    'Exportovat');
 
-  cJapanese: array[0..94] of string = (
+  cJapanese: array[0..106] of string = (
     '変更',
     '左のみ',
     '右のみ',
@@ -1317,9 +1464,21 @@ const
     '今後確認しない',
     '保存を元に戻しました：%s',
     '保存をやり直しました：%s',
-    '前のバージョンはディスクにありません。この保存は元に戻せません。');
+    '前のバージョンはディスクにありません。この保存は元に戻せません。',
+    'クリア',
+    'すべてクリアしてやり直します: ファイル、差分、結果。ディスク上のファイルは変更されません。',
+    '差分のみをエクスポート',
+    '対象の側',
+    '両方 (1 つのファイル)',
+    '両方 (左右で別のファイル)',
+    '形式',
+    '行のみ (ファイルの内容のまま)',
+    '種類、側、行番号付きの行',
+    'エクスポートする行: %s',
+    '行はディスク上の内容のままエクスポートされます。未保存の変更は含まれません。',
+    'エクスポート');
 
-  cChineseSimplified: array[0..94] of string = (
+  cChineseSimplified: array[0..106] of string = (
     '已更改',
     '仅左侧',
     '仅右侧',
@@ -1414,9 +1573,21 @@ const
     '不再询问',
     '已撤销保存：%s',
     '已重做保存：%s',
-    '之前的版本已不在磁盘上。无法撤销此次保存。');
+    '之前的版本已不在磁盘上。无法撤销此次保存。',
+    '清空',
+    '全部清空并重新开始：文件、差异和结果。磁盘上的文件不会被更改。',
+    '仅导出差异',
+    '侧',
+    '两侧，合并为一个文件',
+    '两侧，每侧一个文件',
+    '格式',
+    '仅导出行，与文件中的内容一致',
+    '带类型、侧和行号的行',
+    '要导出的行数：%s',
+    '按磁盘上的内容导出行。尚未保存的更改不包括在内。',
+    '导出');
 
-  cChineseTraditional: array[0..94] of string = (
+  cChineseTraditional: array[0..106] of string = (
     '已變更',
     '僅左側',
     '僅右側',
@@ -1511,9 +1682,21 @@ const
     '不再詢問',
     '已復原儲存：%s',
     '已重做儲存：%s',
-    '先前的版本已不在磁碟上。無法復原此次儲存。');
+    '先前的版本已不在磁碟上。無法復原此次儲存。',
+    '清空',
+    '全部清空並重新開始：檔案、差異和結果。磁碟上的檔案不會變更。',
+    '僅匯出差異',
+    '側',
+    '兩側，合併為一個檔案',
+    '兩側，每側一個檔案',
+    '格式',
+    '僅匯出行，與檔案中的內容一致',
+    '附類型、側和行號的行',
+    '要匯出的行數：%s',
+    '依磁碟上的內容匯出行。尚未儲存的變更不包括在內。',
+    '匯出');
 
-  cArabic: array[0..94] of string = (
+  cArabic: array[0..106] of string = (
     'معدّل',
     'في اليسار فقط',
     'في اليمين فقط',
@@ -1611,9 +1794,21 @@ const
     'عدم السؤال مجددًا',
     'تم التراجع عن الحفظ: %s',
     'أُعيد الحفظ: %s',
-    'لم يعد الإصدار السابق موجودًا على القرص. لا يمكن التراجع عن هذا الحفظ.');
+    'لم يعد الإصدار السابق موجودًا على القرص. لا يمكن التراجع عن هذا الحفظ.',
+    'مسح',
+    'مسح كل شيء والبدء من جديد: الملفات والفروق والنتائج. لا يتغير أي ملف على القرص.',
+    'تصدير الفروق فقط',
+    'الجانب',
+    'كلاهما، في ملف واحد',
+    'كلاهما، ملف لكل جانب',
+    'التنسيق',
+    'الأسطر فقط، كما هي في الملف',
+    'الأسطر مع النوع والجانب والرقم',
+    'الأسطر التي ستُصدَّر: %s',
+    'تُصدَّر الأسطر كما هي على القرص. لا تشمل التغييرات التي لم تُحفظ بعد.',
+    'تصدير');
 
-  cHebrew: array[0..94] of string = (
+  cHebrew: array[0..106] of string = (
     'שונה',
     'רק משמאל',
     'רק מימין',
@@ -1710,9 +1905,21 @@ const
     'לא לשאול שוב',
     'השמירה בוטלה: %s',
     'השמירה בוצעה מחדש: %s',
-    'הגרסה הקודמת כבר אינה בדיסק. לא ניתן לבטל שמירה זו.');
+    'הגרסה הקודמת כבר אינה בדיסק. לא ניתן לבטל שמירה זו.',
+    'ניקוי',
+    'ניקוי הכול והתחלה מחדש: קבצים, הבדלים ותוצאות. אף קובץ בדיסק לא ישתנה.',
+    'ייצוא ההבדלים בלבד',
+    'צד',
+    'שניהם, בקובץ אחד',
+    'שניהם, קובץ לכל צד',
+    'תבנית',
+    'השורות בלבד, כפי שהן בקובץ',
+    'שורות עם סוג, צד ומספר',
+    'שורות לייצוא: %s',
+    'השורות מיוצאות כפי שהן בדיסק. שינויים שטרם נשמרו אינם נכללים.',
+    'ייצוא');
 
-  cHindi: array[0..94] of string = (
+  cHindi: array[0..106] of string = (
     'बदली हुई',
     'केवल बाईं ओर',
     'केवल दाईं ओर',
@@ -1810,9 +2017,21 @@ const
     'दोबारा न पूछें',
     'सहेजना पूर्ववत किया गया: %s',
     'सहेजना फिर से किया गया: %s',
-    'पिछला संस्करण अब डिस्क पर नहीं है। यह सहेजना पूर्ववत नहीं किया जा सकता।');
+    'पिछला संस्करण अब डिस्क पर नहीं है। यह सहेजना पूर्ववत नहीं किया जा सकता।',
+    'साफ़ करें',
+    'सब कुछ साफ़ करके फिर से शुरू करें: फ़ाइलें, अंतर और परिणाम। डिस्क पर कोई फ़ाइल नहीं बदलती।',
+    'केवल अंतर निर्यात करें',
+    'पक्ष',
+    'दोनों, एक फ़ाइल में',
+    'दोनों, हर पक्ष के लिए एक फ़ाइल',
+    'प्रारूप',
+    'केवल पंक्तियाँ, जैसी फ़ाइल में हैं',
+    'प्रकार, पक्ष और संख्या सहित पंक्तियाँ',
+    'निर्यात होने वाली पंक्तियाँ: %s',
+    'पंक्तियाँ वैसी ही निर्यात होती हैं जैसी डिस्क पर हैं। जो बदलाव अभी सहेजे नहीं गए, वे शामिल नहीं हैं।',
+    'निर्यात करें');
 
-  cRussian: array[0..94] of string = (
+  cRussian: array[0..106] of string = (
     'Изменено',
     'Только слева',
     'Только справа',
@@ -1910,9 +2129,21 @@ const
     'Больше не спрашивать',
     'Сохранение отменено: %s',
     'Сохранение повторено: %s',
-    'Предыдущей версии больше нет на диске. Это сохранение нельзя отменить.');
+    'Предыдущей версии больше нет на диске. Это сохранение нельзя отменить.',
+    'Очистить',
+    'Очистить всё и начать заново: файлы, различия и результаты. Файлы на диске не изменяются.',
+    'Экспортировать только различия',
+    'Сторона',
+    'Обе, в одном файле',
+    'Обе, отдельный файл для каждой стороны',
+    'Формат',
+    'Только строки, как в файле',
+    'Строки с типом, стороной и номером',
+    'Строк для экспорта: %s',
+    'Строки экспортируются в том виде, в каком они на диске. Несохранённые изменения не включаются.',
+    'Экспорт');
 
-  cKorean: array[0..94] of string = (
+  cKorean: array[0..106] of string = (
     '변경됨',
     '왼쪽에만 있음',
     '오른쪽에만 있음',
@@ -2008,9 +2239,21 @@ const
     '다시 묻지 않음',
     '저장 실행 취소됨: %s',
     '저장 다시 실행됨: %s',
-    '이전 버전이 더 이상 디스크에 없습니다. 이 저장은 실행 취소할 수 없습니다.');
+    '이전 버전이 더 이상 디스크에 없습니다. 이 저장은 실행 취소할 수 없습니다.',
+    '지우기',
+    '모두 지우고 다시 시작합니다: 파일, 차이점, 결과. 디스크의 파일은 변경되지 않습니다.',
+    '차이점만 내보내기',
+    '쪽',
+    '양쪽 모두, 한 파일로',
+    '양쪽 모두, 쪽마다 한 파일씩',
+    '형식',
+    '행만, 파일에 있는 그대로',
+    '유형, 쪽, 행 번호가 있는 행',
+    '내보낼 행: %s',
+    '행은 디스크에 있는 그대로 내보냅니다. 아직 저장하지 않은 변경 내용은 제외됩니다.',
+    '내보내기');
 
-  cDutch: array[0..94] of string = (
+  cDutch: array[0..106] of string = (
     'Gewijzigd',
     'Alleen links',
     'Alleen rechts',
@@ -2110,9 +2353,22 @@ const
     'Niet meer vragen',
     'Opslaan ongedaan gemaakt: %s',
     'Opslaan opnieuw uitgevoerd: %s',
-    'De vorige versie staat niet meer op de schijf. Dit opslaan kan niet ongedaan worden gemaakt.');
+    'De vorige versie staat niet meer op de schijf. Dit opslaan kan niet ongedaan worden gemaakt.',
+    'Wissen',
+    'Alles wissen en opnieuw beginnen: bestanden, verschillen en resultaten. Er wordt geen bestand op de schijf gew' +
+      'ijzigd.',
+    'Alleen de verschillen exporteren',
+    'Kant',
+    'Beide, in één bestand',
+    'Beide, één bestand per kant',
+    'Indeling',
+    'Alleen de regels, zoals ze in het bestand staan',
+    'Regels met type, kant en nummer',
+    'Te exporteren regels: %s',
+    'De regels worden geëxporteerd zoals ze op de schijf staan. Nog niet opgeslagen wijzigingen worden weggelaten.',
+    'Exporteren');
 
-  cTurkish: array[0..94] of string = (
+  cTurkish: array[0..106] of string = (
     'Değişti',
     'Yalnızca solda',
     'Yalnızca sağda',
@@ -2210,9 +2466,21 @@ const
     'Bir daha sorma',
     'Kaydetme geri alındı: %s',
     'Kaydetme yinelendi: %s',
-    'Önceki sürüm artık diskte değil. Bu kaydetme geri alınamaz.');
+    'Önceki sürüm artık diskte değil. Bu kaydetme geri alınamaz.',
+    'Temizle',
+    'Her şeyi temizle ve baştan başla: dosyalar, farklar ve sonuçlar. Diskteki hiçbir dosya değişmez.',
+    'Yalnızca farkları dışa aktar',
+    'Taraf',
+    'İkisi de, tek dosyada',
+    'İkisi de, her taraf için bir dosya',
+    'Biçim',
+    'Yalnızca satırlar, dosyada oldukları gibi',
+    'Tür, taraf ve numarayla satırlar',
+    'Dışa aktarılacak satırlar: %s',
+    'Satırlar diskte oldukları gibi dışa aktarılır. Henüz kaydedilmemiş değişiklikler dahil edilmez.',
+    'Dışa aktar');
 
-  cUkrainian: array[0..94] of string = (
+  cUkrainian: array[0..106] of string = (
     'Змінено',
     'Лише ліворуч',
     'Лише праворуч',
@@ -2310,9 +2578,21 @@ const
     'Більше не запитувати',
     'Збереження скасовано: %s',
     'Збереження повторено: %s',
-    'Попередньої версії вже немає на диску. Це збереження не можна скасувати.');
+    'Попередньої версії вже немає на диску. Це збереження не можна скасувати.',
+    'Очистити',
+    'Очистити все й почати знову: файли, відмінності та результати. Файли на диску не змінюються.',
+    'Експортувати лише відмінності',
+    'Сторона',
+    'Обидві, в одному файлі',
+    'Обидві, окремий файл для кожної сторони',
+    'Формат',
+    'Лише рядки, як у файлі',
+    'Рядки з типом, стороною та номером',
+    'Рядків для експорту: %s',
+    'Рядки експортуються такими, якими вони є на диску. Незбережені зміни не включаються.',
+    'Експорт');
 
-  cThai: array[0..94] of string = (
+  cThai: array[0..106] of string = (
     'เปลี่ยนแปลง',
     'เฉพาะด้านซ้าย',
     'เฉพาะด้านขวา',
@@ -2410,9 +2690,21 @@ const
     'ไม่ต้องถามอีก',
     'เลิกทำการบันทึกแล้ว: %s',
     'ทำการบันทึกซ้ำแล้ว: %s',
-    'เวอร์ชันก่อนหน้าไม่อยู่บนดิสก์แล้ว ไม่สามารถเลิกทำการบันทึกนี้ได้');
+    'เวอร์ชันก่อนหน้าไม่อยู่บนดิสก์แล้ว ไม่สามารถเลิกทำการบันทึกนี้ได้',
+    'ล้าง',
+    'ล้างทั้งหมดแล้วเริ่มใหม่: ไฟล์ ความแตกต่าง และผลลัพธ์ ไม่มีไฟล์ใดบนดิสก์ถูกเปลี่ยนแปลง',
+    'ส่งออกเฉพาะความแตกต่าง',
+    'ด้าน',
+    'ทั้งสองด้าน ในไฟล์เดียว',
+    'ทั้งสองด้าน ด้านละหนึ่งไฟล์',
+    'รูปแบบ',
+    'เฉพาะบรรทัด ตามที่อยู่ในไฟล์',
+    'บรรทัดพร้อมประเภท ด้าน และหมายเลข',
+    'บรรทัดที่จะส่งออก: %s',
+    'บรรทัดจะถูกส่งออกตามที่อยู่บนดิสก์ ไม่รวมการเปลี่ยนแปลงที่ยังไม่ได้บันทึก',
+    'ส่งออก');
 
-  cGreek: array[0..94] of string = (
+  cGreek: array[0..106] of string = (
     'Αλλαγμένη',
     'Μόνο αριστερά',
     'Μόνο δεξιά',
@@ -2512,9 +2804,21 @@ const
     'Να μην ερωτηθώ ξανά',
     'Αναιρέθηκε η αποθήκευση: %s',
     'Επαναλήφθηκε η αποθήκευση: %s',
-    'Η προηγούμενη έκδοση δεν υπάρχει πια στον δίσκο. Αυτή η αποθήκευση δεν μπορεί να αναιρεθεί.');
+    'Η προηγούμενη έκδοση δεν υπάρχει πια στον δίσκο. Αυτή η αποθήκευση δεν μπορεί να αναιρεθεί.',
+    'Εκκαθάριση',
+    'Εκκαθάριση όλων και νέα αρχή: αρχεία, διαφορές και αποτελέσματα. Κανένα αρχείο δεν αλλάζει στον δίσκο.',
+    'Εξαγωγή μόνο των διαφορών',
+    'Πλευρά',
+    'Και οι δύο, σε ένα αρχείο',
+    'Και οι δύο, ένα αρχείο για κάθε πλευρά',
+    'Μορφή',
+    'Μόνο οι γραμμές, όπως είναι στο αρχείο',
+    'Γραμμές με τύπο, πλευρά και αριθμό',
+    'Γραμμές προς εξαγωγή: %s',
+    'Οι γραμμές εξάγονται όπως είναι στον δίσκο. Οι αλλαγές που δεν έχουν αποθηκευτεί δεν περιλαμβάνονται.',
+    'Εξαγωγή');
 
-  cNorwegian: array[0..94] of string = (
+  cNorwegian: array[0..106] of string = (
     'Endret',
     'Bare til venstre',
     'Bare til høyre',
@@ -2612,9 +2916,21 @@ const
     'Ikke spør igjen',
     'Lagring angret: %s',
     'Lagring gjort om igjen: %s',
-    'Forrige versjon finnes ikke lenger på disken. Denne lagringen kan ikke angres.');
+    'Forrige versjon finnes ikke lenger på disken. Denne lagringen kan ikke angres.',
+    'Tøm',
+    'Tøm alt og begynn på nytt: filer, forskjeller og resultater. Ingen filer endres på disken.',
+    'Eksporter bare forskjellene',
+    'Side',
+    'Begge, i én fil',
+    'Begge, én fil for hver side',
+    'Format',
+    'Bare linjene, slik de er i filen',
+    'Linjer med type, side og nummer',
+    'Linjer som eksporteres: %s',
+    'Linjene eksporteres slik de er på disken. Endringer som ikke er lagret, tas ikke med.',
+    'Eksporter');
 
-  cSwedish: array[0..94] of string = (
+  cSwedish: array[0..106] of string = (
     'Ändrad',
     'Endast till vänster',
     'Endast till höger',
@@ -2712,9 +3028,21 @@ const
     'Fråga inte igen',
     'Sparande ångrat: %s',
     'Sparande gjort om: %s',
-    'Den tidigare versionen finns inte längre på disken. Sparandet kan inte ångras.');
+    'Den tidigare versionen finns inte längre på disken. Sparandet kan inte ångras.',
+    'Rensa',
+    'Rensa allt och börja om: filer, skillnader och resultat. Ingen fil på disken ändras.',
+    'Exportera endast skillnaderna',
+    'Sida',
+    'Båda, i en fil',
+    'Båda, en fil för varje sida',
+    'Format',
+    'Endast raderna, som de är i filen',
+    'Rader med typ, sida och nummer',
+    'Rader att exportera: %s',
+    'Raderna exporteras som de är på disken. Ändringar som inte har sparats tas inte med.',
+    'Exportera');
 
-  cDanish: array[0..94] of string = (
+  cDanish: array[0..106] of string = (
     'Ændret',
     'Kun til venstre',
     'Kun til højre',
@@ -2813,9 +3141,21 @@ const
     'Spørg ikke igen',
     'Lagring fortrudt: %s',
     'Lagring gentaget: %s',
-    'Den forrige version er ikke længere på disken. Denne lagring kan ikke fortrydes.');
+    'Den forrige version er ikke længere på disken. Denne lagring kan ikke fortrydes.',
+    'Ryd',
+    'Ryd alt og begynd forfra: filer, forskelle og resultater. Ingen filer ændres på disken.',
+    'Eksportér kun forskellene',
+    'Side',
+    'Begge, i én fil',
+    'Begge, én fil for hver side',
+    'Format',
+    'Kun linjerne, som de er i filen',
+    'Linjer med type, side og nummer',
+    'Linjer, der eksporteres: %s',
+    'Linjerne eksporteres, som de er på disken. Ændringer, der ikke er gemt, medtages ikke.',
+    'Eksportér');
 
-  cIcelandic: array[0..94] of string = (
+  cIcelandic: array[0..106] of string = (
     'Breytt',
     'Aðeins vinstra megin',
     'Aðeins hægra megin',
@@ -2913,9 +3253,21 @@ const
     'Ekki spyrja aftur',
     'Vistun afturkölluð: %s',
     'Vistun endurtekin: %s',
-    'Fyrri útgáfa er ekki lengur á diskinum. Ekki er hægt að afturkalla þessa vistun.');
+    'Fyrri útgáfa er ekki lengur á diskinum. Ekki er hægt að afturkalla þessa vistun.',
+    'Hreinsa',
+    'Hreinsa allt og byrja upp á nýtt: skrár, mismun og niðurstöður. Engri skrá á diskinum er breytt.',
+    'Flytja aðeins út mismuninn',
+    'Hlið',
+    'Báðar, í einni skrá',
+    'Báðar, ein skrá fyrir hvora hlið',
+    'Snið',
+    'Aðeins línurnar, eins og þær eru í skránni',
+    'Línur með gerð, hlið og númeri',
+    'Línur til útflutnings: %s',
+    'Línurnar eru fluttar út eins og þær eru á diskinum. Óvistaðar breytingar eru ekki með.',
+    'Flytja út');
 
-  cFinnish: array[0..94] of string = (
+  cFinnish: array[0..106] of string = (
     'Muuttunut',
     'Vain vasemmalla',
     'Vain oikealla',
@@ -3013,9 +3365,21 @@ const
     'Älä kysy uudelleen',
     'Tallennus kumottu: %s',
     'Tallennus tehty uudelleen: %s',
-    'Edellinen versio ei ole enää levyllä. Tätä tallennusta ei voi kumota.');
+    'Edellinen versio ei ole enää levyllä. Tätä tallennusta ei voi kumota.',
+    'Tyhjennä',
+    'Tyhjennä kaikki ja aloita alusta: tiedostot, erot ja tulokset. Levyllä olevia tiedostoja ei muuteta.',
+    'Vie vain erot',
+    'Puoli',
+    'Molemmat, yhteen tiedostoon',
+    'Molemmat, oma tiedosto kummallekin puolelle',
+    'Muoto',
+    'Vain rivit, kuten ne ovat tiedostossa',
+    'Rivit tyypin, puolen ja numeron kanssa',
+    'Vietäviä rivejä: %s',
+    'Rivit viedään sellaisina kuin ne ovat levyllä. Tallentamattomat muutokset jäävät pois.',
+    'Vie');
 
-  cVietnamese: array[0..94] of string = (
+  cVietnamese: array[0..106] of string = (
     'Đã thay đổi',
     'Chỉ bên trái',
     'Chỉ bên phải',
@@ -3113,7 +3477,19 @@ const
     'Không hỏi lại',
     'Đã hoàn tác lần lưu: %s',
     'Đã làm lại lần lưu: %s',
-    'Phiên bản trước không còn trên đĩa. Không thể hoàn tác lần lưu này.');
+    'Phiên bản trước không còn trên đĩa. Không thể hoàn tác lần lưu này.',
+    'Xóa sạch',
+    'Xóa sạch mọi thứ và bắt đầu lại: tệp, khác biệt và kết quả. Không tệp nào trên đĩa bị thay đổi.',
+    'Chỉ xuất các khác biệt',
+    'Bên',
+    'Cả hai, trong một tệp',
+    'Cả hai, mỗi bên một tệp',
+    'Định dạng',
+    'Chỉ các dòng, đúng như trong tệp',
+    'Dòng kèm loại, bên và số dòng',
+    'Số dòng sẽ xuất: %s',
+    'Các dòng được xuất đúng như trên đĩa. Thay đổi chưa lưu không được bao gồm.',
+    'Xuất');
 
 procedure AddFastMergeTexts(const APut: TFMxPut);
 

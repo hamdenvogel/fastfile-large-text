@@ -7,6 +7,20 @@
 
 ---
 
+## ★ A publicar — FastMerge: limpar, exportar só as diferenças e relatório mais rápido (29/12/2026)
+
+- **Limpar**, ao lado de Comparar: volta a tela ao início (arquivos, diferenças, resultado por chave, regras, filtro e busca). Pergunta se houver alterações por salvar. Nenhum arquivo muda no disco; as preferências e o log ficam. Também encerra a possibilidade de desfazer gravações.
+- **Ferramentas → Exportar somente as diferenças** (também no botão direito): lado esquerdo, direito, ambos em um arquivo ou um arquivo para cada lado; por tipo (alterada, só na esquerda, só na direita, movida, conflito, ignorada), com a contagem de linhas.
+  - Formatos: só as linhas, como estão no arquivo; linhas com tipo, lado e número; CSV.
+  - O tipo é por linha: num bloco alterado, as linhas sem par contam como só daquele lado.
+  - Cancelar ou falhar não toca no arquivo que já existia.
+- **Relatório (patch):** 1,2 GB de 37 s para 3,4 s; com 2 milhões de diferenças, de 45 s para 13 s. Mesmo conteúdo.
+- **Mesclar por regra com texto:** de 30 s para 7 s em 1,2 GB de diferenças. Mesmo resultado.
+- O progresso dos dois agora é em bytes: um único bloco de vários GB não fica mais parado em 0%.
+- **Resumo com IA:** em linhas longas, mostra o trecho onde elas diferem, e não só o começo. Lê no máximo 1 MB por amostra, mesmo com linhas enormes.
+- **Correção:** comparar de novo, saindo do resultado por chave, podia dar erro ao redesenhar a tela.
+- Textos nos **30 idiomas**. Testes novos: `HugeDiffTest export`, `DiffPanelTest export | clear`.
+
 ## ★ A publicar — FastMerge: mais rápido, cancelar, desfazer gravação e log (29/12/2026)
 
 - **Comparar por chave, cerca de 6 vezes mais rápido:** usa todos os núcleos. Dois arquivos de 200 MB: de 3,05 s para cerca de 0,5 s. Dois arquivos de 5 GB: 19,6 s (522 MB/s).

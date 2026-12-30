@@ -127,6 +127,8 @@ type
     FSize: Int64;
   public
     BytesRead: Int64;
+    { Onde acabou a ultima leitura de linhas: a proxima continua dali, sem procurar. }
+    SeqLine, SeqOfs: Int64;
     constructor Create(const APath: string; const ASize: Int64);
     destructor Destroy; override;
     { Ponteiro para AOfs com pelo menos Min(AWant, resto do arquivo) bytes. }
@@ -254,6 +256,8 @@ type
     class function HeadLines(const APath: string; ACount: Integer): TArray<string>; static;
     procedure Stop;
     procedure WaitDone;
+    { Volta ao estado inicial: sem arquivos, diferencas nem gravacoes para desfazer. }
+    procedure Clear;
     function Percent: Double;
     function BytesDone: Int64;
     function BytesTotal: Int64;
@@ -275,6 +279,9 @@ type
     function EndLine(S: THdSide): Int64;
     { Texto bruto (sem quebra) das linhas pedidas, cortado em AMaxLen. }
     function ReadLines(S: THdSide; const AFirst: Int64; ACount, AMaxLen: Integer): TArray<RawByteString>;
+    { Comeco das primeiras linhas de um bloco, sem quebra: nunca le' mais que AMaxLen por linha
+      alem de 1 MB por bloco, por maior que ela seja. }
+    function BlockHead(S: THdSide; const B: THdBlock; ACount, AMaxLen: Integer): TArray<RawByteString>;
     function DecodeText(S: THdSide; const ARaw: RawByteString): string;
     function EditText(AIndex: Integer): RawByteString;
     procedure CloseViews;
@@ -1387,6 +1394,45 @@ begin
   begin
     FThread.WaitFor;
     FreeAndNil(FThread);
+  end;
+end;
+
+procedure THugeDiff.Clear;
+var
+  S: THdSide;
+begin
+  Stop;
+  WaitDone;
+  CloseViews;
+  SnapDrop(True);
+  FreeAndNil(FBase);
+  Lock;
+  try
+    FCount := 0;
+    FBlocks := nil;
+    FDiffTotal := 0;
+    FDiffLines := 0;
+    FGrouped := False;
+    FNeedRecompare := False;
+    FTexts.Clear;
+    FUndo.Clear;
+    FRedo.Clear;
+    FOpt := THdOptions.Default;
+    for S := hdLeft to hdRight do
+    begin
+      FreeAndNil(FRuleSet[S]);
+      FInfo[S] := Default(THdFileInfo);
+      FPoints[S] := nil;
+      FPointCount[S] := 0;
+      FEndLine[S] := 0;
+      FEndOfs[S] := 0;
+      FScratch[S] := nil;
+    end;
+    FError := '';
+    FState := hsIdle;
+    Inc(FVersion);
+  finally
+    Unlock;
   end;
 end;
 
@@ -2522,6 +2568,12 @@ var
 begin
   Result := FindPoint(S, ALine, Pt);
   if not Result then Exit;
+  with ViewReader(S) do
+    if (SeqLine > Pt.Line) and (SeqLine <= ALine) then
+    begin
+      Pt.Line := SeqLine;
+      Pt.Ofs := SeqOfs;
+    end;
   while (Pt.Line < ALine) and (Pt.Ofs < FInfo[S].Size) do
   begin
     P := ViewReader(S).Need(Pt.Ofs, 1, Av);
@@ -2569,10 +2621,56 @@ begin
     SetString(Result[I], PAnsiChar(P), N);
     Inc(Ofs, E);
   end;
+  ViewReader(S).SeqLine := AFirst + ACount;
+  ViewReader(S).SeqOfs := Ofs;
+end;
+
+function THugeDiff.BlockHead(S: THdSide; const B: THdBlock; ACount, AMaxLen: Integer): TArray<RawByteString>;
+const
+  cPeek = 1024 * 1024;
+var
+  P: PByte;
+  Av, At, E, N: NativeInt;
+  I, Eol: Integer;
+begin
+  Result := nil;
+  P := ViewReader(S).Need(B.Ofs[S], Max(cPeek, AMaxLen), Av);
+  if P = nil then Exit;
+  Av := Min(Int64(Min(Av, NativeInt(Max(cPeek, AMaxLen)))), B.Len[S]);
+  At := 0;
+  for I := 0 to Min(Int64(ACount), B.Count[S]) - 1 do
+  begin
+    if At >= Av then Break;
+    E := LineEnd(P + At, Av - At, FInfo[S]);
+    if E < 0 then N := Av - At else N := StripEol(P + At, E, FInfo[S], Eol);
+    N := Min(N, NativeInt(AMaxLen));
+    Dec(N, N mod FInfo[S].UnitLen);
+    { Cortada: nao deixar metade de um caractere UTF-8. }
+    if (FInfo[S].UnitLen = 1) and (At + N < Av) and IsUtf8Encoding(FInfo[S].Enc) then
+      while (N > 0) and (P[At + N] and $C0 = $80) do Dec(N);
+    SetLength(Result, I + 1);
+    SetString(Result[I], PAnsiChar(P + At), N);
+    if E < 0 then Break;
+    Inc(At, E);
+  end;
 end;
 
 function THugeDiff.DecodeText(S: THdSide; const ARaw: RawByteString): string;
+var
+  I: Integer;
+  P: PByte;
+  Q: PWord;
 begin
+  { So' ASCII, o caso comum: basta alargar cada byte. }
+  if (FInfo[S].UnitLen = 1) and ((FInfo[S].Enc = 'ANSI') or StartsStr('UTF-8', FInfo[S].Enc)) and
+    not HasHighBytes(PByte(PAnsiChar(ARaw)), Length(ARaw)) then
+  begin
+    SetLength(Result, Length(ARaw));
+    P := PByte(PAnsiChar(ARaw));
+    Q := PWord(PChar(Result));
+    for I := 0 to Length(ARaw) - 1 do Q[I] := P[I];
+    Exit;
+  end;
   Result := FileBytesToUnicodeText(AnsiString(ARaw), FInfo[S].Enc);
 end;
 
@@ -3539,6 +3637,10 @@ var
   Hit, All: Boolean;
   Find: string;
   Tick: Cardinal;
+  { Texto procurado so' ASCII: procura direto nos bytes das linhas so' ASCII. }
+  Ascii: Boolean;
+  FLo, FUp: RawByteString;
+  Done, Total: Int64;
 
   function TimeUp: Boolean;
   begin
@@ -3558,11 +3660,32 @@ var
     From := -1;
   end;
 
+  function HasText(P: PByte; N: NativeInt): Boolean;
+  var
+    A, B: Byte;
+    I, J, M: NativeInt;
+  begin
+    M := Length(FLo);
+    A := Ord(FLo[1]);
+    B := Ord(FUp[1]);
+    for I := 0 to N - M do
+      if (P[I] = A) or (P[I] = B) then
+      begin
+        J := 1;
+        while (J < M) and ((P[I + J] = Ord(FLo[J + 1])) or (P[I + J] = Ord(FUp[J + 1]))) do Inc(J);
+        if J >= M then Exit(True);
+      end;
+    Result := False;
+  end;
+
   function Match(Q: THdSide): Boolean;
   var
     X: string;
   begin
     if K >= Length(T[Q]) then Exit(False);
+    if not ARule.Regex and (FInfo[Q].UnitLen = 1) and
+      not HasHighBytes(PByte(PAnsiChar(T[Q][K])), Length(T[Q][K])) then
+      Exit(Ascii and HasText(PByte(PAnsiChar(T[Q][K])), Length(T[Q][K])));
     X := DecodeText(Q, T[Q][K]);
     if ARule.Regex then Exit(Rx.IsMatch(X));
     if not ARule.CaseSensitive then X := AnsiLowerCase(X);
@@ -3584,13 +3707,32 @@ begin
     else Rx := TRegEx.Create(Find, [roCompiled, roIgnoreCase]);
   end
   else if not ARule.CaseSensitive then Find := AnsiLowerCase(Find);
+  Ascii := True;
+  for K := 1 to Length(Find) do Ascii := Ascii and (Find[K] < #128);
+  if Ascii then
+  begin
+    FLo := RawByteString(Find);
+    FUp := FLo;
+    if not ARule.CaseSensitive then FUp := RawByteString(UpperCase(Find));
+  end;
+  { Em bytes: um unico bloco pode ter varios GB. }
+  Done := 0;
+  Total := 0;
+  if not All then
+    for I := 0 to FCount - 1 do
+      for S := hdLeft to hdRight do
+        if ARule.Where in [0, 1 + Ord(S)] then Inc(Total, FBlocks[I].Len[S]);
   for I := 0 to FCount - 1 do
   begin
     if I and 63 = 0 then
     begin
       if Assigned(AStop) and AStop() then raise EHdCancelled.Create('stopped');
-      if Assigned(AProgress) then AProgress(I, FCount);
+      if Assigned(AProgress) then
+        if All then AProgress(I, FCount) else AProgress(Min(Done, Total), Total);
     end;
+    if I > 0 then
+      for S := hdLeft to hdRight do
+        if ARule.Where in [0, 1 + Ord(S)] then Inc(Done, FBlocks[I - 1].Len[S]);
     if TimeUp then Break;
     B := FBlocks[I];
     if not (B.Kind in ARule.Kinds) or B.Pending then Continue;
@@ -3611,6 +3753,9 @@ begin
         if (ARule.Where in [0, 1 + Ord(S)]) and (Row < B.Count[S]) then
           T[S] := ReadLines(S, B.Line[S] + Row, Min(B.Count[S] - Row, Int64(cPage)), cMaxText);
       end;
+      if (Row > 0) and Assigned(AProgress) then
+        AProgress(Min(Done + Trunc((B.Len[hdLeft] * IfThen(ARule.Where <> 2, 1, 0) +
+          B.Len[hdRight] * IfThen(ARule.Where <> 1, 1, 0)) * (Row / B.Rows)), Total), Total);
       for K := 0 to Min(B.Rows - Row, Int64(cPage)) - 1 do
       begin
         Hit := Match(hdLeft) or Match(hdRight);
@@ -3623,7 +3768,8 @@ begin
     Close(Min(Row, B.Rows) - 1);
   end;
   SetLength(Result, N);
-  if Assigned(AProgress) then AProgress(FCount, FCount);
+  if Assigned(AProgress) then
+    if All then AProgress(FCount, FCount) else AProgress(Total, Total);
 end;
 
 procedure THugeDiff.TakeMarks(const AMarks: THdMarks; ATake: THdTake);
@@ -4770,44 +4916,97 @@ procedure THugeDiff.ExportDiff(const AOut: string; AHtml: Boolean; const AStop: 
   const AProgress: THdProgress);
 const
   cCtx = 3;
+  cOutBuf = 4 * 1024 * 1024;
 var
   Fs: TFileStream;
-  Buf: TBytesStream;
+  Buf: TBytes;
+  BufLen: NativeInt;
   I, J: Integer;
   B: THdBlock;
   First, Last: array[THdSide] of Int64;
   S: THdSide;
   N, MaxText: Integer;
+  Done, Total: Int64;      { bytes dos blocos }
 
-  procedure Put(const T: string; const AEol: string = #13#10);
-  var
-    U: UTF8String;
+  procedure PutRaw(P: PByte; ALen: NativeInt);
   begin
-    U := UTF8Encode(T + AEol);
-    Buf.WriteBuffer(U[1], Length(U));
-    if Buf.Size > 4 * 1024 * 1024 then
+    if ALen <= 0 then Exit;
+    if BufLen + ALen > cOutBuf then
     begin
-      Fs.WriteBuffer(Buf.Bytes[0], Buf.Size);
-      Buf.Size := 0;
+      if BufLen > 0 then Fs.WriteBuffer(Buf[0], BufLen);
+      BufLen := 0;
     end;
+    if ALen > cOutBuf then
+    begin
+      Fs.WriteBuffer(P^, ALen);
+      Exit;
+    end;
+    Move(P^, Buf[BufLen], ALen);
+    Inc(BufLen, ALen);
+  end;
+
+  procedure PutA(const T: RawByteString); inline;
+  begin
+    PutRaw(PByte(PAnsiChar(T)), Length(T));
+  end;
+
+  procedure Put(const T: string);
+  begin
+    PutA(UTF8Encode(T + #13#10));
+  end;
+
+  { Uma linha do arquivo em UTF-8; AEsc: para HTML. }
+  procedure PutLine(Q: THdSide; const ARaw: RawByteString; AEsc: Boolean);
+  var
+    U: RawByteString;
+    P: PByte;
+    K, From, Cnt: NativeInt;
+  begin
+    U := ARaw;
+    { Cortada, a ultima letra pode estar pela metade: a conversao resolve. }
+    if (FInfo[Q].UnitLen > 1) or (HasHighBytes(PByte(PAnsiChar(U)), Length(U)) and
+      (not IsUtf8Encoding(FInfo[Q].Enc) or (Length(U) >= MaxText))) then
+      U := UTF8Encode(DecodeText(Q, ARaw));
+    P := PByte(PAnsiChar(U));
+    Cnt := Length(U);
+    if not AEsc then
+    begin
+      PutRaw(P, Cnt);
+      Exit;
+    end;
+    From := 0;
+    for K := 0 to Cnt - 1 do
+      case P[K] of
+        Ord('&'), Ord('<'), Ord('>'):
+          begin
+            PutRaw(P + From, K - From);
+            From := K + 1;
+            case P[K] of
+              Ord('&'): PutA('&amp;');
+              Ord('<'): PutA('&lt;');
+            else
+              PutA('&gt;');
+            end;
+          end;
+      end;
+    PutRaw(P + From, Cnt - From);
   end;
 
   { Patch: a linha leva a quebra do proprio arquivo. }
-  procedure PutPatch(Q: THdSide; ASign: Char; const ALine: Int64; const ARaw: RawByteString);
+  procedure PutPatch(Q: THdSide; ASign: AnsiChar; const ALine: Int64; const ARaw: RawByteString);
   var
     P: PByte;
     Av: NativeInt;
     Eol: Integer;
   begin
-    if FInfo[Q].Eol = #13#10 then
-      Put(ASign + DecodeText(Q, ARaw))
-    else
-      Put(ASign + DecodeText(Q, ARaw), #10);
+    PutRaw(@ASign, 1);
+    PutLine(Q, ARaw, False);
+    if FInfo[Q].Eol = #13#10 then PutA(#13#10) else PutA(#10);
     if (ALine = FEndLine[Q] - 1) and (FInfo[Q].Size >= FInfo[Q].UnitLen) then
     begin
       P := ViewReader(Q).Need(FInfo[Q].Size - FInfo[Q].UnitLen, FInfo[Q].UnitLen, Av);
       StripEol(P, FInfo[Q].UnitLen, FInfo[Q], Eol);
-      if Eol = 0 then Put('\ No newline at end of file', #10);
+      if Eol = 0 then PutA('\ No newline at end of file'#10);
     end;
   end;
 
@@ -4826,7 +5025,7 @@ var
     A, C, NL, NR: Int64;
     X, Y: TArray<RawByteString>;
     K, M: Integer;
-    T1, T2, N1, N2: string;
+    Has1, Has2: Boolean;
   begin
     A := L1;
     C := R1;
@@ -4840,7 +5039,7 @@ var
       if not AHtml then
       begin
         for K := 0 to High(X) do
-          PutPatch(hdLeft, IfThen(ACls = 0, ' ', '-')[1], A + K, X[K]);
+          PutPatch(hdLeft, AnsiChar(IfThen(ACls = 0, Ord(' '), Ord('-'))), A + K, X[K]);
         if ACls <> 0 then
           for K := 0 to High(Y) do
             PutPatch(hdRight, '+', C + K, Y[K]);
@@ -4850,26 +5049,25 @@ var
         M := Max(Length(X), Length(Y));
         for K := 0 to M - 1 do
         begin
-          T1 := '';
-          T2 := '';
-          N1 := '';
-          N2 := '';
-          if K < Length(X) then
-          begin
-            T1 := Esc(DecodeText(hdLeft, X[K]));
-            N1 := IntToStr(A + K);
-          end;
-          if K < Length(Y) then
-          begin
-            T2 := Esc(DecodeText(hdRight, Y[K]));
-            N2 := IntToStr(C + K);
-          end;
-          if ACls = 0 then
-            Put('<tr><th>' + N1 + '</th><td>' + T1 + '</td><th>' + N2 + '</th><td>' + T2 + '</td></tr>')
-          else
-            Put('<tr class="d"><th>' + N1 + '</th><td' + IfThen(N1 = '', ' class="g"', '') + '>' + T1 +
-              '</td><th>' + N2 + '</th><td' + IfThen(N2 = '', ' class="g"', '') + '>' + T2 + '</td></tr>');
+          Has1 := K < Length(X);
+          Has2 := K < Length(Y);
+          if ACls = 0 then PutA('<tr><th>') else PutA('<tr class="d"><th>');
+          if Has1 then PutA(RawByteString(IntToStr(A + K)));
+          if Has1 or (ACls = 0) then PutA('</th><td>') else PutA('</th><td class="g">');
+          if Has1 then PutLine(hdLeft, X[K], True);
+          PutA('</td><th>');
+          if Has2 then PutA(RawByteString(IntToStr(C + K)));
+          if Has2 or (ACls = 0) then PutA('</th><td>') else PutA('</th><td class="g">');
+          if Has2 then PutLine(hdRight, Y[K], True);
+          PutA('</td></tr>'#13#10);
         end;
+      end;
+      if ACls <> 0 then
+      begin
+        { Em bytes: um unico bloco pode ter varios GB. }
+        for K := 0 to High(X) do Inc(Done, Length(X[K]));
+        for K := 0 to High(Y) do Inc(Done, Length(Y[K]));
+        if Assigned(AProgress) then AProgress(Min(Done, Total), Total);
       end;
       if (Length(X) < NL) or (Length(Y) < NR) then Break;
       Inc(A, NL);
@@ -4882,8 +5080,12 @@ begin
   { Os blocos ignorados tambem entram: sem eles as linhas dos dois lados deixam de casar. }
   N := FCount;
   if AHtml then MaxText := 64 * 1024 else MaxText := cMaxLineBytes;
+  Done := 0;
+  Total := 0;
+  for I := 0 to N - 1 do Inc(Total, FBlocks[I].Len[hdLeft] + FBlocks[I].Len[hdRight]);
+  SetLength(Buf, cOutBuf);
+  BufLen := 0;
   Fs := TFileStream.Create(AOut, fmCreate);
-  Buf := TBytesStream.Create;
   try
     try
       if AHtml then
@@ -4941,12 +5143,11 @@ begin
         end;
         Lines(Last[hdLeft], Last[hdLeft] + B.Count[hdRight],
           Last[hdRight], Last[hdRight] + B.Count[hdRight], 0);
-        if Assigned(AProgress) then AProgress(I, N);
       end;
       if AHtml then Put('</table></body></html>');
-      if Buf.Size > 0 then Fs.WriteBuffer(Buf.Bytes[0], Buf.Size);
+      if BufLen > 0 then Fs.WriteBuffer(Buf[0], BufLen);
+      if Assigned(AProgress) then AProgress(Total, Total);
     finally
-      Buf.Free;
       Fs.Free;
     end;
   except

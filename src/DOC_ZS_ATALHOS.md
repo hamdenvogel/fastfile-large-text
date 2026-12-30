@@ -306,7 +306,8 @@ Aplicam-se em modo normal; em Zero Scan valem as regras de §4 para Ctrl+F / F3 
 | **Ctrl+S** | Salvar os lados alterados, em uma passada cancelável |
 | **Enter** / **duplo clique** | Editar a linha no próprio painel: **Enter** confirma, **Esc** cancela, **↑ ↓** confirma e edita a linha seguinte |
 | **Clique na legenda** | Próxima diferença daquele tipo |
-| **Ferramentas ▾** | Comparar por chave, regras, mesclar por regra, três vias, aplicar patch, resumo com IA |
+| **Ferramentas ▾** | Comparar por chave, regras, mesclar por regra, três vias, aplicar patch, exportar só as diferenças, resumo com IA |
+| **Limpar** | Recomeçar com a tela vazia; nada muda no disco |
 | **Ctrl+Z** / **Ctrl+Y** | Desfazer / refazer as decisões e, depois delas, a última gravação (com pergunta) |
 | **Log ▾** | Operações da sessão; gravar em arquivo é opcional |
 | **Esc** | Cancelar o que estiver em andamento; parado, fechar a aba (com alterações por salvar, pede confirmação) |

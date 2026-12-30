@@ -7,7 +7,7 @@ unit uFastMergeDlgs;
 interface
 
 uses
-  System.SysUtils, System.Classes, uHugeDiff, uDiffRules, uKeyDiff;
+  System.SysUtils, System.Classes, uHugeDiff, uDiffRules, uKeyDiff, uDiffExport;
 
 type
   { Conta o que a regra alcanca e devolve o texto para mostrar. Vazio: cancelado. }
@@ -20,6 +20,9 @@ function EditMergeRule(AOwner: TComponent; var ARule: THdMergeRule; var ATake: T
   const APreview: TRulePreview): Boolean;
 { AMake: o texto, com ou sem dados anonimos. }
 function ConfirmAiText(AOwner: TComponent; const AMake: TFunc<Boolean, string>; out AText: string): Boolean;
+{ O que exportar. ACounts: linhas de cada tipo; APending: ha' decisoes por salvar. }
+function EditExport(AOwner: TComponent; const ACounts: TDxCounts; APending: Boolean;
+  var AOpt: TDxOptions): Boolean;
 { As operacoes desta sessao. AToFile: gravar tambem em disco. }
 procedure ShowFmLog(AOwner: TComponent; var AToFile: Boolean);
 
@@ -552,6 +555,97 @@ begin
     Result := D.Run;
     AText := Memo.Text;
   finally
+    D.Free;
+  end;
+end;
+
+{ --- exportar so' as diferencas ------------------------------------------------------ }
+
+function EditExport(AOwner: TComponent; const ACounts: TDxCounts; APending: Boolean;
+  var AOpt: TDxOptions): Boolean;
+const
+  cKinds: array[0..5] of THdKind = (hkChanged, hkOnlyLeft, hkOnlyRight, hkMoved, hkConflict, hkIgnored);
+  cKeys: array[0..5] of string = ('FMx.Legend.Changed', 'FMx.Legend.OnlyLeft', 'FMx.Legend.OnlyRight',
+    'FMx.Legend.Moved', 'FMx.Legend.Conflict', 'FMx.Legend.Ignored');
+var
+  D: TFmDlg;
+  Side, Fmt: TComboBox;
+  Kd: array[0..5] of TCheckBox;
+  Total: TLabel;
+  C: TDxCounts;
+  O: TDxOptions;
+  I: Integer;
+  Read: TFunc<Int64>;
+  Show: TProc;
+begin
+  C := ACounts;
+  D := TFmDlg.CreateDlg(AOwner, TrText('FMx.ExpDiffs'), TrText('FMx.ExpGo'), 480, 470);
+  try
+    I := 2;
+    if AOpt.Sides = [hdLeft] then I := 0
+    else if AOpt.Sides = [hdRight] then I := 1
+    else if AOpt.Split then I := 3;
+    Side := D.AddCombo(TrText('FMx.ExpSide'), [TrText('Left file'), TrText('Right file'),
+      TrText('FMx.ExpBoth1'), TrText('FMx.ExpBoth2')], I);
+    D.AddLabel(TrText('FMx.Kinds'));
+    for I := 0 to High(cKinds) do
+    begin
+      Kd[I] := D.AddCheck(TrText(cKeys[I]) + ' (0)', cKinds[I] in AOpt.Kinds);
+      { Os menos comuns so' aparecem quando existem. }
+      Kd[I].Visible := (I < 3) or (DxTotal(C, [cKinds[I]], [hdLeft, hdRight]) > 0);
+    end;
+    Fmt := D.AddCombo(TrText('FMx.ExpFormat'), [TrText('FMx.ExpPlain'), TrText('FMx.ExpMarked'), 'CSV (;)'],
+      Ord(AOpt.Format));
+    Total := D.AddLabel(' ');
+    if APending then D.AddLabel(TrText('FMx.ExpInfo'), True);
+    { Le' os campos e devolve quantas linhas saem. }
+    Read :=
+      function: Int64
+      var
+        K: Integer;
+      begin
+        O := TDxOptions.Default;
+        case Side.ItemIndex of
+          0: O.Sides := [hdLeft];
+          1: O.Sides := [hdRight];
+          3: O.Split := True;
+        end;
+        O.Format := TDxFormat(Max(0, Fmt.ItemIndex));
+        O.Kinds := [];
+        for K := 0 to High(cKinds) do
+          if Kd[K].Checked and Kd[K].Visible then Include(O.Kinds, cKinds[K]);
+        Result := DxTotal(C, O.Kinds, O.Sides);
+      end;
+    Show :=
+      procedure
+      var
+        K: Integer;
+      begin
+        Total.Caption := Format(TrText('FMx.ExpLines: %s'), [FormatFloat('#,##0', Read())]);
+        for K := 0 to High(cKinds) do
+          Kd[K].Caption := StringReplace(TrText(cKeys[K]), '&', '&&', [rfReplaceAll]) + ' (' +
+            FormatFloat('#,##0', DxTotal(C, [cKinds[K]], O.Sides)) + ')';
+        D.Relayout;
+      end;
+    Side.OnChange := Handler(D, Show);
+    for I := 0 to High(cKinds) do Kd[I].OnClick := Side.OnChange;
+    Show();
+    D.OnCheck :=
+      function: Boolean
+      begin
+        Result := Read() > 0;
+        if not Result then FastFileMsgWarn(Total.Caption);
+      end;
+    Result := D.Run;
+    if Result then
+    begin
+      Read();
+      AOpt := O;
+    end;
+  finally
+    { Os metodos anonimos se referem uns aos outros. }
+    Show := nil;
+    Read := nil;
     D.Free;
   end;
 end;

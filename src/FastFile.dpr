@@ -56,6 +56,7 @@ uses
   uDiffMergeView in 'uDiffMergeView.pas',
   uDiffMergePanel in 'uDiffMergePanel.pas',
   uDiffRules in 'uDiffRules.pas',
+  uDiffExport in 'uDiffExport.pas',
   uDiffLegend in 'uDiffLegend.pas',
   uKeyDiff in 'uKeyDiff.pas',
   uSaveUndo in 'uSaveUndo.pas',

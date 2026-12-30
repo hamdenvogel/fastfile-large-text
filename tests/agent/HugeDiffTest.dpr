@@ -2,14 +2,14 @@ program HugeDiffTest;
 
 { Whole-file diff and merge engine (uHugeDiff).
 
-  HugeDiffTest [part]          the checks, or one part (options, far, repeated, texts, undo1..undo4,
+  HugeDiffTest [part]          the checks, or one part (options, far, repeated, texts, export, undo1..undo4,
                                merges1..merges4)
   HugeDiffTest bench MB [dir]  times on two generated files of MB megabytes }
 
 {$APPTYPE CONSOLE}
 
 uses
-  Windows, SysUtils, StrUtils, Classes, Math, uFastFilePaths, uHugeDiff, uSaveUndo;
+  Windows, SysUtils, StrUtils, Classes, Math, uFastFilePaths, uHugeDiff, uSaveUndo, uDiffExport;
 
 var
   Dir, LPath, RPath: string;
@@ -1080,6 +1080,250 @@ begin
   end;
 end;
 
+{ What the export should write, line by line, from the blocks and the two files. }
+function ExportOracle(D: THugeDiff; const O: TDxOptions; ASides: TDxSides; out ALines: Int64): RawByteString;
+var
+  X: array[THdSide] of TArray<RawByteString>;
+  I: Integer;
+  Row: Int64;
+  B: THdBlock;
+  S: THdSide;
+  K: THdKind;
+  T, Line: RawByteString;
+  Some: Boolean;
+begin
+  X[hdLeft] := SplitRaw(GetFile(LPath));
+  X[hdRight] := SplitRaw(GetFile(RPath));
+  Result := '';
+  ALines := 0;
+  if O.Format <> dfPlain then Result := #$EF#$BB#$BF;
+  if O.Format = dfCsv then
+  begin
+    Result := Result + '"kind"';
+    for S in ASides do Result := Result + ';"n' + RawByteString(IntToStr(Ord(S))) + '";"t' + RawByteString(IntToStr(Ord(S))) + '"';
+    Result := Result + #13#10;
+  end;
+  for I := 0 to D.Count - 1 do
+  begin
+    B := D.Blocks[I];
+    B.Take := htNone;
+    for Row := 0 to B.Rows - 1 do
+    begin
+      K := B.Kind;
+      if K = hkChanged then
+        if Row >= B.Count[hdLeft] then K := hkOnlyRight
+        else if Row >= B.Count[hdRight] then K := hkOnlyLeft;
+      if not (K in O.Kinds) then Continue;
+      Line := '"' + RawByteString(O.KindNames[K]) + '"';
+      Some := False;
+      for S in ASides do
+      begin
+        if Row >= B.Count[S] then
+        begin
+          Line := Line + ';;';
+          Continue;
+        end;
+        Some := True;
+        Inc(ALines);
+        T := X[S][B.Line[S] - 1 + Row];
+        while (T <> '') and (T[Length(T)] in [#10, #13]) do SetLength(T, Length(T) - 1);
+        case O.Format of
+          dfPlain: Result := Result + T + #13#10;
+          dfMarked: Result := Result + '[' + RawByteString(O.KindNames[K]) + '] ' + RawByteString(IfThen(S = hdLeft, '-', '+')) +
+            ' ' + RawByteString(IntToStr(B.Line[S] + Row)) + ': ' + T + #13#10;
+        else
+          Line := Line + ';' + RawByteString(IntToStr(B.Line[S] + Row)) + ';"' +
+            RawByteString(StringReplace(string(T), '"', '""', [rfReplaceAll])) + '"';
+        end;
+      end;
+      if (O.Format = dfCsv) and Some then Result := Result + Line + #13#10;
+    end;
+  end;
+end;
+
+procedure ExportChecks;
+var
+  D: THugeDiff;
+  O: TDxOptions;
+  I, J: Integer;
+  K: THdKind;
+  S: THdSide;
+  N, M: Int64;
+  Want: RawByteString;
+  Out1: string;
+  L, R: RawByteString;
+
+  function U16(const T: string): RawByteString;
+  begin
+    SetString(Result, PAnsiChar(PChar(T)), Length(T) * 2);
+  end;
+
+  function Left(const AMask: string): Integer;
+  var
+    F: TSearchRec;
+  begin
+    Result := 0;
+    if FindFirst(Dir + AMask, faAnyFile, F) <> 0 then Exit;
+    repeat Inc(Result) until FindNext(F) <> 0;
+    FindClose(F);
+  end;
+
+begin
+  Out1 := Dir + 'exp.txt';
+  D := THugeDiff.Create;
+  try
+    O := TDxOptions.Default;
+    for K := Low(THdKind) to High(THdKind) do O.KindNames[K] := 'k' + IntToStr(Ord(K));
+    O.HeadKind := 'kind';
+    for S := hdLeft to hdRight do
+    begin
+      O.HeadLine[S] := 'n' + IntToStr(Ord(S));
+      O.HeadText[S] := 't' + IntToStr(Ord(S));
+    end;
+    for I := 1 to 60 do
+    begin
+      RandSeed := I;
+      MakePair(200 + Random(2000), 50 + Random(100000), Random(60), Random(12), #13#10, Random(3) = 0);
+      Compare(D, THdOptions.Default);
+      { A decision does not change what is exported. }
+      if (I mod 4 = 0) and (D.Count > 0) then D.TakeBlocks(0, D.Count div 2, htLeft);
+      for J := 1 to 12 do
+      begin
+        O.Format := TDxFormat(J mod 3);
+        O.Split := Random(4) = 0;
+        case Random(3) of
+          0: O.Sides := [hdLeft];
+          1: O.Sides := [hdRight];
+        else
+          O.Sides := [hdLeft, hdRight];
+        end;
+        O.Kinds := [];
+        for K := hkChanged to hkMoved do
+          if Random(3) > 0 then Include(O.Kinds, K);
+        N := DxExport(D, Out1, O, nil, nil);
+        Check(Format('count %d %d', [I, J]), N = DxTotal(DxCount(D), O.Kinds, O.Sides));
+        if O.Split and (O.Sides = [hdLeft, hdRight]) then
+        begin
+          M := 0;
+          for S := hdLeft to hdRight do
+          begin
+            Want := ExportOracle(D, O, [S], N);
+            Inc(M, N);
+            Check(Format('split %d %d', [I, J]), GetFile(DxSplitPath(Out1, S)) = Want);
+          end;
+          Check(Format('split lines %d %d', [I, J]), M = DxTotal(DxCount(D), O.Kinds, O.Sides));
+        end
+        else
+        begin
+          Want := ExportOracle(D, O, O.Sides, M);
+          Check(Format('export %d %d', [I, J]), (GetFile(Out1) = Want) and (M = N),
+            Format('fmt %d, %d bytes, expected %d', [Ord(O.Format), Length(GetFile(Out1)), Length(Want)]));
+        end;
+      end;
+    end;
+
+    { Quotes, semicolons, ANSI accents and a file without the last break. }
+    PutFile(LPath, 'a'#10'x "q";y '#$E9#10'z'#10'last');
+    PutFile(RPath, 'a'#10'X'#10'z'#10'other'#10'more'#10);
+    Compare(D, THdOptions.Default);
+    O := TDxOptions.Default;
+    O.KindNames[hkChanged] := 'C';
+    O.KindNames[hkOnlyRight] := 'R';
+    O.Format := dfCsv;
+    N := DxExport(D, Out1, O, nil, nil);
+    Check('csv text', (N = 5) and (GetFile(Out1) = #$EF#$BB#$BF'"";"";"";"";""'#13#10 +
+      '"C";2;"x ""q"";y '#$C3#$A9'";2;"X"'#13#10'"C";4;"last";4;"other"'#13#10'"R";;;5;"more"'#13#10), string(GetFile(Out1)));
+    O.Format := dfPlain;
+    O.Sides := [hdLeft];
+    DxExport(D, Out1, O, nil, nil);
+    Check('plain keeps the bytes', GetFile(Out1) = 'x "q";y '#$E9#10'last'#10);
+
+    { UTF-16 on one side: same bytes alone, UTF-8 when both go to one file. }
+    L := #$FF#$FE + U16('a'#13#10'caf'#$E9' '#$4E2D#13#10'z'#13#10);
+    R := #$EF#$BB#$BF'a'#13#10'tea'#13#10'z'#13#10;
+    PutFile(LPath, L);
+    PutFile(RPath, R);
+    Compare(D, THdOptions.Default);
+    Check('utf-16 blocks', D.Count = 1);
+    DxExport(D, Out1, O, nil, nil);
+    Check('utf-16 alone', GetFile(Out1) = #$FF#$FE + U16('caf'#$E9' '#$4E2D#13#10));
+    O.Sides := [hdLeft, hdRight];
+    DxExport(D, Out1, O, nil, nil);
+    Check('mixed goes to utf-8', GetFile(Out1) = #$EF#$BB#$BF'caf'#$C3#$A9' '#$E4#$B8#$AD#13#10'tea'#13#10);
+
+    { Too many differences: blocks swallow equal lines, which must not come out. }
+    L := '';
+    R := '';
+    for I := 1 to 4000 do
+    begin
+      L := L + 'same ' + RawByteString(IntToStr(I)) + #10;
+      R := R + 'same ' + RawByteString(IntToStr(I)) + #10;
+      L := L + 'old ' + RawByteString(IntToStr(I)) + #10;
+      R := R + 'new ' + RawByteString(IntToStr(I)) + #10;
+    end;
+    PutFile(LPath, L);
+    PutFile(RPath, R);
+    D.MaxBlocks := 100;
+    Compare(D, THdOptions.Default);
+    Check('grouped', D.Grouped);
+    O.Sides := [hdRight];
+    N := DxExport(D, Out1, O, nil, nil);
+    Check('grouped exports only differences', (N = 4000) and (Pos('same', string(GetFile(Out1))) = 0), IntToStr(N));
+    D.MaxBlocks := 4000000;
+
+    { Cancelled or changed outside: the file that was there stays, and nothing is left behind. }
+    L := '';
+    for I := 1 to 400000 do L := L + 'line of the left side ' + RawByteString(IntToStr(I)) + #10;
+    PutFile(LPath, L);
+    PutFile(RPath, 'one'#10);
+    Compare(D, THdOptions.Default);
+    PutFile(Out1, 'precious');
+    O.Sides := [hdLeft];
+    M := 0;
+    try
+      DxExport(D, Out1, O, function: Boolean begin Result := M > 0 end,
+        procedure(const ADone, ATotal: Int64) begin M := ADone end);
+      Check('should be cancelled', False);
+    except
+      on EHdCancelled do Check('cancelled half way', M > 0);
+    end;
+    Check('cancel keeps the old file', (GetFile(Out1) = 'precious') and (Left('ff_*') = 0));
+    PutFile(LPath, L + 'x');
+    try
+      DxExport(D, Out1, O, nil, nil);
+      Check('should be refused', False);
+    except
+      on EHdChanged do Check('changed file refused', GetFile(Out1) = 'precious');
+    end;
+
+    { Cleared: as if just created, files free, and usable again. }
+    D.Clear;
+    Check('clear', (D.State = hsIdle) and (D.Count = 0) and (D.DiffTotal = 0) and (D.Info(hdLeft).Path = '') and
+      (D.EndLine(hdLeft) = -1) and not D.CanUndo and not D.CanUndoSave and (D.KindCounts[hkOnlyLeft] = 0) and
+      (D.BytesDone = 0));
+    Check('files are free', SysUtils.DeleteFile(LPath) and SysUtils.DeleteFile(RPath));
+    PutFile(LPath, 'a'#10'b'#10);
+    PutFile(RPath, 'a'#10'c'#10);
+    Compare(D, THdOptions.Default);
+    Check('compares again', (D.State = hsDone) and (D.Count = 1));
+    { Clear in the middle of a comparison. }
+    PutFile(LPath, L + L + L + L);
+    PutFile(RPath, L + L + L + 'z' + L);
+    for I := 1 to 10 do
+    begin
+      D.Start(LPath, RPath, THdOptions.Default);
+      Sleep(I);
+      D.Clear;
+      Check('clear while running', (D.State = hsIdle) and (D.Count = 0));
+    end;
+  finally
+    Cur := nil;
+    D.Free;
+    SysUtils.DeleteFile(Out1);
+    for S := hdLeft to hdRight do SysUtils.DeleteFile(DxSplitPath(Out1, S));
+  end;
+end;
+
 { No parameter: all of them. Each part has its own folder, so parts can run at the same time. }
 function Part(const AName: string): Boolean;
 begin
@@ -1127,6 +1371,7 @@ begin
     if Part('far') then FarResync;
     if Part('repeated') then RepeatedLines;
     if Part('texts') then FindChecks;
+    if Part('export') then ExportChecks;
     for K := 1 to 4 do
       if Part('undo' + IntToStr(K)) then SaveUndo(K * 1000, K * 1000 + 24);
     if Part('merges1') then RandomMerges(1, 100);

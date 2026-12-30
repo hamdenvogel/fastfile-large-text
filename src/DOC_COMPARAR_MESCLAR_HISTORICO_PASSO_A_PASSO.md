@@ -62,6 +62,8 @@ O botão **▼** de cada lado mostra: arquivos já comparados, arquivos parecido
 
 **Desfazer uma gravação:** o arquivo no disco volta à versão anterior e as alterações voltam como não salvas. O programa pergunta antes. Se só bytes foram guardados e o tamanho mudou, desfazer regrava o arquivo e leva um tempo parecido com o de salvar, ou maior; com a versão anterior inteira guardada, é imediato. Vale até fechar a aba ou comparar outros arquivos.
 
+**Limpar** (ao lado de Comparar): recomeça com a tela vazia. Nenhum arquivo muda no disco, mas gravações anteriores não podem mais ser desfeitas.
+
 **Log ▾** (canto inferior direito): operações da sessão, com tempos e resultados. **Gravar o log em arquivo** guarda também em disco.
 
 ---
@@ -75,6 +77,7 @@ O botão **▼** de cada lado mostra: arquivos já comparados, arquivos parecido
 | Mesclar por regra | Copia as linhas que contêm um texto ou expressão, por tipo e lado. **Pré-visualizar** conta antes de aplicar. |
 | Mesclar em três vias | Usa um arquivo base comum: decide o que só um lado mudou e marca os conflitos. |
 | Aplicar patch | Aplica um patch unificado no arquivo da esquerda e grava em outro arquivo. |
+| Exportar somente as diferenças | Grava só as linhas diferentes: de um lado, de ambos em um arquivo ou em dois; por tipo; só o texto, com tipo/lado/número, ou CSV. |
 | Resumir diferenças com IA | Envia quantidades e uma amostra, depois de você revisar o texto. |
 
 Colunas: número, intervalo (`5-7`) ou nome do cabeçalho. Em largura fixa, posições (`1-10, 25-32`).
@@ -133,6 +136,7 @@ Cada item guarda o tag em **`Item.Data`** e **`lvHistFileCustomDrawItem`** usa *
 | `uDiffMergePanel.pas` | Comandos, menus, trabalhos em thread |
 | `uDiffLegend.pas` | Legenda das cores |
 | `uDiffRules.pas` | Regras de colunas e valores |
+| `uDiffExport.pas` | Exportação só das diferenças |
 | `uKeyDiff.pas` / `uKeyDiffPanel.pas` | Comparação por chave: motor e tela |
 | `uPatchApply.pas` | Aplicação de patch |
 | `uSaveUndo.pas` | Versão anterior guardada para desfazer uma gravação |

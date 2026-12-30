@@ -10,7 +10,8 @@ uses
   Vcl.Forms, Vcl.Buttons, Vcl.Controls, Vcl.Graphics, Vcl.Imaging.pngimage,
   Winapi.CommCtrl, Vcl.StdCtrls, Vcl.ExtCtrls, Vcl.ComCtrls, uDiffRules, uDiffLegend, uKeyDiff, uKeyDiffPanel,
   uPatchApply, uFastMergeDlgs, uFastMergeLog, uI18nFastMerge,
-  uI18n, uBidiLayout, uHugeDiff, uDiffMergeView, uDiffMergePanel, uDiffVersions, uFastMergeUI;
+  uI18n, uBidiLayout, uHugeDiff, uDiffMergeView, uDiffMergePanel, uDiffVersions, uFastMergeUI, uDiffExport,
+  sSpeedButton;
 
 function PrintWindow(Wnd: HWND; DC: HDC; Flags: UINT): BOOL; stdcall; external user32;
 
@@ -1041,6 +1042,156 @@ begin
     SameText(P.PathEdit(hdRight).Text, Dir + 'p2.txt'));
 end;
 
+{ Long lines: the sample shows where they differ, and no personal data cut in half. }
+procedure TestAiLong;
+var
+  X: string;
+  T: string;
+  I: Integer;
+begin
+  X := '';
+  for I := 1 to 400 do X := X + 'word' + IntToStr(I) + ' ';
+  PutFile(Dir + 'l1.txt', RawByteString('k'#10 + X + 'mail joao.silva.souza@example.com LEFTHERE ' + X + #10'z'#10));
+  PutFile(Dir + 'l2.txt', RawByteString('k'#10 + X + 'mail joao.silva.souza@example.com RIGHTHERE ' + X + #10'z'#10));
+  P.SetFiles(Dir + 'l1.txt', Dir + 'l2.txt');
+  CompareWait;
+  T := P.AiText(False);
+  Check('long line shows the difference', (Pos('LEFTHERE', T) > 0) and (Pos('RIGHTHERE', T) > 0) and
+    (Pos(#$2026' ', T) > 0) and (Length(T) < 1500));
+  T := P.AiText(True);
+  Check('long line anonymous', (Pos('LEFTHERE', T) > 0) and (Pos('silva', T) = 0) and (Pos('example.com', T) = 0));
+end;
+
+procedure TestExport;
+var
+  O: TDxOptions;
+  A: RawByteString;
+begin
+  PutFile(Dir + 'e1.txt', 'k1'#10'old'#10'k2'#10'gone'#10'k3'#10);
+  PutFile(Dir + 'e2.txt', 'k1'#10'new'#10'k2'#10'k3'#10'added'#10);
+  P.SetFiles(Dir + 'e1.txt', Dir + 'e2.txt');
+  CompareWait;
+  O := TDxOptions.Default;
+  P.StartExportLines(O, Dir + 'e.out.txt');
+  WaitJob;
+  A := #$EF#$BB#$BF + UTF8Encode('[' + TrText('FMx.Legend.Changed') + '] - 2: old'#13#10'[' + TrText('FMx.Legend.Changed') +
+    '] + 2: new'#13#10'[' + TrText('FMx.Legend.OnlyLeft') + '] - 4: gone'#13#10'[' + TrText('FMx.Legend.OnlyRight') +
+    '] + 5: added'#13#10);
+  Check('export both', GetFile(Dir + 'e.out.txt') = A);
+  O.Split := True;
+  O.Format := dfPlain;
+  P.StartExportLines(O, Dir + 'e.out.txt');
+  WaitJob;
+  Check('export split', (GetFile(Dir + 'e.out_left.txt') = 'old'#10'gone'#10) and
+    (GetFile(Dir + 'e.out_right.txt') = 'new'#10'added'#10));
+  O.Sides := [hdRight];
+  O.Kinds := [hkOnlyRight];
+  P.StartExportLines(O, Dir + 'e.out.txt');
+  WaitJob;
+  Check('export only added', GetFile(Dir + 'e.out.txt') = 'added'#10);
+  Check('export in the log', Pos('e.out.txt', TFmLog.Text) > 0);
+end;
+
+{ Back to an empty screen, from any state. }
+procedure TestClear;
+var
+  O: TKeyOptions;
+  R: TDiffRules;
+
+  procedure Button;
+  var
+    I: Integer;
+  begin
+    for I := 0 to P.ControlCount - 1 do
+      if (P.Controls[I] is TsSpeedButton) and (TsSpeedButton(P.Controls[I]).Caption = TrText('FMx.Reset')) then
+      begin
+        Check('clear enabled', P.Controls[I].Enabled);
+        TsSpeedButton(P.Controls[I]).Click;
+        Pump(50);
+        Check('clear disabled when empty', P.Controls[I].Enabled = (P.PathEdit(hdLeft).Text <> ''));
+        Exit;
+      end;
+    Check('clear button exists', False);
+  end;
+
+  procedure Empty(const AName: string);
+  begin
+    Check(AName + ' fields', (P.PathEdit(hdLeft).Text = '') and (P.PathEdit(hdRight).Text = ''));
+    Check(AName + ' model', (P.Model.State = hsIdle) and (P.Model.Count = 0));
+    Check(AName + ' view', (P.View.Total = 0) and (P.View.CurBlock < 0) and P.View.Visible);
+    Check(AName + ' modes', not P.KeyMode and not P.KeyBusy and not P.KeyPanel.Visible and not P.HasPending);
+    Check(AName + ' files free', DeleteFile(PChar(Dir + 'z1.txt')) and DeleteFile(PChar(Dir + 'z2.txt')));
+  end;
+
+  procedure Files;
+  var
+    I: Integer;
+    A: RawByteString;
+  begin
+    A := 'id;v'#10;
+    for I := 1 to 50000 do A := A + RawByteString(IntToStr(I)) + ';x'#10;
+    PutFile(Dir + 'z1.txt', A);
+    PutFile(Dir + 'z2.txt', StringReplace(string(A), '777;x', '777;y', [rfReplaceAll]));
+    P.SetFiles(Dir + 'z1.txt', Dir + 'z2.txt');
+  end;
+
+begin
+  Files;
+  Button;
+  Empty('only names');
+  Files;
+  R := TDiffRules.Default;
+  R.ByValue := True;
+  P.SetRules(R);
+  P.FindText := 'x';
+  CompareWait;
+  { Only the differences, at the last one: the most stale position there is. }
+  P.View.Context := 3;
+  P.View.GotoDiff(2);
+  Button;
+  Empty('compared');
+  Check('all lines again', P.View.Context < 0);
+  Check('search forgotten', P.FindText = '');
+  { It does not start by itself when the tab shows again. }
+  P.AutoStart;
+  Check('stays empty', P.Model.State = hsIdle);
+  Files;
+  CompareWait;
+  Check('rules forgotten', not P.Model.Options.Rules.Active);
+  Check('compares again', P.Model.DiffTotal > 0);
+  { By key: result on the screen, and in the middle. }
+  O := Default(TKeyOptions);
+  O.Key := '1';
+  P.StartKeyCompare(O);
+  WaitKey;
+  Check('key result', P.KeyMode);
+  Button;
+  Empty('key');
+  Files;
+  P.StartKeyCompare(O);
+  Button;
+  Empty('key running');
+  Files;
+  P.StartKeyCompare(O);
+  WaitKey;
+  Check('key again', P.KeyMode and (P.KeyDiff.State = hsDone));
+  P.KeyPanel.OnBack(nil);
+  P.Compare;
+  Button;
+  Empty('running');
+  { Not saved: asks. }
+  Files;
+  CompareWait;
+  P.View.GotoDiff(-2);
+  Key(VK_RIGHT, [ssAlt]);
+  Answers := 'n';
+  Button;
+  Check('no keeps everything', P.HasPending and (P.PathEdit(hdLeft).Text <> ''));
+  Answers := 'y';
+  Button;
+  Empty('pending');
+end;
+
 function HeldFiles: Integer;
 begin
   Result := Length(TDirectory.GetFiles(Dir, 'ff_undo_*'));
@@ -1373,7 +1524,7 @@ begin
         begin
           if ALang = GetCurrentLanguage then Now.Add(AKey + #1 + AText);
         end);
-      Check('95 texts ' + IntToStr(Ord(L)), Now.Count = 95);
+      Check('107 texts ' + IntToStr(Ord(L)), Now.Count = 107);
       for I := 0 to Now.Count - 1 do
       begin
         K := Copy(Now[I], 1, Pos(#1, Now[I]) - 1);
@@ -1465,6 +1616,9 @@ var
   T: string;
   Seen: Integer;
   LogOn: Boolean;
+  Cn: TDxCounts;
+  Kd: THdKind;
+  Ex: TDxOptions;
 
 begin
   Ru := TDiffRules.Default;
@@ -1526,12 +1680,23 @@ begin
           begin
             Result := P.AiText(A);
           end, T);
-        Name := Copy(Name, 1, Length(Name) - 2) + 'log';
+        Name := Copy(Name, 1, Length(Name) - 2) + 'export';
+        FillChar(Cn, SizeOf(Cn), 0);
+        for Kd := hkChanged to hkIgnored do
+        begin
+          Cn[Kd, hdLeft] := 123456789;
+          Cn[Kd, hdRight] := 1234567890;
+        end;
+        Ex := TDxOptions.Default;
+        EditExport(F, Cn, True, Ex);
+        Check('export options kept ' + Name, (Ex.Kinds = TDxOptions.Default.Kinds) and (Ex.Format = dfMarked) and
+          (Ex.Sides = [hdLeft, hdRight]) and not Ex.Split);
+        Name := StringReplace(Name, '_export', '_log', []);
         LogOn := False;
         ShowFmLog(F, LogOn);
       end;
     end;
-    if not AShots then Check('dialogs seen', Seen = 300);
+    if not AShots then Check('dialogs seen', Seen = 360);
   finally
     FmDlgProbe := nil;
     SetCurrentLanguage(alPortuguese);
@@ -1653,6 +1818,9 @@ begin
       if Part('edit') then TestLineEdit;
       if Part('key') then TestKeyPanel;
       if Part('tools') then TestTools;
+      if Part('tools') then TestAiLong;
+      if Part('export') then TestExport;
+      if Part('clear') then TestClear;
       if Part('undo') then TestUndoSave;
       if Part('cancel') then TestCancel;
       if Part('log') then TestLog;

@@ -122,6 +122,7 @@ $(PostBuildEvent)]]></PostBuildEvent>
         <DCCReference Include="uDiffMergeView.pas"/>
         <DCCReference Include="uDiffMergePanel.pas"/>
         <DCCReference Include="uDiffRules.pas"/>
+        <DCCReference Include="uDiffExport.pas"/>
         <DCCReference Include="uDiffLegend.pas"/>
         <DCCReference Include="uKeyDiff.pas"/>
         <DCCReference Include="uSaveUndo.pas"/>
