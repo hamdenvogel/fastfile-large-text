@@ -17,6 +17,10 @@ dcc64 -B -Q -NS%NS% -U%S% -I%S% -R%S% -E. -NUdcu ..\agent\EncodingTest.dpr
 if errorlevel 1 exit /b 1
 EncodingTest.exe
 if errorlevel 1 exit /b 1
+dcc64 -B -Q -NS%NS% -U%S% -I%S% -R%S% -E. -NUdcu ..\agent\ConvertBatchTest.dpr
+if errorlevel 1 exit /b 1
+ConvertBatchTest.exe
+if errorlevel 1 exit /b 1
 dcc64 -B -Q -NS%NS% -U%S% -I%S% -R%S% -E. -NUdcu ..\agent\HubContinueTest.dpr
 if errorlevel 1 exit /b 1
 HubContinueTest.exe

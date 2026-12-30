@@ -1,6 +1,6 @@
 # FastFile Professional - Documentacao dos modelos de IA
 
-**Versao host: 3.0.5.300 (30/12/2026).**
+**Versao host: 3.0.5.301 (30/12/2026).**
 
 O documento completo e mantido em
 [src/DOCUMENTACAO_MODELOS_IA.md](src/DOCUMENTACAO_MODELOS_IA.md),
@@ -9,7 +9,7 @@ glob/grep. Nao ha modelo novo nesta entrega.
 
 A ajuda IA do modal, do filtro e do editor de linha reutiliza o gateway
 existente: gera uma sugestao, mas nao executa o comando nem o padrao.
-Perguntar a IA abre ao lado da pagina ativa. Nas trilhas **3.0.5.292-300** nao ha
+Perguntar a IA abre ao lado da pagina ativa. Nas trilhas **3.0.5.292-301** nao ha
 modelo novo: a conversa em Arquivos recentes e o resumo do FastMerge usam o
 mesmo gateway. Nas trilhas **3.0.5.281-290** o
 modelo padrao nao muda, mas Preferencias > Conexao da IA aceita um servidor

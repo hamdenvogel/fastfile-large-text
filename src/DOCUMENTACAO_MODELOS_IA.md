@@ -18,11 +18,11 @@ Para o guia detalhado dos EXEs Python (ConsumerAI / ConsumerRAG / parâmetros CL
 
 O editor **FastFile.exe** não executa estes modelos Python directamente; serve como **host** para integrações (`ConsumerAI.exe` / `ConsumerRAG.exe` / `ScriptEngine.exe`) e para o **Assistente IA** (`uFastFileAssistant*.pas`, `uFastFileAIClient.pas`).
 
-**Versão publicada do EXE:** **`UnConsts.APPLICATION_VERSION`** **`3.0.5.300`** (30/12/2026).
+**Versão publicada do EXE:** **`UnConsts.APPLICATION_VERSION`** **`3.0.5.301`** (30/12/2026).
 
 Trilhos recentes no host Delphi (IA / i18n / arranque):
 
-- **★ v3.0.5.292–300:** **Fale com a IA** em Arquivos recentes (envia só a mensagem, o nome e o tamanho do arquivo; pedidos simples são resolvidos no PC) e **Resumir diferenças com IA** no FastMerge (mostra o texto antes de enviar, com dados pessoais anonimizados por padrão). Codificação e fim de linha não usam IA. **Sem modelo novo.**
+- **★ v3.0.5.292–301:** **Fale com a IA** em Arquivos recentes (envia só a mensagem, o nome e o tamanho do arquivo; pedidos simples são resolvidos no PC) e **Resumir diferenças com IA** no FastMerge (mostra o texto antes de enviar, com dados pessoais anonimizados por padrão). Codificação e fim de linha não usam IA. **Sem modelo novo.**
 - **★ v3.0.5.281–290:** **Servidor de IA próprio** em Preferências → Conexão da IA (`AiServerUrl`, `AiServerModel`): em branco, usa o serviço do FastFile; com endereço, os pedidos vão só para ele, no contrato `prompt` → `resposta`, ou no do Ollama quando o modelo é informado. Falha nunca desvia o pedido para o serviço do FastFile. Histórico das execuções no agente e no diagnóstico; contagens de log e de dados pessoais feitas no PC, com só números, caminhos e linhas enviados à IA; **Desenvolvedor IA** (Ctrl+Alt+B) gera fonte e valida a sintaxe sem executar. A IA que escreve macros Python usa `# @param` nas constantes ajustáveis. F1 `FF_HELP.RecentFeaturesBlock11` nos 30 idiomas. **O modelo padrão não mudou.** Ainda não testado com um Ollama real.
 - **★ v3.0.5.275–280:** UTF-16 LE fiável; ribbon com ON suave; Recent Files com sessão; Fechar todas; seleção/marcadores suaves; zoom por aba; Shift+intervalo; F1 `FF_HELP.RecentFeaturesBlock10` nos 30 idiomas. **Sem modelo novo:** a IA continua no gateway existente.
 - **★ v3.0.5.270–274:** Search Dock em acordeão com capa de carga; **Mais** só com painéis Find/Filter/Marcadores; diálogos RTL clicáveis; navegação First/página estável após Último; F1 `FF_HELP.RecentFeaturesBlock9` nos 30 idiomas. **Sem modelo novo:** a IA continua no gateway existente.

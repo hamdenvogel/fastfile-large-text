@@ -10,7 +10,7 @@ const
   APPLICATION_NAME = 'FastFile';
   APPLICATION_EDITION = 'Professional';
   APPLICATION_DISPLAY_NAME = APPLICATION_NAME + ' ' + APPLICATION_EDITION;
-  APPLICATION_VERSION = '3.0.5.300';
+  APPLICATION_VERSION = '3.0.5.301';
   APPLICATION_FULLNAME = 'Professional editor for huge text files';
   APPLICATION_DEVELOPER = 'Copyright (c) 2025 - 2026, Hamden Vogel.' + #13#10 + 'All rights reserved.';
   ASKIN_INI = 'ASkin.ini';
@@ -472,7 +472,24 @@ const
     '*******************************************************'#13#10 +
     ''#13#10 +
     '-------------------------------------------------------'#13#10 +
-    '  v3.0.5.300  (2026-12-30)  (current)'#13#10 +
+    '  v3.0.5.301  (2026-12-30)  (current)'#13#10 +
+    '-------------------------------------------------------'#13#10 +
+    '  Convert encoding and line endings of many files:'#13#10 +
+    '    New screen (Ctrl+Alt+F): add files or a whole folder and choose'#13#10 +
+    '      encoding and line ending in the same pass, with one result for'#13#10 +
+    '      each file and a CSV report.'#13#10 +
+    '    Preview lists the lines that would lose characters; by default'#13#10 +
+    '      those files are left unchanged.'#13#10 +
+    '    Optional copy of the original (.bak), here and in the quick'#13#10 +
+    '      conversion.'#13#10 +
+    '    New file (Ctrl+N) asks for name, encoding and line ending.'#13#10 +
+    '    Notice when a file mixes line endings, with the way to fix it.'#13#10 +
+    '    Fix: a line added to a file with mixed line endings could join'#13#10 +
+    '      the next one when the default was CR.'#13#10 +
+    '    F1 and all 30 UI languages updated.'#13#10 +
+    ''#13#10 +
+    '-------------------------------------------------------'#13#10 +
+    '  v3.0.5.300  (2026-12-30)'#13#10 +
     '-------------------------------------------------------'#13#10 +
     '  Encoding and line endings:'#13#10 +
     '    New files get the default encoding and line ending chosen in'#13#10 +

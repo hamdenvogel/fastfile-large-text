@@ -27,7 +27,7 @@ uses
   uTailExportDialog,
   uFindReplace, sListView, RichEdit, uFastFilePaths, uFileFormatConvert, uEolPolicy,
   uFastFileAssistantHost, uFilterBar, uFindOccurrencesBar, uBookmarkBar, uFastFileNotice, uFastFileMsgDlg, uFastFileFloatHost, uFastFileAppGuard, uFastFileWatchdog, System.ImageList, System.Actions,
-  uAnonymize, uAnonymizeDialog, uBidiLayout, uFileParts, uToolTabUi, uFilePartsTabs, uMruFileOps, System.Generics.Collections;
+  uAnonymize, uAnonymizeDialog, uBidiLayout, uFileParts, uToolTabUi, uFilePartsTabs, uConvertBatch, uConvertTab, uNewFileDlg, uMruFileOps, System.Generics.Collections;
 
 type
   PAnsiCharMap = ^TAnsiCharMap;
@@ -727,6 +727,7 @@ type
     tabSplitByPatternTab: TsTabSheet;
     tabSplitEqualPartsTab: TsTabSheet;
     tabSplitFractionTab: TsTabSheet;
+    tabConvertFiles: TsTabSheet;
 
     procedure FormCreate                (Sender: TObject);
     procedure FormShow                  (Sender: TObject);
@@ -1430,6 +1431,13 @@ type
     { Chain para WM_MOUSEWHEEL no MemoRegexGuide (Delphi sem OnMouseWheel no TsMemo). }
     FSplitPatternMemoRegexGuideOldWnd: TWndMethod;
     FSplitEqualPartsHosted: TObject;
+    FConvertHosted: TObject;
+    FConvertKeepBackup: Boolean;
+    FMixedEolTimer: TTimer;
+    FMixedEolTold: string;
+    FMixedEolTip: THintWindow;
+    FMixedEolTipUntil: UInt64;
+    FMutateUnderOwnOverlay: Boolean;
     FSplitFractionHosted: TObject;
 
     { Undo / Redo }
@@ -2314,6 +2322,16 @@ type
     procedure SplitPatternAiBannerDismissClick(Sender: TObject);
     procedure SplitPatternMemoRegexGuideWndProc(var Message: TMessage);
     procedure SplitEqualPartsTabConfirm(Sender: TObject);
+    procedure EnsureConvertTab;
+    procedure ConvertTabConfirm(Sender: TObject);
+    procedure miConvertFilesClick(Sender: TObject);
+    { The open file was replaced by its converted version. AEnc = '': same encoding. }
+    procedure OpenFileConverted(const APath, AEnc: string);
+    procedure ReloadConvertedFile;
+    function DetectEolForScreen(const AFileName: string): TLineEndingKind;
+    procedure TellMixedEolSoon;
+    procedure MixedEolTimerTick(Sender: TObject);
+    procedure ShowMixedEolTip;
     procedure HostedTabCancel(Sender: TObject);
     { ESC nos forms embutidos no pgMain: foco fica no filho, KeyPreview do frmMain nao corre }
     procedure HostedEmbeddedTabKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
@@ -3077,6 +3095,7 @@ type
     { Posicao no inicio de um caractere (UTF-16/32), para os blocos nao cortarem nenhum. }
     function AlignToSourceUnit(const APos0: Int64): Int64;
     procedure EncodingMenuOpen(Sender: TObject);
+    procedure ApplyDefaultEol(Kind: TLineEndingKind);
     procedure SyncEncodingMenuChecks(AParent: TMenuItem; const AEnc: string);
     procedure ApplyAsciiFilesPref;
     { False = o texto tem um caractere que o arquivo nao guarda (avisa). }
@@ -8617,6 +8636,7 @@ begin
   if Assigned(tabSplitByPatternTab)  then tabSplitByPatternTab.Caption  := TrText('Split file by Pattern/Regex');
   if Assigned(tabSplitEqualPartsTab) then tabSplitEqualPartsTab.Caption := TrText('Split file into equal parts');
   if Assigned(tabSplitFractionTab) then tabSplitFractionTab.Caption := TrText('Extract file parts from file');
+  if Assigned(tabConvertFiles) then tabConvertFiles.Caption := TrText('Conv.Title');
   LocalizeFileInfoRow;
   { --- Ribbon tab captions ------------------------------------------------ }
   if Assigned(sTabSheet4) then sTabSheet4.Caption := TrText('Add-ons');
@@ -16951,6 +16971,12 @@ begin
       if (pgMain.ActivePage = tabSplitEqualPartsTab) and Assigned(FSplitEqualPartsHosted) and
          (FSplitEqualPartsHosted is TToolTabForm) and
          TToolTabForm(FSplitEqualPartsHosted).TryScrollWheelAt(ScreenPt, WheelDelta) then
+      begin
+        Handled := True;
+        Exit;
+      end;
+      if (pgMain.ActivePage = tabConvertFiles) and (FConvertHosted is TToolTabForm) and
+         TToolTabForm(FConvertHosted).TryScrollWheelAt(ScreenPt, WheelDelta) then
       begin
         Handled := True;
         Exit;
@@ -30215,6 +30241,8 @@ begin
     PopulateEncodingMenusInto(MEnc, False);
     FMenuEncoding := MEnc;
     MEnc.OnClick := EncodingMenuOpen;
+    AddItem(MEdit, TrText('Conv.Title') + '...', miConvertFilesClick,
+      ShortCut(Ord('F'), [ssCtrl, ssAlt]), MenuIconIndex('edit.bmp', 12));
     MView := AddItem(MainMenu1.Items, TrText('&View'), nil, 0, MenuIconIndex('normal view.bmp', 1));
     AddItem(MView, TrText('&Word wrap'), miToggleWordWrapClick, ShortCut(Ord('W'), [ssCtrl]), MenuIconIndex('word wrap.bmp', 11));
     FViewLogSeverity := AddItem(MView, Tr('Log.SeverityHighlight', 'Highlight log severity'),
@@ -30309,6 +30337,8 @@ begin
       ShortCut(Ord('P'), [ssCtrl, ssShift]), MenuIconIndex('grid split cells.bmp', 19));
     AddItem(MToolsSM, TrText('E&xtract file parts...'), miSplitFileFractionClick,
       ShortCut(Ord('Q'), [ssCtrl, ssShift]), MenuIconIndex('grid split cells.bmp', 19));
+    AddItem(MToolsSM, TrText('Conv.Title') + '...', miConvertFilesClick, 0,
+      MenuIconIndex('edit.bmp', 12));
 
     MToolsLn := AddItem(MTools, TrText('Menu.Tools.Lines'), nil, 0, MenuIconIndex('plus.bmp', 17));
     AddItem(MToolsLn, TrText('&Insert line before'), miInsertLineClick, ShortCut(Ord('I'), [ssCtrl, ssShift]),
@@ -32603,6 +32633,8 @@ begin
     Result := TrText('Split file by Pattern/Regex')
   else if SameText(Id, 'tabSplitEqualPartsTab') then
     Result := TrText('Split file into equal parts')
+  else if SameText(Id, 'tabConvertFiles') then
+    Result := TrText('Conv.Title')
   else if SameText(Id, 'tabSplitFractionTab') then
     Result := TrText('Extract file parts from file')
   else if SameText(Id, 'tabSourceLab') then
@@ -32808,6 +32840,14 @@ begin
     if not Assigned(tabSplitEqualPartsTab) then Exit;
     EnsureSplitEqualPartsTab;
     ShowTab(tabSplitEqualPartsTab);
+    Exit;
+  end;
+
+  if SameText(Id, 'tabConvertFiles') then
+  begin
+    if not Assigned(tabConvertFiles) then Exit;
+    EnsureConvertTab;
+    ShowTab(tabConvertFiles);
     Exit;
   end;
 
@@ -34820,6 +34860,107 @@ begin
   Frm.Relayout;
 end;
 
+procedure TfrmMain.EnsureConvertTab;
+var
+  Frm: TConvertTab;
+  P: string;
+begin
+  ReleaseEmbeddedHostedForm(FConvertHosted);
+  if Assigned(tabConvertFiles) then tabConvertFiles.Caption := TrText('Conv.Title');
+  Frm := TConvertTab.CreateTool(Self);
+  FConvertHosted := Frm;
+  HostToolTab(Frm, tabConvertFiles, ConvertTabConfirm);
+  P := ReadablePathOfReadTab;
+  if P <> '' then Frm.AddPaths([P]);
+  Frm.FlushFacts;
+  Frm.Relayout;
+end;
+
+procedure TfrmMain.miConvertFilesClick(Sender: TObject);
+var
+  P: string;
+begin
+  if TryShowOpenMainTab(tabConvertFiles) and (FConvertHosted is TConvertTab) then
+  begin
+    P := ReadablePathOfReadTab;
+    if (P <> '') and not TConvertTab(FConvertHosted).Contains(P) then
+      TConvertTab(FConvertHosted).AddPaths([P])
+    else
+      TConvertTab(FConvertHosted).RefreshPath(P);
+    Exit;
+  end;
+  EnsureReadTabVisible;
+  EnsureConvertTab;
+  ShowTab(tabConvertFiles);
+  if FConvertHosted is TConvertTab then TConvertTab(FConvertHosted).RelayoutLater;
+end;
+
+procedure TfrmMain.ConvertTabConfirm(Sender: TObject);
+var
+  Frm: TConvertTab;
+  InUse, Enc: string;
+  Swapped: Boolean;
+begin
+  if not (FConvertHosted is TConvertTab) then Exit;
+  Frm := TConvertTab(FConvertHosted);
+  InUse := CurrentEffectiveFilePath;
+  if (InUse <> '') and Frm.Contains(InUse) and Frm.ReplacesOriginals then
+  begin
+    if UndoRedoBusy then
+    begin
+      FastFileMessageBox(PChar(TrText('Another edit or undo is still in progress. Please wait.')),
+        APPLICATION_NAME, MB_OK or MB_ICONINFORMATION);
+      Exit;
+    end;
+    if not EnsureWritableSession then Exit;
+    if not EnsureOpenFileNotStaleForMutate then Exit;
+  end
+  else
+    InUse := '';
+  Swapped := False;
+  Enc := Frm.Options.DstEnc;
+  try
+    Frm.Execute(InUse,
+      function(AIndex: Integer; const ATemp, ATarget, ABackup: string; out AError: string): Boolean
+      var
+        Ok: Boolean;
+        Err, T, D, B: string;
+      begin
+        T := ATemp;
+        D := ATarget;
+        B := ABackup;
+        Ok := False;
+        TThread.Synchronize(nil,
+          procedure
+          begin
+            Swapped := True;
+            FMutateUnderOwnOverlay := True;
+            try
+              BeginHeavyFileMutate;
+            finally
+              FMutateUnderOwnOverlay := False;
+            end;
+            try
+              Ok := ReplaceByConverted(T, D, B, Err);
+            finally
+              EndHeavyFileMutate;
+            end;
+          end);
+        AError := Err;
+        Result := Ok;
+      end);
+  except
+    on E: Exception do
+      FastFileMessageBox(PChar(TrText('FileFormat.Error.Failed') + #13#10 + E.Message),
+        PChar(APPLICATION_NAME), MB_OK or MB_ICONERROR);
+  end;
+  if Swapped then
+  begin
+    OpenFileConverted(InUse, Enc);
+    ReloadConvertedFile;
+  end;
+end;
+
 procedure TfrmMain.SplitEqualPartsTabConfirm(Sender: TObject);
 var
   Frm: TSplitPartsTab;
@@ -35407,6 +35548,8 @@ begin
     TToolTabForm(FMergeFilesHosted).Relocalize;
   if FSplitEqualPartsHosted is TToolTabForm then
     TToolTabForm(FSplitEqualPartsHosted).Relocalize;
+  if FConvertHosted is TToolTabForm then
+    TToolTabForm(FConvertHosted).Relocalize;
   if FDeltaEditorHosted is TToolTabForm then
     TToolTabForm(FDeltaEditorHosted).Relocalize;
 
@@ -38394,7 +38537,7 @@ begin
         Exit;
       end;
       FDetectedEncoding := DetectFileEncoding(AFileName);
-      FDetectedEol := DetectLineEndingFromFile(AFileName);
+      FDetectedEol := DetectEolForScreen(AFileName);
       UpdateEolStatusPanel;
       FZeroScanMode := True;
       FZeroScanEstimatedLines := False;
@@ -38446,7 +38589,7 @@ begin
     Exit;
   end;
   FDetectedEncoding := DetectFileEncoding(AFileName);
-  FDetectedEol := DetectLineEndingFromFile(AFileName);
+  FDetectedEol := DetectEolForScreen(AFileName);
   UpdateEolStatusPanel;
   { Igual finishFileNameRead: decidir Zero Scan com indice ja aberto (ckpt/temp.txt). }
   FZeroScanMode := FForceZeroScan or (ANewLineCount >= 2000000000);
@@ -43100,6 +43243,8 @@ begin
     tabSplitEqualPartsTab.Caption := TrText('Split file into equal parts');
   if Assigned(tabSplitByPatternTab) and tabSplitByPatternTab.TabVisible then
     tabSplitByPatternTab.Caption := TrText('Split file by Pattern/Regex');
+  if Assigned(tabConvertFiles) and tabConvertFiles.TabVisible then
+    tabConvertFiles.Caption := TrText('Conv.Title');
   if Assigned(tabSplitFractionTab) and tabSplitFractionTab.TabVisible then
     tabSplitFractionTab.Caption := TrText('Extract file parts from file');
   if Assigned(tabFindFiles) and tabFindFiles.TabVisible then
@@ -47172,6 +47317,7 @@ begin
     { Rebuild only already-open hosted tool tabs so FfPx layout matches the new
       PPI. Relocalize preserves field values; Pattern skips while AI is busy. }
     if Assigned(FMergeFilesHosted) or Assigned(FSplitEqualPartsHosted) or Assigned(FDeltaEditorHosted) or
+       Assigned(FConvertHosted) or
        Assigned(FSplitFractionHosted) or Assigned(FSplitByPatternHosted) then
       RelocalizeHostedToolTabs;
     if FUIScalePendingListZoom and Assigned(ListView1) then
@@ -47861,9 +48007,14 @@ begin
     if Assigned(FCkptFileStream) then FreeAndNil(FCkptFileStream);
   end;
   FDetectedEncoding := DetectFileEncoding(fFileName);
-  FDetectedEol := DetectLineEndingFromFile(fFileName);
+  FDetectedEol := DetectEolForScreen(fFileName);
   { O fim de linha que a primeira linha vai receber. }
-  if NoText then FDetectedEol := FDefaultEolKind;
+  if NoText then
+  begin
+    FDetectedEol := DeclaredFileEol(fFileName);
+    if FDetectedEol = lekUnknown then FDetectedEol := FDefaultEolKind;
+  end;
+  TellMixedEolSoon;
   UpdateEolStatusPanel;
   SelectDetectedViewEncoding;
   if Assigned(comboViewEncoding) then
@@ -48650,7 +48801,8 @@ begin
   Application.ProcessMessages;
   for I := 1 to 100 do
   begin
-    if not Assigned(frmSmoothLoading) then Break;
+    { The progress on screen belongs to the caller: it would not go away. }
+    if FMutateUnderOwnOverlay or not Assigned(frmSmoothLoading) then Break;
     Application.ProcessMessages;
     Sleep(50);
   end;
@@ -49192,7 +49344,7 @@ begin
   edtFileName.Text := fFileName;
   OpenFileStreams(fFileName);
   FDetectedEncoding := DetectFileEncoding(fFileName);
-  FDetectedEol := DetectLineEndingFromFile(fFileName);
+  FDetectedEol := DetectEolForScreen(fFileName);
   ClearUndoRedo;
   ClearAllBookmarks;
   FLastFoundLine := -1;
@@ -50681,7 +50833,8 @@ begin
   if UseHosted(FAgentHosted) or UseHosted(FAgentHubHosted) or
      UseHosted(FCompareMergeHosted) or UseHosted(FFastMergeHosted) or UseHosted(FDeltaEditorHosted) or
      UseHosted(FMergeFilesHosted) or UseHosted(FSplitByPatternHosted) or
-     UseHosted(FSplitEqualPartsHosted) or UseHosted(FSplitFractionHosted) then
+     UseHosted(FSplitEqualPartsHosted) or UseHosted(FConvertHosted) or
+     UseHosted(FSplitFractionHosted) then
   begin
     Result := True;
     Exit;
@@ -54748,7 +54901,7 @@ begin
   begin
     OpenFileStreams(CurrentEffectiveFilePath);
     FDetectedEncoding := DetectFileEncoding(CurrentEffectiveFilePath);
-    FDetectedEol := DetectLineEndingFromFile(CurrentEffectiveFilePath);
+    FDetectedEol := DetectEolForScreen(CurrentEffectiveFilePath);
   end;
   SyncListViewViewportAfterFileLoad;
   InvalidateOpenFileDiskSnapshot;
@@ -58789,7 +58942,8 @@ begin
   if AFileSize > 0 then
     FSourceFileSize := AFileSize;
   FDetectedEncoding := DetectFileEncoding(fFileName);
-  FDetectedEol := DetectLineEndingFromFile(fFileName);
+  FDetectedEol := DetectEolForScreen(fFileName);
+  TellMixedEolSoon;
   UpdateEolStatusPanel;
   SelectDetectedViewEncoding;
   if Assigned(comboViewEncoding) then
@@ -60392,12 +60546,91 @@ begin
   else
   begin
     FDetectedEncoding := DetectFileEncoding(P);
-    FDetectedEol := DetectLineEndingFromFile(P);
+    FDetectedEol := DetectEolForScreen(P);
     { Preserve encode-in character-set override across detect refresh. }
     FForcedViewEncoding := KeepForced;
   end;
   UpdateEolStatusPanel;
   UpdateInfoPanels;
+end;
+
+{ Places spread over the file: breaks that change after the start count too. }
+function TfrmMain.DetectEolForScreen(const AFileName: string): TLineEndingKind;
+begin
+  Result := SampleLineEnding(AFileName, FDetectedEncoding);
+  if Result = lekUnknown then Result := DetectLineEndingFromFile(AFileName);
+end;
+
+{ The end of the load still writes to the status bar: the notice comes after it. }
+procedure TfrmMain.TellMixedEolSoon;
+begin
+  { A load asks more than once: the notice already on screen for this file stays. }
+  if (FMixedEolTipUntil > 0) and (FDetectedEol = lekMixed) and
+    SameText(FMixedEolTold, CurrentEffectiveFilePath) then Exit;
+  if Assigned(FMixedEolTip) then ShowWindow(FMixedEolTip.Handle, SW_HIDE);
+  FMixedEolTipUntil := 0;
+  if FDetectedEol <> lekMixed then Exit;
+  if FMixedEolTimer = nil then
+  begin
+    FMixedEolTimer := TTimer.Create(Self);
+    FMixedEolTimer.OnTimer := MixedEolTimerTick;
+  end;
+  FMixedEolTimer.Enabled := False;
+  FMixedEolTimer.Interval := 1500;
+  FMixedEolTimer.Enabled := True;
+end;
+
+procedure TfrmMain.MixedEolTimerTick(Sender: TObject);
+begin
+  if FMixedEolTipUntil > 0 then
+  begin
+    { On screen: goes away by time, with another file or when the program loses the focus. }
+    if (GetTickCount64 < FMixedEolTipUntil) and Application.Active and
+      (FDetectedEol = lekMixed) and SameText(FMixedEolTold, CurrentEffectiveFilePath) then Exit;
+    FMixedEolTipUntil := 0;
+    FMixedEolTimer.Enabled := False;
+    if Assigned(FMixedEolTip) then ShowWindow(FMixedEolTip.Handle, SW_HIDE);
+    Exit;
+  end;
+  if TfrmSmoothLoading.IsShowing or FFileReloadInProgress then Exit;
+  { Once for each file opened. }
+  if (FDetectedEol <> lekMixed) or SameText(FMixedEolTold, CurrentEffectiveFilePath) then
+  begin
+    FMixedEolTimer.Enabled := False;
+    Exit;
+  end;
+  if not Application.Active then Exit;
+  FMixedEolTold := CurrentEffectiveFilePath;
+  ShowMixedEolTip;
+end;
+
+{ Just above the line ending panel: the panels are too narrow for the whole sentence. }
+procedure TfrmMain.ShowMixedEolTip;
+var
+  Text: string;
+  R, B: TRect;
+  P: TPoint;
+begin
+  if not Assigned(sStatusBar1) or not sStatusBar1.Showing or
+    (sStatusBar1.Panels.Count <= 5) then
+  begin
+    FMixedEolTimer.Enabled := False;
+    Exit;
+  end;
+  if FMixedEolTip = nil then FMixedEolTip := THintWindow.Create(Self);
+  FMixedEolTip.BiDiMode := Self.BiDiMode;
+  Text := Format(TrText('Conv.Mixed'), [EolStatusBarCaption(lekMixed)]);
+  R := FMixedEolTip.CalcHintRect(Min(ClientWidth - 16, MulDiv(320, Screen.PixelsPerInch, 96)),
+    Text, nil);
+  B := Rect(0, 0, 0, 0);
+  sStatusBar1.Perform(SB_GETRECT, StatusPanelPhys(5), LPARAM(@B));
+  if B.Right <= B.Left then B := StatusBarPanelRectByWidths(5);
+  P := sStatusBar1.ClientToScreen(Point(
+    Max(4, Min((B.Left + B.Right - R.Width) div 2, sStatusBar1.ClientWidth - R.Width - 4)), 0));
+  OffsetRect(R, P.X - R.Left, P.Y - R.Bottom - 4);
+  FMixedEolTip.ActivateHint(R, Text);
+  FMixedEolTipUntil := GetTickCount64 + 9000;
+  FMixedEolTimer.Interval := 250;
 end;
 
 procedure TfrmMain.UpdateEolStatusPanel;
@@ -60600,6 +60833,19 @@ procedure TfrmMain.EnsureFileFormatPopupMenus;
     M.Items.Add(Result);
   end;
 
+  procedure AddConvertFiles(M: TPopupMenu);
+  var
+    It: TMenuItem;
+  begin
+    It := TMenuItem.Create(M);
+    It.Caption := '-';
+    M.Items.Add(It);
+    It := TMenuItem.Create(M);
+    It.Caption := TrText('Conv.Title') + '...';
+    It.OnClick := miConvertFilesClick;
+    M.Items.Add(It);
+  end;
+
 begin
   if not Assigned(FPopupEolFormat) then
     FPopupEolFormat := TPopupMenu.Create(Self);
@@ -60610,9 +60856,11 @@ begin
   AddEolItem(FPopupEolFormat, TrText('FileFormat.EOL.ConvertWindows'), lekWindows);
   AddEolItem(FPopupEolFormat, TrText('FileFormat.EOL.ConvertUnix'), lekUnix);
   AddEolItem(FPopupEolFormat, TrText('FileFormat.EOL.ConvertMac'), lekMac);
+  AddConvertFiles(FPopupEolFormat);
 
   ClearMenu(FPopupEncodingFormat);
   PopulateEncodingMenusInto(FPopupEncodingFormat.Items, True);
+  AddConvertFiles(FPopupEncodingFormat);
 end;
 
 procedure TfrmMain.ShowEolFormatPopup(const AScreenPos: TPoint);
@@ -60818,19 +61066,39 @@ begin
     end);
 end;
 
-{ Troca o original pelo convertido. ReplaceFile mantem permissoes e data de criacao. }
-function SwapConvertedFile(const ATemp, ATarget: string; out AError: string): Boolean;
+{ Troca o original pelo convertido. Sem copia .bak ha' uma segunda tentativa, para discos onde
+  ReplaceFile nao funciona. }
+function SwapConvertedFile(const ATemp, ATarget, ABackup: string; out AError: string): Boolean;
 begin
-  AError := '';
-  Result := ReplaceFile(PChar(ATarget), PChar(ATemp), nil, 0, nil, nil);
-  if not Result then
+  Result := ReplaceByConverted(ATemp, ATarget, ABackup, AError);
+  if (not Result) and (ABackup = '') and FileExists(ATemp) then
     Result := UnUtils.TryRenameTempOverTarget(ATemp, ATarget, AError);
+end;
+
+procedure TfrmMain.OpenFileConverted(const APath, AEnc: string);
+begin
+  if AEnc <> '' then DeclareFileEncoding(APath, AEnc);
+  InvalidateOpenFileDiskSnapshot;
+  RefreshDetectedFileFormat;
+  if AEnc <> '' then ApplyViewEncodingById(AEnc);
+end;
+
+procedure TfrmMain.ReloadConvertedFile;
+begin
+  { Reabrir e imediato em qualquer tamanho; reindexar centenas de GB, nao. Reabrir esvazia a
+    pilha de desfazer: so quando ela ja esta vazia. }
+  if FForceZeroScan and not (Assigned(FUndoStack) and (FUndoStack.Count > 0)) then
+    BeginRead
+  else
+    RequestPostEditRefresh;
 end;
 
 function TfrmMain.RunFileFormatConversion(AMode: Integer; AEol: TLineEndingKind;
   const ADstEnc: string): Boolean;
 var
-  SrcPath, TempPath, Err, SrcEnc, Ask: string;
+  SrcPath, TempPath, Err, SrcEnc, Ask, Bak: string;
+  I: Integer;
+  Keep: Boolean;
   Th: TFormatConvertThread;
   H: array[0..0] of THandle;
   Stats: TConvertStats;
@@ -60865,19 +61133,22 @@ begin
     ConvertedSizeLimit(UnUtils.GetFileSize(SrcPath), SrcEnc, ADstEnc, AEol)) then
     Exit;
 
+  Keep := FConvertKeepBackup;
   if AMode = 0 then
   begin
-    if FastFileMessageBox(
-      PChar(Format(TrText('FileFormat.EOL.Confirm'), [LineEndingKindCaption(AEol)])),
-      PChar(TrText('FileFormat.EOL.Title')), MB_YESNO or MB_ICONQUESTION) <> IDYES then
+    if not FastFileMsgYesNoCheck(
+      Format(TrText('FileFormat.EOL.Confirm'), [LineEndingKindCaption(AEol)]),
+      TrText('FileFormat.EOL.Title'), TrText('Conv.Backup'), Keep) then
       Exit;
   end
-  else
+  else if not FastFileMsgYesNoCheck(
+    Format(TrText('FileFormat.Enc.Confirm'), [EncodingDisplayCaption(ADstEnc)]),
+    TrText('FileFormat.Enc.Title'), TrText('Conv.Backup'), Keep) then
+    Exit;
+  if Keep <> FConvertKeepBackup then
   begin
-    if FastFileMessageBox(
-      PChar(Format(TrText('FileFormat.Enc.Confirm'), [EncodingDisplayCaption(ADstEnc)])),
-      PChar(TrText('FileFormat.Enc.Title')), MB_YESNO or MB_ICONQUESTION) <> IDYES then
-      Exit;
+    FConvertKeepBackup := Keep;
+    SaveFileFormatPrefs;
   end;
 
   { Na pasta do arquivo: mesmo disco, e a troca no fim e imediata em qualquer tamanho. }
@@ -60925,6 +61196,11 @@ begin
       if Stats.Bad > 0 then
         Ask := Ask + Format(TrText('FileFormat.Convert.Bad'), [UnUtils.FormatNumber(Stats.Bad),
           EncodingDisplayCaption(SrcEnc), UnUtils.FormatNumber(Stats.FirstBadLine)]) + #13#10#13#10;
+      { As primeiras linhas atingidas; a previa da aba Converter mostra mais. }
+      for I := 0 to Min(High(Stats.Issues), 3) do
+        Ask := Ask + UnUtils.FormatNumber(Stats.Issues[I].Line) + ':  ' +
+          StringReplace(Copy(Trim(Stats.Issues[I].Text), 1, 60), #0, ' ', [rfReplaceAll]) + #13#10;
+      if Stats.Issues <> nil then Ask := Ask + #13#10;
       if FastFileMessageBox(PChar(Ask + TrText('FileFormat.Convert.Ask')),
         PChar(TrText('FileFormat.Enc.Title')),
         MB_YESNO or MB_ICONWARNING or MB_DEFBUTTON2) <> IDYES then
@@ -60944,7 +61220,8 @@ begin
       Closed := True;
       BeginHeavyFileMutate;
       try
-        Ok := SwapConvertedFile(TempPath, SrcPath, Err);
+        if Keep then Bak := FreeBackupName(SrcPath) else Bak := '';
+        Ok := SwapConvertedFile(TempPath, SrcPath, Bak, Err);
       finally
         EndHeavyFileMutate;
       end;
@@ -60955,26 +61232,16 @@ begin
 
   Result := Ok;
   if Ok then
-  begin
-    if AMode = 1 then DeclareFileEncoding(SrcPath, ADstEnc);
-    InvalidateOpenFileDiskSnapshot;
-    RefreshDetectedFileFormat;
-    if AMode = 1 then ApplyViewEncodingById(ADstEnc);
-  end
+    OpenFileConverted(SrcPath, IfThen(AMode = 1, ADstEnc, ''))
   else if not Stats.Cancelled then
     FastFileMessageBox(PChar(TrText('FileFormat.Error.Failed') + #13#10 + Err),
       PChar(APPLICATION_NAME), MB_OK or MB_ICONERROR);
   if Closed then
-  begin
-    { Reabrir e imediato em qualquer tamanho; reindexar centenas de GB, nao. Reabrir esvazia a
-      pilha de desfazer: so quando ela ja esta vazia. }
-    if Ok and FForceZeroScan and not (Assigned(FUndoStack) and (FUndoStack.Count > 0)) then
-      BeginRead
-    else
-      RequestPostEditRefresh;
-  end;
+    if Ok then ReloadConvertedFile else RequestPostEditRefresh;
   if Stats.Cancelled then
     UpdateStatusBar(TrText('FileFormat.Convert.Cancelled'), iaRight)
+  else if Ok and (Bak <> '') then
+    UpdateStatusBar(Format(TrText('Conv.BackupAt'), [ExtractFileName(Bak)]), iaRight)
   else if Ok and (AMode = 0) then
     UpdateStatusBar(Format(TrText('FileFormat.EOL.Done'), [LineEndingKindCaption(AEol)]), iaRight)
   else if Ok then
@@ -61079,6 +61346,7 @@ begin
     EolName := ReadString('UIPrefs', 'DefaultEOL', 'Windows');
     EncName := ReadString('UIPrefs', 'DefaultNewEncoding', 'UTF-8 (no BOM)');
     FDefaultEncForAscii := ReadBool('UIPrefs', 'DefaultEncForAscii', False);
+    FConvertKeepBackup := ReadBool('UIPrefs', 'ConvertKeepBackup', False);
   finally
     Free;
   end;
@@ -61103,6 +61371,7 @@ begin
     WriteString('UIPrefs', 'DefaultEOL', DefaultEolKindToName(FDefaultEolKind));
     WriteString('UIPrefs', 'DefaultNewEncoding', FDefaultNewEncoding);
     WriteBool('UIPrefs', 'DefaultEncForAscii', FDefaultEncForAscii);
+    WriteBool('UIPrefs', 'ConvertKeepBackup', FConvertKeepBackup);
   finally
     Free;
   end;
@@ -61115,6 +61384,14 @@ begin
   if not (Sender is TMenuItem) then Exit;
   Kind := TLineEndingKind(TMenuItem(Sender).Tag);
   if not (Kind in [lekWindows, lekUnix, lekMac]) then Exit;
+  ApplyDefaultEol(Kind);
+  SaveFileFormatPrefs;
+  UpdateStatusBar(Format(TrText('FileFormat.DefaultEOL.Saved'),
+    [LineEndingKindCaption(Kind)]), iaRight);
+end;
+
+procedure TfrmMain.ApplyDefaultEol(Kind: TLineEndingKind);
+begin
   FDefaultEolKind := Kind;
   SetDefaultOutputEolKind(Kind);
   if Assigned(FMenuDefaultEolWindows) then
@@ -61123,9 +61400,6 @@ begin
     FMenuDefaultEolUnix.Checked := Kind = lekUnix;
   if Assigned(FMenuDefaultEolMac) then
     FMenuDefaultEolMac.Checked := Kind = lekMac;
-  SaveFileFormatPrefs;
-  UpdateStatusBar(Format(TrText('FileFormat.DefaultEOL.Saved'),
-    [LineEndingKindCaption(Kind)]), iaRight);
 end;
 
 procedure TfrmMain.DefaultNewEncPrefClick(Sender: TObject);
@@ -61172,33 +61446,36 @@ end;
 
 procedure TfrmMain.miNewFileClick(Sender: TObject);
 var
-  SD: TSaveDialog;
-  Path, Err: string;
+  C: TNewFileChoice;
+  Err: string;
 begin
   EnsureReadTabVisible;
-  SD := TSaveDialog.Create(Self);
-  try
-    SD.Title := StringReplace(StripHotkey(TrText('FileFormat.Menu.NewFile')), '...', '', []);
-    SD.Filter := TrText('Text files (*.txt)') + '|*.txt|' + TrText('All files (*.*)') + '|*.*';
-    SD.DefaultExt := 'txt';
-    SD.Options := [ofOverwritePrompt, ofPathMustExist, ofEnableSizing, ofHideReadOnly];
-    if not SD.Execute then Exit;
-    Path := SD.FileName;
-  finally
-    SD.Free;
+  { Ao lado do arquivo aberto; sem ele, em Documentos. }
+  C.Path := SuggestNewFileName(ExtractFilePath(ReadablePathOfReadTab));
+  C.Enc := FDefaultNewEncoding;
+  C.Eol := FDefaultEolKind;
+  C.SetDefault := False;
+  if not AskNewFile(Self, C) then Exit;
+  if C.SetDefault then
+  begin
+    FDefaultNewEncoding := C.Enc;
+    SyncEncodingMenuChecks(FMenuDefaultEnc, C.Enc);
+    ApplyAsciiFilesPref;
+    ApplyDefaultEol(C.Eol);
+    SaveFileFormatPrefs;
   end;
-  if not CreateNewTextFileOnDisk(Path, FDefaultNewEncoding, Err) then
+  if not CreateNewTextFileOnDisk(C.Path, C.Enc, Err) then
   begin
     FastFileMessageBox(PChar(TrText('FileFormat.Error.Failed') + #13#10 + Err),
       PChar(APPLICATION_NAME), MB_OK or MB_ICONERROR);
     Exit;
   end;
-  { The disk stays empty: the first line edited gets the preferred line ending. }
-  edtFileName.Text := Path;
+  { The disk stays empty: the first line edited gets the line ending chosen. }
+  DeclareFileEol(C.Path, C.Eol);
+  edtFileName.Text := C.Path;
   BeginRead;
   UpdateStatusBar(Format(TrText('FileFormat.NewFile.Created'),
-    [ExtractFileName(Path), LineEndingKindCaption(FDefaultEolKind),
-     EncodingDisplayCaption(FDefaultNewEncoding)]), iaRight);
+    [ExtractFileName(C.Path), LineEndingKindCaption(C.Eol), EncodingDisplayCaption(C.Enc)]), iaRight);
 end;
 
 function TfrmMain.DetectFileEncoding(const AFileName: String): String;
@@ -73463,6 +73740,7 @@ begin
     HelpBody := StringReplace(HelpBody, MK_HELP_VERSION,
       'Version ' + APPLICATION_VERSION, [rfReplaceAll]);
     HelpBody := StringReplace(HelpBody, MK_HELP_RECENT,
+      TrText('FF_HELP.RecentFeaturesBlock14') + #13#10 +
       TrText('FF_HELP.RecentFeaturesBlock13') + #13#10 +
       TrText('FF_HELP.RecentFeaturesBlock12') + #13#10 +
       TrText('FF_HELP.RecentFeaturesBlock11') + #13#10 +

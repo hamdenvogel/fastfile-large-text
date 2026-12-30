@@ -78,7 +78,7 @@ implementation
 
 uses
   TypInfo, Windows, IniFiles, Controls, Generics.Collections, uFastFileMsgDlg,
-  uI18nRtl, uI18nExtra, uI18nFastMerge, uI18nFileFormat;
+  uI18nRtl, uI18nExtra, uI18nFastMerge, uI18nFileFormat, uI18nConvert;
 
 type
   TAppLanguageSet = set of TAppLanguage;
@@ -65826,6 +65826,11 @@ begin
       PutNV(TextTableForLanguage(ALang), AKey, AText);
     end);
   AddFileFormatTexts(
+    procedure(ALang: TAppLanguage; const AKey, AText: string)
+    begin
+      PutNV(TextTableForLanguage(ALang), AKey, AText);
+    end);
+  AddConvertTexts(
     procedure(ALang: TAppLanguage; const AKey, AText: string)
     begin
       PutNV(TextTableForLanguage(ALang), AKey, AText);

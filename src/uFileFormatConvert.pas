@@ -13,6 +13,9 @@ type
 
 function DetectLineEndingFromFile(const AFileName: string): TLineEndingKind;
 function DetectLineEndingFromBytes(const Sample: AnsiString): TLineEndingKind;
+{ Looks at 16 places of the file, not only at the start: finds mixed line breaks that begin
+  later. Reads at most 1 MB, whatever the size. }
+function SampleLineEnding(const AFileName, AEnc: string): TLineEndingKind;
 function LineEndingKindCaption(AKind: TLineEndingKind): string;
 function LineEndingKindShort(AKind: TLineEndingKind): string;
 function LineEndingBytesForKind(AKind: TLineEndingKind): AnsiString;
@@ -24,6 +27,13 @@ function EncodingIdForConvert(const Enc: string; AWithBom: Boolean): string;
 function EncodingDisplayCaption(const Enc: string): string;
 
 type
+  { A line that would lose something: what and where. }
+  TConvertIssue = record
+    Line: Int64;
+    Bad: Boolean;                { False: characters without equivalent; True: invalid bytes }
+    Chars: string;
+    Text: string;                { the line around the first one }
+  end;
   TConvertStats = record
     BytesIn, BytesOut: Int64;
     { Characters the target encoding does not have (written as a similar one or "?"). }
@@ -32,12 +42,23 @@ type
     { Byte sequences that are not valid in the source encoding. }
     Bad: Int64;
     FirstBadLine: Int64;
+    { Line breaks found in the source. }
+    Crlf, Lf, Cr: Int64;
+    { The result has other bytes than the source. }
+    Changed: Boolean;
+    { The first lines with problems, at most cMaxConvertIssues. }
+    Issues: TArray<TConvertIssue>;
     Cancelled: Boolean;
+    function LineEnding: TLineEndingKind;
   end;
   TConvertProgress = reference to procedure(const ADone, ATotal: Int64);
   TConvertCancel = reference to function: Boolean;
 
-{ ADstEnc = '' keeps the encoding; AEol = lekUnknown keeps the line breaks. }
+const
+  cMaxConvertIssues = 200;
+
+{ ADstEnc = '' keeps the encoding; AEol = lekUnknown keeps the line breaks.
+  ADstPath = '' only reads: the same counts and issues, nothing is written. }
 function ConvertTextFile(const ASrcPath, ADstPath, ASrcEnc, ADstEnc: string;
   AEol: TLineEndingKind; out AStats: TConvertStats; out AError: string;
   const AProgress: TConvertProgress = nil; const ACancel: TConvertCancel = nil): Boolean;
@@ -553,9 +574,10 @@ type
     Tmp, Wide, WideEol, Buf: TBytes;
     Res: PByte;
     ResLen: Integer;
-    Breaks: Int64;
+    Breaks, Crlf, Cr: Int64;
     Lost, Bad: Int64;
     LostAt, BadAt: Int64;        { line breaks before the first one }
+    Issues: TArray<TConvertIssue>;   { Line = line breaks before it }
     procedure Run(APlan: TConvertPlan);
   end;
 
@@ -582,14 +604,18 @@ begin
   end;
 end;
 
-{ Line breaks in N bytes: CR LF, CR and LF count one each. }
-function CountBreaks(P: PByte; N: Integer; AKind: TEncodedLineScanKind): Int64;
+{ Line breaks in N bytes: CR LF, CR and LF count one each. ACr includes the CR of CR LF. }
+function CountBreakKinds(P: PByte; N: Integer; AKind: TEncodedLineScanKind;
+  out ACrlf, ACr: Int64): Int64;
 var
   U, I: Integer;
   C: Cardinal;
   WasCr: Boolean;
+  Lf: Int64;
 begin
-  Result := 0;
+  ACrlf := 0;
+  ACr := 0;
+  Lf := 0;
   U := EncodedLineUnitBytes(AKind);
   WasCr := False;
   I := 0;
@@ -598,8 +624,9 @@ begin
     begin
       if P[I] <= 13 then
       begin
-        if P[I] = 13 then Inc(Result)
-        else if (P[I] = 10) and not ((I > 0) and (P[I - 1] = 13)) then Inc(Result);
+        if P[I] = 13 then Inc(ACr)
+        else if P[I] = 10 then
+          if (I > 0) and (P[I - 1] = 13) then Inc(ACrlf) else Inc(Lf);
       end;
       Inc(I);
     end
@@ -607,11 +634,81 @@ begin
     while I + U <= N do
     begin
       C := ReadUnit(P + I, AKind);
-      if C = 13 then Inc(Result)
-      else if (C = 10) and not WasCr then Inc(Result);
+      if C = 13 then Inc(ACr)
+      else if C = 10 then
+        if WasCr then Inc(ACrlf) else Inc(Lf);
       WasCr := C = 13;
       Inc(I, U);
     end;
+  Result := ACr + Lf;
+end;
+
+function CountBreaks(P: PByte; N: Integer; AKind: TEncodedLineScanKind): Int64;
+var
+  A, B: Int64;
+begin
+  Result := CountBreakKinds(P, N, AKind, A, B);
+end;
+
+function TConvertStats.LineEnding: TLineEndingKind;
+begin
+  if Ord(Crlf > 0) + Ord(Lf > 0) + Ord(Cr > 0) > 1 then Result := lekMixed
+  else if Crlf > 0 then Result := lekWindows
+  else if Lf > 0 then Result := lekUnix
+  else if Cr > 0 then Result := lekMac
+  else Result := lekUnknown;
+end;
+
+function SampleLineEnding(const AFileName, AEnc: string): TLineEndingKind;
+const
+  cSample = 64 * 1024;
+  cPlaces = 16;
+var
+  S: TFileStream;
+  B: TBytes;
+  K: TEncodedLineScanKind;
+  U, I, N, First, Places: Integer;
+  At, Size, A, C, Total: Int64;
+  St: TConvertStats;
+begin
+  St := Default(TConvertStats);
+  try
+    K := EncodedLineScanKindOf(AEnc);
+    U := EncodedLineUnitBytes(K);
+    S := TFileStream.Create(AFileName, fmOpenRead or fmShareDenyNone);
+    try
+      Size := S.Size;
+      SetLength(B, cSample);
+      Places := cPlaces;
+      if Size <= Int64(cSample) * cPlaces then
+        Places := Integer((Size + cSample - 1) div cSample);
+      for I := 0 to Places - 1 do
+      begin
+        if Places < cPlaces then
+          At := Int64(I) * cSample
+        else
+          At := (Size - cSample) div (cPlaces - 1) * I;
+        Dec(At, At mod U);
+        S.Position := At;
+        N := S.Read(B[0], cSample);
+        Dec(N, N mod U);
+        if N < 2 * U then Continue;
+        { A CR LF may be cut at both ends of the sample. }
+        First := 0;
+        if (At > 0) and (ReadUnit(PByte(B), K) = 10) then First := U;
+        if (At + N < Size) and (ReadUnit(PByte(B) + N - U, K) = 13) then Dec(N, U);
+        Total := CountBreakKinds(PByte(B) + First, N - First, K, A, C);
+        Inc(St.Crlf, A);
+        Inc(St.Cr, C - A);
+        Inc(St.Lf, Total - C);
+      end;
+    finally
+      S.Free;
+    end;
+  except
+    { Preso por outro programa: vale a deteccao comum. }
+  end;
+  Result := St.LineEnding;
 end;
 
 { Copies with every line break in the form asked. ABreaks: from CountBreaks. }
@@ -716,6 +813,61 @@ var
   Used: BOOL;
   Genuine, Ln: Int64;
   Pre: WideChar;
+
+  { AFrom..: W around the character; ALine: line breaks before it. }
+  procedure NoteIssue(ABad: Boolean; const ALine: Int64; APos, ALen: Integer);
+  const
+    cAround = 60;
+  var
+    N, A, Z: Integer;
+    S: string;
+  begin
+    N := Length(Issues);
+    SetString(S, W + APos, ALen);
+    if (N > 0) and (Issues[N - 1].Line = ALine) and (Issues[N - 1].Bad = ABad) then
+    begin
+      if (Length(Issues[N - 1].Chars) < 24) and (Pos(S, Issues[N - 1].Chars) = 0) then
+        Issues[N - 1].Chars := Issues[N - 1].Chars + S;
+      Exit;
+    end;
+    if N >= cMaxConvertIssues then Exit;
+    A := APos;
+    while (A > 0) and (APos - A < cAround) and (W[A - 1] <> #10) and (W[A - 1] <> #13) do Dec(A);
+    if (A < APos) and (W[A] >= #$DC00) and (W[A] <= #$DFFF) then Inc(A);
+    Z := APos + ALen;
+    while (Z < WLen) and (Z - APos < cAround) and (W[Z] <> #10) and (W[Z] <> #13) do Inc(Z);
+    if (W[Z - 1] >= #$D800) and (W[Z - 1] <= #$DBFF) then Dec(Z);
+    SetLength(Issues, N + 1);
+    Issues[N].Line := ALine;
+    Issues[N].Bad := ABad;
+    Issues[N].Chars := S;
+    SetString(Issues[N].Text, W + A, Z - A);
+  end;
+
+  { Bad characters became U+FFFD: finds their lines. }
+  procedure NoteBadLines;
+  var
+    I: Integer;
+    Ln: Int64;
+  begin
+    Ln := 0;
+    for I := 0 to WLen - 1 do
+      if W[I] <= #13 then
+      begin
+        if (W[I] = #13) or ((W[I] = #10) and not ((I > 0) and (W[I - 1] = #13))) then Inc(Ln);
+      end
+      else if (W[I] = #$FFFD) or ((W[I] >= #$D800) and (W[I] <= #$DFFF) and
+        not ((W[I] <= #$DBFF) and (I + 1 < WLen) and (W[I + 1] >= #$DC00) and (W[I + 1] <= #$DFFF)) and
+        not ((W[I] >= #$DC00) and (I > 0) and (W[I - 1] >= #$D800) and (W[I - 1] <= #$DBFF))) then
+        NoteIssue(True, Ln, I, 1);
+    if (Issues = nil) then
+    begin
+      SetLength(Issues, 1);
+      Issues[0] := Default(TConvertIssue);
+      Issues[0].Line := BadAt;
+      Issues[0].Bad := True;
+    end;
+  end;
 
   procedure NoteBad(const ACount, AAt: Int64);
   begin
@@ -832,6 +984,9 @@ begin
   Bad := 0;
   LostAt := 0;
   BadAt := 0;
+  Crlf := 0;
+  Cr := 0;
+  Issues := nil;
   Res := P;
   ResLen := Len;
   if Len = 0 then Exit;
@@ -840,7 +995,7 @@ begin
   if (not APlan.Encode) or
     ((APlan.SrcKind = elskByte) and (APlan.DstKind = elskByte) and OnlyAscii(P, Len)) then
   begin
-    Breaks := CountBreaks(P, Len, APlan.SrcKind);
+    Breaks := CountBreakKinds(P, Len, APlan.SrcKind, Crlf, Cr);
     if (APlan.Eol <> lekUnknown) and (Breaks > 0) then
     begin
       ResLen := CopyWithEol(P, Len, APlan.SrcKind, APlan.Eol, Breaks, Buf);
@@ -850,7 +1005,8 @@ begin
   end;
 
   Decode;
-  Breaks := CountBreaks(PByte(W), WLen * 2, elskUtf16LE);
+  if Bad > 0 then NoteBadLines;
+  Breaks := CountBreakKinds(PByte(W), WLen * 2, elskUtf16LE, Crlf, Cr);
   if (APlan.Eol <> lekUnknown) and (Breaks > 0) then
   begin
     WLen := CopyWithEol(PByte(W), WLen * 2, elskUtf16LE, APlan.Eol, Breaks, WideEol) div 2;
@@ -938,6 +1094,7 @@ begin
           begin
             if Lost = 0 then LostAt := Ln;
             Inc(Lost);
+            NoteIssue(False, Ln, I, L);
           end;
           Inc(I, L);
         end;
@@ -1031,7 +1188,7 @@ var
   Buf: TBytes;
   Bom: RawByteString;
   Total, Done, LinesBefore: Int64;
-  Have, Got, Limit, From, Cut, Count, I, Used: Integer;
+  Have, Got, Limit, From, Cut, Count, I, K, Used: Integer;
   Eof: Boolean;
   SrcEnc, DstEnc: string;
 
@@ -1066,7 +1223,8 @@ begin
 
       Src := TFileStream.Create(ASrcPath, fmOpenRead or fmShareDenyWrite);
       try
-        Dst := TFileStream.Create(ADstPath, fmCreate);
+        Dst := nil;
+        if ADstPath <> '' then Dst := TFileStream.Create(ADstPath, fmCreate);
         try
           Total := Src.Size;
           Bom := FileBomBytes(ASrcPath);
@@ -1074,8 +1232,13 @@ begin
           if (Plan.SrcKind = elskByte) and (Length(Bom) <> 3) then Bom := '';
           Src.Position := Length(Bom);
           Done := Length(Bom);
-          if DstEnc <> '' then Bom := EncodingBomBytes(DstEnc);
-          if Bom <> '' then Dst.WriteBuffer(Bom[1], Length(Bom));
+          if DstEnc <> '' then
+          begin
+            AStats.Changed := Bom <> EncodingBomBytes(DstEnc);
+            Bom := EncodingBomBytes(DstEnc);
+          end;
+          AStats.BytesOut := Length(Bom);
+          if (Bom <> '') and (Dst <> nil) then Dst.WriteBuffer(Bom[1], Length(Bom));
 
           SetLength(Pieces, EnsureRange(TThread.ProcessorCount, 1, cMaxPieces));
           Limit := Length(Pieces) * cPiece;
@@ -1125,8 +1288,22 @@ begin
             RunPieces(Pieces, Count, Plan);
             for I := 0 to Count - 1 do
             begin
-              if Pieces[I].ResLen > 0 then
+              if (Pieces[I].ResLen > 0) and (Dst <> nil) then
                 Dst.WriteBuffer(Pieces[I].Res^, Pieces[I].ResLen);
+              Inc(AStats.BytesOut, Pieces[I].ResLen);
+              if not AStats.Changed then
+                AStats.Changed := (Pieces[I].ResLen <> Pieces[I].Len) or
+                  ((Pieces[I].Res <> Pieces[I].P) and
+                   not CompareMem(Pieces[I].Res, Pieces[I].P, Pieces[I].Len));
+              Inc(AStats.Crlf, Pieces[I].Crlf);
+              Inc(AStats.Cr, Pieces[I].Cr - Pieces[I].Crlf);
+              Inc(AStats.Lf, Pieces[I].Breaks - Pieces[I].Cr);
+              for K := 0 to High(Pieces[I].Issues) do
+              begin
+                if Length(AStats.Issues) >= cMaxConvertIssues then Break;
+                Pieces[I].Issues[K].Line := LinesBefore + Pieces[I].Issues[K].Line + 1;
+                AStats.Issues := AStats.Issues + [Pieces[I].Issues[K]];
+              end;
               if (AStats.Lost = 0) and (Pieces[I].Lost > 0) then
                 AStats.FirstLostLine := LinesBefore + Pieces[I].LostAt + 1;
               if (AStats.Bad = 0) and (Pieces[I].Bad > 0) then
@@ -1141,9 +1318,8 @@ begin
             if Assigned(AProgress) and (Total > 0) then AProgress(Done, Total);
           until Eof;
           { The original is replaced next: the new data must be on the disk by then. }
-          if not FlushFileBuffers(Dst.Handle) then RaiseLastOSError;
+          if (Dst <> nil) and not FlushFileBuffers(Dst.Handle) then RaiseLastOSError;
           AStats.BytesIn := Total;
-          AStats.BytesOut := Dst.Size;
           Result := True;
         finally
           Dst.Free;
@@ -1166,7 +1342,7 @@ begin
     end;
   finally
     Plan.Free;
-    if not Result then SysUtils.DeleteFile(ADstPath);
+    if (not Result) and (ADstPath <> '') then SysUtils.DeleteFile(ADstPath);
   end;
 end;
 

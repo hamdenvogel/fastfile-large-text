@@ -3,11 +3,32 @@
 **Data:** 30 de dezembro de 2026  
 **Projeto:** FastFile (Delphi 7 / Delphi 10.4.2 Win64)  
 **Pasta:** `FileReadThread-2\Src` (host D10: `delphi10_4_2\FastFile\src`)  
-**Versão publicada actual:** **`3.0.5.300`** — codificação e fim de linha: padrão de arquivos novos, conversão em segundo plano e avisos de perda. As entregas **3.0.5.292–299** (FastMerge, arquivos recentes, dividir e mesclar, Localizar e Filtro, barra personalizável), **3.0.5.291** (diff de dois arquivos), **3.0.5.281–290** (receitas de macro Python, IA, SQL com join, varreduras paralelas, proteção de arquivos gigantes), **3.0.5.275–280** (UTF-16, ribbon, Recent Files, seleção suave) e anteriores permanecem no histórico, sem repetição.
+**Versão publicada actual:** **`3.0.5.301`** — converter codificação e fim de linha de vários arquivos ou de uma pasta. As entregas **3.0.5.300** (padrão de arquivos novos, conversão em segundo plano e avisos de perda), **3.0.5.292–299** (FastMerge, arquivos recentes, dividir e mesclar, Localizar e Filtro, barra personalizável), **3.0.5.291** (diff de dois arquivos), **3.0.5.281–290** (receitas de macro Python, IA, SQL com join, varreduras paralelas, proteção de arquivos gigantes), **3.0.5.275–280** (UTF-16, ribbon, Recent Files, seleção suave) e anteriores permanecem no histórico, sem repetição.
 
 ---
 
-## ★ FastFile 3.0.5.300 (atual) — Codificação e fim de linha (30/12/2026)
+## ★ FastFile 3.0.5.301 (atual) — Converter vários arquivos, prévia e cópia `.bak` (30/12/2026)
+
+- **Converter codificação e final de linha (Ctrl+Alt+F)**, em **Editar**, **Ferramentas** e nos menus da barra de status (`uConvertTab`, motor em `uConvertBatch`):
+  - Aceita arquivos ou uma pasta, com subpastas e máscara; também arrastando. Arquivos binários são reconhecidos e ficam de fora.
+  - Codificação e fim de linha na mesma passada. A codificação atual é detectada ou escolhida; um BOM vale sempre mais.
+  - Substitui os originais, com cópia `.bak` opcional (`.bak2`, `.bak3`… se já existir), ou grava em outra pasta, mantendo as subpastas.
+  - Mostra o resultado de cada arquivo e salva um **relatório CSV**. Um arquivo com erro não interrompe os outros.
+  - Arquivos grandes são convertidos um por vez, com porcentagem e **Cancelar**; os pequenos (até 2 MB), em paralelo.
+  - O arquivo aberto também pode ser convertido: reabre sozinho.
+- **Prévia:** codificação, contagem de CRLF, LF e CR, e as linhas que perderiam caracteres, com o número da linha e os caracteres. Não grava nada.
+- **Perda de caracteres:** por padrão o arquivo não é alterado e a tela diz quantos caracteres seriam perdidos.
+- **Conversão rápida pelo menu:** opção de manter a cópia `.bak`; o aviso de perda mostra as primeiras linhas afetadas.
+- **Novo arquivo (Ctrl+N):** janela própria com nome, codificação e fim de linha, e a opção de usá-los como padrão.
+- **Finais de linha misturados:** um aviso acima da barra de status, uma vez por arquivo, indica onde corrigir. A detecção lê trechos espalhados pelo arquivo, e não só o começo.
+- **Corrigido:**
+  - Com o padrão em CR, uma linha inserida em arquivo de quebras misturadas podia se juntar à seguinte.
+  - A aba Mesclar arquivos mostrava o padrão, e não "mistos", nesses arquivos.
+- **Medido (NVMe, 8 núcleos):** 400 arquivos pequenos em cerca de 1 s; 2 GB de CRLF para LF em 8,5 s e de UTF-8 para ANSI em 11,9 s. Arquivos de 50 e 200 GB não foram medidos.
+- **Testes:** `ConvertBatchTest` (novo) e a tela nova em `ToolTabsTest`, em todos os idiomas e em vários tamanhos.
+- **Sync:** `APPLICATION_VERSION` **3.0.5.301**, `HISTORY`, F1 (`FF_HELP.RecentFeaturesBlock14`) nos **30 idiomas** e metadados do executável.
+
+## ★ FastFile 3.0.5.300 — Codificação e fim de linha (30/12/2026)
 
 - **Arquivos novos (Ctrl+N):** a codificação e o fim de linha de **Opções** agora valem de fato. Antes, o fim de linha era sempre LF, "UTF-8" e "UTF-8 BOM" criavam o mesmo arquivo, e gravar a primeira linha de um arquivo vazio dava erro. O arquivo vazio abre com uma linha pronta para editar.
 - **Codificação padrão:** também **UTF-16 LE/BE**, **conjuntos de caracteres** por região e **ANSI** com o nome da página de código do Windows. **Usar também em arquivos existentes só com ASCII** vem desligado; não vale para UTF-16.

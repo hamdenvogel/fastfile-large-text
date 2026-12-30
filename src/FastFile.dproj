@@ -38,8 +38,8 @@ $(PostBuildEvent)]]></PostBuildEvent>
         <VerInfo_MajorVer>3</VerInfo_MajorVer>
         <VerInfo_MinorVer>0</VerInfo_MinorVer>
         <VerInfo_Release>5</VerInfo_Release>
-        <VerInfo_Build>300</VerInfo_Build>
-        <VerInfo_Keys>CompanyName=Hamden Vogel;FileDescription=FastFile Professional;FileVersion=3.0.5.300;InternalName=FastFile;LegalCopyright=Copyright (c) 2025-2026;OriginalFilename=FastFile.exe;ProductName=FastFile Professional;ProductVersion=3.0.5.300;Comments=Professional high-performance editor for huge text files</VerInfo_Keys>
+        <VerInfo_Build>301</VerInfo_Build>
+        <VerInfo_Keys>CompanyName=Hamden Vogel;FileDescription=FastFile Professional;FileVersion=3.0.5.301;InternalName=FastFile;LegalCopyright=Copyright (c) 2025-2026;OriginalFilename=FastFile.exe;ProductName=FastFile Professional;ProductVersion=3.0.5.301;Comments=Professional high-performance editor for huge text files</VerInfo_Keys>
         <VerInfo_IncludeVerInfo>true</VerInfo_IncludeVerInfo>
         <Icon_MainIcon>FastFile.ico</Icon_MainIcon>
     </PropertyGroup>
@@ -132,6 +132,10 @@ $(PostBuildEvent)]]></PostBuildEvent>
         <DCCReference Include="uFastMergeDlgs.pas"/>
         <DCCReference Include="uI18nFastMerge.pas"/>
         <DCCReference Include="uI18nFileFormat.pas"/>
+        <DCCReference Include="uI18nConvert.pas"/>
+        <DCCReference Include="uConvertBatch.pas"/>
+        <DCCReference Include="uConvertTab.pas"/>
+        <DCCReference Include="uNewFileDlg.pas"/>
         <DCCReference Include="uFastMergeUI.pas"/>
         <DCCReference Include="uMainToolbar.pas"/>
         <DCCReference Include="uToolbarOrder.pas"/>

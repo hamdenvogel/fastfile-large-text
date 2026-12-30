@@ -14,10 +14,14 @@ uses
   System.IniFiles, System.Generics.Collections, Vcl.Graphics, Vcl.Controls, Vcl.Forms, Vcl.StdCtrls,
   Vcl.ExtCtrls, Vcl.Menus, uI18n, uFileParts;
 
+const
+  WM_TOOL_RELAYOUT = $8000 + $3A5;
+
 type
   TCellFlag = (
     cfNewLine,   { comeca uma linha nova }
     cfFill,      { ocupa a largura que sobrar }
+    cfWithNext,  { rotulo: fica na linha da celula seguinte }
     cfWrap,      { texto em quantas linhas precisar, na largura toda }
     cfGrow);     { ultima celula do cartao: cresce com a altura livre da aba }
   TCellFlags = set of TCellFlag;
@@ -105,6 +109,8 @@ type
     procedure WMDropFiles(var Msg: TWMDropFiles); message WM_DROPFILES;
     procedure CMDialogKey(var Msg: TCMDialogKey); message CM_DIALOGKEY;
     procedure WMFfLanguageChanged(var Msg: TMessage); message WM_FF_LANGUAGE_CHANGED;
+    procedure CMShowingChanged(var Msg: TMessage); message CM_SHOWINGCHANGED;
+    procedure WMRelayoutLater(var Msg: TMessage); message WM_TOOL_RELAYOUT;
   protected
     Body: TScrollBox;
     BtnPreview, BtnReset, BtnAskAI, BtnOk, BtnCancel: TButton;
@@ -121,6 +127,7 @@ type
     procedure LoadPrefs(AIni: TCustomIniFile); virtual;
     procedure SavePrefs(AIni: TCustomIniFile); virtual;
     procedure DropPaths(const APaths: TArray<string>); virtual;
+    function AcceptsFolders: Boolean; virtual;
     function PreviewWork: TToolPreviewWork; virtual;
     function GuideText: string; virtual;
     function OkText: string; virtual;
@@ -139,6 +146,8 @@ type
     constructor CreateTool(AOwner: TComponent); virtual;
     destructor Destroy; override;
     procedure Relayout;
+    { Depois das mensagens em curso: o skin muda a escala dos controles ao mostrar a aba. }
+    procedure RelayoutLater;
     { Idioma ou DPI mudou: textos e posicoes de novo, sem perder o que foi digitado. }
     procedure Relocalize;
     procedure RememberOptions;
@@ -162,7 +171,7 @@ implementation
 
 uses
   System.Math, System.StrUtils, Vcl.Clipbrd, sCheckbox, sRadioButton, uBidiLayout, uFastFileScale,
-  uFastFilePaths, uDiskSpaceCheck, UnUtils;
+  uFastFilePaths, uDiskSpaceCheck, UnUtils, uEolPolicy, uFileFormatConvert;
 
 const
   CTitle = TColor($00283038);
@@ -305,7 +314,7 @@ end;
 function TToolCard.Arrange(AWidth: Integer): Integer;
 var
   Pad, GapX, GapY, MaxW, X, Y, I, First, K, RowH, Fills, Extra: Integer;
-  C: TCell;
+  C, Next: TCell;
 
   procedure CloseRow(ALast: Integer);
   var
@@ -367,12 +376,18 @@ begin
     Measure(C, MaxW);
     FCells[I] := C;
     K := C.W;
+    if (cfWithNext in C.Flags) and (I < FCells.Count - 1) then
+    begin
+      Next := FCells[I + 1];
+      Measure(Next, MaxW);
+      if K + GapX + Next.W <= MaxW then Inc(K, GapX + Next.W);
+    end;
     if (X > 0) and ((cfNewLine in C.Flags) or (cfWrap in C.Flags) or (X + K > MaxW)) then
     begin
       CloseRow(I - 1);
       X := 0;
     end;
-    Inc(X, K + GapX);
+    Inc(X, C.W + GapX);
     if cfGrow in C.Flags then
       FGrowH := 1;
   end;
@@ -833,6 +848,11 @@ procedure TToolTabForm.DropPaths(const APaths: TArray<string>);
 begin
 end;
 
+function TToolTabForm.AcceptsFolders: Boolean;
+begin
+  Result := False;
+end;
+
 function TToolTabForm.PreviewWork: TToolPreviewWork;
 begin
   Result := nil;
@@ -919,7 +939,8 @@ begin
   if AKnownLines > 0 then
     Put(TrText('Assistant.Offer.FileInfo.Lines'), FormatNumber(AKnownLines));
   Put(TrText('FileFormat.Enc.Title'), L.Enc);
-  if Pos(#13, string(L.Eol)) = 0 then Eol := 'LF'
+  if EolKindForFile(APath) = lekMixed then Eol := TrText('FileFormat.EOL.Mixed')
+  else if Pos(#13, string(L.Eol)) = 0 then Eol := 'LF'
   else if Pos(#10, string(L.Eol)) = 0 then Eol := 'CR'
   else Eol := 'CRLF';
   Put(TrText('FileFormat.EOL.Title'), Eol);
@@ -1096,7 +1117,14 @@ begin
       begin
         C := FCards[GrowI];
         if Pos[GrowI].Bottom + M >= Total then
+          Extra := Max(0, Body.ClientHeight - Total)
+        else if C.Column = 0 then
+        begin
+          { Largura toda com cartoes abaixo: eles descem. }
           Extra := Max(0, Body.ClientHeight - Total);
+          for I := GrowI + 1 to FCards.Count - 1 do
+            if FCards[I].Visible then Pos[I].Offset(0, Extra);
+        end;
         Inc(Pos[GrowI].Bottom, Extra);
         if (GrowI > 0) and (Pos[GrowI - 1].Top = Pos[GrowI].Top) then
           Pos[GrowI - 1].Bottom := Pos[GrowI].Bottom;
@@ -1127,6 +1155,26 @@ procedure TToolTabForm.Resize;
 begin
   inherited;
   Relayout;
+end;
+
+procedure TToolTabForm.CMShowingChanged(var Msg: TMessage);
+begin
+  inherited;
+  RelayoutLater;
+end;
+
+procedure TToolTabForm.RelayoutLater;
+begin
+  if HandleAllocated then PostMessage(Handle, WM_TOOL_RELAYOUT, 0, 0);
+end;
+
+procedure TToolTabForm.WMRelayoutLater(var Msg: TMessage);
+begin
+  if csDestroying in ComponentState then Exit;
+  Relayout;
+  { O skin guarda a pintura das posicoes anteriores (visivel da direita para a esquerda). }
+  if HandleAllocated then
+    RedrawWindow(Handle, nil, 0, RDW_INVALIDATE or RDW_ERASE or RDW_ALLCHILDREN);
 end;
 
 procedure TToolTabForm.ChangeScale(M, D: Integer; isDpiChange: Boolean);
@@ -1195,7 +1243,7 @@ begin
       N := DragQueryFile(Msg.Drop, I, nil, 0);
       SetLength(S, N);
       DragQueryFile(Msg.Drop, I, PChar(S), N + 1);
-      if FileExists(S) then L := L + [S];
+      if FileExists(S) or (AcceptsFolders and DirectoryExists(S)) then L := L + [S];
     end;
   finally
     DragFinish(Msg.Drop);

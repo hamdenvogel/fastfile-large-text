@@ -2,7 +2,8 @@ program ToolTabsTest;
 
 { Abas de dividir, mesclar arquivos e mesclar linhas, sem o programa principal: em todos os
   idiomas e em varios tamanhos, nada pode ficar cortado, sobreposto ou fora do cartao.
-  "ToolTabsTest 0|1|2" testa so' uma aba (para rodar as tres ao mesmo tempo).
+  "ToolTabsTest 0|1|2|3" testa so' uma aba (para rodar todas ao mesmo tempo); 3 e' a de
+  converter, com a janela de novo arquivo.
   "ToolTabsTest shots <pasta> [aba]" grava fotos em alguns idiomas. }
 
 {$APPTYPE CONSOLE}
@@ -11,7 +12,8 @@ uses
   Winapi.Windows, Winapi.Messages, System.SysUtils, System.Classes, System.Types, System.IOUtils,
   System.Math, System.UITypes, Winapi.CommCtrl, Vcl.Menus, Vcl.Forms, Vcl.Controls, Vcl.StdCtrls, Vcl.ExtCtrls, Vcl.Graphics, Vcl.ComCtrls,
   Vcl.Imaging.pngimage, sCheckbox, sRadioButton,
-  uI18n, uBidiLayout, uFileParts, uToolTabUi, uFilePartsTabs, uMergeLinesTab;
+  uI18n, uBidiLayout, uFileParts, uToolTabUi, uFilePartsTabs, uMergeLinesTab,
+  uFileFormatConvert, uConvertBatch, uConvertTab, uNewFileDlg;
 
 function PrintWindow(Wnd: HWND; DC: HDC; Flags: UINT): BOOL; stdcall; external user32;
 
@@ -119,7 +121,9 @@ begin
   end;
   CheckInside(TToolHack(F).BtnOk.Parent);
   for I := 0 to F.ComponentCount - 1 do
-    if F.Components[I] is TListView then
+    if (F.Components[I] is TListView) and (F is TConvertTab) then
+      Check(ListView_GetItemCount(TListView(F.Components[I]).Handle) = Length(TConvertTab(F).Items), 'lista de arquivos')
+    else if F.Components[I] is TListView then
       Check(ListView_GetItemCount(TListView(F.Components[I]).Handle) = TMergeLinesTab(F).Count, 'lista vazia');
 end;
 
@@ -161,6 +165,14 @@ var
   L: TMergeLinesTab;
   I: Integer;
 begin
+  if F is TConvertTab then
+  begin
+    { 0: vazia; 1: com arquivos. }
+    if AVariant = 1 then
+      TConvertTab(F).AddPaths([Dir + '\origem.csv', Dir + '\destino.csv', Dir + '\origem.part001.csv']);
+    F.Relocalize;
+    Exit;
+  end;
   if F is TSplitPartsTab then
     TSplitPartsTab(F).SourcePath := Dir + '\origem.csv'
   else if F is TMergeFilesTab then
@@ -196,6 +208,7 @@ begin
   case AKind of
     0: Result := TSplitPartsTab.CreateTool(Host);
     1: Result := TMergeFilesTab.CreateTool(Host);
+    3: Result := TConvertTab.CreateTool(Host);
   else
     Result := TMergeLinesTab.CreateTool(Host);
   end;
@@ -216,7 +229,7 @@ var
   F: TToolTabForm;
   L: TAppLanguage;
 begin
-  for K := 0 to 2 do
+  for K := 0 to 3 do
     if (AOnly < 0) or (AOnly = K) then
     for V := 0 to 1 do
     begin
@@ -241,6 +254,64 @@ begin
       end;
       F.Free;
     end;
+end;
+
+{ Janela de novo arquivo: mesmas regras, em todos os idiomas. }
+procedure NewFileDialog(const AShots: string);
+var
+  L: TAppLanguage;
+  C: TNewFileChoice;
+  D: TForm;
+  I, J: Integer;
+  B: TBitmap;
+  P: TPngImage;
+begin
+  C.Path := Dir + '\novo.txt';
+  C.Enc := 'UTF-16 LE';
+  C.Eol := lekUnix;
+  C.SetDefault := False;
+  for L := Low(TAppLanguage) to High(TAppLanguage) do
+  begin
+    if (AShots <> '') and not (L in [alEnglish, alPortuguese, alGerman, alArabic]) then Continue;
+    SetCurrentLanguage(L);
+    BidiSyncApplication;
+    Where := 'novo arquivo ' + AppLanguageCode(L);
+    D := CreateNewFileDialog(Host, C);
+    try
+      D.Position := poDesigned;
+      D.Left := -3000;
+      D.Show;
+      Pump;
+      for I := 0 to D.ControlCount - 1 do
+      begin
+        Check((D.Controls[I].BoundsRect.Bottom <= D.ClientHeight) and
+          (D.Controls[I].BoundsRect.Right <= D.ClientWidth), 'fora da janela');
+        CheckInside(TWinControl(D.Controls[I]));
+      end;
+      for I := 0 to D.ComponentCount - 1 do
+        if D.Components[I] is TComboBox then
+        begin
+          J := TComboBox(D.Components[I]).ItemIndex;
+          Check((J = 2) or (J = 1), 'escolha inicial: ' + IntToStr(J));
+        end;
+      if AShots <> '' then
+      begin
+        B := TBitmap.Create;
+        P := TPngImage.Create;
+        try
+          B.SetSize(D.Width, D.Height);
+          PrintWindow(D.Handle, B.Canvas.Handle, 2);
+          P.Assign(B);
+          P.SaveToFile(AShots + '\novo_' + AppLanguageCode(L) + '.png');
+        finally
+          P.Free;
+          B.Free;
+        end;
+      end;
+    finally
+      D.Free;
+    end;
+  end;
 end;
 
 procedure Behaviour;
@@ -320,11 +391,15 @@ begin
       ShowWindow(Host.Handle, SW_SHOWNOACTIVATE);
       Host.Visible := True;
       if ParamStr(1) = 'shots' then
-        RunAll(ParamStr(2), StrToIntDef(ParamStr(3), -1))
+      begin
+        RunAll(ParamStr(2), StrToIntDef(ParamStr(3), -1));
+        if StrToIntDef(ParamStr(3), 3) = 3 then NewFileDialog(ParamStr(2));
+      end
       else
       begin
         Behaviour;
         RunAll('', StrToIntDef(ParamStr(1), -1));
+        if StrToIntDef(ParamStr(1), 3) = 3 then NewFileDialog('');
       end;
       Host.Free;
     except

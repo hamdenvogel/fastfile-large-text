@@ -5893,6 +5893,10 @@ object frmMain: TfrmMain
       Caption = 'Extract file parts from file'
       TabVisible = False
     end
+    object tabConvertFiles: TsTabSheet
+      Caption = 'Convert encoding and line endings'
+      TabVisible = False
+    end
   end
   object sPanel1: TsPanel
     Left = 664

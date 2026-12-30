@@ -27,13 +27,18 @@ function OutputEolBytesForFile(const AFileName, AEnc: string): AnsiString;
   Windows, Unix ou Mac; caso contrario devolve S sem alteracao. }
 function NormalizeTextEolForFile(const S, AFileName: string): string;
 
+{ Fim de linha escolhido para um arquivo novo: vale enquanto o arquivo nao tiver nenhum.
+  lekUnknown esquece a escolha. }
+procedure DeclareFileEol(const AFileName: string; AKind: TLineEndingKind);
+function DeclaredFileEol(const AFileName: string): TLineEndingKind;
+
 procedure SetDefaultOutputEolKind(AKind: TLineEndingKind);
 function DefaultOutputEolKind: TLineEndingKind;
 
 implementation
 
 uses
-  Windows, SysUtils, Classes, SyncObjs, uTextEncoding;
+  Windows, SysUtils, Classes, SyncObjs, Generics.Collections, uTextEncoding;
 
 const
   EOL_CACHE_SLOTS = 8;
@@ -51,6 +56,7 @@ var
   GEolCache: array[0..EOL_CACHE_SLOTS - 1] of TEolCacheEntry;
   GEolCacheNext: Integer = 0;
   GDefaultOutputEol: TLineEndingKind = lekWindows;
+  GDeclaredEol: TDictionary<string, TLineEndingKind>;
 
 function ReadFileStamp(const AFileName: string; out ASize: Int64;
   out AWriteTime: TFileTime): Boolean;
@@ -135,9 +141,41 @@ begin
   Result := LineEndingBytesForKind(AKind);
 end;
 
-function OutputEolForFile(const AFileName: string): AnsiString;
+procedure DeclareFileEol(const AFileName: string; AKind: TLineEndingKind);
 begin
-  Result := OutputEolForKind(EolKindForFile(AFileName));
+  if AFileName = '' then Exit;
+  GEolLock.Enter;
+  try
+    if AKind in [lekWindows, lekUnix, lekMac] then
+      GDeclaredEol.AddOrSetValue(AnsiUpperCase(ExpandFileName(AFileName)), AKind)
+    else
+      GDeclaredEol.Remove(AnsiUpperCase(ExpandFileName(AFileName)));
+  finally
+    GEolLock.Leave;
+  end;
+end;
+
+function DeclaredFileEol(const AFileName: string): TLineEndingKind;
+begin
+  GEolLock.Enter;
+  try
+    if (AFileName = '') or
+      not GDeclaredEol.TryGetValue(AnsiUpperCase(ExpandFileName(AFileName)), Result) then
+      Result := lekUnknown;
+  finally
+    GEolLock.Leave;
+  end;
+end;
+
+function OutputEolForFile(const AFileName: string): AnsiString;
+var
+  Kind: TLineEndingKind;
+begin
+  Kind := EolKindForFile(AFileName);
+  if Kind = lekUnknown then Kind := DeclaredFileEol(AFileName);
+  { Quebras misturadas sao lidas por LF: uma linha nova so' com CR nao seria linha. }
+  if (Kind = lekMixed) and (GDefaultOutputEol = lekMac) then Kind := lekWindows;
+  Result := OutputEolForKind(Kind);
 end;
 
 function OutputEolBytesForFile(const AFileName, AEnc: string): AnsiString;
@@ -179,8 +217,10 @@ end;
 
 initialization
   GEolLock := TCriticalSection.Create;
+  GDeclaredEol := TDictionary<string, TLineEndingKind>.Create;
 
 finalization
+  FreeAndNil(GDeclaredEol);
   FreeAndNil(GEolLock);
 
 end.

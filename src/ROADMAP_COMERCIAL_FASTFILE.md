@@ -6,10 +6,18 @@
 
 **Data:** 30 de dezembro de 2026  
 **Projeto:** FastFile (Delphi 7 / Delphi 10.4.2 Win64) — editor de arquivos de texto enormes (GB+)  
-**Versão atual:** **3.0.5.300** — codificação e fim de linha padrão para arquivos novos, conversão em segundo plano com aviso de perda; FastMerge completo; diff de dois arquivos com mesclagem para qualquer tamanho; receitas de macro Python, histórico das execuções de IA, Desenvolvedor IA, SQL com join, varreduras paralelas e proteção de arquivos gigantes; interface em **30 idiomas**.  
+**Versão atual:** **3.0.5.301** — conversão de vários arquivos ou de uma pasta, com prévia e cópia `.bak`; codificação e fim de linha padrão para arquivos novos, conversão em segundo plano com aviso de perda; FastMerge completo; diff de dois arquivos com mesclagem para qualquer tamanho; receitas de macro Python, histórico das execuções de IA, Desenvolvedor IA, SQL com join, varreduras paralelas e proteção de arquivos gigantes; interface em **30 idiomas**.  
 **Objetivo deste documento:** consolidar sugestões técnicas, de UX e de negócio para tornar o FastFile um produto comercialmente competitivo.
 
 ---
+
+## ★ Actualização 3.0.5.301 (30/12/2026)
+
+| Trilha interna | Entrega |
+|---|---|
+| **3.0.5.301** | Converter codificação e fim de linha de vários arquivos ou de uma pasta (Ctrl+Alt+F), na mesma passada, com prévia das perdas, cópia `.bak` e relatório CSV; janela de novo arquivo; aviso de quebras misturadas; F1 (`FF_HELP.RecentFeaturesBlock14`) nos 30 idiomas. |
+
+**Próximos passos sugeridos nesta área:** modelos de arquivo novo; perfis de conversão salvos; conversão em lote pela linha de comando.
 
 ## ★ Actualização 3.0.5.300 (30/12/2026)
 
@@ -24,8 +32,6 @@
 | **3.0.5.298** | FastMerge: cancelar, desfazer gravações e log. |
 | **3.0.5.299** | FastMerge: limpar e exportar só as diferenças. |
 | **3.0.5.300** | Codificação e fim de linha: padrão de arquivos novos, UTF-16 e conjuntos regionais, conversão em segundo plano com cancelar e aviso de perda; F1 (`FF_HELP.RecentFeaturesBlock13`) nos 30 idiomas. |
-
-**Próximos passos sugeridos nesta área:** converter vários arquivos ou uma pasta de uma vez; converter codificação e fim de linha na mesma passada; prévia da conversão com as linhas que perderiam caracteres; escolher codificação e fim de linha na própria janela de novo arquivo; modelos de arquivo novo; manter uma cópia `.bak` ao converter.
 
 ## ★ Actualização 3.0.5.291 (27/12/2026)
 
