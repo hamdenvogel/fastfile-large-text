@@ -1030,9 +1030,7 @@ begin
   Ctx.UseBuckets := FileSize > FREQ_INMEM_FILE_LIMIT;
   Ctx.Writer := TBufferedTextWriter.Create(ATempOutPath, 4 * 1024 * 1024);
   Enc := DetectTextFileEncoding(ASourcePath);
-  Ctx.Writer.LineBreak := EncodedOutputEolBytes(Enc,
-    EolKindForFile(ASourcePath) = lekWindows,
-    EolKindForFile(ASourcePath) = lekMac);
+  Ctx.Writer.LineBreak := OutputEolBytesForFile(ASourcePath, Enc);
   try
     if Ctx.UseBuckets then
       Ctx.SeenBuckets := TSeenKeyCollector.Create

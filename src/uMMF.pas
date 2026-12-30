@@ -129,6 +129,9 @@ begin
   if AViewChunkSize >= FGranularity then
     FViewChunkSize := AViewChunkSize;
 
+  { Windows does not map an empty file. PtrAt returns nil: the same as the end of the file. }
+  if FFileSize = 0 then Exit;
+
   FMap := CreateFileMapping(FFile, nil, PAGE_READONLY, 0, 0, nil);
   if FMap = 0 then
   begin

@@ -65,6 +65,7 @@ uses
   uPatchApply in 'uPatchApply.pas',
   uFastMergeDlgs in 'uFastMergeDlgs.pas',
   uI18nFastMerge in 'uI18nFastMerge.pas',
+  uI18nFileFormat in 'uI18nFileFormat.pas',
   uFastMergeUI in 'uFastMergeUI.pas',
   uMainToolbar in 'uMainToolbar.pas',
   uToolbarOrder in 'uToolbarOrder.pas',

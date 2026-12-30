@@ -192,7 +192,6 @@ var
   F: TFileStream;
   B: array[0..3] of Byte;
   N: Integer;
-  Kind: TLineEndingKind;
 
   procedure IfBom(const A: array of Byte);
   begin
@@ -207,11 +206,7 @@ begin
   Result.Scan := EncodedLineScanKindOf(Result.Enc);
   Result.UnitBytes := EncodedLineUnitBytes(Result.Scan);
   Result.Term := LineTermByteForFile(APath);
-  Kind := EolKindForFile(APath);
-  if Result.Scan = elskByte then
-    Result.Eol := OutputEolForFile(APath)
-  else
-    Result.Eol := EncodedOutputEolBytes(Result.Enc, Kind = lekWindows, Kind = lekMac);
+  Result.Eol := OutputEolBytesForFile(APath, Result.Enc);
   F := OpenRead(APath);
   try
     Result.Size := F.Size;

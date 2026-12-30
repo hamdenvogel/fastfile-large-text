@@ -4641,7 +4641,7 @@ begin
         + #2366' '#2361#2376')'#2404);
   Put(True,
     'FF_HELP.AssistantBlock',
-    '  Ctrl+Alt+A FastFile AI Assistant '#2325#2379' '#2330#2366#2354#2370'/'#2348#2306#2342' '#2325#2352#2340#2366' '#2361#2376' (v3.0.5.291)'#2404' '#2346
+    '  Ctrl+Alt+A FastFile AI Assistant '#2325#2379' '#2330#2366#2354#2370'/'#2348#2306#2342' '#2325#2352#2340#2366' '#2361#2376' (v3.0.5.300)'#2404' '#2346
         + #2381#2352#2366#2325#2371#2340#2367#2325' '#2349#2366#2359#2366' '#2350#2375#2306' '#2325#2366#2352#2381#2352#2357#2366#2311#2351#2366#2305' + '#2360#2306#2351#2379#2332#2344': Word/RTF/DOCX/ODT/PDF '#2360#2366#2352#2366#2306#2358' '#2324
         + #2352' '#2360#2381#2352#2379#2340' '#2325#2379#2337' (.py/.js/.ts/.go/.java/...) '#2348#2344#2366#2319#2305#2404' '#2347#2364#2366#2311#2354#2375#2306' fastfile_assist'
         + 'ant\ '#2350#2375#2306' '#2332#2366#2340#2368' '#2361#2376#2306' (fastfile_temp '#2350#2375#2306' '#2344#2361#2368#2306')'#2404' '#2313#2340#2381#2340#2352' '#2325#2375' '#2354#2367#2319' '#2360#2366#2347#2364' '#2325#2352#2375#2306'/'#2325#2377#2346
@@ -17963,7 +17963,7 @@ begin
         + #1085#1072#1083' '#1093#1088#1072#1085#1080#1090#1089#1103' '#1074' UTF-8).');
   Put(True,
     'FF_HELP.AssistantBlock',
-    '  Ctrl+Alt+A '#1074#1082#1083#1102#1095#1072#1077#1090' '#1080' '#1074#1099#1082#1083#1102#1095#1072#1077#1090' '#1087#1086#1084#1086#1097#1085#1080#1082' '#1048#1048' FastFile (v3.0.5.291). '#1054
+    '  Ctrl+Alt+A '#1074#1082#1083#1102#1095#1072#1077#1090' '#1080' '#1074#1099#1082#1083#1102#1095#1072#1077#1090' '#1087#1086#1084#1086#1097#1085#1080#1082' '#1048#1048' FastFile (v3.0.5.300). '#1054
         + #1087#1077#1088#1072#1094#1080#1080' '#1085#1072' '#1077#1089#1090#1077#1089#1090#1074#1077#1085#1085#1086#1084' '#1103#1079#1099#1082#1077' '#1080' '#1089#1086#1089#1090#1072#1074#1083#1077#1085#1080#1077' '#1076#1086#1082#1091#1084#1077#1085#1090#1086#1074': '#1089#1086#1079#1076#1072#1085#1080#1077' '#1089#1074#1086#1076#1086
         + #1082' Word/RTF/DOCX/ODT/PDF '#1080' '#1080#1089#1093#1086#1076#1085#1086#1075#1086' '#1082#1086#1076#1072' (.py/.js/.ts/.go/.java/...). '
         + #1060#1072#1081#1083#1099' '#1089#1086#1093#1088#1072#1085#1103#1102#1090#1089#1103' '#1074' fastfile_assistant\ ('#1085#1077' '#1074' fastfile_temp). '#1050#1085#1086#1087#1082#1080' '#1086
@@ -31160,7 +31160,7 @@ begin
         + '-8'#47196' '#51200#51109').');
   Put(True,
     'FF_HELP.AssistantBlock',
-    '  Ctrl+Alt+A'#47196' FastFile AI '#46020#50864#48120#47484' '#51204#54872#54633#45768#45796'(v3.0.5.291). '#51088#50672#50612' '#51089#50629' + '#51089#49457': Word/RT'
+    '  Ctrl+Alt+A'#47196' FastFile AI '#46020#50864#48120#47484' '#51204#54872#54633#45768#45796'(v3.0.5.300). '#51088#50672#50612' '#51089#50629' + '#51089#49457': Word/RT'
         + 'F/DOCX/ODT/PDF '#50836#50557' '#48143' '#49548#49828'(.py/.js/.ts/.go/.java/...) '#49373#49457'. '#54028#51068#51008' fastfile_ass'
         + 'istant\'#50640' '#51200#51109#46121#45768#45796'(fastfile_temp '#50500#45784'). '#45813#48320' '#51648#50864#44592'/'#48373#49324' '#48260#53948'. '#50504#51204' '#51104#44552#51060' '#50501#49457#53076#46300', '#46356#49828#53356' '#54252#47607', O'
         + 'S '#49528' '#48143' '#50948#54744#54620' '#54869#51109#51088#47484' '#52264#45800#54633#45768#45796'. count_matching_lines'#45716' '#54252#54632'/'#48512#48516' '#51068#52824#47484' '#47196#52972#50640#49436' '#49481#45768#45796'(AI '#50864#49440').'
@@ -44026,7 +44026,7 @@ begin
         + 'eslagen als UTF-8).');
   Put(True,
     'FF_HELP.AssistantBlock',
-    '  Ctrl+Alt+A schakelt de FastFile AI-assistent om (v3.0.5.291). Bewerk'
+    '  Ctrl+Alt+A schakelt de FastFile AI-assistent om (v3.0.5.300). Bewerk'
         + 'ingen in gewone taal + samenstellen: Word/RTF/DOCX/ODT/PDF-samenvattin'
         + 'gen en broncode (.py/.js/.ts/.go/.java/...) genereren. Bestanden gaan '
         + 'naar fastfile_assistant\ (niet fastfile_temp). Knoppen voor antwoord w'
@@ -57470,7 +57470,7 @@ begin
         + ' UTF-16 otomatik alg'#305'lan'#305'r; g'#252'nl'#252'k UTF-8 olarak saklan'#305'r).');
   Put(True,
     'FF_HELP.AssistantBlock',
-    '  Ctrl+Alt+A, FastFile YZ Asistan'#305'''n'#305' a'#231#305'p kapat'#305'r (v3.0.5.291). Do'#287'al'
+    '  Ctrl+Alt+A, FastFile YZ Asistan'#305'''n'#305' a'#231#305'p kapat'#305'r (v3.0.5.300). Do'#287'al'
         + ' dille i'#351'lemler + olu'#351'turma: Word/RTF/DOCX/ODT/PDF '#246'zetleri ve kaynak '
         + '(.py/.js/.ts/.go/.java/...) '#252'retir. Dosyalar fastfile_assistant\ i'#231'ine'
         + ' gider (fastfile_temp i'#231'ine de'#287'il). Yan'#305't'#305' Temizle/Kopyala d'#252#287'meleri. '
@@ -70807,7 +70807,7 @@ begin
         + #1085#1086'; '#1078#1091#1088#1085#1072#1083' '#1079#1073#1077#1088#1110#1075#1072#1108#1090#1100#1089#1103' '#1103#1082' UTF-8).');
   Put(True,
     'FF_HELP.AssistantBlock',
-    '  Ctrl+Alt+A '#1087#1077#1088#1077#1084#1080#1082#1072#1108' '#1087#1086#1084#1110#1095#1085#1080#1082#1072' '#1064#1030' FastFile (v3.0.5.291). '#1044#1110#1111' '#1087#1088#1080#1088#1086#1076#1085
+    '  Ctrl+Alt+A '#1087#1077#1088#1077#1084#1080#1082#1072#1108' '#1087#1086#1084#1110#1095#1085#1080#1082#1072' '#1064#1030' FastFile (v3.0.5.300). '#1044#1110#1111' '#1087#1088#1080#1088#1086#1076#1085
         + #1086#1102' '#1084#1086#1074#1086#1102' '#1090#1072' '#1089#1090#1074#1086#1088#1077#1085#1085#1103': '#1087#1110#1076#1089#1091#1084#1082#1080' Word/RTF/DOCX/ODT/PDF '#1110' '#1082#1086#1076' (.py/.js/.'
         + 'ts/.go/.java/...). '#1060#1072#1081#1083#1080' '#1087#1086#1090#1088#1072#1087#1083#1103#1102#1090#1100' '#1076#1086' fastfile_assistant\ ('#1085#1077' fastfi'
         + 'le_temp). '#1050#1085#1086#1087#1082#1080' '#1086#1095#1080#1097#1077#1085#1085#1103'/'#1082#1086#1087#1110#1102#1074#1072#1085#1085#1103' '#1074#1110#1076#1087#1086#1074#1110#1076#1110'. '#1047#1072#1093#1080#1089#1090' '#1073#1083#1086#1082#1091#1108' '#1096#1082#1110#1076#1083#1080#1074#1110
@@ -83991,7 +83991,7 @@ begin
         + '8).');
   Put(True,
     'FF_HELP.AssistantBlock',
-    '  Ctrl+Alt+A '#3626#3621#3633#3610#3612#3641#3657#3594#3656#3623#3618' AI '#3586#3629#3591' FastFile (v3.0.5.291). '#3585#3634#3619#3607#3635#3591#3634#3609#3604#3657#3623#3618#3616#3634#3625
+    '  Ctrl+Alt+A '#3626#3621#3633#3610#3612#3641#3657#3594#3656#3623#3618' AI '#3586#3629#3591' FastFile (v3.0.5.300). '#3585#3634#3619#3607#3635#3591#3634#3609#3604#3657#3623#3618#3616#3634#3625
         + #3634#3608#3619#3619#3617#3594#3634#3605#3636' + '#3585#3634#3619#3648#3586#3637#3618#3609': '#3626#3619#3657#3634#3591#3626#3619#3640#3611' Word/RTF/DOCX/ODT/PDF '#3649#3621#3632#3595#3629#3619#3660#3626' (.py/.j'
         + 's/.ts/.go/.java/...). '#3652#3615#3621#3660#3652#3611#3607#3637#3656' fastfile_assistant\ ('#3652#3617#3656#3651#3594#3656' fastfile_t'
         + 'emp). '#3611#3640#3656#3617#3621#3657#3634#3591'/'#3588#3633#3604#3621#3629#3585#3588#3635#3605#3629#3610'. '#3621#3655#3629#3585#3588#3623#3634#3617#3611#3621#3629#3604#3616#3633#3618#3610#3621#3655#3629#3585#3617#3633#3621#3649#3623#3619#3660' '#3585#3634#3619#3615#3629#3619#3660#3649#3617#3605#3604#3636#3626#3585
@@ -97188,7 +97188,7 @@ begin
         + #953' '#969#962' UTF-8).');
   Put(True,
     'FF_HELP.AssistantBlock',
-    '  '#932#959' Ctrl+Alt+A '#949#957#945#955#955#940#963#963#949#953' '#964#959#957' '#914#959#951#952#972' AI '#964#959#965' FastFile (v3.0.5.291). '#923#949#953
+    '  '#932#959' Ctrl+Alt+A '#949#957#945#955#955#940#963#963#949#953' '#964#959#957' '#914#959#951#952#972' AI '#964#959#965' FastFile (v3.0.5.300). '#923#949#953
         + #964#959#965#961#947#943#949#962' '#963#949' '#966#965#963#953#954#942' '#947#955#974#963#963#945' + '#963#973#957#952#949#963#951': '#948#951#956#953#959#965#961#947#943#945' '#963#965#957#972#968#949#969#957' Word/RTF/DOCX'
         + '/ODT/PDF '#954#945#953' '#960#951#947#945#943#959#965' '#954#974#948#953#954#945' (.py/.js/.ts/.go/.java/...). '#932#945' '#945#961#967#949#943#945' '#960#951#947
         + #945#943#957#959#965#957' '#963#964#959' fastfile_assistant\ ('#972#967#953' '#963#964#959' fastfile_temp). '#922#959#965#956#960#953#940' '#917#954#954#945#952#940
@@ -110720,7 +110720,7 @@ begin
         + 'TF-8).');
   Put(True,
     'FF_HELP.AssistantBlock',
-    '  Ctrl+Alt+A veksler FastFile AI-assistenten (v3.0.5.291). Operasjoner'
+    '  Ctrl+Alt+A veksler FastFile AI-assistenten (v3.0.5.300). Operasjoner'
         + ' p'#229' vanlig spr'#229'k + utforming: lag sammendrag i Word/RTF/DOCX/ODT/PDF o'
         + 'g kilde (.py/.js/.ts/.go/.java/...). Filer g'#229'r til fastfile_assistant\'
         + ' (ikke fastfile_temp). Knapper for T'#248'm/Kopier svar. Sikkerhetsl'#229's blok'
@@ -123992,7 +123992,7 @@ begin
         + '; sessionsloggen lagras som UTF-8).');
   Put(True,
     'FF_HELP.AssistantBlock',
-    '  Ctrl+Alt+A v'#228'xlar AI-assistenten i FastFile (v3.0.5.291). '#197'tg'#228'rder p'
+    '  Ctrl+Alt+A v'#228'xlar AI-assistenten i FastFile (v3.0.5.300). '#197'tg'#228'rder p'
         + #229' naturligt spr'#229'k och sammans'#228'ttning: generera sammanfattningar i Word'
         + '/RTF/DOCX/ODT/PDF och k'#228'llkod (.py/.js/.ts/.go/.java/...). Filer hamna'
         + 'r i fastfile_assistant\ (inte fastfile_temp). Knapparna Rensa/Kopiera '
@@ -137285,7 +137285,7 @@ begin
         + 'istreres automatisk; sessionsloggen gemmes som UTF-8).');
   Put(True,
     'FF_HELP.AssistantBlock',
-    '  Ctrl+Alt+A sl'#229'r FastFile AI-assistenten til/fra (v3.0.5.291). Handli'
+    '  Ctrl+Alt+A sl'#229'r FastFile AI-assistenten til/fra (v3.0.5.300). Handli'
         + 'nger og sammens'#230'tning p'#229' naturligt sprog: gener'#233'r resum'#233'er i Word/RTF/'
         + 'DOCX/ODT/PDF og kilde (.py/.js/.ts/.go/.java/...). Filer g'#229'r til fastf'
         + 'ile_assistant\ (ikke fastfile_temp). Knapper til Ryd/Kopi'#233'r svar. Sikk'
@@ -150576,7 +150576,7 @@ begin
         + 'geymd sem UTF-8).');
   Put(True,
     'FF_HELP.AssistantBlock',
-    '  Ctrl+Alt+A v'#237'xlar AI-a'#240'sto'#240'armanni FastFile (v3.0.5.291). A'#240'ger'#240'ir '#225
+    '  Ctrl+Alt+A v'#237'xlar AI-a'#240'sto'#240'armanni FastFile (v3.0.5.300). A'#240'ger'#240'ir '#225
         + ' n'#225'tt'#250'rulegu m'#225'li og samsetning: b'#250'a til samantektir Word/RTF/DOCX/ODT'
         + '/PDF og frumk'#243#240'a (.py/.js/.ts/.go/.java/...). Skr'#225'r fara '#237' fastfile_as'
         + 'sistant\ (ekki fastfile_temp). Hnappar Hreinsa/Afrita svar. '#214'ryggisl'#225's'
@@ -163869,7 +163869,7 @@ begin
         + 'F-8:na).');
   Put(True,
     'FF_HELP.AssistantBlock',
-    '  Ctrl+Alt+A vaihtaa FastFile AI -avustajan (v3.0.5.291). Luonnollisen'
+    '  Ctrl+Alt+A vaihtaa FastFile AI -avustajan (v3.0.5.300). Luonnollisen'
         + ' kielen toiminnot + koostaminen: luo Word/RTF/DOCX/ODT/PDF-yhteenvetoj'
         + 'a ja l'#228'hdekoodia (.py/.js/.ts/.go/.java/...). Tiedostot menev'#228't kansio'
         + 'on fastfile_assistant\ (ei fastfile_temp). Tyhjenn'#228'/Kopioi-vastauspain'
@@ -177133,7 +177133,7 @@ begin
         + 'TF-8 / ANSI / UTF-16 t'#7921' nh'#7853'n; nh'#7853't k'#253' phi'#234'n l'#432'u d'#7841'ng UTF-8).');
   Put(True,
     'FF_HELP.AssistantBlock',
-    '  Ctrl+Alt+A b'#7853't/t'#7855't Tr'#7907' l'#253' AI FastFile (v3.0.5.291). Thao t'#225'c ng'#244'n ng'
+    '  Ctrl+Alt+A b'#7853't/t'#7855't Tr'#7907' l'#253' AI FastFile (v3.0.5.300). Thao t'#225'c ng'#244'n ng'
         + #7919' t'#7921' nhi'#234'n + so'#7841'n: t'#7841'o t'#243'm t'#7855't Word/RTF/DOCX/ODT/PDF v'#224' m'#227' ngu'#7891'n (.py/'
         + '.js/.ts/.go/.java/...). T'#7879'p v'#224'o fastfile_assistant\ (kh'#244'ng ph'#7843'i fastfi'
         + 'le_temp). N'#250't X'#243'a s'#7841'ch/Sao ch'#233'p tr'#7843' l'#7901'i. Kh'#243'a an to'#224'n ch'#7863'n malware, '#273#7883

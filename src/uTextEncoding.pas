@@ -79,8 +79,22 @@ function IsCodePageEncoding(const Enc: string): Boolean;
 function NormalizeCodePageEncodingId(CodePage: UINT): string;
 function CodePageBytesToWideString(const Raw: AnsiString; CodePage: UINT): WideString;
 function WideStringToCodePageBytes(const W: WideString; CodePage: UINT): AnsiString;
-{ Trailing incomplete MBCS bytes to keep when streaming GB-sized files (0 for SBCS). }
+{ Bytes at the end of Buf that start a character cut by the block (0 for SBCS). Buf must start on
+  a character boundary. Trail bytes overlap lead bytes in DBCS / GB18030, so the end alone cannot
+  tell: the walk goes forward from the last byte that is never a trail byte. }
 function MbcsIncompleteTrailingBytes(const Buf: AnsiString; CodePage: UINT): Integer;
+function MbcsTrailingBytes(P: PByte; N: NativeInt; CodePage: UINT): Integer;
+{ Bytes of the character at P, never more than AAvail; 1 when it is not a lead byte. }
+function MbcsCharBytes(P: PByte; AAvail: NativeInt; CodePage: UINT): Integer;
+{ BOM found at the start of the file ('' = none). }
+function FileBomBytes(const AFileName: string): RawByteString;
+{ BOM a new file in this encoding starts with ('' for UTF-8 without BOM and code pages). }
+function EncodingBomBytes(const Enc: string): RawByteString;
+{ Encoding chosen by the user for a file whose bytes cannot tell it: empty, ASCII only, or a code
+  page. Lasts for the session. The bytes win when they are clearly Unicode. }
+procedure DeclareFileEncoding(const AFileName, Enc: string);
+{ Encoding for existing files that have only ASCII ('' = ANSI, as always). }
+procedure SetAsciiFilesEncoding(const Enc: string);
 function IsAsciiOnlyText(const S: string): Boolean;
 { True se ignore-case precisa de comparar em Unicode (needle nao-ASCII + UTF). }
 function EncodingNeedsWideCompare(const Enc, Needle: string): Boolean;
@@ -101,8 +115,13 @@ function DetectTextFileEncoding(const AFileName: string): string;
 implementation
 
 uses
-  Forms,
+  Forms, SyncObjs, Generics.Collections,
   ClipBrd;
+
+var
+  GDeclaredLock: TCriticalSection;
+  GDeclared: TDictionary<string, string>;
+  GAsciiFilesEnc: string;
 
 function EncUpper(const Enc: string): string;
 begin
@@ -349,48 +368,170 @@ begin
   WideCharToMultiByte(CP, 0, PWideChar(W), Length(W), PAnsiChar(Result), Len, nil, nil);
 end;
 
-function MbcsIncompleteTrailingBytes(const Buf: AnsiString; CodePage: UINT): Integer;
-{ Keep trailing bytes that may start an incomplete multi-byte sequence. }
+function MbcsCharBytes(P: PByte; AAvail: NativeInt; CodePage: UINT): Integer;
+begin
+  Result := 1;
+  if (AAvail < 2) or (P^ < $80) then Exit;
+  if CodePage = 54936 then
+  begin
+    if (P^ < $81) or (P^ > $FE) then Exit;
+    if (P[1] >= $30) and (P[1] <= $39) then
+      Result := 4
+    else
+      Result := 2;
+  end
+  else if IsDBCSLeadByteEx(CodePage, P^) then
+    Result := 2;
+  if Result > AAvail then Result := Integer(AAvail);
+end;
+
+function MbcsTrailingBytes(P: PByte; N: NativeInt; CodePage: UINT): Integer;
 var
-  N: Integer;
-  B: Byte;
   CP: UINT;
+  Info: TCPInfo;
+  I: NativeInt;
+  L: Integer;
+  Lead: array[Byte] of Boolean;
+  B: Integer;
 begin
   Result := 0;
-  N := Length(Buf);
-  if N = 0 then Exit;
+  if N <= 0 then Exit;
   CP := CodePage;
-  if CP = 0 then CP := CP_ACP;
-  { UTF-8 handled elsewhere; SBCS Western pages need no carry. }
-  case CP of
-    437, 850, 852, 855, 857, 860, 861, 862, 863, 864, 865, 866, 869,
-    874, 1250, 1251, 1252, 1253, 1254, 1255, 1256, 1257, 1258,
-    28591, 28592, 28593, 28594, 28595, 28596, 28597, 28598, 28599,
-    28603, 28605, 20866, 21866, 10000:
-      Exit;
-  end;
-  if CP = 54936 then
+  if CP = CP_ACP then CP := GetACP;
+  if CP = CP_UTF8 then Exit;
+  if (CP <> 54936) and ((not GetCPInfo(CP, Info)) or (Info.MaxCharSize < 2)) then Exit;
+  { 30..39 is a trail byte only in GB18030; below 30 never is, in any of them. }
+  I := N;
+  while (I > 0) and (P[I - 1] >= $30) do Dec(I);
+  for B := 0 to 255 do
+    if CP = 54936 then
+      Lead[B] := (B >= $81) and (B <= $FE)
+    else
+      Lead[B] := IsDBCSLeadByteEx(CP, Byte(B));
+  while I < N do
   begin
-    { GB18030: up to 4 bytes. Keep 1..3 if last lead-like byte. }
-    B := Ord(Buf[N]);
-    if (B >= $81) and (B <= $FE) then
-      Result := 1
-    else if N >= 2 then
+    L := 1;
+    if Lead[P[I]] then
     begin
-      B := Ord(Buf[N - 1]);
-      if (B >= $81) and (B <= $FE) then
-        Result := 2
-      else if N >= 3 then
-      begin
-        B := Ord(Buf[N - 2]);
-        if (B >= $81) and (B <= $FE) then
-          Result := 3;
-      end;
+      L := 2;
+      if I + 1 >= N then Exit(1);
+      if (CP = 54936) and (P[I + 1] >= $30) and (P[I + 1] <= $39) then L := 4;
     end;
-    Exit;
+    if I + L > N then Exit(Integer(N - I));
+    Inc(I, L);
   end;
-  if IsDBCSLeadByteEx(CP, Byte(Buf[N])) then
-    Result := 1;
+end;
+
+function MbcsIncompleteTrailingBytes(const Buf: AnsiString; CodePage: UINT): Integer;
+begin
+  Result := MbcsTrailingBytes(PByte(PAnsiChar(Buf)), Length(Buf), CodePage);
+end;
+
+function EncodingBomBytes(const Enc: string): RawByteString;
+
+  { Byte by byte: a literal would pass through the code page of this Windows. }
+  procedure Put(const B: array of Byte);
+  begin
+    SetLength(Result, Length(B));
+    Move(B[0], Result[1], Length(B));
+  end;
+
+begin
+  Result := '';
+  if IsUtf8Encoding(Enc) then
+  begin
+    if (PosBMH('BOM', EncUpper(Enc)) > 0) and (PosBMH('NO BOM', EncUpper(Enc)) = 0) then
+      Put([$EF, $BB, $BF]);
+  end
+  else if IsUtf32BEEncoding(Enc) then
+    Put([$00, $00, $FE, $FF])
+  else if IsUtf32LEEncoding(Enc) then
+    Put([$FF, $FE, $00, $00])
+  else if IsUtf16BEEncoding(Enc) then
+    Put([$FE, $FF])
+  else if IsUtf16LEEncoding(Enc) then
+    Put([$FF, $FE]);
+end;
+
+function FileBomBytes(const AFileName: string): RawByteString;
+var
+  F: TFileStream;
+  B: array[0..3] of Byte;
+  N: Integer;
+begin
+  Result := '';
+  if not FileExists(AFileName) then Exit;
+  F := TFileStream.Create(AFileName, fmOpenRead or fmShareDenyNone);
+  try
+    N := F.Read(B, 4);
+  finally
+    F.Free;
+  end;
+  if (N >= 3) and (B[0] = $EF) and (B[1] = $BB) and (B[2] = $BF) then
+    N := 3
+  else if (N = 4) and (((B[0] = $FF) and (B[1] = $FE) and (B[2] = 0) and (B[3] = 0)) or
+    ((B[0] = 0) and (B[1] = 0) and (B[2] = $FE) and (B[3] = $FF))) then
+    N := 4
+  else if (N >= 2) and (((B[0] = $FF) and (B[1] = $FE)) or ((B[0] = $FE) and (B[1] = $FF))) then
+    N := 2
+  else
+    Exit;
+  SetString(Result, PAnsiChar(@B[0]), N);
+end;
+
+function DeclaredKey(const AFileName: string): string;
+begin
+  Result := AnsiUpperCase(ExpandFileName(AFileName));
+end;
+
+procedure DeclareFileEncoding(const AFileName, Enc: string);
+begin
+  if AFileName = '' then Exit;
+  GDeclaredLock.Enter;
+  try
+    { UTF-16/32 start with a BOM: the file itself tells. }
+    if (Enc = '') or (EncodedLineScanKindOf(Enc) <> elskByte) or (EncodingBomBytes(Enc) <> '') then
+      GDeclared.Remove(DeclaredKey(AFileName))
+    else
+      GDeclared.AddOrSetValue(DeclaredKey(AFileName), Enc);
+  finally
+    GDeclaredLock.Leave;
+  end;
+end;
+
+procedure SetAsciiFilesEncoding(const Enc: string);
+begin
+  GDeclaredLock.Enter;
+  try
+    if (Enc = '') or (EncodedLineScanKindOf(Enc) <> elskByte) then
+      GAsciiFilesEnc := ''
+    else if IsUtf8Encoding(Enc) then
+      GAsciiFilesEnc := 'UTF-8 (no BOM)'
+    else
+      GAsciiFilesEnc := Enc;
+  finally
+    GDeclaredLock.Leave;
+  end;
+end;
+
+{ The bytes only say "ANSI": what the user chose for this file or for ASCII files. }
+function EncodingWhenBytesCannotTell(const AFileName: string; AAsciiOnly: Boolean): string;
+begin
+  GDeclaredLock.Enter;
+  try
+    if GDeclared.TryGetValue(DeclaredKey(AFileName), Result) then
+    begin
+      { High bytes that are not UTF-8 deny a declared UTF-8, but not a code page. }
+      if (not AAsciiOnly) and IsUtf8Encoding(Result) then Result := '';
+    end
+    else if AAsciiOnly then
+      Result := GAsciiFilesEnc
+    else
+      Result := '';
+  finally
+    GDeclaredLock.Leave;
+  end;
+  if Result = '' then Result := 'ANSI';
 end;
 
 function IsAsciiOnlyText(const S: string): Boolean;
@@ -505,57 +646,42 @@ begin
     Result[i] := WideChar((Word(Ord(Raw[2 * i - 1])) shl 8) or Word(Ord(Raw[2 * i])));
 end;
 
-function Utf32CodeToWide(const Cp: LongWord; var Dest: WideString): Integer;
-begin
-  Result := 0;
-  if Cp <= $FFFF then
-  begin
-    if (Cp >= $D800) and (Cp <= $DFFF) then Exit;
-    Dest := Dest + WideChar(Cp);
-    Result := 1;
-  end
-  else if Cp <= $10FFFF then
-  begin
-    Dest := Dest + WideChar($D800 + ((Cp - $10000) shr 10)) +
-      WideChar($DC00 + ((Cp - $10000) and $3FF));
-    Result := 2;
-  end;
-end;
-
-function Utf32LEToWideString(const Raw: AnsiString): WideString;
+{ One pass, buffer allocated once: appending to a WideString copies it whole each time. }
+function Utf32ToWideString(const Raw: AnsiString; ABigEndian: Boolean): WideString;
 var
-  n, i: Integer;
+  I, N, O: Integer;
   Cp: LongWord;
+  P: PByte;
+  W: PWideChar;
 begin
   Result := '';
-  n := Length(Raw) div 4;
-  if n <= 0 then Exit;
-  for i := 0 to n - 1 do
+  N := Length(Raw) div 4;
+  if N <= 0 then Exit;
+  SetLength(Result, N * 2);
+  P := PByte(PAnsiChar(Raw));
+  W := PWideChar(Result);
+  O := 0;
+  for I := 0 to N - 1 do
   begin
-    Cp := LongWord(Ord(Raw[4 * i + 1])) or
-      (LongWord(Ord(Raw[4 * i + 2])) shl 8) or
-      (LongWord(Ord(Raw[4 * i + 3])) shl 16) or
-      (LongWord(Ord(Raw[4 * i + 4])) shl 24);
-    Utf32CodeToWide(Cp, Result);
+    if ABigEndian then
+      Cp := (LongWord(P[0]) shl 24) or (LongWord(P[1]) shl 16) or (LongWord(P[2]) shl 8) or P[3]
+    else
+      Cp := PLongWord(P)^;
+    Inc(P, 4);
+    if (Cp > $10FFFF) or ((Cp >= $D800) and (Cp <= $DFFF)) then Cp := $FFFD;
+    if Cp > $FFFF then
+    begin
+      W[O] := WideChar($D800 + ((Cp - $10000) shr 10));
+      W[O + 1] := WideChar($DC00 + ((Cp - $10000) and $3FF));
+      Inc(O, 2);
+    end
+    else
+    begin
+      W[O] := WideChar(Cp);
+      Inc(O);
+    end;
   end;
-end;
-
-function Utf32BEToWideString(const Raw: AnsiString): WideString;
-var
-  n, i: Integer;
-  Cp: LongWord;
-begin
-  Result := '';
-  n := Length(Raw) div 4;
-  if n <= 0 then Exit;
-  for i := 0 to n - 1 do
-  begin
-    Cp := (LongWord(Ord(Raw[4 * i + 1])) shl 24) or
-      (LongWord(Ord(Raw[4 * i + 2])) shl 16) or
-      (LongWord(Ord(Raw[4 * i + 3])) shl 8) or
-      LongWord(Ord(Raw[4 * i + 4]));
-    Utf32CodeToWide(Cp, Result);
-  end;
+  SetLength(Result, O);
 end;
 
 function WideToDisplayString(const W: WideString): string;
@@ -577,12 +703,12 @@ begin
   U := EncUpper(Enc);
   if IsUtf32BEEncoding(U) then
   begin
-    Result := Utf32BEToWideString(Raw);
+    Result := Utf32ToWideString(Raw, True);
     Exit;
   end;
   if IsUtf32LEEncoding(U) then
   begin
-    Result := Utf32LEToWideString(Raw);
+    Result := Utf32ToWideString(Raw, False);
     Exit;
   end;
   if IsUtf16BEEncoding(U) then
@@ -930,56 +1056,46 @@ begin
   end;
 end;
 
-procedure AppendUtf32LE(var Dest: AnsiString; const Cp: LongWord);
-var
-  N: Integer;
-begin
-  N := Length(Dest);
-  SetLength(Dest, N + 4);
-  Dest[N + 1] := AnsiChar(Byte(Cp and $FF));
-  Dest[N + 2] := AnsiChar(Byte((Cp shr 8) and $FF));
-  Dest[N + 3] := AnsiChar(Byte((Cp shr 16) and $FF));
-  Dest[N + 4] := AnsiChar(Byte((Cp shr 24) and $FF));
-end;
-
-procedure AppendUtf32BE(var Dest: AnsiString; const Cp: LongWord);
-var
-  N: Integer;
-begin
-  N := Length(Dest);
-  SetLength(Dest, N + 4);
-  Dest[N + 1] := AnsiChar(Byte((Cp shr 24) and $FF));
-  Dest[N + 2] := AnsiChar(Byte((Cp shr 16) and $FF));
-  Dest[N + 3] := AnsiChar(Byte((Cp shr 8) and $FF));
-  Dest[N + 4] := AnsiChar(Byte(Cp and $FF));
-end;
-
 function WideToUtf32Codes(const W: WideString; Be: Boolean): AnsiString;
 var
-  I, N: Integer;
+  I, N, O: Integer;
   C, C2: Word;
   Cp: LongWord;
+  P: PByte;
 begin
   Result := '';
   N := Length(W);
+  if N = 0 then Exit;
+  SetLength(Result, N * 4);
+  P := PByte(PAnsiChar(Result));
+  O := 0;
   I := 1;
   while I <= N do
   begin
     C := Word(W[I]);
+    Cp := C;
     if (C >= $D800) and (C <= $DBFF) and (I < N) then
     begin
       C2 := Word(W[I + 1]);
       if (C2 >= $DC00) and (C2 <= $DFFF) then
       begin
         Cp := $10000 + (LongWord(C - $D800) shl 10) + LongWord(C2 - $DC00);
-        Inc(I, 2);
-        if Be then AppendUtf32BE(Result, Cp) else AppendUtf32LE(Result, Cp);
-        Continue;
+        Inc(I);
       end;
     end;
-    if Be then AppendUtf32BE(Result, C) else AppendUtf32LE(Result, C);
+    if Be then
+    begin
+      P[O] := Byte(Cp shr 24);
+      P[O + 1] := Byte(Cp shr 16);
+      P[O + 2] := Byte(Cp shr 8);
+      P[O + 3] := Byte(Cp);
+    end
+    else
+      PLongWord(P + O)^ := Cp;
+    Inc(O, 4);
     Inc(I);
   end;
+  SetLength(Result, O);
 end;
 
 function WideStringToFileBytes(const W: WideString; const Enc: string): AnsiString;
@@ -1334,13 +1450,57 @@ begin
     Result := 'ANSI';
 end;
 
+{ A sample cut in the middle of the file: drop the character cut at each end. }
+function TrimUtf8Sample(const S: AnsiString; AStart, AEnd: Boolean): AnsiString;
+var
+  A, B, K, Need: Integer;
+begin
+  A := 1;
+  B := Length(S);
+  if AStart then
+    while (A <= B) and (A <= 3) and ((Ord(S[A]) and $C0) = $80) do Inc(A);
+  if AEnd then
+  begin
+    K := B;
+    while (K > A) and (K > B - 3) and ((Ord(S[K]) and $C0) = $80) do Dec(K);
+    if K >= A then
+    begin
+      Need := 1;
+      if (Ord(S[K]) and $E0) = $C0 then Need := 2
+      else if (Ord(S[K]) and $F0) = $E0 then Need := 3
+      else if (Ord(S[K]) and $F8) = $F0 then Need := 4;
+      if B - K + 1 < Need then B := K - 1;
+    end;
+  end;
+  Result := Copy(S, A, B - A + 1);
+end;
+
+function HasNonAscii(const S: AnsiString): Boolean;
+var
+  I: Integer;
+begin
+  for I := 1 to Length(S) do
+    if S[I] > #127 then Exit(True);
+  Result := False;
+end;
+
 function DetectTextFileEncoding(const AFileName: string): string;
+const
+  SAMPLE = 64 * 1024;
+  SPOTS = 16;
 var
   F: TFileStream;
-  Sample: AnsiString;
-  SampleLen: Integer;
-  n: Integer;
-  Sz: Int64;
+  Buf, Part: AnsiString;
+  Sz, Step, Pos0: Int64;
+  I: Integer;
+
+  procedure ReadAt(const AOfs: Int64);
+  begin
+    SetLength(Buf, SAMPLE);
+    F.Position := AOfs;
+    SetLength(Buf, F.Read(Pointer(Buf)^, SAMPLE));
+  end;
+
 begin
   Result := 'ANSI';
   if (AFileName = '') or (not FileExists(AFileName)) then Exit;
@@ -1348,15 +1508,32 @@ begin
     F := TFileStream.Create(AFileName, fmOpenRead or fmShareDenyNone);
     try
       Sz := F.Size;
-      if Sz <= 0 then Exit;
-      if Sz > 16384 then
-        SampleLen := 16384
-      else
-        SampleLen := Integer(Sz);
-      SetLength(Sample, SampleLen);
-      n := F.Read(Pointer(Sample)^, SampleLen);
-      SetLength(Sample, n);
-      Result := DetectTextEncodingFromBytes(Sample);
+      ReadAt(0);
+      Part := TrimUtf8Sample(Buf, False, Sz > Length(Buf));
+      Result := DetectTextEncodingFromBytes(Part);
+      if not SameText(Result, 'ANSI') then Exit;
+      if HasNonAscii(Part) then
+        Exit(EncodingWhenBytesCannotTell(AFileName, False));
+      { Only ASCII so far: the first accent may be far from the start. A few spots spread over
+        the file (all of it up to 1 MB) cost the same for any size. }
+      if Sz > SAMPLE then
+      begin
+        Step := (Sz - SAMPLE) div SPOTS;
+        if Step < SAMPLE then Step := SAMPLE;
+        for I := 1 to SPOTS do
+        begin
+          Pos0 := Step * I;
+          if Pos0 >= Sz then Break;
+          ReadAt(Pos0);
+          Part := TrimUtf8Sample(Buf, True, Pos0 + Length(Buf) < Sz);
+          if not HasNonAscii(Part) then Continue;
+          if IsProbablyUtf8(Part) then
+            Exit('UTF-8 (no BOM)')
+          else
+            Exit(EncodingWhenBytesCannotTell(AFileName, False));
+        end;
+      end;
+      Result := EncodingWhenBytesCannotTell(AFileName, True);
     finally
       F.Free;
     end;
@@ -1364,5 +1541,13 @@ begin
     Result := 'ANSI';
   end;
 end;
+
+initialization
+  GDeclaredLock := TCriticalSection.Create;
+  GDeclared := TDictionary<string, string>.Create;
+
+finalization
+  FreeAndNil(GDeclared);
+  FreeAndNil(GDeclaredLock);
 
 end.

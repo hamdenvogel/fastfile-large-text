@@ -20,6 +20,9 @@ function LineTermByteForFile(const AFileName: string): Byte;
 function LineTermCharForFile(const AFileName: string): AnsiChar;
 function OutputEolForFile(const AFileName: string): AnsiString;
 function OutputEolForKind(AKind: TLineEndingKind): AnsiString;
+{ As mesmas quebras nos bytes de AEnc (UTF-16/32 incluidos). Arquivo vazio, de uma linha so ou
+  misto: a preferencia do usuario. }
+function OutputEolBytesForFile(const AFileName, AEnc: string): AnsiString;
 { Converte quebras de linha de S (CRLF/CR/LF) para o EOL do ficheiro, se este for
   Windows, Unix ou Mac; caso contrario devolve S sem alteracao. }
 function NormalizeTextEolForFile(const S, AFileName: string): string;
@@ -30,7 +33,7 @@ function DefaultOutputEolKind: TLineEndingKind;
 implementation
 
 uses
-  Windows, SysUtils, Classes, SyncObjs;
+  Windows, SysUtils, Classes, SyncObjs, uTextEncoding;
 
 const
   EOL_CACHE_SLOTS = 8;
@@ -135,6 +138,14 @@ end;
 function OutputEolForFile(const AFileName: string): AnsiString;
 begin
   Result := OutputEolForKind(EolKindForFile(AFileName));
+end;
+
+function OutputEolBytesForFile(const AFileName, AEnc: string): AnsiString;
+var
+  Eol: AnsiString;
+begin
+  Eol := OutputEolForFile(AFileName);
+  Result := EncodedOutputEolBytes(AEnc, Eol = #13#10, Eol = #13);
 end;
 
 function NormalizeTextEolForFile(const S, AFileName: string): string;

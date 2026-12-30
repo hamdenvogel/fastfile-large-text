@@ -78,7 +78,7 @@ implementation
 
 uses
   TypInfo, Windows, IniFiles, Controls, Generics.Collections, uFastFileMsgDlg,
-  uI18nRtl, uI18nExtra, uI18nFastMerge;
+  uI18nRtl, uI18nExtra, uI18nFastMerge, uI18nFileFormat;
 
 type
   TAppLanguageSet = set of TAppLanguage;
@@ -7089,8 +7089,8 @@ begin
     'TB',
     'TB',
     'TB',
-    '结核',
-    '肺結核');
+    'TB',
+    'TB');
   Set14(
     'DiskSpace.Export.DialogTitle',
     'Export disk space warning',
@@ -9822,7 +9822,7 @@ begin
   PutNV(GTextPortuguese, 'FileFormat.EOL.Done', 'Finais de linha convertidos para %s.');
   PutNV(GTextPortuguesePT, 'FileFormat.EOL.Done', 'Fins de linha convertidos para %s.');
   PutNV(GTextSpanish, 'FileFormat.EOL.Done', 'Finales de línea convertidos a %s.');
-  PutNV(GTextFrench, 'FileFormat.EOL.Done', 'Fins de ligne convertis en %s.');
+  PutNV(GTextFrench, 'FileFormat.EOL.Done', 'Fins de ligne converties en %s.');
   PutNV(GTextGerman, 'FileFormat.EOL.Done', 'Zeilenenden konvertiert nach %s.');
   PutNV(GTextItalian, 'FileFormat.EOL.Done', 'Terminazioni riga convertite in %s.');
   PutNV(GTextPolish, 'FileFormat.EOL.Done', 'Końce linii przekonwertowane na %s.');
@@ -10177,8 +10177,8 @@ begin
   PutNV(GTextGerman, 'FileFormat.Menu.NewFile', '&Neue Datei...');
   PutNV(GTextItalian, 'FileFormat.Menu.NewFile', '&Nuovo file...');
   PutNV(GTextPolish, 'FileFormat.Menu.NewFile', '&Nowy plik...');
-  PutNV(GTextRomanian, 'FileFormat.Menu.NewFile', '&Fisier nou...');
-  PutNV(GTextHungarian, 'FileFormat.Menu.NewFile', '&Uj fájl...');
+  PutNV(GTextRomanian, 'FileFormat.Menu.NewFile', '&Fișier nou...');
+  PutNV(GTextHungarian, 'FileFormat.Menu.NewFile', '&Új fájl...');
   PutNV(GTextCzech, 'FileFormat.Menu.NewFile', '&Nový soubor...');
   PutNV(GTextJapanese, 'FileFormat.Menu.NewFile', '新規ファイル(&N)...');
   PutNV(GTextChineseSimplified, 'FileFormat.Menu.NewFile', '新建文件(&N)...');
@@ -10191,10 +10191,10 @@ begin
   PutNV(GTextFrench, 'FileFormat.Menu.EOLConversion', '&Conversion des fins de ligne');
   PutNV(GTextGerman, 'FileFormat.Menu.EOLConversion', '&Zeilenenden umwandeln');
   PutNV(GTextItalian, 'FileFormat.Menu.EOLConversion', '&Conversione terminazioni riga');
-  PutNV(GTextPolish, 'FileFormat.Menu.EOLConversion', '&Konwersja koncow linii');
+  PutNV(GTextPolish, 'FileFormat.Menu.EOLConversion', '&Konwersja końców linii');
   PutNV(GTextRomanian, 'FileFormat.Menu.EOLConversion', '&Conversie terminații linie');
-  PutNV(GTextHungarian, 'FileFormat.Menu.EOLConversion', '&Sorveg konverzio');
-  PutNV(GTextCzech, 'FileFormat.Menu.EOLConversion', '&Převod konců radku');
+  PutNV(GTextHungarian, 'FileFormat.Menu.EOLConversion', '&Sorvégek átalakítása');
+  PutNV(GTextCzech, 'FileFormat.Menu.EOLConversion', '&Převod konců řádků');
   PutNV(GTextJapanese, 'FileFormat.Menu.EOLConversion', '改行コードの変換(&C)');
   PutNV(GTextChineseSimplified, 'FileFormat.Menu.EOLConversion', '换行符转换(&C)');
   PutNV(GTextChineseTraditional, 'FileFormat.Menu.EOLConversion', '換行符轉換(&C)');
@@ -10221,10 +10221,10 @@ begin
   PutNV(GTextFrench, 'FileFormat.Menu.DefaultEOL', 'Fin de ligne &par défaut pour les nouveaux fichiers');
   PutNV(GTextGerman, 'FileFormat.Menu.DefaultEOL', 'Standard-&Zeilenende für neue Dateien');
   PutNV(GTextItalian, 'FileFormat.Menu.DefaultEOL', 'Terminazione riga &predefinita per nuovi file');
-  PutNV(GTextPolish, 'FileFormat.Menu.DefaultEOL', 'Domyślne &zakonczenie linii dla nowych plików');
-  PutNV(GTextRomanian, 'FileFormat.Menu.DefaultEOL', 'Terminatie linie &implicita pentru fisiere noi');
-  PutNV(GTextHungarian, 'FileFormat.Menu.DefaultEOL', 'Uj fájlok &alapértelmezett sorvege');
-  PutNV(GTextCzech, 'FileFormat.Menu.DefaultEOL', 'Výchozí &konec radku pro nové soubory');
+  PutNV(GTextPolish, 'FileFormat.Menu.DefaultEOL', 'Domyślne &zakończenie linii dla nowych plików');
+  PutNV(GTextRomanian, 'FileFormat.Menu.DefaultEOL', 'Terminație de linie &implicită pentru fișiere noi');
+  PutNV(GTextHungarian, 'FileFormat.Menu.DefaultEOL', 'Új fájlok &alapértelmezett sorvége');
+  PutNV(GTextCzech, 'FileFormat.Menu.DefaultEOL', 'Výchozí &konec řádku pro nové soubory');
   PutNV(GTextJapanese, 'FileFormat.Menu.DefaultEOL', '新規ファイルのデフォルト改行(&E)');
   PutNV(GTextChineseSimplified, 'FileFormat.Menu.DefaultEOL', '新文件默认换行符(&E)');
   PutNV(GTextChineseTraditional, 'FileFormat.Menu.DefaultEOL', '新檔案預設換行符(&E)');
@@ -10237,8 +10237,8 @@ begin
   PutNV(GTextGerman, 'FileFormat.Menu.DefaultNewEnc', 'Standard-&Kodierung für neue Dateien');
   PutNV(GTextItalian, 'FileFormat.Menu.DefaultNewEnc', '&Codifica predefinita per nuovi file');
   PutNV(GTextPolish, 'FileFormat.Menu.DefaultNewEnc', 'Domyślne &kodowanie dla nowych plików');
-  PutNV(GTextRomanian, 'FileFormat.Menu.DefaultNewEnc', '&Codificare implicita pentru fisiere noi');
-  PutNV(GTextHungarian, 'FileFormat.Menu.DefaultNewEnc', 'Uj fájlok &alapértelmezett kodolasa');
+  PutNV(GTextRomanian, 'FileFormat.Menu.DefaultNewEnc', '&Codificare implicită pentru fișiere noi');
+  PutNV(GTextHungarian, 'FileFormat.Menu.DefaultNewEnc', 'Új fájlok &alapértelmezett kódolása');
   PutNV(GTextCzech, 'FileFormat.Menu.DefaultNewEnc', 'Výchozí &kódování pro nové soubory');
   PutNV(GTextJapanese, 'FileFormat.Menu.DefaultNewEnc', '新規ファイルのデフォルトエンコード(&E)');
   PutNV(GTextChineseSimplified, 'FileFormat.Menu.DefaultNewEnc', '新文件默认编码(&E)');
@@ -10249,12 +10249,12 @@ begin
   PutNV(GTextPortuguesePT, 'FileFormat.Enc.CharacterSets', 'Conjuntos de caracteres');
   PutNV(GTextSpanish, 'FileFormat.Enc.CharacterSets', 'Juegos de caracteres');
   PutNV(GTextFrench, 'FileFormat.Enc.CharacterSets', 'Jeux de caractères');
-  PutNV(GTextGerman, 'FileFormat.Enc.CharacterSets', 'Zeichensatze');
+  PutNV(GTextGerman, 'FileFormat.Enc.CharacterSets', 'Zeichensätze');
   PutNV(GTextItalian, 'FileFormat.Enc.CharacterSets', 'Set di caratteri');
   PutNV(GTextPolish, 'FileFormat.Enc.CharacterSets', 'Zestawy znaków');
   PutNV(GTextRomanian, 'FileFormat.Enc.CharacterSets', 'Seturi de caractere');
-  PutNV(GTextHungarian, 'FileFormat.Enc.CharacterSets', 'Karakterkeszletek');
-  PutNV(GTextCzech, 'FileFormat.Enc.CharacterSets', 'Znakove sady');
+  PutNV(GTextHungarian, 'FileFormat.Enc.CharacterSets', 'Karakterkészletek');
+  PutNV(GTextCzech, 'FileFormat.Enc.CharacterSets', 'Znakové sady');
   PutNV(GTextJapanese, 'FileFormat.Enc.CharacterSets', '文字セット');
   PutNV(GTextChineseSimplified, 'FileFormat.Enc.CharacterSets', '字符集');
   PutNV(GTextChineseTraditional, 'FileFormat.Enc.CharacterSets', '字元集');
@@ -10268,7 +10268,7 @@ begin
   PutNV(GTextItalian, 'FileFormat.Enc.ConvertCharacterSets', 'Converti in set di caratteri');
   PutNV(GTextPolish, 'FileFormat.Enc.ConvertCharacterSets', 'Konwertuj do zestawu znaków');
   PutNV(GTextRomanian, 'FileFormat.Enc.ConvertCharacterSets', 'Conversie la set de caractere');
-  PutNV(GTextHungarian, 'FileFormat.Enc.ConvertCharacterSets', 'Átalakítás karakterkeszletre');
+  PutNV(GTextHungarian, 'FileFormat.Enc.ConvertCharacterSets', 'Átalakítás karakterkészletre');
   PutNV(GTextCzech, 'FileFormat.Enc.ConvertCharacterSets', 'Převést na znakovou sadu');
   PutNV(GTextJapanese, 'FileFormat.Enc.ConvertCharacterSets', '文字セットに変換');
   PutNV(GTextChineseSimplified, 'FileFormat.Enc.ConvertCharacterSets', '转换为字符集');
@@ -10279,12 +10279,12 @@ begin
   PutNV(GTextPortuguesePT, 'FileFormat.CS.Western', 'Europeu ocidental');
   PutNV(GTextSpanish, 'FileFormat.CS.Western', 'Europeo occidental');
   PutNV(GTextFrench, 'FileFormat.CS.Western', 'Europe de l''Ouest');
-  PutNV(GTextGerman, 'FileFormat.CS.Western', 'Westeuropaisch');
+  PutNV(GTextGerman, 'FileFormat.CS.Western', 'Westeuropäisch');
   PutNV(GTextItalian, 'FileFormat.CS.Western', 'Europa occidentale');
   PutNV(GTextPolish, 'FileFormat.CS.Western', 'Zachodnioeuropejski');
   PutNV(GTextRomanian, 'FileFormat.CS.Western', 'European de vest');
-  PutNV(GTextHungarian, 'FileFormat.CS.Western', 'Nyugat-europai');
-  PutNV(GTextCzech, 'FileFormat.CS.Western', 'Zapadoevropsky');
+  PutNV(GTextHungarian, 'FileFormat.CS.Western', 'Nyugat-európai');
+  PutNV(GTextCzech, 'FileFormat.CS.Western', 'Západoevropské');
   PutNV(GTextJapanese, 'FileFormat.CS.Western', '西ヨーロッパ');
   PutNV(GTextChineseSimplified, 'FileFormat.CS.Western', '西欧');
   PutNV(GTextChineseTraditional, 'FileFormat.CS.Western', '西歐');
@@ -10294,35 +10294,35 @@ begin
   PutNV(GTextPortuguesePT, 'FileFormat.CS.Central', 'Europeu central');
   PutNV(GTextSpanish, 'FileFormat.CS.Central', 'Europeo central');
   PutNV(GTextFrench, 'FileFormat.CS.Central', 'Europe centrale');
-  PutNV(GTextGerman, 'FileFormat.CS.Central', 'Mitteleuropaisch');
+  PutNV(GTextGerman, 'FileFormat.CS.Central', 'Mitteleuropäisch');
   PutNV(GTextItalian, 'FileFormat.CS.Central', 'Europa centrale');
-  PutNV(GTextPolish, 'FileFormat.CS.Central', 'Srodkowoeuropejski');
+  PutNV(GTextPolish, 'FileFormat.CS.Central', 'Środkowoeuropejski');
   PutNV(GTextRomanian, 'FileFormat.CS.Central', 'European central');
-  PutNV(GTextHungarian, 'FileFormat.CS.Central', 'Kozep-europai');
-  PutNV(GTextCzech, 'FileFormat.CS.Central', 'Stredoevropsky');
+  PutNV(GTextHungarian, 'FileFormat.CS.Central', 'Közép-európai');
+  PutNV(GTextCzech, 'FileFormat.CS.Central', 'Středoevropské');
   PutNV(GTextJapanese, 'FileFormat.CS.Central', '中央ヨーロッパ');
   PutNV(GTextChineseSimplified, 'FileFormat.CS.Central', '中欧');
   PutNV(GTextChineseTraditional, 'FileFormat.CS.Central', '中歐');
 
   PutNV(GTextEnglish, 'FileFormat.CS.Baltic', 'Baltic');
-  PutNV(GTextPortuguese, 'FileFormat.CS.Baltic', 'Baltico');
-  PutNV(GTextPortuguesePT, 'FileFormat.CS.Baltic', 'Baltico');
-  PutNV(GTextSpanish, 'FileFormat.CS.Baltic', 'Baltico');
+  PutNV(GTextPortuguese, 'FileFormat.CS.Baltic', 'Báltico');
+  PutNV(GTextPortuguesePT, 'FileFormat.CS.Baltic', 'Báltico');
+  PutNV(GTextSpanish, 'FileFormat.CS.Baltic', 'Báltico');
   PutNV(GTextFrench, 'FileFormat.CS.Baltic', 'Baltique');
   PutNV(GTextGerman, 'FileFormat.CS.Baltic', 'Baltisch');
   PutNV(GTextItalian, 'FileFormat.CS.Baltic', 'Baltico');
   PutNV(GTextPolish, 'FileFormat.CS.Baltic', 'Baltycki');
   PutNV(GTextRomanian, 'FileFormat.CS.Baltic', 'Baltic');
   PutNV(GTextHungarian, 'FileFormat.CS.Baltic', 'Balti');
-  PutNV(GTextCzech, 'FileFormat.CS.Baltic', 'Baltsky');
+  PutNV(GTextCzech, 'FileFormat.CS.Baltic', 'Baltské');
   PutNV(GTextJapanese, 'FileFormat.CS.Baltic', 'バルト');
   PutNV(GTextChineseSimplified, 'FileFormat.CS.Baltic', '波罗的海');
   PutNV(GTextChineseTraditional, 'FileFormat.CS.Baltic', '波羅的海');
 
   PutNV(GTextEnglish, 'FileFormat.CS.Cyrillic', 'Cyrillic');
-  PutNV(GTextPortuguese, 'FileFormat.CS.Cyrillic', 'Cirilico');
-  PutNV(GTextPortuguesePT, 'FileFormat.CS.Cyrillic', 'Cirilico');
-  PutNV(GTextSpanish, 'FileFormat.CS.Cyrillic', 'Cirilico');
+  PutNV(GTextPortuguese, 'FileFormat.CS.Cyrillic', 'Cirílico');
+  PutNV(GTextPortuguesePT, 'FileFormat.CS.Cyrillic', 'Cirílico');
+  PutNV(GTextSpanish, 'FileFormat.CS.Cyrillic', 'Cirílico');
   PutNV(GTextFrench, 'FileFormat.CS.Cyrillic', 'Cyrillique');
   PutNV(GTextGerman, 'FileFormat.CS.Cyrillic', 'Kyrillisch');
   PutNV(GTextItalian, 'FileFormat.CS.Cyrillic', 'Cirillico');
@@ -10343,8 +10343,8 @@ begin
   PutNV(GTextItalian, 'FileFormat.CS.Greek', 'Greco');
   PutNV(GTextPolish, 'FileFormat.CS.Greek', 'Grecki');
   PutNV(GTextRomanian, 'FileFormat.CS.Greek', 'Grec');
-  PutNV(GTextHungarian, 'FileFormat.CS.Greek', 'Gorog');
-  PutNV(GTextCzech, 'FileFormat.CS.Greek', 'Recky');
+  PutNV(GTextHungarian, 'FileFormat.CS.Greek', 'Görög');
+  PutNV(GTextCzech, 'FileFormat.CS.Greek', 'Řecké');
   PutNV(GTextJapanese, 'FileFormat.CS.Greek', 'ギリシャ');
   PutNV(GTextChineseSimplified, 'FileFormat.CS.Greek', '希腊文');
   PutNV(GTextChineseTraditional, 'FileFormat.CS.Greek', '希臘文');
@@ -10354,12 +10354,12 @@ begin
   PutNV(GTextPortuguesePT, 'FileFormat.CS.Turkish', 'Turco');
   PutNV(GTextSpanish, 'FileFormat.CS.Turkish', 'Turco');
   PutNV(GTextFrench, 'FileFormat.CS.Turkish', 'Turc');
-  PutNV(GTextGerman, 'FileFormat.CS.Turkish', 'Turkisch');
+  PutNV(GTextGerman, 'FileFormat.CS.Turkish', 'Türkisch');
   PutNV(GTextItalian, 'FileFormat.CS.Turkish', 'Turco');
   PutNV(GTextPolish, 'FileFormat.CS.Turkish', 'Turecki');
   PutNV(GTextRomanian, 'FileFormat.CS.Turkish', 'Turc');
-  PutNV(GTextHungarian, 'FileFormat.CS.Turkish', 'Torok');
-  PutNV(GTextCzech, 'FileFormat.CS.Turkish', 'Turecky');
+  PutNV(GTextHungarian, 'FileFormat.CS.Turkish', 'Török');
+  PutNV(GTextCzech, 'FileFormat.CS.Turkish', 'Turecké');
   PutNV(GTextJapanese, 'FileFormat.CS.Turkish', 'トルコ');
   PutNV(GTextChineseSimplified, 'FileFormat.CS.Turkish', '土耳其文');
   PutNV(GTextChineseTraditional, 'FileFormat.CS.Turkish', '土耳其文');
@@ -10368,28 +10368,28 @@ begin
   PutNV(GTextPortuguese, 'FileFormat.CS.Hebrew', 'Hebraico');
   PutNV(GTextPortuguesePT, 'FileFormat.CS.Hebrew', 'Hebraico');
   PutNV(GTextSpanish, 'FileFormat.CS.Hebrew', 'Hebreo');
-  PutNV(GTextFrench, 'FileFormat.CS.Hebrew', 'Hebreu');
-  PutNV(GTextGerman, 'FileFormat.CS.Hebrew', 'Hebraisch');
+  PutNV(GTextFrench, 'FileFormat.CS.Hebrew', 'Hébreu');
+  PutNV(GTextGerman, 'FileFormat.CS.Hebrew', 'Hebräisch');
   PutNV(GTextItalian, 'FileFormat.CS.Hebrew', 'Ebraico');
   PutNV(GTextPolish, 'FileFormat.CS.Hebrew', 'Hebrajski');
-  PutNV(GTextRomanian, 'FileFormat.CS.Hebrew', 'Ebraica');
-  PutNV(GTextHungarian, 'FileFormat.CS.Hebrew', 'Heber');
-  PutNV(GTextCzech, 'FileFormat.CS.Hebrew', 'Hebrejsky');
+  PutNV(GTextRomanian, 'FileFormat.CS.Hebrew', 'Ebraică');
+  PutNV(GTextHungarian, 'FileFormat.CS.Hebrew', 'Héber');
+  PutNV(GTextCzech, 'FileFormat.CS.Hebrew', 'Hebrejské');
   PutNV(GTextJapanese, 'FileFormat.CS.Hebrew', 'ヘブライ');
   PutNV(GTextChineseSimplified, 'FileFormat.CS.Hebrew', '希伯来文');
   PutNV(GTextChineseTraditional, 'FileFormat.CS.Hebrew', '希伯來文');
 
   PutNV(GTextEnglish, 'FileFormat.CS.Arabic', 'Arabic');
-  PutNV(GTextPortuguese, 'FileFormat.CS.Arabic', 'Arabe');
-  PutNV(GTextPortuguesePT, 'FileFormat.CS.Arabic', 'Arabe');
-  PutNV(GTextSpanish, 'FileFormat.CS.Arabic', 'Arabe');
+  PutNV(GTextPortuguese, 'FileFormat.CS.Arabic', 'Árabe');
+  PutNV(GTextPortuguesePT, 'FileFormat.CS.Arabic', 'Árabe');
+  PutNV(GTextSpanish, 'FileFormat.CS.Arabic', 'Árabe');
   PutNV(GTextFrench, 'FileFormat.CS.Arabic', 'Arabe');
   PutNV(GTextGerman, 'FileFormat.CS.Arabic', 'Arabisch');
   PutNV(GTextItalian, 'FileFormat.CS.Arabic', 'Arabo');
   PutNV(GTextPolish, 'FileFormat.CS.Arabic', 'Arabski');
-  PutNV(GTextRomanian, 'FileFormat.CS.Arabic', 'Araba');
+  PutNV(GTextRomanian, 'FileFormat.CS.Arabic', 'Arabă');
   PutNV(GTextHungarian, 'FileFormat.CS.Arabic', 'Arab');
-  PutNV(GTextCzech, 'FileFormat.CS.Arabic', 'Arabsky');
+  PutNV(GTextCzech, 'FileFormat.CS.Arabic', 'Arabské');
   PutNV(GTextJapanese, 'FileFormat.CS.Arabic', 'アラビア');
   PutNV(GTextChineseSimplified, 'FileFormat.CS.Arabic', '阿拉伯文');
   PutNV(GTextChineseTraditional, 'FileFormat.CS.Arabic', '阿拉伯文');
@@ -10402,39 +10402,39 @@ begin
   PutNV(GTextGerman, 'FileFormat.CS.Vietnamese', 'Vietnamesisch');
   PutNV(GTextItalian, 'FileFormat.CS.Vietnamese', 'Vietnamita');
   PutNV(GTextPolish, 'FileFormat.CS.Vietnamese', 'Wietnamski');
-  PutNV(GTextRomanian, 'FileFormat.CS.Vietnamese', 'Vietnameza');
+  PutNV(GTextRomanian, 'FileFormat.CS.Vietnamese', 'Vietnameză');
   PutNV(GTextHungarian, 'FileFormat.CS.Vietnamese', 'Vietnami');
-  PutNV(GTextCzech, 'FileFormat.CS.Vietnamese', 'Vietnamsky');
+  PutNV(GTextCzech, 'FileFormat.CS.Vietnamese', 'Vietnamské');
   PutNV(GTextJapanese, 'FileFormat.CS.Vietnamese', 'ベトナム');
   PutNV(GTextChineseSimplified, 'FileFormat.CS.Vietnamese', '越南文');
   PutNV(GTextChineseTraditional, 'FileFormat.CS.Vietnamese', '越南文');
 
   PutNV(GTextEnglish, 'FileFormat.CS.Thai', 'Thai');
-  PutNV(GTextPortuguese, 'FileFormat.CS.Thai', 'Tailandes');
-  PutNV(GTextPortuguesePT, 'FileFormat.CS.Thai', 'Tailandes');
-  PutNV(GTextSpanish, 'FileFormat.CS.Thai', 'Tailandes');
-  PutNV(GTextFrench, 'FileFormat.CS.Thai', 'Thai');
-  PutNV(GTextGerman, 'FileFormat.CS.Thai', 'Thai');
+  PutNV(GTextPortuguese, 'FileFormat.CS.Thai', 'Tailandês');
+  PutNV(GTextPortuguesePT, 'FileFormat.CS.Thai', 'Tailandês');
+  PutNV(GTextSpanish, 'FileFormat.CS.Thai', 'Tailandés');
+  PutNV(GTextFrench, 'FileFormat.CS.Thai', 'Thaï');
+  PutNV(GTextGerman, 'FileFormat.CS.Thai', 'Thailändisch');
   PutNV(GTextItalian, 'FileFormat.CS.Thai', 'Thai');
   PutNV(GTextPolish, 'FileFormat.CS.Thai', 'Tajski');
-  PutNV(GTextRomanian, 'FileFormat.CS.Thai', 'Thailandeza');
+  PutNV(GTextRomanian, 'FileFormat.CS.Thai', 'Thailandeză');
   PutNV(GTextHungarian, 'FileFormat.CS.Thai', 'Thai');
-  PutNV(GTextCzech, 'FileFormat.CS.Thai', 'Thajsky');
+  PutNV(GTextCzech, 'FileFormat.CS.Thai', 'Thajské');
   PutNV(GTextJapanese, 'FileFormat.CS.Thai', 'タイ');
   PutNV(GTextChineseSimplified, 'FileFormat.CS.Thai', '泰文');
   PutNV(GTextChineseTraditional, 'FileFormat.CS.Thai', '泰文');
 
   PutNV(GTextEnglish, 'FileFormat.CS.CJK', 'Chinese/Japanese/Korean');
-  PutNV(GTextPortuguese, 'FileFormat.CS.CJK', 'Chines/Japones/Coreano');
-  PutNV(GTextPortuguesePT, 'FileFormat.CS.CJK', 'Chines/Japones/Coreano');
-  PutNV(GTextSpanish, 'FileFormat.CS.CJK', 'Chino/Japones/Coreano');
-  PutNV(GTextFrench, 'FileFormat.CS.CJK', 'Chinois/Japonais/Coreen');
+  PutNV(GTextPortuguese, 'FileFormat.CS.CJK', 'Chinês/Japonês/Coreano');
+  PutNV(GTextPortuguesePT, 'FileFormat.CS.CJK', 'Chinês/Japonês/Coreano');
+  PutNV(GTextSpanish, 'FileFormat.CS.CJK', 'Chino/Japonés/Coreano');
+  PutNV(GTextFrench, 'FileFormat.CS.CJK', 'Chinois/Japonais/Coréen');
   PutNV(GTextGerman, 'FileFormat.CS.CJK', 'Chinesisch/Japanisch/Koreanisch');
   PutNV(GTextItalian, 'FileFormat.CS.CJK', 'Cinese/Giapponese/Coreano');
-  PutNV(GTextPolish, 'FileFormat.CS.CJK', 'Chinski/Japonski/Koreanski');
-  PutNV(GTextRomanian, 'FileFormat.CS.CJK', 'Chineza/Japoneza/Coreeana');
-  PutNV(GTextHungarian, 'FileFormat.CS.CJK', 'Kinai/Japan/Koreai');
-  PutNV(GTextCzech, 'FileFormat.CS.CJK', 'Cinsky/Japonsky/Korejsky');
+  PutNV(GTextPolish, 'FileFormat.CS.CJK', 'Chiński/Japoński/Koreański');
+  PutNV(GTextRomanian, 'FileFormat.CS.CJK', 'Chineză/Japoneză/Coreeană');
+  PutNV(GTextHungarian, 'FileFormat.CS.CJK', 'Kínai/Japán/Koreai');
+  PutNV(GTextCzech, 'FileFormat.CS.CJK', 'Čínské/Japonské/Korejské');
   PutNV(GTextJapanese, 'FileFormat.CS.CJK', '中国語/日本語/韓国語');
   PutNV(GTextChineseSimplified, 'FileFormat.CS.CJK', '中文/日文/韩文');
   PutNV(GTextChineseTraditional, 'FileFormat.CS.CJK', '中文/日文/韓文');
@@ -10443,13 +10443,13 @@ begin
   PutNV(GTextPortuguese, 'FileFormat.DefaultEOL.Saved', 'Final de linha padrão definido para %s.');
   PutNV(GTextPortuguesePT, 'FileFormat.DefaultEOL.Saved', 'Fim de linha predefinido definido para %s.');
   PutNV(GTextSpanish, 'FileFormat.DefaultEOL.Saved', 'Final de línea predeterminado establecido en %s.');
-  PutNV(GTextFrench, 'FileFormat.DefaultEOL.Saved', 'Fin de ligne par défaut definie sur %s.');
+  PutNV(GTextFrench, 'FileFormat.DefaultEOL.Saved', 'Fin de ligne par défaut définie sur %s.');
   PutNV(GTextGerman, 'FileFormat.DefaultEOL.Saved', 'Standard-Zeilenende auf %s gesetzt.');
   PutNV(GTextItalian, 'FileFormat.DefaultEOL.Saved', 'Terminazione riga predefinita impostata su %s.');
-  PutNV(GTextPolish, 'FileFormat.DefaultEOL.Saved', 'Domyślne zakonczenie linii ustawione na %s.');
-  PutNV(GTextRomanian, 'FileFormat.DefaultEOL.Saved', 'Terminatia de linie implicita setata la %s.');
-  PutNV(GTextHungarian, 'FileFormat.DefaultEOL.Saved', 'Alapértelmezett sorveg: %s.');
-  PutNV(GTextCzech, 'FileFormat.DefaultEOL.Saved', 'Výchozí konec radku nastaven na %s.');
+  PutNV(GTextPolish, 'FileFormat.DefaultEOL.Saved', 'Domyślne zakończenie linii ustawione na %s.');
+  PutNV(GTextRomanian, 'FileFormat.DefaultEOL.Saved', 'Terminația de linie implicită a fost setată la %s.');
+  PutNV(GTextHungarian, 'FileFormat.DefaultEOL.Saved', 'Alapértelmezett sorvég: %s.');
+  PutNV(GTextCzech, 'FileFormat.DefaultEOL.Saved', 'Výchozí konec řádku nastaven na %s.');
   PutNV(GTextJapanese, 'FileFormat.DefaultEOL.Saved', 'デフォルトの改行を %s に設定しました。');
   PutNV(GTextChineseSimplified, 'FileFormat.DefaultEOL.Saved', '默认换行符已设为 %s。');
   PutNV(GTextChineseTraditional, 'FileFormat.DefaultEOL.Saved', '預設換行符已設為 %s。');
@@ -10458,13 +10458,13 @@ begin
   PutNV(GTextPortuguese, 'FileFormat.DefaultEnc.Saved', 'Codificação padrão para arquivos novos definida para %s.');
   PutNV(GTextPortuguesePT, 'FileFormat.DefaultEnc.Saved', 'Codificação predefinida para ficheiros novos definida para %s.');
   PutNV(GTextSpanish, 'FileFormat.DefaultEnc.Saved', 'Codificación predeterminada para archivos nuevos establecida en %s.');
-  PutNV(GTextFrench, 'FileFormat.DefaultEnc.Saved', 'Encodage par défaut pour les nouveaux fichiers defini sur %s.');
+  PutNV(GTextFrench, 'FileFormat.DefaultEnc.Saved', 'Encodage par défaut pour les nouveaux fichiers défini sur %s.');
   PutNV(GTextGerman, 'FileFormat.DefaultEnc.Saved', 'Standardkodierung für neue Dateien auf %s gesetzt.');
   PutNV(GTextItalian, 'FileFormat.DefaultEnc.Saved', 'Codifica predefinita per nuovi file impostata su %s.');
   PutNV(GTextPolish, 'FileFormat.DefaultEnc.Saved', 'Domyślne kodowanie nowych plików ustawione na %s.');
-  PutNV(GTextRomanian, 'FileFormat.DefaultEnc.Saved', 'Codificarea implicita pentru fisiere noi setata la %s.');
-  PutNV(GTextHungarian, 'FileFormat.DefaultEnc.Saved', 'Uj fájlok alapértelmezett kodolasa: %s.');
-  PutNV(GTextCzech, 'FileFormat.DefaultEnc.Saved', 'Výchozí kódování nových souboru nastaveno na %s.');
+  PutNV(GTextRomanian, 'FileFormat.DefaultEnc.Saved', 'Codificarea implicită pentru fișiere noi a fost setată la %s.');
+  PutNV(GTextHungarian, 'FileFormat.DefaultEnc.Saved', 'Új fájlok alapértelmezett kódolása: %s.');
+  PutNV(GTextCzech, 'FileFormat.DefaultEnc.Saved', 'Výchozí kódování nových souborů nastaveno na %s.');
   PutNV(GTextJapanese, 'FileFormat.DefaultEnc.Saved', '新規ファイルのデフォルトエンコードを %s に設定しました。');
   PutNV(GTextChineseSimplified, 'FileFormat.DefaultEnc.Saved', '新文件默认编码已设为 %s。');
   PutNV(GTextChineseTraditional, 'FileFormat.DefaultEnc.Saved', '新檔案預設編碼已設為 %s。');
@@ -10473,7 +10473,7 @@ begin
   PutNV(GTextPortuguese, 'FileFormat.NewFile.Created', 'Criado %s (%s, %s).');
   PutNV(GTextPortuguesePT, 'FileFormat.NewFile.Created', 'Criado %s (%s, %s).');
   PutNV(GTextSpanish, 'FileFormat.NewFile.Created', 'Creado %s (%s, %s).');
-  PutNV(GTextFrench, 'FileFormat.NewFile.Created', 'Cree %s (%s, %s).');
+  PutNV(GTextFrench, 'FileFormat.NewFile.Created', 'Créé %s (%s, %s).');
   PutNV(GTextGerman, 'FileFormat.NewFile.Created', 'Erstellt %s (%s, %s).');
   PutNV(GTextItalian, 'FileFormat.NewFile.Created', 'Creato %s (%s, %s).');
   PutNV(GTextPolish, 'FileFormat.NewFile.Created', 'Utworzono %s (%s, %s).');
@@ -29683,69 +29683,69 @@ procedure AddCommonTranslationsHelpAssistantBlock;
 
 begin
   Set14('FF_HELP.AssistantBlock',
-    '  Ctrl+Alt+A toggles the FastFile AI Assistant (v3.0.5.291). Natural-language ops + compose: generate Word/RTF/DOCX/ODT/PDF summaries and source (.py/' +
+    '  Ctrl+Alt+A toggles the FastFile AI Assistant (v3.0.5.300). Natural-language ops + compose: generate Word/RTF/DOCX/ODT/PDF summaries and source (.py/' +
       '.js/.ts/.go/.java/...). Files go to fastfile_assistant\ (not fastfile_temp). Clear/Copy reply buttons. Safety lock blocks malware, disk format, OS she' +
       'll, and dangerous extensions. count_matching_lines counts contains/partial matches locally (AI-first). Ask to open the Nth Recent Files entry. Local t' +
       'ools when possible (filter+export, replace, split). Ctrl+L opens the docked FilterBar (MRU 20). Status bar Mode/Wrap/Tail/Filter click toggles. SQL an' +
       'd file-content questions stay in the Assistant (Ctrl+Alt+A); Python engines run in the background. With focus in the panel: Ctrl+H/L/F, Ctrl+Shift+L/Q' +
       ', Ctrl+Z/Y, Ctrl+C/V. UI languages: 30 (incl. Japanese, Chinese Simplified/Traditional). Optional startup (ASkin.ini: AssistantShowOnStartup). Assista' +
       'ntLog=1 appends Assistant.log.',
-    '  Ctrl+Alt+A abre/fecha o Assistente IA (v3.0.5.291). Operações + compose: gerar resumos Word/RTF/DOCX/ODT/PDF e código (.py/.js/.ts/.go/.java/...)' +
+    '  Ctrl+Alt+A abre/fecha o Assistente IA (v3.0.5.300). Operações + compose: gerar resumos Word/RTF/DOCX/ODT/PDF e código (.py/.js/.ts/.go/.java/...)' +
       '. Arquivos em fastfile_assistant\ (não em fastfile_temp). Botões Limpar/Copiar. Trava: sem vírus/malware, formatar disco, shell do SO nem .exe/.bat' +
       '/.vbs. count_matching_lines conta ocorrências contains/parcial localmente (AI-first). Abrir o N.º arquivo dos recentes. Comandos locais (filtrar+exp' +
       'ortar, substituir, dividir). Ctrl+L abre a FilterBar encaixada (MRU 20). Status Mode/Wrap/Tail/Filter: clique para alternar. Perguntas SQL e sobre o a' +
       'rquivo ficam no Assistente (Ctrl+Alt+A); os motores Python rodam em segundo plano. Foco no painel: Ctrl+H/L/F, Ctrl+Shift+L/Q, Ctrl+Z/Y, Ctrl+C/V. Int' +
       'erface em 30 idiomas (incl. japonês e chinês simplificado/tradicional). Início opcional (ASkin.ini: AssistantShowOnStartup). AssistantLog=1 grava e' +
       'm Assistant.log.',
-    '  Ctrl+Alt+A muestra/oculta el Asistente IA (v3.0.5.291). Operaciones + compose: resúmenes Word/RTF/DOCX/ODT/PDF y código (.py/.js/.ts/.go/.java/...' +
+    '  Ctrl+Alt+A muestra/oculta el Asistente IA (v3.0.5.300). Operaciones + compose: resúmenes Word/RTF/DOCX/ODT/PDF y código (.py/.js/.ts/.go/.java/...' +
       '). Archivos en fastfile_assistant\ (no en fastfile_temp). Botones Limpiar/Copiar. Bloqueo: sin malware, formatear disco, shell ni .exe/.bat/.vbs. coun' +
       't_matching_lines cuenta coincidencias contains/parcial en local (AI-first). Ctrl+L abre la FilterBar acoplada (MRU 20). Barra de estado Mode/Wrap/Tail' +
       '/Filter: clic para alternar. Las preguntas SQL y de contenido quedan en el Asistente (Ctrl+Alt+A); los motores Python se ejecutan en segundo plano. Fo' +
       'co en el panel: Ctrl+H/L/F, Ctrl+Shift+L/Q, Ctrl+Z/Y, Ctrl+C/V. Idiomas de la interfaz: 30 (incl. japonés y chino simplificado/tradicional). Inicio o' +
       'pcional (ASkin.ini).',
-    '  Ctrl+Alt+A affiche/masque l''Assistant IA (v3.0.5.291). Opérations + compose : résumés Word/RTF/DOCX/ODT/PDF et code (.py/.js/.ts/.go/.java/...). ' +
+    '  Ctrl+Alt+A affiche/masque l''Assistant IA (v3.0.5.300). Opérations + compose : résumés Word/RTF/DOCX/ODT/PDF et code (.py/.js/.ts/.go/.java/...). ' +
       'Fichiers dans fastfile_assistant\ (pas fastfile_temp). Boutons Effacer/Copier. Verrou : pas de malware, formatage disque, shell ni .exe/.bat/.vbs. cou' +
       'nt_matching_lines compte contains/partiel en local (AI-first). Ctrl+L ouvre la FilterBar ancrée (MRU 20). Barre d''état Mode/Wrap/Tail/Filter : clic ' +
       '= bascule. Les questions SQL et contenu restent dans l''Assistant (Ctrl+Alt+A) ; les moteurs Python tournent en arrière-plan. Focus panneau : Ctrl+H/L' +
       '/F, Ctrl+Shift+L/Q, Ctrl+Z/Y, Ctrl+C/V. 30 langues d''interface (dont japonais et chinois simplifié/traditionnel). Démarrage optionnel (ASkin.ini).',
-    '  Ctrl+Alt+A schaltet den KI-Assistenten ein/aus (v3.0.5.291). Betrieb + Compose: Word/RTF/DOCX/ODT/PDF und Quellcode (.py/.js/.ts/.go/.java/...). Dat' +
+    '  Ctrl+Alt+A schaltet den KI-Assistenten ein/aus (v3.0.5.300). Betrieb + Compose: Word/RTF/DOCX/ODT/PDF und Quellcode (.py/.js/.ts/.go/.java/...). Dat' +
       'eien in fastfile_assistant\ (nicht fastfile_temp). Leeren/Kopieren. Sperre: keine Malware, kein Formatieren, keine OS-Shell, keine .exe/.bat/.vbs. cou' +
       'nt_matching_lines zählt contains/teilweise lokal (AI-first). Ctrl+L öffnet die angedockte FilterBar (MRU 20). Status Mode/Wrap/Tail/Filter: Klick = ' +
       'Umschalten. SQL- und Dateiinhalt-Fragen bleiben im Assistenten (Ctrl+Alt+A); Python-Engines laufen im Hintergrund. Fokus Panel: Ctrl+H/L/F, Ctrl+Shift' +
       '+L/Q, Ctrl+Z/Y, Ctrl+C/V. 30 UI-Sprachen (inkl. Japanisch, Chinesisch vereinfacht/traditionell). Start optional (ASkin.ini).',
-    '  Ctrl+Alt+A apre/chiude l''Assistente IA (v3.0.5.291). Operazioni + compose: riepiloghi Word/RTF/DOCX/ODT/PDF e codice (.py/.js/.ts/.go/.java/...). Fi' +
+    '  Ctrl+Alt+A apre/chiude l''Assistente IA (v3.0.5.300). Operazioni + compose: riepiloghi Word/RTF/DOCX/ODT/PDF e codice (.py/.js/.ts/.go/.java/...). Fi' +
       'le in fastfile_assistant\ (non fastfile_temp). Pulsanti Pulisci/Copia. Blocco: niente malware, formattazione del disco, shell né .exe/.bat/.vbs. coun' +
       't_matching_lines conta contains/parziale in locale (AI-first). Ctrl+L apre la FilterBar ancorata (MRU 20). Stato Mode/Wrap/Tail/Filter: clic per alter' +
       'nare. Le domande SQL e sul file restano nell''Assistente (Ctrl+Alt+A); i motori Python restano in background. Focus pannello: Ctrl+H/L/F, Ctrl+Shift+L/' +
       'Q, Ctrl+Z/Y, Ctrl+C/V. 30 lingue dell''interfaccia (incl. giapponese e cinese semplificato/tradizionale). Avvio opzionale (ASkin.ini).',
-    '  Ctrl+Alt+A przełącza Asystenta AI (v3.0.5.291). Operacje + compose: podsumowania Word/RTF/DOCX/ODT/PDF i kod (.py/.js/.ts/.go/.java/...). Pliki w ' +
+    '  Ctrl+Alt+A przełącza Asystenta AI (v3.0.5.300). Operacje + compose: podsumowania Word/RTF/DOCX/ODT/PDF i kod (.py/.js/.ts/.go/.java/...). Pliki w ' +
       'fastfile_assistant\ (nie fastfile_temp). Przyciski Wyczyść/Kopiuj. Blokada: bez malware, formatowania, shell ani .exe/.bat/.vbs. count_matching_line' +
       's liczy contains/częściowe lokalnie (AI-first). Ctrl+L otwiera dokowaną FilterBar (MRU 20). Pasek Mode/Wrap/Tail/Filter: klik = przełącz. Pytania' +
       ' SQL i o treść pliku zostają w Asystencie (Ctrl+Alt+A); silniki Python działają w tle. Fokus panelu: Ctrl+H/L/F, Ctrl+Shift+L/Q, Ctrl+Z/Y, Ctrl+C' +
       '/V. 30 języków interfejsu (w tym japoński oraz chiński uproszczony/tradycyjny). Start opcjonalny (ASkin.ini).',
-    '  Ctrl+Alt+A abre/fecha o Assistente IA (v3.0.5.291). Operações + compose: resumos Word/RTF/DOCX/ODT/PDF e código (.py/.js/.ts/.go/.java/...). Fich' +
+    '  Ctrl+Alt+A abre/fecha o Assistente IA (v3.0.5.300). Operações + compose: resumos Word/RTF/DOCX/ODT/PDF e código (.py/.js/.ts/.go/.java/...). Fich' +
       'eiros em fastfile_assistant\ (não em fastfile_temp). Botões Limpar/Copiar. Bloqueio: sem vírus/malware, formatar disco, shell nem .exe/.bat/.vbs. c' +
       'ount_matching_lines conta ocorrências contains/parcial localmente (AI-first). Ctrl+L abre a FilterBar acoplada (MRU 20). Estado Mode/Wrap/Tail/Filter' +
       ': clique para alternar. Perguntas SQL e sobre o ficheiro ficam no Assistente (Ctrl+Alt+A); os motores Python correm em segundo plano. Foco no painel: ' +
       'Ctrl+H/L/F, Ctrl+Shift+L/Q, Ctrl+Z/Y, Ctrl+C/V. Interface em 30 idiomas (incl. japonês e chinês simplificado/tradicional). Arranque opcional (ASkin.' +
       'ini).',
-    '  Ctrl+Alt+A comută Asistentul IA (v3.0.5.291). Operații + compose: rezumate Word/RTF/DOCX/ODT/PDF și cod (.py/.js/.ts/.go/.java/...). Fișiere în' +
+    '  Ctrl+Alt+A comută Asistentul IA (v3.0.5.300). Operații + compose: rezumate Word/RTF/DOCX/ODT/PDF și cod (.py/.js/.ts/.go/.java/...). Fișiere în' +
       ' fastfile_assistant\ (nu fastfile_temp). Butoane Curăță/Copiază. Blocaj: fără malware, formatare disc, shell sau .exe/.bat/.vbs. count_matching_' +
       'lines numără contains/parțial local (AI-first). Ctrl+L deschide FilterBar andocată (MRU 20). Stare Mode/Wrap/Tail/Filter: clic = comutare. Întreb' +
       'ările SQL și despre fișier rămân în Asistent (Ctrl+Alt+A); motoarele Python rulează în fundal. Focus panou: Ctrl+H/L/F, Ctrl+Shift+L/Q, Ctrl+Z' +
       '/Y, Ctrl+C/V. 30 de limbi ale interfeței (incl. japoneză și chineză simplificată/tradițională). Pornire opțională (ASkin.ini).',
-    '  Ctrl+Alt+A ki/be kapcsolja az MI-asszisztenst (v3.0.5.291). Műveletek + compose: Word/RTF/DOCX/ODT/PDF és forráskód (.py/.js/.ts/.go/.java/...).' +
+    '  Ctrl+Alt+A ki/be kapcsolja az MI-asszisztenst (v3.0.5.300). Műveletek + compose: Word/RTF/DOCX/ODT/PDF és forráskód (.py/.js/.ts/.go/.java/...).' +
       ' Fájlok: fastfile_assistant\ (nem fastfile_temp). Töröl/Másol gombok. Zár: nincs malware, formázás, shell, .exe/.bat/.vbs. A count_matching_lin' +
       'es helyben számol contains/részleges egyezést (AI-first). Ctrl+L megnyitja a dokkolt FilterBart (MRU 20). Állapotsor Mode/Wrap/Tail/Filter: kattin' +
       'tás = váltás. Az SQL- és fájltartalom-kérdések az asszisztensben maradnak (Ctrl+Alt+A); a Python-motorok a háttérben futnak. Fókusz a panele' +
       'n: Ctrl+H/L/F, Ctrl+Shift+L/Q, Ctrl+Z/Y, Ctrl+C/V. 30 felületi nyelv (köztük japán és egyszerűsített/hagyományos kínai). Az indítás opcion' +
       'ális (ASkin.ini).',
-    '  Ctrl+Alt+A přepne Asistenta AI (v3.0.5.291). Operace + compose: souhrny Word/RTF/DOCX/ODT/PDF a kód (.py/.js/.ts/.go/.java/...). Soubory ve fastfi' +
+    '  Ctrl+Alt+A přepne Asistenta AI (v3.0.5.300). Operace + compose: souhrny Word/RTF/DOCX/ODT/PDF a kód (.py/.js/.ts/.go/.java/...). Soubory ve fastfi' +
       'le_assistant\ (ne fastfile_temp). Tlačítka Vymazat/Kopírovat. Zámek: bez malwaru, formátování, shellu a .exe/.bat/.vbs. count_matching_lines po' +
       'čítá contains/částečné shody lokálně (AI-first). Ctrl+L otevře dokovanou FilterBar (MRU 20). Stav Mode/Wrap/Tail/Filter: klik = přepnout. D' +
       'otazy SQL a na obsah souboru zůstávají v Asistentovi (Ctrl+Alt+A); moduly Python běží na pozadí. Fokus panelu: Ctrl+H/L/F, Ctrl+Shift+L/Q, Ctrl' +
       '+Z/Y, Ctrl+C/V. 30 jazyků rozhraní (vč. japonštiny a zjednodušené/tradiční čínštiny). Volitelné při startu (ASkin.ini).',
-    '  Ctrl+Alt+A で FastFile AI アシスタント (v3.0.5.291) を切り替えます。自然言語での操作と作成：Word/RTF/DOCX/ODT/PDF の要' +
+    '  Ctrl+Alt+A で FastFile AI アシスタント (v3.0.5.300) を切り替えます。自然言語での操作と作成：Word/RTF/DOCX/ODT/PDF の要' +
       '約とソース (.py/.js/.ts/.go/.java/...) を生成。ファイルは fastfile_assistant\ に保存（fastfile_temp ではありません）。返' +
       '信のクリア/コピー ボタン。安全ロックはマルウェア、ディスクのフォーマット、OS シェル、危険な拡張子をブ' +
       'ロックします。count_matching_lines は contains/部分一致をローカルで数えます（AI 優先）。N 番目の最近使ったファイ' +
@@ -29754,14 +29754,14 @@ begin
       '。SQL とファイル内容の質問はアシスタント内に留まり (Ctrl+Alt+A)、Python エンジンはバックグラウンドで動作しま' +
       'す。パネルにフォーカスがあるとき：Ctrl+H/L/F、Ctrl+Shift+L/Q、Ctrl+Z/Y、Ctrl+C/V。UI 言語は 30（日本語、簡体字/繁体' +
       '字中国語を含む）。起動時の表示は任意 (ASkin.ini: AssistantShowOnStartup)。AssistantLog=1 で Assistant.log に追記します。',
-    '  Ctrl+Alt+A 切换 FastFile AI 助手 (v3.0.5.291)。自然语言操作与撰写：生成 Word/RTF/DOCX/ODT/PDF 摘要以及源代码 (.py/.js/.ts/.g' +
+    '  Ctrl+Alt+A 切换 FastFile AI 助手 (v3.0.5.300)。自然语言操作与撰写：生成 Word/RTF/DOCX/ODT/PDF 摘要以及源代码 (.py/.js/.ts/.g' +
       'o/.java/...)。文件保存到 fastfile_assistant\（而不是 fastfile_temp）。清除/复制回复按钮。安全锁阻止恶意软件、磁盘格' +
       '式化、操作系统命令行和危险扩展名。count_matching_lines 在本地统计包含/部分匹配的行（AI 优先）。可要求打开第 N' +
       ' 个最近文件。尽可能使用本地工具（筛选+导出、替换、拆分）。Ctrl+L 打开停靠的 FilterBar（MRU 20）。单击状态栏' +
       '的 Mode/Wrap/Tail/Filter 可切换。SQL 和文件内容问题保留在助手中 (Ctrl+Alt+A)；Python 引擎在后台运行。焦点在面板中时' +
       '：Ctrl+H/L/F、Ctrl+Shift+L/Q、Ctrl+Z/Y、Ctrl+C/V。界面语言共 30 种（含日语、简体/繁体中文）。可选随启动显示 (ASkin.ini:' +
       ' AssistantShowOnStartup)。AssistantLog=1 会追加到 Assistant.log。',
-    '  Ctrl+Alt+A 切換 FastFile AI 助手 (v3.0.5.291)。自然語言操作與撰寫：產生 Word/RTF/DOCX/ODT/PDF 摘要以及原始碼 (.py/.js/.ts/.g' +
+    '  Ctrl+Alt+A 切換 FastFile AI 助手 (v3.0.5.300)。自然語言操作與撰寫：產生 Word/RTF/DOCX/ODT/PDF 摘要以及原始碼 (.py/.js/.ts/.g' +
       'o/.java/...)。檔案儲存到 fastfile_assistant\（而非 fastfile_temp）。清除/複製回覆按鈕。安全鎖阻止惡意軟體、磁碟格式' +
       '化、作業系統命令列和危險副檔名。count_matching_lines 在本機計算包含/部分符合的行（AI 優先）。可要求開啟第 N ' +
       '個最近檔案。盡可能使用本機工具（篩選+匯出、取代、分割）。Ctrl+L 開啟停駐的 FilterBar（MRU 20）。按一下狀態列' +
@@ -65821,6 +65821,11 @@ begin
   { After AR/HE/Extra tables exist so PutNV reaches all 30 languages. }
   AddZeroScanProgressiveUiTranslations;
   AddFastMergeTexts(
+    procedure(ALang: TAppLanguage; const AKey, AText: string)
+    begin
+      PutNV(TextTableForLanguage(ALang), AKey, AText);
+    end);
+  AddFileFormatTexts(
     procedure(ALang: TAppLanguage; const AKey, AText: string)
     begin
       PutNV(TextTableForLanguage(ALang), AKey, AText);

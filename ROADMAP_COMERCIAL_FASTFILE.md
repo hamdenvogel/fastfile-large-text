@@ -1,10 +1,13 @@
 # FastFile Professional - Roadmap comercial
 
-**Versao atual: 3.0.5.291 (27/12/2026).**
+**Versao atual: 3.0.5.300 (30/12/2026).**
 
 O documento completo e mantido em
 [src/ROADMAP_COMERCIAL_FASTFILE.md](src/ROADMAP_COMERCIAL_FASTFILE.md).
-A entrega **3.0.5.291** traz o diff de dois arquivos com mesclagem, para
+A entrega **3.0.5.300** traz a codificação e o fim de linha padrão para arquivos
+novos e a conversão em segundo plano com aviso de perda. As entregas internas
+**3.0.5.292-299** cobrem o FastMerge, os arquivos recentes, dividir e mesclar,
+Localizar, Filtro e a barra personalizável. A entrega **3.0.5.291** traz o diff de dois arquivos com mesclagem, para
 arquivos de qualquer tamanho. As entregas internas **3.0.5.281-290** cobrem a contagem exata na abertura
 instantânea, o Desenvolvedor IA, o histórico das execuções de IA, as contagens
 locais de log e privacidade, o SQL com join, a proteção de arquivos gigantes,

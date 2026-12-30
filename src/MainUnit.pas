@@ -6,6 +6,7 @@
 interface
 
 uses
+  uTextEncoding,
   uPosBMH,
   uFastLineSearch,
   uLogSeverity,
@@ -1252,6 +1253,7 @@ type
     FDetectedEol: TLineEndingKind;
     { Byte terminador de linha do ficheiro em FSourceFileStream (10 = LF; 13 = CR Mac). }
     FSourceLineTermByte: Byte;
+    FSourceScanKind: TEncodedLineScanKind;
     { Varredura sequencial quando o arquivo nao tem indice de linhas. }
     FNoIdxScanSize: Int64;
     FNoIdxScanLine: Int64;
@@ -1265,9 +1267,11 @@ type
     FMenuDefaultEolWindows: TMenuItem;
     FMenuDefaultEolUnix: TMenuItem;
     FMenuDefaultEolMac: TMenuItem;
-    FMenuDefaultEncUtf8: TMenuItem;
-    FMenuDefaultEncUtf8Bom: TMenuItem;
-    FMenuDefaultEncAnsi: TMenuItem;
+    FMenuDefaultEnc: TMenuItem;
+    FMenuEncForAscii: TMenuItem;
+    FMenuEncoding: TMenuItem;
+    { ASCII-only files open in the default encoding for new files (menu Options). }
+    FDefaultEncForAscii: Boolean;
     { Modo somente leitura (sessao): bloqueia escrita no ficheiro aberto na aba Read. }
     FFileSessionReadOnly: Boolean;
     FMenuReadOnlyItem: TMenuItem;
@@ -3065,6 +3069,20 @@ type
     procedure miNewFileClick(Sender: TObject);
     procedure DefaultEolPrefClick(Sender: TObject);
     procedure DefaultNewEncPrefClick(Sender: TObject);
+    procedure DefaultEncForAsciiClick(Sender: TObject);
+    { O byte AIndex de ABuf (posicao AFilePos0 no arquivo) e fim de linha? Em UTF-16/32 vale a
+      unidade inteira. A linha seguinte comeca ATermLen bytes depois. }
+    function SourceTermAt(ABuf: PByte; AIndex, ALen: Integer; const AFilePos0: Int64;
+      out ATermLen: Integer): Boolean;
+    { Posicao no inicio de um caractere (UTF-16/32), para os blocos nao cortarem nenhum. }
+    function AlignToSourceUnit(const APos0: Int64): Int64;
+    procedure EncodingMenuOpen(Sender: TObject);
+    procedure SyncEncodingMenuChecks(AParent: TMenuItem; const AEnc: string);
+    procedure ApplyAsciiFilesPref;
+    { False = o texto tem um caractere que o arquivo nao guarda (avisa). }
+    function TextFitsFileEncoding(const AText: string): Boolean;
+    { False = a visualizacao escolhida gravaria bytes em outra codificacao (avisa). }
+    function ViewEncodingAllowsEdit: Boolean;
     procedure SaveFileFormatPrefs;
     procedure LoadFileFormatPrefs;
     function CreateNewTextFileOnDisk(const APath, AEnc: string;
@@ -3856,7 +3874,7 @@ uses
   sMaskData, sStyleSimply, sSkinProps, sMessages, sStoreUtils, sGraphUtils, sAlphaGraph, acPopupController,
   sVclUtils, acntUtils, sConst, acSelectSkin, sCommonData, sSkinMenus, sCalculator, UnitPopupScaling,
   UnitPopupToolGallery,
-  acAnimation, UnUtils, StrUtils, UnDM, UnSplash, UnFormAboutFF, uTextEncoding, uI18n,
+  acAnimation, UnUtils, StrUtils, UnDM, UnSplash, UnFormAboutFF, uI18n,
   ComObj, ActiveX, uCompareMergeUI, uFastMergeUI, uMainToolbar, uFileSessionHistory, uFastFileAIScreenHelp,
   uFastFileAIClient, uFastFileAIPythonMacroHelp, uMacroRecipesDlg, uMacroRun, uScriptRunPreview, uSourceValidators, uVBScriptRegex,
   uTailMacro, uMMF,
@@ -30121,7 +30139,19 @@ procedure TfrmMain.BuildMenu;
   begin
     AddItem(AParent, '-', nil);
   end;
+
+  procedure AddDefaultEnc(AParent: TMenuItem; const ACaption, AEncId: string);
+  var
+    It: TMenuItem;
+  begin
+    It := AddItem(AParent, ACaption, DefaultNewEncPrefClick);
+    It.Hint := AEncId;
+    It.RadioItem := True;
+  end;
+
 var
+  EncG, EncI: Integer;
+  MEncGrp: TMenuItem;
   MFile, MEdit, MView, MTools, MToolsFA, MToolsSM, MToolsLn, MToolsAnon, MToolsTail,
   MToolsAuto, MToolsExp, MSession, MOptions, MOptPerf, MHelp: TMenuItem;
   MEol, MEnc, MDefEol, MDefEnc, Mi: TMenuItem;
@@ -30183,6 +30213,8 @@ begin
     MEnc := AddItem(MEdit, TrText('FileFormat.Menu.Encoding'), nil, 0,
       MenuIconIndex('edit.bmp', 12));
     PopulateEncodingMenusInto(MEnc, False);
+    FMenuEncoding := MEnc;
+    MEnc.OnClick := EncodingMenuOpen;
     MView := AddItem(MainMenu1.Items, TrText('&View'), nil, 0, MenuIconIndex('normal view.bmp', 1));
     AddItem(MView, TrText('&Word wrap'), miToggleWordWrapClick, ShortCut(Ord('W'), [ssCtrl]), MenuIconIndex('word wrap.bmp', 11));
     FViewLogSeverity := AddItem(MView, Tr('Log.SeverityHighlight', 'Highlight log severity'),
@@ -30382,19 +30414,23 @@ begin
     FMenuDefaultEolMac.Checked := FDefaultEolKind = lekMac;
     MDefEnc := AddItem(MOptions, TrText('FileFormat.Menu.DefaultNewEnc'), nil, 0,
       MenuIconIndex('edit.bmp', 12));
-    FMenuDefaultEncUtf8 := AddItem(MDefEnc, 'UTF-8', DefaultNewEncPrefClick);
-    FMenuDefaultEncUtf8.Hint := 'UTF-8 (no BOM)';
-    FMenuDefaultEncUtf8.RadioItem := True;
-    FMenuDefaultEncUtf8.Checked := SameText(FDefaultNewEncoding, 'UTF-8 (no BOM)') or
-      SameText(FDefaultNewEncoding, 'UTF-8');
-    FMenuDefaultEncUtf8Bom := AddItem(MDefEnc, 'UTF-8 BOM', DefaultNewEncPrefClick);
-    FMenuDefaultEncUtf8Bom.Hint := 'UTF-8 (BOM)';
-    FMenuDefaultEncUtf8Bom.RadioItem := True;
-    FMenuDefaultEncUtf8Bom.Checked := SameText(FDefaultNewEncoding, 'UTF-8 (BOM)');
-    FMenuDefaultEncAnsi := AddItem(MDefEnc, 'ANSI', DefaultNewEncPrefClick);
-    FMenuDefaultEncAnsi.Hint := 'ANSI';
-    FMenuDefaultEncAnsi.RadioItem := True;
-    FMenuDefaultEncAnsi.Checked := SameText(FDefaultNewEncoding, 'ANSI');
+    FMenuDefaultEnc := MDefEnc;
+    AddDefaultEnc(MDefEnc, 'UTF-8', 'UTF-8 (no BOM)');
+    AddDefaultEnc(MDefEnc, 'UTF-8 BOM', 'UTF-8 (BOM)');
+    AddDefaultEnc(MDefEnc, 'UTF-16 LE BOM', 'UTF-16 LE');
+    AddDefaultEnc(MDefEnc, 'UTF-16 BE BOM', 'UTF-16 BE');
+    AddDefaultEnc(MDefEnc, AnsiDisplayCaption, 'ANSI');
+    Mi := AddItem(MDefEnc, TrText('FileFormat.Enc.CharacterSets'), nil);
+    for EncG := 0 to FileFormatCharsetGroupCount - 1 do
+    begin
+      MEncGrp := AddItem(Mi, TrText(FileFormatCharsetGroupCaptionKey(EncG)), nil);
+      for EncI := 0 to FileFormatCharsetCount(EncG) - 1 do
+        AddDefaultEnc(MEncGrp, FileFormatCharsetCaption(EncG, EncI), FileFormatCharsetId(EncG, EncI));
+    end;
+    AddSeparator(MDefEnc);
+    FMenuEncForAscii := AddItem(MDefEnc, TrText('FileFormat.Menu.AsciiFiles'), DefaultEncForAsciiClick);
+    SyncEncodingMenuChecks(MDefEnc, FDefaultNewEncoding);
+    ApplyAsciiFilesPref;
 
     MHelp := AddItem(MainMenu1.Items, TrText('&Help'), nil, 0, MenuIconIndex('help.bmp', 20));
     AddItem(MHelp, TrText('&Help / Shortcuts'), BtnHelpClick, ShortCut(VK_F1, []), MenuIconIndex('help.bmp', 20));
@@ -42530,6 +42566,7 @@ end;
 
 procedure TfrmMain.EnsureLineCacheForPage;
 var
+  TermLen: Integer;
   I, Count, N, RecBytes, P0, P1, PieceLen, L: Integer;
   R, StartOff, EndOff, BaseLine, PageStart1, PageEnd1, ToRead: Int64;
   Offs: array of Int64;
@@ -42667,12 +42704,13 @@ begin
         P0 := 1;
         L := 0;
         for P1 := 1 to N do
-          if (FileBuf[P1] = AnsiChar(FSourceLineTermByte)) and (L < Count) then
+          if (L < Count) and (FileBuf[P1] = AnsiChar(FSourceLineTermByte)) and
+            SourceTermAt(PByte(FileBuf), P1 - 1, N, StartOff + P1 - 2, TermLen) then
           begin
             SplitStarts[L] := P0;
-            SplitLens[L] := P1 - P0 + 1;
+            SplitLens[L] := P1 - P0 + TermLen;
             Inc(L);
-            P0 := P1 + 1;
+            P0 := P1 + TermLen;
           end;
         if (L < Count) and (P0 <= N) then
         begin
@@ -42737,12 +42775,13 @@ begin
         P0 := 1;
         L := 0;
         for P1 := 1 to N do
-          if (FileBuf[P1] = AnsiChar(FSourceLineTermByte)) and (L < Count) then
+          if (L < Count) and (FileBuf[P1] = AnsiChar(FSourceLineTermByte)) and
+            SourceTermAt(PByte(FileBuf), P1 - 1, N, StartOff + P1 - 2, TermLen) then
           begin
             SplitStarts[L] := P0;
-            SplitLens[L] := P1 - P0 + 1;
+            SplitLens[L] := P1 - P0 + TermLen;
             Inc(L);
-            P0 := P1 + 1;
+            P0 := P1 + TermLen;
           end;
         if (L < Count) and (P0 <= N) then
         begin
@@ -44133,16 +44172,23 @@ var
   N, I, CurLen: Integer;
   LineNo: Int64;
   Cur: AnsiString;
-  S: string;
+  S, Enc: string;
   B, Term: Byte;
-  Size: Int64;
+  Size, Pos0: Int64;
+  Kind: TEncodedLineScanKind;
+  TermLen, Skip: Integer;
 
   procedure KeepLine;
   var
     J: Integer;
   begin
     if (LineNo < AFrom) or (ATexts.Count >= ACount) then Exit;
-    S := DisplayTextFromFileBytes(Cur, EffectiveDisplayEncoding);
+    { UTF-16/32: so unidades inteiras; o CR do fim sai depois de decodificar. }
+    if Kind <> elskByte then
+      SetLength(Cur, Length(Cur) - Length(Cur) mod EncodedLineUnitBytes(Kind));
+    S := DisplayTextFromFileBytes(Cur, Enc);
+    if (S <> '') and (S[1] = #$FEFF) then Delete(S, 1, 1);
+    if (S <> '') and (S[Length(S)] = #13) then SetLength(S, Length(S) - 1);
     for J := 1 to Length(S) do
       if S[J] < ' ' then
         S[J] := ' ';
@@ -44157,10 +44203,13 @@ begin
   if (APath = '') or (ACount < 1) or (AFrom < 1) or (not FileExists(APath)) then Exit;
   Size := UnUtils.GetFileSize(APath);
   if (Size < 0) or (Size > MaxBytes) then Exit;
-  if Assigned(FSourceFileStream) then
-    Term := FSourceLineTermByte
-  else
-    Term := LineTermByteForFile(APath);
+  Term := LineTermByteForFile(APath);
+  { O arquivo escolhido pode nao ser o aberto: um UTF-16 so se le como UTF-16. }
+  Enc := EffectiveDisplayEncoding;
+  Kind := EncodedLineScanKindOf(DetectTextFileEncoding(APath));
+  if EncodedLineScanKindOf(Enc) <> Kind then Enc := DetectTextFileEncoding(APath);
+  Pos0 := 0;
+  Skip := 0;
   if Term = 0 then
     Term := 10;
   FS := nil;
@@ -44181,9 +44230,15 @@ begin
         end;
         for I := 0 to N - 1 do
         begin
-          B := Buf[I];
-          if B = Term then
+          if Skip > 0 then
           begin
+            Dec(Skip);
+            Continue;
+          end;
+          B := Buf[I];
+          if IsEncodedLineTermAt(@Buf[0], I, Pos0 + I, N, Kind, Term, TermLen) then
+          begin
+            Skip := TermLen - 1;
             KeepLine;
             Cur := '';
             CurLen := 0;
@@ -44191,12 +44246,14 @@ begin
             if LineNo >= AFrom + ACount then
               Exit;
           end
-          else if (B <> 10) and (B <> 13) and (CurLen < MaxChars) and (LineNo >= AFrom) then
+          else if ((Kind <> elskByte) or ((B <> 10) and (B <> 13))) and (CurLen < MaxChars) and
+            (LineNo >= AFrom) then
           begin
             Cur := Cur + AnsiChar(B);
             Inc(CurLen);
           end;
         end;
+        Inc(Pos0, N);
       end;
     except
       ATexts.Clear;
@@ -47749,9 +47806,13 @@ end;
 procedure TfrmMain.finishFileNameRead(const timer: string; const LineCount: Int64; const CharactersCount: Int64);
 var
   EffectiveLineCount: Int64;
-  KeepFind, KeepFilter, KeepExport, KeepExportToFile: Boolean;
+  KeepFind, KeepFilter, KeepExport, KeepExportToFile, NoText: Boolean;
 begin
   EffectiveLineCount := LineCount;
+  { Arquivo novo (vazio ou so com BOM): uma linha em branco, pronta para editar. }
+  NoText := (CharactersCount <= 4) and FileExists(fFileName) and
+    (UnUtils.GetFileSize(fFileName) = Length(FileBomBytes(fFileName)));
+  if NoText then EffectiveLineCount := 1;
   FFileReloadInProgress := False;
   if TfrmSmoothLoading.HeavyFileMutateHoldActive then
   begin
@@ -47766,7 +47827,7 @@ begin
   edtFileName.Text := fFileName;
   ApplySessionReadOnlyFilenameDecoration;
   SyncReadFileF5Button;
-  FZeroScanMode := FForceZeroScan or (EffectiveLineCount >= 2000000000);
+  FZeroScanMode := (FForceZeroScan and not NoText) or (EffectiveLineCount >= 2000000000);
   { Instant / Force ZS: nao abrir temp.txt/ckpt (offsets errados => coluna Conteudo vazia). }
   { Opening closes the streams first, and that drops what waits for the index:
     a find or filter asked for before this read is still wanted. }
@@ -47776,7 +47837,8 @@ begin
   KeepExportToFile := FAssistantPendingExportToFile;
   if KeepExport then
     FAssistantPendingExportFiltered := False;
-  OpenFileStreams(fFileName, (not FForceZeroScan) and (EffectiveLineCount < 2000000000));
+  OpenFileStreams(fFileName, (not FForceZeroScan) and (not NoText) and
+    (EffectiveLineCount < 2000000000));
   FDeferredFindAfterIndex := KeepFind;
   FDeferredFilterAfterIndex := KeepFilter;
   FAssistantPendingExportFiltered := KeepExport;
@@ -47800,6 +47862,8 @@ begin
   end;
   FDetectedEncoding := DetectFileEncoding(fFileName);
   FDetectedEol := DetectLineEndingFromFile(fFileName);
+  { O fim de linha que a primeira linha vai receber. }
+  if NoText then FDetectedEol := FDefaultEolKind;
   UpdateEolStatusPanel;
   SelectDetectedViewEncoding;
   if Assigned(comboViewEncoding) then
@@ -48626,6 +48690,7 @@ function TfrmMain.ResolveLineByteBounds(LineIndex: Int64; out AStart1, AEndEx1: 
 { Limites de bytes da linha (0-based) no ficheiro: inicio 1-based e fim exclusivo
   1-based (inclui a quebra de linha), pelo mesmo caminho usado na visualizacao. }
 var
+  TermLen: Integer;
   StartOffset, EndOffset: Int64;
   Buffer: AnsiString;
   OffsetBuf: array[0..39] of AnsiChar; // room for 2 index records (18+2 each)
@@ -48670,7 +48735,6 @@ var
     Pos0, Line, Start0, Size: Int64;
     Buf: array[0..65535] of Byte;
     N, I: Integer;
-    Term: Byte;
   begin
     Result := False;
     AStart1 := 0;
@@ -48680,9 +48744,6 @@ var
     if Size <= 0 then
       Size := FSourceFileStream.Size;
     if (Size <= 0) or (Size > MaxScan) then Exit;
-    Term := FSourceLineTermByte;
-    if Term = 0 then Term := 10;
-
     if (FNoIdxScanSize <> Size) or (ALine < FNoIdxScanLine) then
     begin
       FNoIdxScanSize := Size;
@@ -48729,12 +48790,12 @@ var
       end;
       for I := 0 to N - 1 do
       begin
-        if Buf[I] = Term then
+        if (Buf[I] = FSourceLineTermByte) and SourceTermAt(@Buf[0], I, N, Pos0 + I, TermLen) then
         begin
           if Line = ALine then
           begin
             FNoIdxScanStart0 := Start0;
-            FNoIdxScanEnd0 := Pos0 + I + 1;
+            FNoIdxScanEnd0 := Pos0 + I + TermLen;
             FNoIdxScanLine := ALine;
             AStart1 := Start0 + 1;
             AEndEx1 := FNoIdxScanEnd0 + 1;
@@ -48742,7 +48803,7 @@ var
             Exit;
           end;
           Inc(Line);
-          Start0 := Pos0 + I + 1;
+          Start0 := Pos0 + I + TermLen;
         end;
       end;
       Inc(Pos0, N);
@@ -48802,6 +48863,7 @@ begin
         CkptIdx := SourceFileSize64 - 1;
       if CkptIdx < 0 then
         CkptIdx := 0;
+      CkptIdx := AlignToSourceUnit(CkptIdx);
 
       SkipCount := 4096;
       if CkptIdx - SkipCount < 0 then SkipCount := CkptIdx;
@@ -48813,9 +48875,10 @@ begin
         ScanRead := FSourceFileStream.Read(ScanBuf, SkipCount);
         for ScanI := ScanRead - 1 downto 0 do
         begin
-          if ScanBuf[ScanI] = FSourceLineTermByte then
+          if (ScanBuf[ScanI] = FSourceLineTermByte) and
+            SourceTermAt(@ScanBuf[0], ScanI, ScanRead, CkptIdx - SkipCount + ScanI, TermLen) then
           begin
-            StartOffset := (CkptIdx - SkipCount) + ScanI + 2;
+            StartOffset := (CkptIdx - SkipCount) + ScanI + TermLen + 1;
             Break;
           end;
         end;
@@ -48832,9 +48895,10 @@ begin
         for ScanI := 0 to ScanRead - 1 do
         begin
           Inc(ScanPos);
-          if ScanBuf[ScanI] = FSourceLineTermByte then
+          if (ScanBuf[ScanI] = FSourceLineTermByte) and
+            SourceTermAt(@ScanBuf[0], ScanI, ScanRead, ScanPos - 1, TermLen) then
           begin
-            EndOffset := ScanPos + 1;
+            EndOffset := ScanPos + TermLen;
             ScanDone := True;
             Break;
           end;
@@ -48890,10 +48954,15 @@ begin
           for ScanI := 0 to ScanRead - 1 do
           begin
             Inc(ScanPos);
-            if ScanBuf[ScanI] = FSourceLineTermByte then
+            if (ScanBuf[ScanI] = FSourceLineTermByte) and
+              SourceTermAt(@ScanBuf[0], ScanI, ScanRead, ScanPos - 1, TermLen) then
             begin
               Dec(ScanRemaining);
-              if ScanRemaining = 0 then Break;
+              if ScanRemaining = 0 then
+              begin
+                Inc(ScanPos, TermLen - 1);
+                Break;
+              end;
             end;
           end;
         end;
@@ -48912,9 +48981,10 @@ begin
         for ScanI := 0 to ScanRead - 1 do
         begin
           Inc(ScanPos);
-          if ScanBuf[ScanI] = FSourceLineTermByte then
+          if (ScanBuf[ScanI] = FSourceLineTermByte) and
+            SourceTermAt(@ScanBuf[0], ScanI, ScanRead, ScanPos - 1, TermLen) then
           begin
-            EndOffset := ScanPos + 1;
+            EndOffset := ScanPos + TermLen;
             ScanDone := True;
             Break;
           end;
@@ -48959,6 +49029,25 @@ begin
       ATrail := AnsiString(Copy(Result, Cut + 1, MaxInt));
     SetLength(Result, Cut);
   end;
+end;
+
+function TfrmMain.SourceTermAt(ABuf: PByte; AIndex, ALen: Integer; const AFilePos0: Int64;
+  out ATermLen: Integer): Boolean;
+begin
+  ATermLen := 1;
+  if FSourceScanKind = elskByte then
+    Result := ABuf[AIndex] = FSourceLineTermByte
+  else
+    Result := IsEncodedLineTermAt(ABuf, AIndex, AFilePos0, ALen, FSourceScanKind,
+      FSourceLineTermByte, ATermLen);
+end;
+
+function TfrmMain.AlignToSourceUnit(const APos0: Int64): Int64;
+begin
+  if FSourceScanKind = elskByte then
+    Result := APos0
+  else
+    Result := APos0 and not Int64(3);
 end;
 
 function TfrmMain.GetLineContent(LineIndex: Int64; out ATrailingLineBreaks: AnsiString): String;
@@ -49041,6 +49130,7 @@ begin
     FSourceFileStream := TFileStream.Create(AFileName, fmOpenRead or fmShareDenyNone);
     FSourceFileSize := UnUtils.GetFileSize(AFileName);
     FSourceLineTermByte := LineTermByteForFile(AFileName);
+    FSourceScanKind := EncodedLineScanKindOf(DetectTextFileEncoding(AFileName));
     if AOpenLineIndexFiles then
     begin
       if FileExists(IndexFileName) then
@@ -53142,6 +53232,8 @@ begin
   end;
   Path := CurrentEffectiveFilePath;
   if (Path = '') or (not FileExists(Path)) then Exit;
+  if not ViewEncodingAllowsEdit then Exit;
+  if not TextFitsFileEncoding(AJoinedText) then Exit;
   if not ConfirmDiskSpaceForMergeLines(Path) then Exit;
   NewLineCount := 0;
 
@@ -57089,6 +57181,7 @@ end;
 
 function TfrmMain.GetLineStartOffset(LineIndex: Int64): Int64;
 var
+  TermLen: Integer;
   OffsetBuf: array[0..19] of AnsiChar;
   S: AnsiString;
   BytesRead: Integer;
@@ -57133,6 +57226,7 @@ begin
         CkptIdx := SourceFileSize64 - 1;
       if CkptIdx < 0 then
         CkptIdx := 0;
+      CkptIdx := AlignToSourceUnit(CkptIdx);
       SkipCount := 4096;
       if CkptIdx - SkipCount < 0 then SkipCount := CkptIdx;
       Result := 1;
@@ -57142,9 +57236,10 @@ begin
         ScanRead := FSourceFileStream.Read(ScanBuf, SkipCount);
         for ScanI := ScanRead - 1 downto 0 do
         begin
-          if ScanBuf[ScanI] = FSourceLineTermByte then
+          if (ScanBuf[ScanI] = FSourceLineTermByte) and
+            SourceTermAt(@ScanBuf[0], ScanI, ScanRead, CkptIdx - SkipCount + ScanI, TermLen) then
           begin
-            Result := (CkptIdx - SkipCount) + ScanI + 2;
+            Result := (CkptIdx - SkipCount) + ScanI + TermLen + 1;
             Break;
           end;
         end;
@@ -57195,10 +57290,15 @@ begin
           for ScanI := 0 to ScanRead - 1 do
           begin
             Inc(ScanPos);
-            if ScanBuf[ScanI] = FSourceLineTermByte then
+            if (ScanBuf[ScanI] = FSourceLineTermByte) and
+              SourceTermAt(@ScanBuf[0], ScanI, ScanRead, ScanPos - 1, TermLen) then
             begin
               Dec(ScanRemaining);
-              if ScanRemaining = 0 then Break;
+              if ScanRemaining = 0 then
+              begin
+                Inc(ScanPos, TermLen - 1);
+                Break;
+              end;
             end;
           end;
         end;
@@ -57212,6 +57312,7 @@ end;
 
 function TfrmMain.CountPhysicalLinesUpToByte1Based(const Byte1Based: Int64): Int64;
 var
+  TermLen: Integer;
   Target0, Line0: Int64;
   Pos0: Int64;
   ReadN: Integer;
@@ -57242,7 +57343,7 @@ begin
       ReadN := FSourceFileStream.Read(Buf[0], ReadN);
       if ReadN <= 0 then Break;
       for I := 0 to ReadN - 1 do
-        if Buf[I] = FSourceLineTermByte then
+        if (Buf[I] = FSourceLineTermByte) and SourceTermAt(@Buf[0], I, ReadN, Pos0 + I, TermLen) then
           Inc(Result);
       Inc(Pos0, ReadN);
     end;
@@ -57331,8 +57432,9 @@ end;
 
 function TfrmMain.LineStartByte1BasedOnOrBefore(const Byte1Based: Int64): Int64;
 var
-  ScanFrom0, ReadN, I: Integer;
-  EndPos0, ScanLen, Line0, Start0, End0: Int64;
+  TermLen: Integer;
+  ReadN, I: Integer;
+  ScanFrom0, EndPos0, ScanLen, Line0, Start0, End0: Int64;
   Buf: array[0..65535] of Byte;
 begin
   Result := 1;
@@ -57357,17 +57459,19 @@ begin
   EndPos0 := Byte1Based - 1;
   ScanFrom0 := EndPos0 - BACK_SCAN;
   if ScanFrom0 < 0 then ScanFrom0 := 0;
+  if FSourceScanKind <> elskByte then ScanFrom0 := AlignToSourceUnit(ScanFrom0 + 3);
   ScanLen := EndPos0 - ScanFrom0;
-  if ScanLen > High(Integer) then ScanLen := High(Integer);
+  if ScanLen > SizeOf(Buf) then ScanLen := SizeOf(Buf);
   if ScanLen < 1 then Exit;
   FileStreamSeek64(FSourceFileStream, ScanFrom0, Word(soFromBeginning));
   ReadN := FSourceFileStream.Read(Buf, Integer(ScanLen));
   if ReadN <= 0 then Exit;
   for I := ReadN - 1 downto 0 do
   begin
-    if Buf[I] = FSourceLineTermByte then
+    if (Buf[I] = FSourceLineTermByte) and
+      SourceTermAt(@Buf[0], I, ReadN, ScanFrom0 + I, TermLen) then
     begin
-      Result := ScanFrom0 + I + 2;
+      Result := ScanFrom0 + I + TermLen + 1;
       Exit;
     end;
   end;
@@ -57376,6 +57480,7 @@ end;
 
 function TfrmMain.PhysicalByteOffset1BasedForPhysicalLine1Based(const ALine1Based: Int64): Int64;
 var
+  TermLen: Integer;
   FileSize1, Hint1, CurLine, Target, Pos0: Int64;
   Start0, End0: Int64;
   ReadN, I: Integer;
@@ -57423,6 +57528,7 @@ begin
     Hint1 := 1;
   if Hint1 < 1 then Hint1 := 1;
   if Hint1 > FileSize1 then Hint1 := FileSize1;
+  Hint1 := AlignToSourceUnit(Hint1 - 1) + 1;
   CurLine := CountPhysicalLinesUpToByte1Based(Hint1);
   if CurLine = Target then
   begin
@@ -57444,12 +57550,12 @@ begin
       if ReadN <= 0 then Break;
       for I := 0 to ReadN - 1 do
       begin
-        if Buf[I] = FSourceLineTermByte then
+        if (Buf[I] = FSourceLineTermByte) and SourceTermAt(@Buf[0], I, ReadN, Pos0 + I, TermLen) then
         begin
           Inc(CurLine);
           if CurLine = Target then
           begin
-            Result := Pos0 + I + 2;
+            Result := Pos0 + I + TermLen + 1;
             Exit;
           end;
         end;
@@ -57471,12 +57577,13 @@ begin
     if ReadN <= 0 then Break;
     for I := ReadN - 1 downto 0 do
     begin
-      if Buf[I] = FSourceLineTermByte then
+      if (Buf[I] = FSourceLineTermByte) and
+        SourceTermAt(@Buf[0], I, ReadN, Pos0 - ReadN + I, TermLen) then
       begin
         Dec(CurLine);
         if CurLine = Target then
         begin
-          Result := Pos0 - ReadN + I + 2;
+          Result := Pos0 - ReadN + I + TermLen + 1;
           Exit;
         end;
       end;
@@ -57949,14 +58056,15 @@ end;
 
 function TfrmMain.ZeroScanCountLfInRange(AStream: TFileStream; const AStartPos, AByteCount: Int64): Int64;
 var
+  TermLen: Integer;
   Pos64, Remaining, ToRead: Int64;
   I, ReadN: Integer;
   Buf: array[0..262143] of Byte;
 begin
   Result := 0;
   if (AByteCount < 1) or (not Assigned(AStream)) then Exit;
-  Pos64 := AStartPos;
-  Remaining := AByteCount;
+  Pos64 := AlignToSourceUnit(AStartPos);
+  Remaining := AByteCount + (AStartPos - Pos64);
   while Remaining > 0 do
   begin
     ToRead := Remaining;
@@ -57967,7 +58075,7 @@ begin
     if ReadN <= 0 then
       Break;
       for I := 0 to ReadN - 1 do
-        if Buf[I] = FSourceLineTermByte then
+        if (Buf[I] = FSourceLineTermByte) and SourceTermAt(@Buf[0], I, ReadN, Pos64 + I, TermLen) then
           Inc(Result);
     Inc(Pos64, ReadN);
     Dec(Remaining, ReadN);
@@ -58026,6 +58134,7 @@ end;
 
 procedure TfrmMain.RefineZeroScanLineCountFromFileEnd(var ALineCount: Int64; const AFileSize: Int64);
 var
+  TermLen: Integer;
   TailSize, ReadN, I, TailNlCount: Integer;
   Buf: array[0..262143] of Byte;
   Pos64, AvgFromTail, CapLines: Int64;
@@ -58035,7 +58144,7 @@ begin
     TailSize := Integer(AFileSize)
   else
     TailSize := ZERO_SCAN_TAIL_BYTES;
-  Pos64 := AFileSize - TailSize;
+  Pos64 := AlignToSourceUnit(AFileSize - TailSize);
   TailNlCount := 0;
   FileStreamSeek64(FSourceFileStream, Pos64, Word(soFromBeginning));
   while True do
@@ -58043,7 +58152,7 @@ begin
     ReadN := FSourceFileStream.Read(Buf, SizeOf(Buf));
     if ReadN <= 0 then Break;
     for I := 0 to ReadN - 1 do
-      if Buf[I] = FSourceLineTermByte then
+      if (Buf[I] = FSourceLineTermByte) and SourceTermAt(@Buf[0], I, ReadN, Pos64 + I, TermLen) then
         Inc(TailNlCount);
     Inc(Pos64, ReadN);
     if Pos64 >= AFileSize then Break;
@@ -58121,6 +58230,7 @@ end;
 
 procedure TfrmMain.RefineZeroScanLineCountFromFileStart(var ALineCount: Int64; const AFileSize: Int64);
 var
+  TermLen: Integer;
   HeadSize, ReadN, I, HeadNlCount: Integer;
   Buf: array[0..262143] of Byte;
   Pos64, AvgFromHead, CapLines: Int64;
@@ -58138,7 +58248,7 @@ begin
     ReadN := FSourceFileStream.Read(Buf, SizeOf(Buf));
     if ReadN <= 0 then Break;
     for I := 0 to ReadN - 1 do
-      if Buf[I] = FSourceLineTermByte then
+      if (Buf[I] = FSourceLineTermByte) and SourceTermAt(@Buf[0], I, ReadN, Pos64 + I, TermLen) then
         Inc(HeadNlCount);
     Inc(Pos64, ReadN);
     if Pos64 >= HeadSize then Break;
@@ -58164,6 +58274,7 @@ end;
 function TfrmMain.TryReadPhysicalLineBounds0(const ALineIndex0: Int64;
   out AStartOffset, AEndOffset: Int64): Boolean;
 var
+  TermLen: Integer;
   TargetLine, CurLine, Pos0, LineStart0, FileSz: Int64;
   ScanBuf: array[0..262143] of Byte;
   ScanRead, ScanI: Integer;
@@ -58199,18 +58310,20 @@ begin
     begin
       if CurLine = TargetLine then
       begin
-        if ScanBuf[ScanI] = FSourceLineTermByte then
+        if (ScanBuf[ScanI] = FSourceLineTermByte) and
+          SourceTermAt(@ScanBuf[0], ScanI, ScanRead, Pos0, TermLen) then
         begin
           AStartOffset := LineStart0 + 1;
-          AEndOffset := Pos0 + 2;
+          AEndOffset := Pos0 + TermLen + 1;
           Result := AEndOffset > AStartOffset;
           Exit;
         end;
       end
-      else if ScanBuf[ScanI] = FSourceLineTermByte then
+      else if (ScanBuf[ScanI] = FSourceLineTermByte) and
+        SourceTermAt(@ScanBuf[0], ScanI, ScanRead, Pos0, TermLen) then
       begin
         Inc(CurLine);
-        LineStart0 := Pos0 + 1;
+        LineStart0 := Pos0 + TermLen;
       end;
       Inc(Pos0);
     end;
@@ -60352,14 +60465,8 @@ var
   end;
 
   function EncMatches(const AId: string): Boolean;
-  var
-    A, B: UINT;
   begin
-    Result := SameText(Trim(CurEnc), Trim(AId));
-    if Result then Exit;
-    if TryGetCodePageFromEncoding(CurEnc, A) and
-       TryGetCodePageFromEncoding(AId, B) then
-      Result := (A = B) and (A <> CP_ACP);
+    Result := SameEncodingChoice(CurEnc, AId);
   end;
 
 begin
@@ -60665,12 +60772,71 @@ begin
   RunFileFormatConversion(1, lekUnknown, Dst);
 end;
 
+type
+  TFormatConvertThread = class(TThread)
+  private
+    FSrc, FDst, FSrcEnc, FDstEnc: string;
+    FEol: TLineEndingKind;
+  protected
+    procedure Execute; override;
+  public
+    Ok: Boolean;
+    Error: string;
+    Stats: TConvertStats;
+    constructor Create(const ASrc, ADst, ASrcEnc, ADstEnc: string; AEol: TLineEndingKind);
+  end;
+
+constructor TFormatConvertThread.Create(const ASrc, ADst, ASrcEnc, ADstEnc: string;
+  AEol: TLineEndingKind);
+begin
+  FSrc := ASrc;
+  FDst := ADst;
+  FSrcEnc := ASrcEnc;
+  FDstEnc := ADstEnc;
+  FEol := AEol;
+  inherited Create(False);
+end;
+
+procedure TFormatConvertThread.Execute;
+var
+  Last: Integer;
+begin
+  Last := -1;
+  Ok := ConvertTextFile(FSrc, FDst, FSrcEnc, FDstEnc, FEol, Stats, Error,
+    procedure(const ADone, ATotal: Int64)
+    var
+      P: Integer;
+    begin
+      P := Integer(Trunc(ADone / ATotal * 1000));
+      if P = Last then Exit;
+      Last := P;
+      TfrmSmoothLoading.PostProgressFineFromWorker(P);
+    end,
+    function: Boolean
+    begin
+      Result := Terminated or TfrmSmoothLoading.CancelRequested;
+    end);
+end;
+
+{ Troca o original pelo convertido. ReplaceFile mantem permissoes e data de criacao. }
+function SwapConvertedFile(const ATemp, ATarget: string; out AError: string): Boolean;
+begin
+  AError := '';
+  Result := ReplaceFile(PChar(ATarget), PChar(ATemp), nil, 0, nil, nil);
+  if not Result then
+    Result := UnUtils.TryRenameTempOverTarget(ATemp, ATarget, AError);
+end;
+
 function TfrmMain.RunFileFormatConversion(AMode: Integer; AEol: TLineEndingKind;
   const ADstEnc: string): Boolean;
 var
-  SrcPath, TempPath, Err: string;
-  Ok: Boolean;
-  SrcEnc: string;
+  SrcPath, TempPath, Err, SrcEnc, Ask: string;
+  Th: TFormatConvertThread;
+  H: array[0..0] of THandle;
+  Stats: TConvertStats;
+  Ok, Closed: Boolean;
+  Sz0: Int64;
+  Wt0: TFileTime;
 begin
   Result := False;
   SrcPath := CurrentEffectiveFilePath;
@@ -60680,10 +60846,23 @@ begin
       PChar(APPLICATION_NAME), MB_OK or MB_ICONINFORMATION);
     Exit;
   end;
+  if UndoRedoBusy then
+  begin
+    FastFileMessageBox(PChar(TrText('Another edit or undo is still in progress. Please wait.')),
+      APPLICATION_NAME, MB_OK or MB_ICONINFORMATION);
+    Exit;
+  end;
   if not EnsureWritableSession then Exit;
   if not EnsureOpenFileNotStaleForMutate then Exit;
+
+  { O BOM nao deixa duvida. Sem BOM, vale a visualizacao escolhida, salvo quando ela trocaria
+    o tamanho do caractere so para mudar o fim de linha. }
+  SrcEnc := EffectiveDisplayEncoding;
+  if (Trim(SrcEnc) = '') or (FileBomBytes(SrcPath) <> '') or
+    ((AMode = 0) and (EncodedLineScanKindOf(SrcEnc) <> EncodedLineScanKindOf(FDetectedEncoding))) then
+    SrcEnc := FDetectedEncoding;
   if not ConfirmDiskSpaceForPaths(TrText('FileFormat.DiskSpaceOp'), SrcPath,
-    UnUtils.GetFileSize(SrcPath)) then
+    ConvertedSizeLimit(UnUtils.GetFileSize(SrcPath), SrcEnc, ADstEnc, AEol)) then
     Exit;
 
   if AMode = 0 then
@@ -60701,56 +60880,196 @@ begin
       Exit;
   end;
 
-  TempPath := FastFileExeDirPath('temp_file_format_convert.bin');
-  UnUtils.TryDeleteFileWithRetry(TempPath, 4, 40);
-  SrcEnc := EffectiveDisplayEncoding;
-  if Trim(SrcEnc) = '' then
-    SrcEnc := FDetectedEncoding;
-
-  BeginHeavyFileMutate;
-  TfrmSmoothLoading.ShowLoading(TrText('FileFormat.Converting'), False);
+  { Na pasta do arquivo: mesmo disco, e a troca no fim e imediata em qualquer tamanho. }
+  TempPath := FastFileScratchTempPathNearFile('convert', SrcPath);
+  UnUtils.GetFileSizeAndWriteTime(SrcPath, Sz0, Wt0);
+  Ok := False;
+  Closed := False;
+  Err := '';
+  Stats := Default(TConvertStats);
+  { O original continua aberto na tela enquanto isso: cancelar ou falhar nao muda nada. }
   try
-    CloseFileStreams;
-    if AMode = 0 then
-      Ok := ConvertTextFileLineEndings(SrcPath, TempPath, AEol, SrcEnc, Err)
-    else
-      Ok := ConvertTextFileEncoding(SrcPath, TempPath, SrcEnc, ADstEnc, Err);
+    TfrmSmoothLoading.ResetCancel;
+    TfrmSmoothLoading.ShowLoading(TrText('FileFormat.Converting'), False);
+    TfrmSmoothLoading.SetCancelVisible(True);
+    EnableWindow(Handle, False);
+    try
+      Th := TFormatConvertThread.Create(SrcPath, TempPath, SrcEnc, ADstEnc, AEol);
+      try
+        H[0] := Th.Handle;
+        while MsgWaitForMultipleObjects(1, H, False, 80, QS_ALLINPUT) <> WAIT_OBJECT_0 do
+        begin
+          FastFileWatchdogPulse;
+          Application.ProcessMessages;
+          CheckSynchronize;
+        end;
+        Ok := Th.Ok;
+        Err := Th.Error;
+        Stats := Th.Stats;
+      finally
+        Th.Free;
+      end;
+    finally
+      EnableWindow(Handle, True);
+      TfrmSmoothLoading.HideLoading;
+      TfrmSmoothLoading.ResetCancel;
+    end;
 
+    { O original ainda esta intacto: so aqui se sabe se algo se perderia. }
+    if Ok and ((Stats.Lost > 0) or (Stats.Bad > 0)) then
+    begin
+      Ask := '';
+      if Stats.Lost > 0 then
+        Ask := Format(TrText('FileFormat.Convert.Lost'), [UnUtils.FormatNumber(Stats.Lost),
+          EncodingDisplayCaption(ADstEnc), UnUtils.FormatNumber(Stats.FirstLostLine)]) + #13#10#13#10;
+      if Stats.Bad > 0 then
+        Ask := Ask + Format(TrText('FileFormat.Convert.Bad'), [UnUtils.FormatNumber(Stats.Bad),
+          EncodingDisplayCaption(SrcEnc), UnUtils.FormatNumber(Stats.FirstBadLine)]) + #13#10#13#10;
+      if FastFileMessageBox(PChar(Ask + TrText('FileFormat.Convert.Ask')),
+        PChar(TrText('FileFormat.Enc.Title')),
+        MB_YESNO or MB_ICONWARNING or MB_DEFBUTTON2) <> IDYES then
+      begin
+        Ok := False;
+        Stats.Cancelled := True;
+      end;
+    end;
+
+    if Ok and not UnUtils.SameFileSizeAndWriteTime(SrcPath, Sz0, Wt0) then
+    begin
+      Ok := False;
+      Err := TrText('File changed on disk since load');
+    end;
     if Ok then
     begin
-      if not UnUtils.TryRenameTempOverTarget(TempPath, SrcPath, Err) then
-        Ok := False;
-    end;
-
-    if not Ok then
-    begin
-      UnUtils.TryDeleteFileWithRetry(TempPath, 4, 40);
-      FastFileMessageBox(PChar(TrText('FileFormat.Error.Failed') + #13#10 + Err),
-        PChar(APPLICATION_NAME), MB_OK or MB_ICONERROR);
-    end
-    else
-    begin
-      Result := True;
-      RefreshDetectedFileFormat;
-      if AMode = 1 then
-        ApplyViewEncodingById(ADstEnc);
-      RequestPostEditRefresh;
-      if AMode = 0 then
-        UpdateStatusBar(Format(TrText('FileFormat.EOL.Done'),
-          [LineEndingKindCaption(FDetectedEol)]), iaRight)
-      else
-        UpdateStatusBar(Format(TrText('FileFormat.Enc.Done'),
-          [EncodingDisplayCaption(EffectiveDisplayEncoding)]), iaRight);
+      Closed := True;
+      BeginHeavyFileMutate;
+      try
+        Ok := SwapConvertedFile(TempPath, SrcPath, Err);
+      finally
+        EndHeavyFileMutate;
+      end;
     end;
   finally
-    TfrmSmoothLoading.HideLoading;
-    EndHeavyFileMutate;
+    if FileExists(TempPath) then UnUtils.TryDeleteFileWithRetry(TempPath, 4, 40);
   end;
+
+  Result := Ok;
+  if Ok then
+  begin
+    if AMode = 1 then DeclareFileEncoding(SrcPath, ADstEnc);
+    InvalidateOpenFileDiskSnapshot;
+    RefreshDetectedFileFormat;
+    if AMode = 1 then ApplyViewEncodingById(ADstEnc);
+  end
+  else if not Stats.Cancelled then
+    FastFileMessageBox(PChar(TrText('FileFormat.Error.Failed') + #13#10 + Err),
+      PChar(APPLICATION_NAME), MB_OK or MB_ICONERROR);
+  if Closed then
+  begin
+    { Reabrir e imediato em qualquer tamanho; reindexar centenas de GB, nao. Reabrir esvazia a
+      pilha de desfazer: so quando ela ja esta vazia. }
+    if Ok and FForceZeroScan and not (Assigned(FUndoStack) and (FUndoStack.Count > 0)) then
+      BeginRead
+    else
+      RequestPostEditRefresh;
+  end;
+  if Stats.Cancelled then
+    UpdateStatusBar(TrText('FileFormat.Convert.Cancelled'), iaRight)
+  else if Ok and (AMode = 0) then
+    UpdateStatusBar(Format(TrText('FileFormat.EOL.Done'), [LineEndingKindCaption(AEol)]), iaRight)
+  else if Ok then
+    UpdateStatusBar(Format(TrText('FileFormat.Enc.Done'), [EncodingDisplayCaption(ADstEnc)]), iaRight);
+end;
+
+function TfrmMain.TextFitsFileEncoding(const AText: string): Boolean;
+var
+  Enc, C: string;
+  Code: Integer;
+begin
+  Enc := EffectiveDisplayEncoding;
+  if Trim(Enc) = '' then Enc := FDetectedEncoding;
+  C := FirstCharNotInEncoding(AText, Enc);
+  Result := C = '';
+  if Result then Exit;
+  { A fonte da mensagem pode nao ter o caractere: o codigo vai junto. }
+  Code := Ord(C[1]);
+  if Length(C) > 1 then Code := $10000 + (Code - $D800) shl 10 + (Ord(C[2]) - $DC00);
+  C := C + Format(' U+%.4x', [Code]);
+  FastFileMessageBox(PChar(Format(TrText('FileFormat.Edit.NoChar'), [C, EncodingDisplayCaption(Enc),
+    StripHotkey(TrText('&Edit')) + ' > ' + StripHotkey(TrText('FileFormat.Menu.Encoding')) + ' > ' +
+    StripHotkey(TrText('FileFormat.Enc.ConvertTo'))])),
+    PChar(TrText('FileFormat.Enc.Title')), MB_OK or MB_ICONWARNING);
+end;
+
+function TfrmMain.ViewEncodingAllowsEdit: Boolean;
+var
+  Enc: string;
+  Combo: Integer;
+begin
+  Combo := 0;
+  if Assigned(comboViewEncoding) then Combo := comboViewEncoding.ItemIndex;
+  Enc := ResolveLineDisplayEncoding(EffectiveDisplayEncoding, FDetectedEncoding, Combo);
+  { ANSI, UTF-8 e paginas de codigo podem ser engano da deteccao: o usuario escolhe. Um BOM ou
+    um caractere de outro tamanho, nao. A edicao pelo indice em segundo plano exige a mesma. }
+  if Assigned(FProgressiveIndex) or (Length(FileBomBytes(CurrentEffectiveFilePath)) > 0) then
+    Result := SameTextEncodingFamily(Enc, FDetectedEncoding)
+  else
+    Result := EncodedLineScanKindOf(Enc) = EncodedLineScanKindOf(FDetectedEncoding);
+  if Result then Exit;
+  FastFileMessageBox(PChar(Format(TrText('FileFormat.Edit.ViewDiffers'),
+    [EncodingDisplayCaption(Enc), EncodingDisplayCaption(FDetectedEncoding)])),
+    PChar(TrText('FileFormat.Enc.Title')), MB_OK or MB_ICONWARNING);
+end;
+
+procedure TfrmMain.SyncEncodingMenuChecks(AParent: TMenuItem; const AEnc: string);
+var
+  I: Integer;
+begin
+  if not Assigned(AParent) then Exit;
+  for I := 0 to AParent.Count - 1 do
+    if AParent[I].Count > 0 then
+      SyncEncodingMenuChecks(AParent[I], AEnc)
+    else if AParent[I].RadioItem then
+      AParent[I].Checked := SameEncodingChoice(AParent[I].Hint, AEnc);
+end;
+
+procedure TfrmMain.EncodingMenuOpen(Sender: TObject);
+begin
+  if Sender <> FMenuEncoding then Exit;
+  SyncEncodingMenuChecks(FMenuEncoding, EffectiveDisplayEncoding);
+end;
+
+procedure TfrmMain.ApplyAsciiFilesPref;
+begin
+  if FDefaultEncForAscii then
+    SetAsciiFilesEncoding(FDefaultNewEncoding)
+  else
+    SetAsciiFilesEncoding('');
+  if not Assigned(FMenuEncForAscii) then Exit;
+  { UTF-16 exige BOM: nao serve para um arquivo que ja existe sem ele. }
+  FMenuEncForAscii.Enabled := EncodedLineScanKindOf(FDefaultNewEncoding) = elskByte;
+  FMenuEncForAscii.Checked := FDefaultEncForAscii and FMenuEncForAscii.Enabled;
+end;
+
+procedure TfrmMain.DefaultEncForAsciiClick(Sender: TObject);
+begin
+  FDefaultEncForAscii := not FDefaultEncForAscii;
+  ApplyAsciiFilesPref;
+  SaveFileFormatPrefs;
+  if FDefaultEncForAscii then
+    UpdateStatusBar(Format(TrText('FileFormat.AsciiFiles.On'),
+      [EncodingDisplayCaption(FDefaultNewEncoding)]), iaRight)
+  else
+    UpdateStatusBar(TrText('FileFormat.AsciiFiles.Off'), iaRight);
+  if (CurrentEffectiveFilePath <> '') and FileExists(CurrentEffectiveFilePath) and
+    not UndoRedoBusy then
+    RefreshDetectedFileFormat;
 end;
 
 procedure TfrmMain.LoadFileFormatPrefs;
 var
   IniName, EolName, EncName: string;
+  CP: UINT;
 begin
   IniName := ExtractFilePath(Application.ExeName) + ASKIN_INI;
   FDefaultEolKind := lekWindows;
@@ -60759,13 +61078,19 @@ begin
   try
     EolName := ReadString('UIPrefs', 'DefaultEOL', 'Windows');
     EncName := ReadString('UIPrefs', 'DefaultNewEncoding', 'UTF-8 (no BOM)');
+    FDefaultEncForAscii := ReadBool('UIPrefs', 'DefaultEncForAscii', False);
   finally
     Free;
   end;
   FDefaultEolKind := DefaultEolKindFromName(EolName);
   SetDefaultOutputEolKind(FDefaultEolKind);
-  if Trim(EncName) <> '' then
-    FDefaultNewEncoding := EncName;
+  { O INI pode ter sido editado a mao: so vale um nome conhecido e instalado no Windows. }
+  if IsUnicodeFileEncoding(EncName) then
+    FDefaultNewEncoding := EncodingIdForConvert(EncName, EncodingWantsBom(EncName))
+  else if (Trim(EncName) <> '') and TryGetCodePageFromEncoding(EncName, CP) and
+    ((CP = CP_ACP) or IsValidCodePage(CP)) then
+    FDefaultNewEncoding := Trim(EncName);
+  ApplyAsciiFilesPref;
 end;
 
 procedure TfrmMain.SaveFileFormatPrefs;
@@ -60777,6 +61102,7 @@ begin
   try
     WriteString('UIPrefs', 'DefaultEOL', DefaultEolKindToName(FDefaultEolKind));
     WriteString('UIPrefs', 'DefaultNewEncoding', FDefaultNewEncoding);
+    WriteBool('UIPrefs', 'DefaultEncForAscii', FDefaultEncForAscii);
   finally
     Free;
   end;
@@ -60810,12 +61136,8 @@ begin
   Enc := Trim(TMenuItem(Sender).Hint);
   if Enc = '' then Exit;
   FDefaultNewEncoding := Enc;
-  if Assigned(FMenuDefaultEncUtf8) then
-    FMenuDefaultEncUtf8.Checked := SameText(Enc, 'UTF-8 (no BOM)') or SameText(Enc, 'UTF-8');
-  if Assigned(FMenuDefaultEncUtf8Bom) then
-    FMenuDefaultEncUtf8Bom.Checked := SameText(Enc, 'UTF-8 (BOM)');
-  if Assigned(FMenuDefaultEncAnsi) then
-    FMenuDefaultEncAnsi.Checked := SameText(Enc, 'ANSI');
+  SyncEncodingMenuChecks(FMenuDefaultEnc, Enc);
+  ApplyAsciiFilesPref;
   SaveFileFormatPrefs;
   UpdateStatusBar(Format(TrText('FileFormat.DefaultEnc.Saved'),
     [EncodingDisplayCaption(Enc)]), iaRight);
@@ -60826,32 +61148,22 @@ function TfrmMain.CreateNewTextFileOnDisk(const APath, AEnc: string;
 { Creates an empty text file (optional BOM only). Never loads content into RAM. }
 var
   F: TFileStream;
-  Bom: AnsiString;
-  U: string;
+  Bom: RawByteString;
 begin
   Result := False;
   AError := '';
-  Bom := '';
-  U := UpperCase(Trim(AEnc));
-  if IsUtf8Encoding(U) and EncodingWantsBom(U) then
-    Bom := AnsiChar($EF) + AnsiChar($BB) + AnsiChar($BF)
-  else if IsUtf16BEEncoding(U) then
-    Bom := AnsiChar($FE) + AnsiChar($FF)
-  else if IsUtf16LEEncoding(U) or (PosBMH('UTF-16', U) > 0) then
-    Bom := AnsiChar($FF) + AnsiChar($FE)
-  else if IsUtf32BEEncoding(U) then
-    Bom := AnsiChar(#0) + AnsiChar(#0) + AnsiChar($FE) + AnsiChar($FF)
-  else if IsUtf32LEEncoding(U) then
-    Bom := AnsiChar($FF) + AnsiChar($FE) + AnsiChar(#0) + AnsiChar(#0);
+  Bom := EncodingBomBytes(AEnc);
   try
     F := TFileStream.Create(APath, fmCreate);
     try
       if Bom <> '' then
-        F.WriteBuffer(Pointer(Bom)^, Length(Bom));
+        F.WriteBuffer(Bom[1], Length(Bom));
       Result := True;
     finally
       F.Free;
     end;
+    { Without a BOM, nothing in an empty file tells the encoding chosen. }
+    DeclareFileEncoding(APath, AEnc);
   except
     on E: Exception do
       AError := E.Message;
@@ -60866,7 +61178,8 @@ begin
   EnsureReadTabVisible;
   SD := TSaveDialog.Create(Self);
   try
-    SD.Filter := 'Text files (*.txt)|*.txt|All files (*.*)|*.*';
+    SD.Title := StringReplace(StripHotkey(TrText('FileFormat.Menu.NewFile')), '...', '', []);
+    SD.Filter := TrText('Text files (*.txt)') + '|*.txt|' + TrText('All files (*.*)') + '|*.*';
     SD.DefaultExt := 'txt';
     SD.Options := [ofOverwritePrompt, ofPathMustExist, ofEnableSizing, ofHideReadOnly];
     if not SD.Execute then Exit;
@@ -60880,59 +61193,18 @@ begin
       PChar(APPLICATION_NAME), MB_OK or MB_ICONERROR);
     Exit;
   end;
-  { Empty file: preferred EOL is stored as preference for future edits; disk stays empty. }
+  { The disk stays empty: the first line edited gets the preferred line ending. }
   edtFileName.Text := Path;
   BeginRead;
-  ApplyViewEncodingById(FDefaultNewEncoding);
-  FDetectedEol := FDefaultEolKind;
-  UpdateEolStatusPanel;
   UpdateStatusBar(Format(TrText('FileFormat.NewFile.Created'),
     [ExtractFileName(Path), LineEndingKindCaption(FDefaultEolKind),
      EncodingDisplayCaption(FDefaultNewEncoding)]), iaRight);
 end;
 
 function TfrmMain.DetectFileEncoding(const AFileName: String): String;
-var
-  F: TFileStream;
-  BOM: array[0..3] of Byte;
-  BytesRead: Integer;
-  Sample: AnsiString;
-  SampleLen: Integer;
 begin
-  Result := 'ANSI';
-  if not FileExists(AFileName) then Exit;
-  try
-    F := TFileStream.Create(AFileName, fmOpenRead or fmShareDenyNone);
-    try
-      BytesRead := F.Read(BOM, 4);
-      if BytesRead >= 3 then
-        if (BOM[0] = $EF) and (BOM[1] = $BB) and (BOM[2] = $BF) then begin Result := 'UTF-8 (BOM)'; Exit; end;
-      if BytesRead >= 2 then begin
-        if (BOM[0] = $FF) and (BOM[1] = $FE) then begin
-          if (BytesRead >= 4) and (BOM[2] = $00) and (BOM[3] = $00) then Result := 'UTF-32 LE'
-          else Result := 'UTF-16 LE';
-          Exit;
-        end;
-        if (BOM[0] = $FE) and (BOM[1] = $FF) then begin Result := 'UTF-16 BE'; Exit; end;
-      end;
-      if BytesRead >= 4 then
-        if (BOM[0] = $00) and (BOM[1] = $00) and (BOM[2] = $FE) and (BOM[3] = $FF) then begin Result := 'UTF-32 BE'; Exit; end;
-      { Sem BOM: ANSI (CP1252 etc.) ou UTF-8; evitar assumir UTF-8 para todo ficheiro. }
-      F.Position := 0;
-      SampleLen := Min(F.Size, 16384);
-      SetLength(Sample, SampleLen);
-      if SampleLen > 0 then
-        F.Read(Sample[1], SampleLen);
-      if IsProbablyUtf8(Sample) then
-        Result := 'UTF-8 (no BOM)'
-      else
-        Result := 'ANSI';
-    finally
-      F.Free;
-    end;
-  except
-    Result := 'Unknown';
-  end;
+  { One rule for the view, the indexes and the threads. }
+  Result := DetectTextFileEncoding(AFileName);
 end;
 
 { ============================================================================ }
@@ -61155,6 +61427,8 @@ begin
   if (ALines = nil) or (ALines.Count = 0) then Exit;
   if not EnsureWritableSession then Exit;
   if not EnsureOpenFileNotStaleForMutate then Exit;
+  if not ViewEncodingAllowsEdit then Exit;
+  if not TextFitsFileEncoding(ALines.Text) then Exit;
 
   ThreadLines := TStringList.Create;
   try
@@ -64117,6 +64391,8 @@ begin
   if not Assigned(FProgressiveIndex) then
     if not EnsureWritableSession then Exit;
   if not EnsureOpenFileNotStaleForMutate then Exit;
+  if not ViewEncodingAllowsEdit then Exit;
+  if (AOp <> otDelete) and not TextFitsFileEncoding(ANewContent) then Exit;
   if Assigned(FProgressiveIndex) then
   begin
     if not FProgressiveCountFinished then
@@ -64158,12 +64434,7 @@ begin
       SetLength(Edits, 1);
       Edits[0].Line0 := ALine - 1;
       { Varias linhas: so entre elas entra a quebra do arquivo; a da linha original fica. }
-      case EolKindForFile(CurrentEffectiveFilePath) of
-        lekWindows: Eol := #13#10;
-        lekMac: Eol := #13;
-      else
-        Eol := #10;
-      end;
+      Eol := string(OutputEolForFile(CurrentEffectiveFilePath));
       Edits[0].Text := EditTextWithEol(ANewContent, Eol);
       Params.Ranges := PrepareProgressiveTextEdits(FProgressiveIndex,
         FDetectedEncoding, Edits, Params.Identity);
@@ -65662,24 +65933,24 @@ var
     Buf: AnsiString;
     P, Q, L: Integer;
     Line: Int64;
-    Term: AnsiChar;
+    TermLen: Integer;
   begin
     Buf := ReadRaw(AStart0, Min(Int64(ANON_SAMPLE_READ_BYTES), AEnd0 - AStart0));
-    Term := AnsiChar(FSourceLineTermByte);
-    if Term = #0 then Term := #10;
     P := 1;
     Line := AFirstLine;
     while (P <= Length(Buf)) and (Line <= ALastLine) and (Length(ASamples) < ANON_SAMPLE_LINES) do
     begin
       Q := P;
-      while (Q <= Length(Buf)) and (Buf[Q] <> Term) do
+      TermLen := 1;
+      while (Q <= Length(Buf)) and
+        not SourceTermAt(PByte(Buf), Q - 1, Length(Buf), AStart0 + Q - 1, TermLen) do
         Inc(Q);
-      L := Q - P + 1;
+      L := Q - P + TermLen;
       if Q > Length(Buf) then
         L := Length(Buf) - P + 1;
       AddSample(Line, AStart0 + P - 1, Copy(Buf, P, Min(L, ANON_SAMPLE_MAX_BYTES)),
         (L > ANON_SAMPLE_MAX_BYTES) or ((Q > Length(Buf)) and (AStart0 + Length(Buf) < AEnd0)));
-      P := Q + 1;
+      P := Q + TermLen;
       Inc(Line);
     end;
   end;
@@ -73192,6 +73463,7 @@ begin
     HelpBody := StringReplace(HelpBody, MK_HELP_VERSION,
       'Version ' + APPLICATION_VERSION, [rfReplaceAll]);
     HelpBody := StringReplace(HelpBody, MK_HELP_RECENT,
+      TrText('FF_HELP.RecentFeaturesBlock13') + #13#10 +
       TrText('FF_HELP.RecentFeaturesBlock12') + #13#10 +
       TrText('FF_HELP.RecentFeaturesBlock11') + #13#10 +
       TrText('FF_HELP.RecentFeaturesBlock10') + #13#10 +

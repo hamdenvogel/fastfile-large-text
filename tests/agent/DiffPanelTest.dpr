@@ -1218,6 +1218,7 @@ begin
     P.KeepBig := 0;
     P.View.GotoDiff(-2);
     Key(VK_RIGHT, [ssAlt]);
+    Asked := '';                 { another part may have asked before }
     Key(Ord('S'), [ssCtrl]);
     WaitJob;
     Check('saved', GetFile(Dir + 'u2.txt') = 'one'#10'two'#10'three'#10'four'#10'five'#10);
@@ -1350,7 +1351,7 @@ procedure TestCancel;
 var
   L: TStringBuilder;
   A: RawByteString;
-  I, N: Integer;
+  I, N, Files: Integer;
   M: TfrmFastMerge;
   H: THook;
   Old: TDiffMergePanel;
@@ -1429,12 +1430,13 @@ begin
     Check('key done', P.KeyMode);
     { With the key result on the screen, another job. }
     P.KeyPanel.OnBack(nil);
+    Files := Length(TDirectory.GetFiles(Dir, 'ff_*'));  { kept by other parts }
     P.StartPatch(Dir + 'c.patch', Dir + 'c3.txt');
     P.CancelButton.Click;
     T := GetTickCount;
     Ended('patch');
     Check('patch left nothing', not FileExists(Dir + 'c3.txt') and
-      (Length(TDirectory.GetFiles(Dir, 'ff_*')) = 0));
+      (Length(TDirectory.GetFiles(Dir, 'ff_*')) <= Files));
     CompareWait;
     Ru := Default(THdMergeRule);
     Ru.Text := 'not there';

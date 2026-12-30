@@ -10,7 +10,7 @@ const
   APPLICATION_NAME = 'FastFile';
   APPLICATION_EDITION = 'Professional';
   APPLICATION_DISPLAY_NAME = APPLICATION_NAME + ' ' + APPLICATION_EDITION;
-  APPLICATION_VERSION = '3.0.5.291';
+  APPLICATION_VERSION = '3.0.5.300';
   APPLICATION_FULLNAME = 'Professional editor for huge text files';
   APPLICATION_DEVELOPER = 'Copyright (c) 2025 - 2026, Hamden Vogel.' + #13#10 + 'All rights reserved.';
   ASKIN_INI = 'ASkin.ini';
@@ -472,7 +472,95 @@ const
     '*******************************************************'#13#10 +
     ''#13#10 +
     '-------------------------------------------------------'#13#10 +
-    '  v3.0.5.291  (2026-12-27)  (current)'#13#10 +
+    '  v3.0.5.300  (2026-12-30)  (current)'#13#10 +
+    '-------------------------------------------------------'#13#10 +
+    '  Encoding and line endings:'#13#10 +
+    '    New files get the default encoding and line ending chosen in'#13#10 +
+    '      Options; the first line of an empty file can be typed at once.'#13#10 +
+    '    UTF-16 LE/BE, regional character sets and ANSI (with its code'#13#10 +
+    '      page) are now default choices; optionally also for existing'#13#10 +
+    '      files that have only ASCII.'#13#10 +
+    '    Conversion runs in the background with percentage and Cancel,'#13#10 +
+    '      uses all cores and replaces the original only at the end. It'#13#10 +
+    '      warns before losing characters, with count and first line.'#13#10 +
+    '    A character the file encoding does not have is refused instead of'#13#10 +
+    '      being saved as "?".'#13#10 +
+    '    Fix: the BOM was lost or moved when line 1 was edited, inserted'#13#10 +
+    '      or deleted.'#13#10 +
+    '    Fix: accents after the first 16 KB of a file were not detected.'#13#10 +
+    '    Fix: UTF-16 and UTF-32 lines could look scrambled after an edit'#13#10 +
+    '      or conversion.'#13#10 +
+    '    Fix: the default line ending was ignored; missing accents and'#13#10 +
+    '      untranslated names in the encoding menus.'#13#10 +
+    '    F1 and all 30 UI languages updated.'#13#10 +
+    ''#13#10 +
+    '-------------------------------------------------------'#13#10 +
+    '  v3.0.5.299  (2026-12-29)  (internal)'#13#10 +
+    '-------------------------------------------------------'#13#10 +
+    '  FastMerge: Clear, export and speed:'#13#10 +
+    '    Clear returns the screen to the start; nothing changes on disk.'#13#10 +
+    '    Export only the differences, by side and type, as text or CSV.'#13#10 +
+    '    Patch report and merge by rule several times faster.'#13#10 +
+    ''#13#10 +
+    '-------------------------------------------------------'#13#10 +
+    '  v3.0.5.298  (2026-12-29)  (internal)'#13#10 +
+    '-------------------------------------------------------'#13#10 +
+    '  FastMerge: Cancel, undo of saves and log:'#13#10 +
+    '    Compare by key about six times faster, using all cores.'#13#10 +
+    '    Cancel in every long operation. Ctrl+Z also restores the file as'#13#10 +
+    '      it was before the last save.'#13#10 +
+    '    Session log with times and sizes, never file contents.'#13#10 +
+    ''#13#10 +
+    '-------------------------------------------------------'#13#10 +
+    '  v3.0.5.297  (2026-12-29)  (internal)'#13#10 +
+    '-------------------------------------------------------'#13#10 +
+    '  FastMerge: more ways to compare and merge:'#13#10 +
+    '    Color legend, moved blocks, editing inside the panel.'#13#10 +
+    '    Compare by key, column rules, merge by rule, three-way merge,'#13#10 +
+    '      apply patch and AI summary of the differences.'#13#10 +
+    '    A line edited among repeated lines shows as one changed line.'#13#10 +
+    ''#13#10 +
+    '-------------------------------------------------------'#13#10 +
+    '  v3.0.5.296  (2026-12-29)  (internal)'#13#10 +
+    '-------------------------------------------------------'#13#10 +
+    '  Recent files:'#13#10 +
+    '    Menu on each file: duplicate, rename, compare, split, Recycle Bin'#13#10 +
+    '      and more; requests in plain words with "Talk to AI".'#13#10 +
+    '    Pin files on top; choosing a file asks whether to open it now.'#13#10 +
+    ''#13#10 +
+    '-------------------------------------------------------'#13#10 +
+    '  v3.0.5.295  (2026-12-28)  (internal)'#13#10 +
+    '-------------------------------------------------------'#13#10 +
+    '  Split into parts, Merge files and Merge lines:'#13#10 +
+    '    New screens with steps, summary, preview and the same buttons.'#13#10 +
+    '    Splits by size or lines, with a repeated header line.'#13#10 +
+    '    Fix: joined parts could glue lines or lose blank ones.'#13#10 +
+    ''#13#10 +
+    '-------------------------------------------------------'#13#10 +
+    '  v3.0.5.294  (2026-12-28)  (internal)'#13#10 +
+    '-------------------------------------------------------'#13#10 +
+    '  Find and Filter:'#13#10 +
+    '    The list shows one row for each occurrence, with its column.'#13#10 +
+    '    "Go to beginning" in both panels.'#13#10 +
+    '    The filter works in Instant Open.'#13#10 +
+    ''#13#10 +
+    '-------------------------------------------------------'#13#10 +
+    '  v3.0.5.293  (2026-12-28)  (internal)'#13#10 +
+    '-------------------------------------------------------'#13#10 +
+    '  Reading and editing lines:'#13#10 +
+    '    With word wrap, each line takes only the height it needs.'#13#10 +
+    '    One edited line can be saved as several; one Ctrl+Z undoes it.'#13#10 +
+    ''#13#10 +
+    '-------------------------------------------------------'#13#10 +
+    '  v3.0.5.292  (2026-12-28)  (internal)'#13#10 +
+    '-------------------------------------------------------'#13#10 +
+    '  Main toolbar and FastMerge tab:'#13#10 +
+    '    FastMerge has its own tab, button and shortcut (Ctrl+Alt+H).'#13#10 +
+    '    Drag, hide and lock toolbar buttons.'#13#10 +
+    '    Buttons go to the open tab instead of closing it.'#13#10 +
+    ''#13#10 +
+    '-------------------------------------------------------'#13#10 +
+    '  v3.0.5.291  (2026-12-27)'#13#10 +
     '-------------------------------------------------------'#13#10 +
     '  Two-file diff: compare and merge files of any size:'#13#10 +
     '    Side-by-side view with limited memory use; the first difference'#13#10 +

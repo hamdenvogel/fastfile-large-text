@@ -1,13 +1,35 @@
 ﻿# FastFile — Relatório de Implementações
 
-**Data:** 27 de dezembro de 2026  
+**Data:** 30 de dezembro de 2026  
 **Projeto:** FastFile (Delphi 7 / Delphi 10.4.2 Win64)  
 **Pasta:** `FileReadThread-2\Src` (host D10: `delphi10_4_2\FastFile\src`)  
-**Versão publicada actual:** **`3.0.5.291`** — diff de dois arquivos com mesclagem para qualquer tamanho. As entregas **3.0.5.281–290** (receitas de macro Python, IA, SQL com join, varreduras paralelas, proteção de arquivos gigantes), **3.0.5.275–280** (UTF-16, ribbon, Recent Files, seleção suave) e anteriores permanecem no histórico, sem repetição.
+**Versão publicada actual:** **`3.0.5.300`** — codificação e fim de linha: padrão de arquivos novos, conversão em segundo plano e avisos de perda. As entregas **3.0.5.292–299** (FastMerge, arquivos recentes, dividir e mesclar, Localizar e Filtro, barra personalizável), **3.0.5.291** (diff de dois arquivos), **3.0.5.281–290** (receitas de macro Python, IA, SQL com join, varreduras paralelas, proteção de arquivos gigantes), **3.0.5.275–280** (UTF-16, ribbon, Recent Files, seleção suave) e anteriores permanecem no histórico, sem repetição.
 
 ---
 
-## ★ A publicar — FastMerge: limpar, exportar só as diferenças e relatório mais rápido (29/12/2026)
+## ★ FastFile 3.0.5.300 (atual) — Codificação e fim de linha (30/12/2026)
+
+- **Arquivos novos (Ctrl+N):** a codificação e o fim de linha de **Opções** agora valem de fato. Antes, o fim de linha era sempre LF, "UTF-8" e "UTF-8 BOM" criavam o mesmo arquivo, e gravar a primeira linha de um arquivo vazio dava erro. O arquivo vazio abre com uma linha pronta para editar.
+- **Codificação padrão:** também **UTF-16 LE/BE**, **conjuntos de caracteres** por região e **ANSI** com o nome da página de código do Windows. **Usar também em arquivos existentes só com ASCII** vem desligado; não vale para UTF-16.
+- **Converter codificação ou fim de linha:**
+  - Roda em segundo plano, em todos os núcleos, com porcentagem e **Cancelar**. A memória não cresce com o tamanho do arquivo.
+  - Grava numa cópia ao lado do arquivo e só troca no fim. Cancelar, falhar ou faltar espaço mantém o original.
+  - Avisa antes de trocar se houver caracteres sem equivalente ou trechos inválidos: quantidade e primeira linha.
+  - Na abertura instantânea, o arquivo reabre sem reindexar, se não houver edições a desfazer.
+- **Editar:** um caractere que a codificação do arquivo não tem é recusado, com o caminho para converter. Antes virava "?". Também é recusado gravar com uma visualização incompatível com o arquivo.
+- **Corrigido:**
+  - O BOM sumia, ou ia para o meio do arquivo, ao editar, inserir ou excluir a linha 1.
+  - Acento só depois dos primeiros 16 KB fazia o arquivo UTF-8 abrir como ANSI.
+  - Caracteres de 2 a 4 bytes na divisa dos blocos eram danificados na conversão (Shift-JIS, GBK, GB18030, pares substitutos).
+  - Linhas de UTF-16 LE e UTF-32 LE apareciam embaralhadas depois de editar ou converter.
+  - Ir para uma posição acima de 2 GB podia calcular errado o início da linha.
+  - UTF-32: 2 milhões de caracteres levavam 291 s para converter.
+- **Medido (NVMe, 8 núcleos):** 2 GB de UTF-8 para ANSI em 9,3 s, CRLF para LF em 12,5 s e UTF-8 para UTF-16 em 34,8 s, limitado pelo disco. Na tela, um arquivo de 3 GB. Arquivos de 50 e 200 GB não foram medidos.
+- **Idiomas:** textos novos nos **30 idiomas**; nomes dos conjuntos de caracteres traduzidos; acentos que faltavam nesses menus em 10 idiomas; "TB" estava como "tuberculose" em chinês.
+- **Testes:** `EncodingTest` (novo): todas as codificações do menu, nos dois sentidos, comparadas byte a byte com a RTL. Duas verificações de `DiffPanelTest` deixaram de depender da ordem das partes.
+- **Sync:** `APPLICATION_VERSION` **3.0.5.300**, `HISTORY`, F1 (`FF_HELP.RecentFeaturesBlock13`) nos **30 idiomas** e metadados do executável.
+
+## ★ FastFile 3.0.5.299 (interna) — FastMerge: limpar, exportar só as diferenças e relatório mais rápido (29/12/2026)
 
 - **Limpar**, ao lado de Comparar: volta a tela ao início (arquivos, diferenças, resultado por chave, regras, filtro e busca). Pergunta se houver alterações por salvar. Nenhum arquivo muda no disco; as preferências e o log ficam. Também encerra a possibilidade de desfazer gravações.
 - **Ferramentas → Exportar somente as diferenças** (também no botão direito): lado esquerdo, direito, ambos em um arquivo ou um arquivo para cada lado; por tipo (alterada, só na esquerda, só na direita, movida, conflito, ignorada), com a contagem de linhas.
@@ -21,7 +43,7 @@
 - **Correção:** comparar de novo, saindo do resultado por chave, podia dar erro ao redesenhar a tela.
 - Textos nos **30 idiomas**. Testes novos: `HugeDiffTest export`, `DiffPanelTest export | clear`.
 
-## ★ A publicar — FastMerge: mais rápido, cancelar, desfazer gravação e log (29/12/2026)
+## ★ FastFile 3.0.5.298 (interna) — FastMerge: mais rápido, cancelar, desfazer gravação e log (29/12/2026)
 
 - **Comparar por chave, cerca de 6 vezes mais rápido:** usa todos os núcleos. Dois arquivos de 200 MB: de 3,05 s para cerca de 0,5 s. Dois arquivos de 5 GB: 19,6 s (522 MB/s).
 - **Menos disco e memória nessa comparação:** com pouca memória livre, lê os arquivos duas vezes e guarda só os registros que importam. A pasta temporária só é usada se ainda assim faltar memória. Limite por arquivo: 2 TB.
@@ -36,7 +58,9 @@
 - **Log:** link discreto **Log ▾** no canto inferior direito. Mostra as operações da sessão: hora, arquivos, tamanhos, tempo, velocidade e resultado. Nunca o conteúdo dos arquivos nem o texto procurado. Só vai para o disco (`fastfile_temp\FastMerge.log`, até 2 MB e um anterior) se **Gravar o log em arquivo** for ligado.
 - Textos nos **30 idiomas**. Testes novos: `HugeDiffTest undo1..undo4`, `DiffPanelTest undo | cancel | log`, `FastMergeToolsTest keymodes`.
 
-## ★ A publicar — FastMerge: legenda, chave, regras, patch, três arquivos e resumo com IA (29/12/2026)
+## ★ FastFile 3.0.5.297 (interna) — FastMerge: mais formas de comparar e mesclar (29/12/2026)
+
+### FastMerge: legenda, chave, regras, patch, três arquivos e resumo com IA
 
 - **Legenda das cores** embaixo dos painéis, com a quantidade de cada tipo. Clicar num tipo vai para a próxima diferença dele. **Opções → Mostrar legenda de cores** liga e desliga.
 - **Editar no próprio painel** (Enter ou duplo clique), sem janela. **Enter** confirma, **Esc** cancela, **↑ ↓** confirma e edita a linha seguinte.
@@ -51,7 +75,7 @@
 - **Limites:** a comparação por chave mostra e exporta, mas não mescla; cada registro é uma linha (sem quebra de linha entre aspas); a lista guarda até 2 milhões de registros diferentes.
 - Textos nos **30 idiomas**. Testes: `FastMergeToolsTest` (novo), `DiffPanelTest` e `HugeDiffTest`, todos divididos em partes que rodam ao mesmo tempo.
 
-## ★ A publicar — FastMerge: linha alterada entre linhas repetidas (29/12/2026)
+### FastMerge: linha alterada entre linhas repetidas
 
 - **Corrigido:** uma linha alterada no meio de linhas idênticas aparecia como "removida" num ponto e "inserida" mais abaixo. Agora aparece como uma linha alterada, como no WinMerge.
 - **Corrigido:** uma linha inserida antes de muitas linhas repetidas não gera mais uma segunda diferença no fim delas.
@@ -60,7 +84,9 @@
 - **Linha que sobra** num bloco alterado (2 linhas trocadas por 3): texto em laranja claro, como no WinMerge.
 - `HugeDiffTest diff <arquivo1> <arquivo2>` lista as diferenças, só lendo os arquivos.
 
-## ★ A publicar — Lista de recentes: operações com o arquivo e "Fale com a IA" (29/12/2026)
+## ★ FastFile 3.0.5.296 (interna) — Arquivos recentes (29/12/2026)
+
+### Lista de recentes: operações com o arquivo e "Fale com a IA"
 
 - **Corrigido:** com "Dicas das linhas" ligado, a dica dos ícones aparecia no fim da lista. Agora fica junto do ponteiro, nesta lista e nos outros controles altos (listas, grades, textos).
 - **Cartão dos ícones:** com "Dicas das linhas" desligado, parar 2 segundos num ícone da lista abre um pequeno cartão com o nome, o que ele faz e o arquivo. Com a opção ligada, a dica continua como era; com as dicas em "Desativado" no menu, nada aparece.
@@ -72,7 +98,7 @@
 - **Histórico da sessão:** cópia e troca de nome aparecem ao abrir, sem marcar "mostrar tudo".
 - Textos nos **30 idiomas**. Teste novo: `MruFileTest`.
 
-## ★ A publicar — Pergunta ao escolher um arquivo e lista de recentes (29/12/2026)
+### Pergunta ao escolher um arquivo e lista de recentes
 
 - **"Deseja ler / carregar agora?"** aparece sempre que um arquivo é escolhido: lista de recentes, botão de pasta do campo, caminho digitado ou colado, menu Abrir e Ctrl+O. Antes só o menu e o Ctrl+O perguntavam; nos outros casos o nome ficava no campo e nada era lido. A pergunta mostra tamanho e pasta.
 - **Sempre abrir sem perguntar:** opção na própria pergunta. Para voltar a perguntar: **Preferências > Exibição > Perguntar antes de abrir o arquivo escolhido**.
@@ -84,7 +110,7 @@
 - **Corrigido:** "Open file" aparecia como "Arquivo aberto" (e equivalentes em 13 idiomas) em botões que abrem o arquivo.
 - Textos nos **30 idiomas**. Teste novo: `OpenFileFlowTest`.
 
-## ★ A publicar — Dividir em partes, Mesclar arquivos e Mesclar linhas: telas novas (28/12/2026)
+## ★ FastFile 3.0.5.295 (interna) — Dividir em partes, Mesclar arquivos e Mesclar linhas: telas novas (28/12/2026)
 
 - **Mesmo desenho nas três telas:** passos numerados no topo, cartões por assunto, resumo do que vai acontecer (tamanho, partes, pasta, espaço livre) com avisos, e rodapé igual: **Prévia**, **Restaurar padrões**, **Fale com a IA**, **Confirmar** e **Cancelar**. Em janela estreita os cartões ficam em uma coluna, com rolagem.
 - **Comum às três:** prévia que pode ser copiada, soltar arquivo na tela, opções lembradas entre usos, Esc cancela. **Mesclar arquivos** e **Mesclar linhas** podem salvar em um arquivo novo, sem mudar o original.
@@ -96,7 +122,9 @@
 - **Zoom da leitura:** a fonte podia crescer ou diminuir um ponto a cada recarga depois de mesclar. Agora fica como estava.
 - Textos nos **30 idiomas**. Testes novos: `FilePartsTest` e `ToolTabsTest` (30 idiomas, 5 tamanhos de janela, sem corte nem sobreposição).
 
-## ★ A publicar — Voltar ao início na busca e no filtro; filtro na Abertura instantânea (28/12/2026)
+## ★ FastFile 3.0.5.294 (interna) — Localizar e Filtro (28/12/2026)
+
+### Voltar ao início na busca e no filtro; filtro na Abertura instantânea
 
 - **Voltar ao início:** botão novo nos painéis **Localizar** e **Filtro**. Na busca, recomeça do byte zero e vai à primeira ocorrência; a lista de ocorrências, se aberta, volta à página 1 sem pesquisar de novo. No filtro, vai à primeira linha filtrada.
 - **Filtro na Abertura instantânea:** funciona, e a mensagem "Filter is not available with the progressive index yet." não aparece mais. Se as linhas ainda estiverem sendo contadas, o filtro espera e roda sozinho.
@@ -107,7 +135,7 @@
 - Na pergunta "criar o índice agora?", **Sim** agora executa a busca ou o filtro pedido quando o índice termina; antes o pedido se perdia. **Cancelar** não deixa mais o filtro em espera.
 - Textos nos **30 idiomas**; teste `OccurrenceScanTest` ampliado.
 
-## ★ A publicar — Ocorrências: uma linha na lista para cada ocorrência (28/12/2026)
+### Ocorrências: uma linha na lista para cada ocorrência
 
 - **Mostrar todas na lista** agora traz cada ocorrência, com linha e coluna. Antes, uma linha com 4 ocorrências aparecia uma vez só. O total também passa a contar ocorrências.
 - Cada item mostra o texto em volta da ocorrência, e o clique vai para ela. **Próximo/Anterior** continuam a partir dali.
@@ -117,7 +145,9 @@
 - Filtrar um arquivo indexado logo depois de listar ocorrências não lê mais os resultados antigos.
 - Arquivo novo na pasta do programa: `temp_find_pos.bin` (temporário). Teste `OccurrenceScanTest`.
 
-## ★ A publicar — Word wrap com altura por linha (28/12/2026)
+## ★ FastFile 3.0.5.293 (interna) — Leitura e edição de linhas (28/12/2026)
+
+### Word wrap com altura por linha
 
 - **Cada linha ocupa só a altura do seu conteúdo.** Antes todas ficavam com a altura da maior linha visível. O texto ganhou espaço entre as linhas, e um traço separa uma linha do arquivo da outra.
 - O texto quebra pela largura real em pixels e mantém os espaços e o recuo. Linha maior que a página termina em "…".
@@ -126,7 +156,7 @@
 - Vale também com **filtro** e no modo **Selecionar**, juntos ou separados. Com filtro, a barra vertical passa a rolar os resultados por página, e a seleção de várias linhas fica limitada à página, como na lista sem filtro. No modo **Selecionar**, o Windows limita cada item a 255 px (cerca de 11 linhas de texto na fonte padrão); acima disso o texto termina em "…".
 - Código: `uWrapRows` (quebra) e o mapa de linhas da lista em `MainUnit`; teste `WrapRowsTest`.
 
-## ★ A publicar — Editar uma linha e gravar várias (28/12/2026)
+### Editar uma linha e gravar várias
 
 - **Abertura instantânea:** se o conteúdo editado tiver mais de uma linha (Enter ou texto colado), **Confirmar** pergunta: **Sim** grava X linhas a partir da linha editada; **Não** junta tudo em uma; **Cancelar** volta ao editor com o texto intacto. Antes o editor fechava e a edição era perdida.
 - **Desfazer/refazer:** um Ctrl+Z desfaz as X linhas de uma vez, também fora da Abertura instantânea, onde só a primeira voltava e as outras sobravam no arquivo.
@@ -135,7 +165,9 @@
 - Em perguntas com Sim/Não/Cancelar, **Esc** agora vale Cancelar; antes respondia Não.
 - Texto nos **30 idiomas**; testes `LineEditorBreaksTest`, `SplitLineTest` e `FastEditGrowTest`.
 
-## ★ A publicar — Barra principal personalizável (28/12/2026)
+## ★ FastFile 3.0.5.292 (interna) — Barra principal e aba FastMerge (27–28/12/2026)
+
+### Barra principal personalizável
 
 - **Arrastar:** os botões da barra principal mudam de lugar com o mouse. Um traço azul mostra onde o botão vai entrar; **Esc** cancela. Arrastar não conta como clique, e a barra rola sozinha quando não cabe na janela.
 - **Botão direito na barra:** mover para a esquerda, direita, início ou fim; ocultar; mostrar ou ocultar botões; travar a posição; restaurar o padrão. Os mesmos comandos da barra ficam em **Opções → Barra principal**.
@@ -144,21 +176,21 @@
 - Textos nos **30 idiomas**. Em árabe e hebraico a barra começa na borda direita, e esquerda/direita são as da tela.
 - Código: `uToolbarOrder` (ordem, sem interface) e `uMainToolbar` (arraste, menus, gravação); teste `MainToolbarTest`.
 
-## ★ A publicar — Botões da barra principal só navegam (28/12/2026)
+### Botões da barra principal só navegam
 
 - Clicar em um botão marcado (✓), ou usar o atalho dele, mostra a aba já aberta, como ela está; antes fechava. Sem ✓, abre a aba. Para fechar: o **X** da aba.
 - **Macro Python** segue a mesma regra: volta ao painel aberto, que fecha no próprio **X**.
 - Os atalhos de mesclar arquivos, partes iguais, extrair partes, padrão/regex e histórico não reabrem mais a aba **Ler** quando a aba pedida já está aberta.
 - **FastMerge:** ao voltar para a aba, não sobram mais restos da tela anterior entre os botões.
 
-## ★ A publicar — FastMerge em aba própria (27/12/2026)
+### FastMerge em aba própria
 
 - O diff de dois arquivos virou a aba **FastMerge**, com botão, ícone e atalho próprios (**Ctrl+Alt+H**, `uFastMergeUI`). O nome não é traduzido; a descrição, sim, nos **30 idiomas**.
 - A aba e o botão antigos passam a se chamar **Histórico de sessão** (**Ctrl+Shift+H**), que é o que ficou neles.
 - Assistente: pedir para comparar arquivos abre o FastMerge; `show_tab_history` abre o histórico.
 - `gen_rtl_i18n.py` gera sempre o mesmo resultado para chaves que só diferem em maiúsculas.
 
-## ★ FastFile 3.0.5.291 (atual) — Diff de dois arquivos de qualquer tamanho (27/12/2026)
+## ★ FastFile 3.0.5.291 — Diff de dois arquivos de qualquer tamanho (27/12/2026)
 
 - **Motor (`uHugeDiff`):** compara, mescla e grava com memória limitada. Alinha as linhas por janelas e guarda pontos conhecidos a cada ~1 MB. Medido: par real de 4,6 GB em 17 s; pares **esparsos** de 50 GB (61 a 103 s) e de 400 GB (592 s, pico de 422 MB), só no motor. Arquivos reais e cheios acima de 4,6 GB não foram medidos.
 - **Painel (`uDiffMergePanel`, `uDiffMergeView`, `uDiffVersions`):** abre com o arquivo atual e as versões conhecidas dele. Copia bloco, linhas selecionadas ou todas as diferenças; edita linha; desfaz e refaz; relatório em HTML ou patch.

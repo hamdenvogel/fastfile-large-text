@@ -1,5 +1,7 @@
 unit uFileFormatConvert;
-{ Line-ending and text-encoding detect + streaming convert (Notepad++-style). }
+{ Line-ending and text-encoding detect + streaming convert (Notepad++-style).
+  The conversion reads the file in blocks, converts the pieces of each block on all cores and
+  writes them in order: memory does not grow with the file. The source is never changed. }
 
 interface
 
@@ -21,6 +23,34 @@ function EncodingWantsBom(const Enc: string): Boolean;
 function EncodingIdForConvert(const Enc: string; AWithBom: Boolean): string;
 function EncodingDisplayCaption(const Enc: string): string;
 
+type
+  TConvertStats = record
+    BytesIn, BytesOut: Int64;
+    { Characters the target encoding does not have (written as a similar one or "?"). }
+    Lost: Int64;
+    FirstLostLine: Int64;
+    { Byte sequences that are not valid in the source encoding. }
+    Bad: Int64;
+    FirstBadLine: Int64;
+    Cancelled: Boolean;
+  end;
+  TConvertProgress = reference to procedure(const ADone, ATotal: Int64);
+  TConvertCancel = reference to function: Boolean;
+
+{ ADstEnc = '' keeps the encoding; AEol = lekUnknown keeps the line breaks. }
+function ConvertTextFile(const ASrcPath, ADstPath, ASrcEnc, ADstEnc: string;
+  AEol: TLineEndingKind; out AStats: TConvertStats; out AError: string;
+  const AProgress: TConvertProgress = nil; const ACancel: TConvertCancel = nil): Boolean;
+{ Most bytes the converted file can take: for the free space check. }
+function ConvertedSizeLimit(const ASize: Int64; const ASrcEnc, ADstEnc: string;
+  AEol: TLineEndingKind): Int64;
+{ First character of S that Enc cannot store ('' = all fit). }
+function FirstCharNotInEncoding(const S, Enc: string): string;
+{ Same item in an encoding menu: BOM and byte order count, names of one code page do not. }
+function SameEncodingChoice(const A, B: string): Boolean;
+{ "ANSI (Windows-1252)": the code page ANSI means in this Windows. }
+function AnsiDisplayCaption: string;
+
 function ConvertTextFileLineEndings(const ASrcPath, ADstPath: string;
   ATarget: TLineEndingKind; const AEncoding: string; out AError: string): Boolean;
 function ConvertTextFileEncoding(const ASrcPath, ADstPath: string;
@@ -36,10 +66,10 @@ function FileFormatCharsetCaption(AGroup, AIndex: Integer): string;
 implementation
 
 uses
-  uTextEncoding, uI18n, uPosBMH;
+  uTextEncoding, uI18n, uPosBMH, System.Threading, System.Math;
 
 const
-  CHUNK_SIZE = 1024 * 1024;
+  WC_NO_BEST_FIT_CHARS = $00000400;
 
 type
   TCharsetEntry = record
@@ -158,17 +188,31 @@ begin
 end;
 
 function FileFormatCharsetCaption(AGroup, AIndex: Integer): string;
+var
+  P: Integer;
+  Id, Key: string;
 begin
   EnsureCharsetCatalog;
   Result := '';
   if (AGroup < 0) or (AGroup >= Length(GCharsetGroups)) then Exit;
   if (AIndex < 0) or (AIndex >= Length(GCharsetGroups[AGroup].Items)) then Exit;
   Result := GCharsetGroups[AGroup].Items[AIndex].Caption;
+  { "Cyrillic (KOI8-R)": the name in the UI language, the code as it is. }
+  P := Pos(' (', Result);
+  if P = 0 then Exit;
+  Id := GCharsetGroups[AGroup].Items[AIndex].Id;
+  Key := FileFormatCharsetGroupCaptionKey(AGroup);
+  if Id = 'CP932' then Key := 'FileFormat.CS.Japanese'
+  else if (Id = 'CP936') or (Id = 'GB18030') then Key := 'FileFormat.CS.ChineseSimplified'
+  else if Id = 'CP949' then Key := 'FileFormat.CS.Korean'
+  else if Id = 'CP950' then Key := 'FileFormat.CS.ChineseTraditional';
+  Result := TrText(Key) + Copy(Result, P, MaxInt);
 end;
 
 function EncodingWantsBom(const Enc: string): Boolean;
 begin
-  Result := PosBMH('BOM', UpperCase(Trim(Enc))) > 0;
+  { "UTF-8 (no BOM)" also has the word BOM. }
+  Result := (PosBMH('BOM', UpperCase(Enc)) > 0) and (PosBMH('NO BOM', UpperCase(Enc)) = 0);
 end;
 
 function EncodingIdForConvert(const Enc: string; AWithBom: Boolean): string;
@@ -207,6 +251,7 @@ function EncodingDisplayCaption(const Enc: string): string;
 var
   U: string;
   CP: UINT;
+  G, I: Integer;
 begin
   U := UpperCase(Trim(Enc));
   if U = '' then
@@ -227,7 +272,14 @@ begin
   else if IsUtf32LEEncoding(U) then
     Result := 'UTF-32 LE'
   else if TryGetCodePageFromEncoding(U, CP) and (CP <> CP_ACP) then
-    Result := NormalizeCodePageEncodingId(CP)
+  begin
+    { "ISO-8859-1" says more than "CP28591". }
+    for G := 0 to FileFormatCharsetGroupCount - 1 do
+      for I := 0 to FileFormatCharsetCount(G) - 1 do
+        if SameEncodingChoice(FileFormatCharsetId(G, I), U) then
+          Exit(FileFormatCharsetId(G, I));
+    Result := NormalizeCodePageEncodingId(CP);
+  end
   else
     Result := Trim(Enc);
 end;
@@ -477,503 +529,712 @@ begin
   end;
 end;
 
-function EolBytes8(ATarget: TLineEndingKind): AnsiString;
-begin
-  case ATarget of
-    lekUnix: Result := AnsiChar(#10);
-    lekMac: Result := AnsiChar(#13);
-  else
-    Result := AnsiString(#13#10); { Windows default }
-  end;
-end;
+{ ---------------------------------------------------------------------------- }
+{ Conversion                                                                     }
+{ ---------------------------------------------------------------------------- }
 
-function EolBytes16LE(ATarget: TLineEndingKind): AnsiString;
-begin
-  case ATarget of
-    lekUnix: Result := AnsiChar(#10) + AnsiChar(#0);
-    lekMac: Result := AnsiChar(#13) + AnsiChar(#0);
-  else
-    Result := AnsiChar(#13) + AnsiChar(#0) + AnsiChar(#10) + AnsiChar(#0);
+type
+  { What the pieces share; read only while they run. }
+  TConvertPlan = class
+    SrcKind, DstKind: TEncodedLineScanKind;
+    SrcCP, DstCP: UINT;          { byte encodings: 65001 or the code page }
+    SrcUnit: Integer;
+    SrcMbcs: Boolean;
+    Encode: Boolean;             { False = same encoding, only the line breaks change }
+    Eol: TLineEndingKind;        { lekUnknown = keep }
+    { Per UTF-16 unit: 0 = not asked yet, 1 = exists in DstCP, 2 = does not. }
+    Known: array[Word] of Byte;
+    function Exists(C: PWideChar; ALen: Integer): Boolean;
   end;
-end;
 
-function EolBytes16BE(ATarget: TLineEndingKind): AnsiString;
-begin
-  case ATarget of
-    lekUnix: Result := AnsiChar(#0) + AnsiChar(#10);
-    lekMac: Result := AnsiChar(#0) + AnsiChar(#13);
-  else
-    Result := AnsiChar(#0) + AnsiChar(#13) + AnsiChar(#0) + AnsiChar(#10);
+  TConvertPiece = record
+    P: PByte;
+    Len: Integer;
+    Tmp, Wide, WideEol, Buf: TBytes;
+    Res: PByte;
+    ResLen: Integer;
+    Breaks: Int64;
+    Lost, Bad: Int64;
+    LostAt, BadAt: Int64;        { line breaks before the first one }
+    procedure Run(APlan: TConvertPlan);
   end;
-end;
 
-function BomBytesForEncoding(const Enc: string): AnsiString;
-var
-  U: string;
+procedure Need(var B: TBytes; const ASize: Int64);
 begin
-  Result := '';
-  U := UpperCase(Trim(Enc));
-  if not EncodingWantsBom(U) then
+  if ASize > MaxInt - 64 then raise EOutOfMemory.Create('Conversion block too large');
+  if Length(B) < ASize then
   begin
-    { Convert targets that always include BOM in N++ style for UTF-16/32 }
-    if IsUtf16BEEncoding(U) then
-      Result := AnsiChar($FE) + AnsiChar($FF)
-    else if IsUtf16LEEncoding(U) or ((PosBMH('UTF-16', U) > 0) and (PosBMH('BE', U) = 0)) then
-      Result := AnsiChar($FF) + AnsiChar($FE)
-    else if IsUtf32BEEncoding(U) then
-      Result := AnsiChar(#0) + AnsiChar(#0) + AnsiChar($FE) + AnsiChar($FF)
-    else if IsUtf32LEEncoding(U) then
-      Result := AnsiChar($FF) + AnsiChar($FE) + AnsiChar(#0) + AnsiChar(#0)
-    else if IsUtf8Encoding(U) and EncodingWantsBom(U) then
-      Result := AnsiChar($EF) + AnsiChar($BB) + AnsiChar($BF);
-    Exit;
+    B := nil;                    { nothing to keep: do not copy }
+    SetLength(B, ASize + ASize div 8);
   end;
-  if IsUtf8Encoding(U) then
-    Result := AnsiChar($EF) + AnsiChar($BB) + AnsiChar($BF)
-  else if IsUtf16BEEncoding(U) then
-    Result := AnsiChar($FE) + AnsiChar($FF)
-  else if IsUtf16LEEncoding(U) or (PosBMH('UTF-16', U) > 0) then
-    Result := AnsiChar($FF) + AnsiChar($FE)
-  else if IsUtf32BEEncoding(U) then
-    Result := AnsiChar(#0) + AnsiChar(#0) + AnsiChar($FE) + AnsiChar($FF)
-  else if IsUtf32LEEncoding(U) then
-    Result := AnsiChar($FF) + AnsiChar($FE) + AnsiChar(#0) + AnsiChar(#0);
 end;
 
-function SkipBomSize(const Enc: string; const Head: AnsiString): Integer;
+function ReadUnit(P: PByte; AKind: TEncodedLineScanKind): Cardinal; inline;
+begin
+  case AKind of
+    elskUtf16LE: Result := PWord(P)^;
+    elskUtf16BE: Result := (Cardinal(P[0]) shl 8) or P[1];
+    elskUtf32LE: Result := PCardinal(P)^;
+    elskUtf32BE: Result := (Cardinal(P[0]) shl 24) or (Cardinal(P[1]) shl 16) or
+      (Cardinal(P[2]) shl 8) or P[3];
+  else
+    Result := P^;
+  end;
+end;
+
+{ Line breaks in N bytes: CR LF, CR and LF count one each. }
+function CountBreaks(P: PByte; N: Integer; AKind: TEncodedLineScanKind): Int64;
 var
-  U: string;
+  U, I: Integer;
+  C: Cardinal;
+  WasCr: Boolean;
 begin
   Result := 0;
-  U := UpperCase(Trim(Enc));
-  if Length(Head) >= 3 then
-    if (Ord(Head[1]) = $EF) and (Ord(Head[2]) = $BB) and (Ord(Head[3]) = $BF) then
-      if IsUtf8Encoding(U) or (U = '') then
+  U := EncodedLineUnitBytes(AKind);
+  WasCr := False;
+  I := 0;
+  if U = 1 then
+    while I < N do
+    begin
+      if P[I] <= 13 then
       begin
-        Result := 3;
-        Exit;
+        if P[I] = 13 then Inc(Result)
+        else if (P[I] = 10) and not ((I > 0) and (P[I - 1] = 13)) then Inc(Result);
       end;
-  if Length(Head) >= 2 then
-  begin
-    if (Ord(Head[1]) = $FF) and (Ord(Head[2]) = $FE) then
+      Inc(I);
+    end
+  else
+    while I + U <= N do
     begin
-      if (Length(Head) >= 4) and (Ord(Head[3]) = 0) and (Ord(Head[4]) = 0) and
-         IsUtf32LEEncoding(U) then
-        Result := 4
-      else
-        Result := 2;
-      Exit;
+      C := ReadUnit(P + I, AKind);
+      if C = 13 then Inc(Result)
+      else if (C = 10) and not WasCr then Inc(Result);
+      WasCr := C = 13;
+      Inc(I, U);
     end;
-    if (Ord(Head[1]) = $FE) and (Ord(Head[2]) = $FF) then
-    begin
-      Result := 2;
-      Exit;
-    end;
-  end;
-  if Length(Head) >= 4 then
-    if (Ord(Head[1]) = 0) and (Ord(Head[2]) = 0) and
-       (Ord(Head[3]) = $FE) and (Ord(Head[4]) = $FF) then
-      Result := 4;
 end;
 
-function ConvertEol8Bit(Src, Dst: TStream; ATarget: TLineEndingKind;
-  out AError: string): Boolean;
+{ Copies with every line break in the form asked. ABreaks: from CountBreaks. }
+function CopyWithEol(P: PByte; N: Integer; AKind: TEncodedLineScanKind; AEol: TLineEndingKind;
+  const ABreaks: Int64; var AOut: TBytes): Integer;
 var
-  Buf: AnsiString;
-  OutBuf, Eol: AnsiString;
-  N, I, OutLen: Integer;
-  B: Byte;
-  PendCr: Boolean;
+  U, I, Run, EolLen: Integer;
+  C: Cardinal;
+  E: array[0..7] of Byte;
+  D: PByte;
 
-  procedure EnsureOut(ANeed: Integer);
+  procedure AddUnit(B: Byte);
   begin
-    if OutLen + ANeed > Length(OutBuf) then
-      SetLength(OutBuf, Length(OutBuf) + CHUNK_SIZE + ANeed);
-  end;
-
-  procedure EmitEol;
-  begin
-    EnsureOut(Length(Eol));
-    Move(Pointer(Eol)^, OutBuf[OutLen + 1], Length(Eol));
-    Inc(OutLen, Length(Eol));
+    FillChar(E[EolLen], U, 0);
+    if AKind in [elskUtf16BE, elskUtf32BE] then
+      E[EolLen + U - 1] := B
+    else
+      E[EolLen] := B;
+    Inc(EolLen, U);
   end;
 
 begin
-  Result := False;
-  AError := '';
-  Eol := EolBytes8(ATarget);
-  PendCr := False;
-  SetLength(Buf, CHUNK_SIZE);
-  SetLength(OutBuf, CHUNK_SIZE + 16);
-  try
-    repeat
-      N := Src.Read(Pointer(Buf)^, CHUNK_SIZE);
-      if N <= 0 then Break;
-      OutLen := 0;
-      I := 1;
-      while I <= N do
+  U := EncodedLineUnitBytes(AKind);
+  EolLen := 0;
+  if AEol <> lekUnix then AddUnit(13);
+  if AEol <> lekMac then AddUnit(10);
+  Need(AOut, Int64(N) + ABreaks * U);
+  D := PByte(AOut);
+  I := 0;
+  Run := 0;
+  while I + U <= N do
+  begin
+    if U = 1 then
+      C := P[I]
+    else
+      C := ReadUnit(P + I, AKind);
+    if (C <> 10) and (C <> 13) then
+    begin
+      Inc(I, U);
+      Continue;
+    end;
+    if I > Run then
+    begin
+      Move(P[Run], D^, I - Run);
+      Inc(D, I - Run);
+    end;
+    Move(E, D^, EolLen);
+    Inc(D, EolLen);
+    Inc(I, U);
+    if (C = 13) and (I + U <= N) and (ReadUnit(P + I, AKind) = 10) then Inc(I, U);
+    Run := I;
+  end;
+  if N > Run then
+  begin
+    Move(P[Run], D^, N - Run);
+    Inc(D, N - Run);
+  end;
+  Result := Integer(D - PByte(AOut));
+end;
+
+function OnlyAscii(P: PByte; N: Integer): Boolean;
+begin
+  while N >= 8 do
+  begin
+    if (PUInt64(P)^ and UInt64($8080808080808080)) <> 0 then Exit(False);
+    Inc(P, 8);
+    Dec(N, 8);
+  end;
+  while N > 0 do
+  begin
+    if P^ >= $80 then Exit(False);
+    Inc(P);
+    Dec(N);
+  end;
+  Result := True;
+end;
+
+function CodePageTakesFlags(ACP: UINT): Boolean;
+begin
+  Result := (ACP <> CP_UTF8) and (ACP <> 54936);
+end;
+
+function TConvertPlan.Exists(C: PWideChar; ALen: Integer): Boolean;
+var
+  Used: BOOL;
+  B: array[0..7] of AnsiChar;
+begin
+  if (ALen = 1) and (Known[Word(C^)] <> 0) then Exit(Known[Word(C^)] = 1);
+  Used := False;
+  Result := (WideCharToMultiByte(DstCP, WC_NO_BEST_FIT_CHARS, C, ALen, @B[0], SizeOf(B), nil,
+    @Used) > 0) and not Used;
+  { Two threads may store the same answer: harmless. }
+  if ALen = 1 then Known[Word(C^)] := 2 - Ord(Result);
+end;
+
+procedure TConvertPiece.Run(APlan: TConvertPlan);
+var
+  W: PWideChar;
+  WLen: Integer;
+  C: Cardinal;
+  I, L, O, Cap: Integer;
+  Used: BOOL;
+  Genuine, Ln: Int64;
+  Pre: WideChar;
+
+  procedure NoteBad(const ACount, AAt: Int64);
+  begin
+    if ACount <= 0 then Exit;
+    if Bad = 0 then BadAt := AAt;
+    Inc(Bad, ACount);
+  end;
+
+  procedure Decode;
+  var
+    I, U: Integer;
+    D: PWideChar;
+  begin
+    if APlan.SrcKind = elskByte then
+    begin
+      Need(Wide, Int64(Len) * 2 + 2);
+      W := PWideChar(PByte(Wide));
+      WLen := MultiByteToWideChar(APlan.SrcCP, MB_ERR_INVALID_CHARS, PAnsiChar(P), Len, W, Len);
+      if WLen > 0 then Exit;
+      WLen := MultiByteToWideChar(APlan.SrcCP, 0, PAnsiChar(P), Len, W, Len);
+      if WLen <= 0 then RaiseLastOSError;
+      if APlan.SrcCP = CP_UTF8 then
       begin
-        B := Ord(Buf[I]);
-        if PendCr then
+        { U+FFFD that the file already had is not an error. }
+        Genuine := 0;
+        I := 0;
+        while I + 2 < Len do
         begin
-          PendCr := False;
-          if B = 10 then
+          if (P[I] = $EF) and (P[I + 1] = $BF) and (P[I + 2] = $BD) then Inc(Genuine);
+          Inc(I);
+        end;
+        for I := 0 to WLen - 1 do
+          if W[I] = #$FFFD then
           begin
-            EmitEol;
+            Dec(Genuine);
+            if (Genuine < 0) or (Bad > 0) then
+              NoteBad(1, CountBreaks(PByte(W), I * 2 * Ord(Bad = 0), elskUtf16LE));
+          end;
+        if Bad = 0 then NoteBad(1, 0);
+      end
+      else
+      begin
+        I := 0;
+        while I < Len do
+        begin
+          U := MbcsCharBytes(P + I, Len - I, APlan.SrcCP);
+          if (P[I] >= $80) and
+            (MultiByteToWideChar(APlan.SrcCP, MB_ERR_INVALID_CHARS, PAnsiChar(P + I), U, nil, 0) = 0) then
+            NoteBad(1, CountBreaks(P, I * Ord(Bad = 0), elskByte));
+          Inc(I, U);
+        end;
+        if Bad = 0 then NoteBad(1, 0);
+      end;
+      Exit;
+    end;
+    U := APlan.SrcUnit;
+    Need(Wide, Int64(Len) div U * 4 + 8);
+    W := PWideChar(PByte(Wide));
+    D := W;
+    if APlan.SrcKind = elskUtf16LE then
+    begin
+      Move(P^, D^, Len and not 1);
+      Inc(D, Len div 2);
+    end
+    else
+    begin
+      I := 0;
+      while I + U <= Len do
+      begin
+        C := ReadUnit(P + I, APlan.SrcKind);
+        if (U = 4) and ((C > $10FFFF) or ((C >= $D800) and (C <= $DFFF))) then
+        begin
+          C := $FFFD;
+          NoteBad(1, CountBreaks(PByte(W), (PByte(D) - PByte(W)) * Ord(Bad = 0), elskUtf16LE));
+        end;
+        if C > $FFFF then
+        begin
+          D^ := WideChar($D800 + ((C - $10000) shr 10));
+          Inc(D);
+          C := $DC00 + ((C - $10000) and $3FF);
+        end;
+        D^ := WideChar(C);
+        Inc(D);
+        Inc(I, U);
+      end;
+    end;
+    WLen := Integer(D - W);
+    if U = 2 then
+    begin
+      I := 0;
+      while I < WLen do
+      begin
+        if (W[I] >= #$D800) and (W[I] <= #$DFFF) then
+        begin
+          if (W[I] <= #$DBFF) and (I + 1 < WLen) and (W[I + 1] >= #$DC00) and (W[I + 1] <= #$DFFF) then
+            Inc(I)
+          else
+            NoteBad(1, CountBreaks(PByte(W), I * 2 * Ord(Bad = 0), elskUtf16LE));
+        end;
+        Inc(I);
+      end;
+    end;
+    if (Len mod U) <> 0 then
+    begin
+      W[WLen] := #$FFFD;
+      Inc(WLen);
+      NoteBad(1, CountBreaks(PByte(W), WLen * 2 * Ord(Bad = 0), elskUtf16LE));
+    end;
+  end;
+
+begin
+  Breaks := 0;
+  Lost := 0;
+  Bad := 0;
+  LostAt := 0;
+  BadAt := 0;
+  Res := P;
+  ResLen := Len;
+  if Len = 0 then Exit;
+
+  { Same bytes in both encodings, or only the line breaks change. }
+  if (not APlan.Encode) or
+    ((APlan.SrcKind = elskByte) and (APlan.DstKind = elskByte) and OnlyAscii(P, Len)) then
+  begin
+    Breaks := CountBreaks(P, Len, APlan.SrcKind);
+    if (APlan.Eol <> lekUnknown) and (Breaks > 0) then
+    begin
+      ResLen := CopyWithEol(P, Len, APlan.SrcKind, APlan.Eol, Breaks, Buf);
+      Res := PByte(Buf);
+    end;
+    Exit;
+  end;
+
+  Decode;
+  Breaks := CountBreaks(PByte(W), WLen * 2, elskUtf16LE);
+  if (APlan.Eol <> lekUnknown) and (Breaks > 0) then
+  begin
+    WLen := CopyWithEol(PByte(W), WLen * 2, elskUtf16LE, APlan.Eol, Breaks, WideEol) div 2;
+    W := PWideChar(PByte(WideEol));
+  end;
+
+  case APlan.DstKind of
+    elskUtf16LE:
+      begin
+        Res := PByte(W);
+        ResLen := WLen * 2;
+      end;
+    elskUtf16BE:
+      begin
+        for I := 0 to WLen - 1 do
+          PWord(W + I)^ := Swap(PWord(W + I)^);
+        Res := PByte(W);
+        ResLen := WLen * 2;
+      end;
+    elskUtf32LE, elskUtf32BE:
+      begin
+        Need(Buf, Int64(WLen) * 4);
+        Res := PByte(Buf);
+        O := 0;
+        I := 0;
+        while I < WLen do
+        begin
+          C := Ord(W[I]);
+          if (C >= $D800) and (C <= $DFFF) then
+          begin
+            if (C <= $DBFF) and (I + 1 < WLen) and (W[I + 1] >= #$DC00) and (W[I + 1] <= #$DFFF) then
+            begin
+              C := $10000 + ((C - $D800) shl 10) + (Cardinal(Ord(W[I + 1])) - $DC00);
+              Inc(I);
+            end
+            else
+              C := $FFFD;
+          end;
+          if APlan.DstKind = elskUtf32LE then
+            PCardinal(Res + O)^ := C
+          else
+          begin
+            Res[O] := 0;
+            Res[O + 1] := Byte(C shr 16);
+            Res[O + 2] := Byte(C shr 8);
+            Res[O + 3] := Byte(C);
+          end;
+          Inc(O, 4);
+          Inc(I);
+        end;
+        ResLen := O;
+      end;
+  else
+    if APlan.DstCP = 54936 then L := 4 else if APlan.DstCP = CP_UTF8 then L := 3 else L := 2;
+    Need(Buf, Int64(WLen) * L + 4);
+    Res := PByte(Buf);
+    Cap := Length(Buf);
+    if not CodePageTakesFlags(APlan.DstCP) then
+      ResLen := WideCharToMultiByte(APlan.DstCP, 0, W, WLen, PAnsiChar(Res), Cap, nil, nil)
+    else
+    begin
+      Used := False;
+      ResLen := WideCharToMultiByte(APlan.DstCP, WC_NO_BEST_FIT_CHARS, W, WLen, PAnsiChar(Res),
+        Cap, nil, @Used);
+      if (ResLen > 0) and Used then
+      begin
+        { A similar letter is better than "?", but it is a loss too: count both. }
+        ResLen := WideCharToMultiByte(APlan.DstCP, 0, W, WLen, PAnsiChar(Res), Cap, nil, nil);
+        I := 0;
+        Ln := 0;
+        Pre := #0;
+        while I < WLen do
+        begin
+          if W[I] <= #127 then
+          begin
+            if (W[I] = #13) or ((W[I] = #10) and (Pre <> #13)) then Inc(Ln);
+            Pre := W[I];
             Inc(I);
             Continue;
           end;
-          EmitEol;
+          Pre := #0;
+          L := 1;
+          if (W[I] >= #$D800) and (W[I] <= #$DBFF) and (I + 1 < WLen) then L := 2;
+          if not APlan.Exists(W + I, L) then
+          begin
+            if Lost = 0 then LostAt := Ln;
+            Inc(Lost);
+          end;
+          Inc(I, L);
         end;
-        if B = 13 then
-        begin
-          PendCr := True;
-          Inc(I);
-          Continue;
-        end;
-        if B = 10 then
-        begin
-          EmitEol;
-          Inc(I);
-          Continue;
-        end;
-        EnsureOut(1);
-        Inc(OutLen);
-        OutBuf[OutLen] := Buf[I];
-        Inc(I);
       end;
-      if OutLen > 0 then
-        Dst.WriteBuffer(OutBuf[1], OutLen);
-    until N < CHUNK_SIZE;
-    if PendCr then
-      Dst.WriteBuffer(Pointer(Eol)^, Length(Eol));
-    Result := True;
-  except
-    on E: Exception do
-      AError := E.Message;
+    end;
+    if ResLen <= 0 then RaiseLastOSError;
   end;
 end;
 
-function ConvertEolUtf16(Src, Dst: TStream; ATarget: TLineEndingKind;
-  ABigEndian: Boolean; out AError: string): Boolean;
+{ Largest cut <= AWant that splits neither a character nor a CR LF. The bytes after AWant (at
+  least 4) are in the buffer. AFrom is a character boundary. }
+function SafeCut(P: PByte; AFrom, AWant: Integer; APlan: TConvertPlan): Integer;
 var
-  Buf, OutBuf, Eol: AnsiString;
-  N, I, OutLen: Integer;
-  B0, B1: Byte;
-  IsCr, IsLf, PendCr: Boolean;
+  U, K: Integer;
+begin
+  U := APlan.SrcUnit;
+  Result := AWant - (AWant - AFrom) mod U;
+  if U = 2 then
+  begin
+    if (Result - 2 >= AFrom) and
+      (ReadUnit(P + Result - 2, APlan.SrcKind) and $FC00 = $D800) then Dec(Result, 2);
+  end
+  else if U = 1 then
+  begin
+    if APlan.SrcCP = CP_UTF8 then
+    begin
+      K := Result;
+      while (K > AFrom) and (K > Result - 4) and ((P[K] and $C0) = $80) do Dec(K);
+      { Four trail bytes in a row are not UTF-8: any cut serves. }
+      if (P[K] and $C0) <> $80 then Result := K;
+    end
+    else if APlan.SrcMbcs then
+      Dec(Result, MbcsTrailingBytes(P + AFrom, Result - AFrom, APlan.SrcCP));
+  end;
+  if (Result - U >= AFrom) and (ReadUnit(P + Result - U, APlan.SrcKind) = 13) and
+    (ReadUnit(P + Result, APlan.SrcKind) = 10) then Dec(Result, U);
+end;
+
+function ByteCodePage(const AEnc: string): UINT;
+begin
+  if IsUtf8Encoding(AEnc) then Exit(CP_UTF8);
+  if (not TryGetCodePageFromEncoding(AEnc, Result)) or (Result = CP_ACP) then Result := GetACP;
+  if not IsValidCodePage(Result) then
+    raise EConvertError.CreateFmt('%s: %s', [AEnc, SysErrorMessage(ERROR_INVALID_PARAMETER)]);
+end;
+
+function ConvertedSizeLimit(const ASize: Int64; const ASrcEnc, ADstEnc: string;
+  AEol: TLineEndingKind): Int64;
+var
+  U, D: Integer;
+begin
+  U := EncodedLineUnitBytes(EncodedLineScanKindOf(ASrcEnc));
+  Result := ASize;
+  if (ADstEnc <> '') and not SameTextEncodingFamily(ASrcEnc, ADstEnc) then
+  begin
+    { Typical text, not the absolute limit: 3 bytes for each ASCII letter never happens. }
+    D := EncodedLineUnitBytes(EncodedLineScanKindOf(ADstEnc));
+    if D > U then
+      Result := ASize * D div U
+    else if (D = 1) and (U = 1) and IsUtf8Encoding(ADstEnc) then
+      Result := ASize + ASize div 2
+    else if (D = 1) and (U = 2) then
+      Result := ASize + ASize div 2;
+  end
+  else if AEol = lekWindows then
+    Result := ASize + ASize div 16;
+end;
+
+procedure RunPieces(const APieces: TArray<TConvertPiece>; ACount: Integer; APlan: TConvertPlan);
+begin
+  if ACount = 1 then
+    APieces[0].Run(APlan)
+  else if ACount > 1 then
+    TParallel.For(0, ACount - 1,
+      procedure(K: Integer)
+      begin
+        APieces[K].Run(APlan);
+      end);
+end;
+
+function ConvertTextFile(const ASrcPath, ADstPath, ASrcEnc, ADstEnc: string;
+  AEol: TLineEndingKind; out AStats: TConvertStats; out AError: string;
+  const AProgress: TConvertProgress; const ACancel: TConvertCancel): Boolean;
+const
+  cPiece = 2 * 1024 * 1024;
+  cMaxPieces = 16;
+var
+  Plan: TConvertPlan;
+  Src, Dst: TFileStream;
+  Pieces: TArray<TConvertPiece>;
+  Buf: TBytes;
+  Bom: RawByteString;
+  Total, Done, LinesBefore: Int64;
+  Have, Got, Limit, From, Cut, Count, I, Used: Integer;
+  Eof: Boolean;
+  SrcEnc, DstEnc: string;
+
 begin
   Result := False;
   AError := '';
-  if ABigEndian then
-    Eol := EolBytes16BE(ATarget)
-  else
-    Eol := EolBytes16LE(ATarget);
-  PendCr := False;
-  SetLength(Buf, CHUNK_SIZE);
-  if (CHUNK_SIZE mod 2) <> 0 then
-    SetLength(Buf, CHUNK_SIZE - 1);
-  SetLength(OutBuf, Length(Buf) + 32);
+  AStats := Default(TConvertStats);
+  if AEol = lekMixed then AEol := lekUnknown;
+  SrcEnc := Trim(ASrcEnc);
+  if SrcEnc = '' then SrcEnc := 'ANSI';
+  DstEnc := Trim(ADstEnc);
+  Plan := TConvertPlan.Create;
   try
-    repeat
-      N := Src.Read(Pointer(Buf)^, Length(Buf));
-      if N <= 0 then Break;
-      if (N mod 2) <> 0 then
+    try
+      Plan.SrcKind := EncodedLineScanKindOf(SrcEnc);
+      Plan.SrcUnit := EncodedLineUnitBytes(Plan.SrcKind);
+      if Plan.SrcKind = elskByte then
       begin
-        AError := 'Truncated UTF-16 data';
-        Exit;
+        Plan.SrcCP := ByteCodePage(SrcEnc);
+        Plan.SrcMbcs := Plan.SrcCP <> CP_UTF8;
       end;
-      OutLen := 0;
-      I := 1;
-      while I + 1 <= N do
+      Plan.Eol := AEol;
+      Plan.Encode := DstEnc <> '';
+      if Plan.Encode then
       begin
-        B0 := Ord(Buf[I]);
-        B1 := Ord(Buf[I + 1]);
-        if ABigEndian then
-        begin
-          IsCr := (B0 = 0) and (B1 = 13);
-          IsLf := (B0 = 0) and (B1 = 10);
-        end
-        else
-        begin
-          IsCr := (B0 = 13) and (B1 = 0);
-          IsLf := (B0 = 10) and (B1 = 0);
-        end;
-        if PendCr then
-        begin
-          PendCr := False;
-          if IsLf then
-          begin
-            Move(Pointer(Eol)^, OutBuf[OutLen + 1], Length(Eol));
-            Inc(OutLen, Length(Eol));
-            Inc(I, 2);
-            Continue;
-          end;
-          Move(Pointer(Eol)^, OutBuf[OutLen + 1], Length(Eol));
-          Inc(OutLen, Length(Eol));
-        end;
-        if IsCr then
-        begin
-          PendCr := True;
-          Inc(I, 2);
-          Continue;
-        end;
-        if IsLf then
-        begin
-          Move(Pointer(Eol)^, OutBuf[OutLen + 1], Length(Eol));
-          Inc(OutLen, Length(Eol));
-          Inc(I, 2);
-          Continue;
-        end;
-        if OutLen + 2 > Length(OutBuf) then
-          SetLength(OutBuf, Length(OutBuf) + CHUNK_SIZE);
-        OutBuf[OutLen + 1] := Buf[I];
-        OutBuf[OutLen + 2] := Buf[I + 1];
-        Inc(OutLen, 2);
-        Inc(I, 2);
+        Plan.DstKind := EncodedLineScanKindOf(DstEnc);
+        if Plan.DstKind = elskByte then Plan.DstCP := ByteCodePage(DstEnc);
+        if (Plan.DstKind = Plan.SrcKind) and
+          ((Plan.SrcKind <> elskByte) or (Plan.SrcCP = Plan.DstCP)) then
+          Plan.Encode := False;         { only the BOM may change }
       end;
-      if OutLen > 0 then
-        Dst.WriteBuffer(OutBuf[1], OutLen);
-    until N < Length(Buf);
-    if PendCr then
-      Dst.WriteBuffer(Pointer(Eol)^, Length(Eol));
-    Result := True;
-  except
-    on E: Exception do
-      AError := E.Message;
+
+      Src := TFileStream.Create(ASrcPath, fmOpenRead or fmShareDenyWrite);
+      try
+        Dst := TFileStream.Create(ADstPath, fmCreate);
+        try
+          Total := Src.Size;
+          Bom := FileBomBytes(ASrcPath);
+          { FF FE and FE FF are letters in a code page: skip them only in UTF-16/32. }
+          if (Plan.SrcKind = elskByte) and (Length(Bom) <> 3) then Bom := '';
+          Src.Position := Length(Bom);
+          Done := Length(Bom);
+          if DstEnc <> '' then Bom := EncodingBomBytes(DstEnc);
+          if Bom <> '' then Dst.WriteBuffer(Bom[1], Length(Bom));
+
+          SetLength(Pieces, EnsureRange(TThread.ProcessorCount, 1, cMaxPieces));
+          Limit := Length(Pieces) * cPiece;
+          if Total < Limit then Limit := Max(4096, Integer(Total));
+          SetLength(Buf, Limit + 16);
+          Have := 0;
+          LinesBefore := 0;
+          repeat
+            if Assigned(ACancel) and ACancel() then
+            begin
+              AStats.Cancelled := True;
+              Exit;
+            end;
+            Eof := False;
+            while Have < Limit + 8 do
+            begin
+              Got := Src.Read(Buf[Have], Limit + 8 - Have);
+              if Got <= 0 then
+              begin
+                Eof := True;
+                Break;
+              end;
+              Inc(Have, Got);
+            end;
+            { The last 8 bytes wait for the next block, so a cut always sees what follows. }
+            if Eof then Used := Have else Used := SafeCut(PByte(Buf), 0, Have - 8, Plan);
+            if Used = 0 then
+            begin
+              if Eof then Break;
+              Used := Have - 8;
+            end;
+            Count := 0;
+            From := 0;
+            while From < Used do
+            begin
+              Cut := Used;
+              if (Count < High(Pieces)) and (Used - From > cPiece + 16) then
+              begin
+                Cut := SafeCut(PByte(Buf), From, From + cPiece, Plan);
+                if Cut <= From then Cut := From + cPiece;
+              end;
+              Pieces[Count].P := PByte(Buf) + From;
+              Pieces[Count].Len := Cut - From;
+              Inc(Count);
+              From := Cut;
+            end;
+            RunPieces(Pieces, Count, Plan);
+            for I := 0 to Count - 1 do
+            begin
+              if Pieces[I].ResLen > 0 then
+                Dst.WriteBuffer(Pieces[I].Res^, Pieces[I].ResLen);
+              if (AStats.Lost = 0) and (Pieces[I].Lost > 0) then
+                AStats.FirstLostLine := LinesBefore + Pieces[I].LostAt + 1;
+              if (AStats.Bad = 0) and (Pieces[I].Bad > 0) then
+                AStats.FirstBadLine := LinesBefore + Pieces[I].BadAt + 1;
+              Inc(AStats.Lost, Pieces[I].Lost);
+              Inc(AStats.Bad, Pieces[I].Bad);
+              Inc(LinesBefore, Pieces[I].Breaks);
+            end;
+            Inc(Done, Used);
+            Dec(Have, Used);
+            if Have > 0 then Move(Buf[Used], Buf[0], Have);
+            if Assigned(AProgress) and (Total > 0) then AProgress(Done, Total);
+          until Eof;
+          { The original is replaced next: the new data must be on the disk by then. }
+          if not FlushFileBuffers(Dst.Handle) then RaiseLastOSError;
+          AStats.BytesIn := Total;
+          AStats.BytesOut := Dst.Size;
+          Result := True;
+        finally
+          Dst.Free;
+        end;
+      finally
+        Src.Free;
+      end;
+    except
+      on E: EAggregateException do
+      begin
+        AError := E.ToString;
+        if E.Count > 0 then AError := E.InnerExceptions[0].Message;
+        Result := False;
+      end;
+      on E: Exception do
+      begin
+        AError := E.Message;
+        Result := False;
+      end;
+    end;
+  finally
+    Plan.Free;
+    if not Result then SysUtils.DeleteFile(ADstPath);
   end;
 end;
 
 function ConvertTextFileLineEndings(const ASrcPath, ADstPath: string;
   ATarget: TLineEndingKind; const AEncoding: string; out AError: string): Boolean;
 var
-  Src, Dst: TFileStream;
-  Head: AnsiString;
-  Skip: Integer;
-  U: string;
-  Bom: AnsiString;
-  TmpUtf8, TmpEol: string;
+  Stats: TConvertStats;
 begin
-  Result := False;
-  AError := '';
-  if ATarget = lekUnknown then ATarget := lekWindows;
-  if ATarget = lekMixed then ATarget := lekWindows;
-  U := UpperCase(Trim(AEncoding));
-
-  { UTF-32: bridge through UTF-8 (rare; keeps converter simple). }
-  if IsUtf32LEEncoding(U) or IsUtf32BEEncoding(U) then
-  begin
-    TmpUtf8 := ADstPath + '.eol32.u8.tmp';
-    TmpEol := ADstPath + '.eol32.eol.tmp';
-    try
-      if not ConvertTextFileEncoding(ASrcPath, TmpUtf8, AEncoding, 'UTF-8 (no BOM)', AError) then
-        Exit;
-      if not ConvertTextFileLineEndings(TmpUtf8, TmpEol, ATarget, 'UTF-8 (no BOM)', AError) then
-        Exit;
-      Result := ConvertTextFileEncoding(TmpEol, ADstPath, 'UTF-8 (no BOM)', AEncoding, AError);
-    finally
-      if FileExists(TmpUtf8) then SysUtils.DeleteFile(TmpUtf8);
-      if FileExists(TmpEol) then SysUtils.DeleteFile(TmpEol);
-    end;
-    Exit;
-  end;
-
-  try
-    Src := TFileStream.Create(ASrcPath, fmOpenRead or fmShareDenyNone);
-    try
-      Dst := TFileStream.Create(ADstPath, fmCreate);
-      try
-        SetLength(Head, 4);
-        Skip := Src.Read(Pointer(Head)^, 4);
-        SetLength(Head, Skip);
-        Skip := SkipBomSize(AEncoding, Head);
-        Bom := '';
-        if Skip > 0 then
-          Bom := Copy(Head, 1, Skip);
-        if Bom <> '' then
-          Dst.WriteBuffer(Pointer(Bom)^, Length(Bom));
-        Src.Position := Skip;
-
-        if IsUtf16BEEncoding(U) then
-          Result := ConvertEolUtf16(Src, Dst, ATarget, True, AError)
-        else if IsUtf16LEEncoding(U) or (PosBMH('UTF-16', U) > 0) then
-          Result := ConvertEolUtf16(Src, Dst, ATarget, False, AError)
-        else
-          Result := ConvertEol8Bit(Src, Dst, ATarget, AError);
-      finally
-        Dst.Free;
-      end;
-    finally
-      Src.Free;
-    end;
-  except
-    on E: Exception do
-    begin
-      AError := E.Message;
-      Result := False;
-    end;
-  end;
-end;
-
-function Utf8CarryBytes(const Buf: AnsiString): Integer;
-{ How many trailing bytes of an incomplete UTF-8 sequence to keep. }
-var
-  N, I, Need: Integer;
-  B: Byte;
-begin
-  Result := 0;
-  N := Length(Buf);
-  if N = 0 then Exit;
-  I := N;
-  while (I >= 1) and (I > N - 3) and ((Ord(Buf[I]) and $C0) = $80) do
-    Dec(I);
-  if I < 1 then Exit;
-  B := Ord(Buf[I]);
-  if (B and $80) = 0 then Exit;
-  if (B and $E0) = $C0 then Need := 2
-  else if (B and $F0) = $E0 then Need := 3
-  else if (B and $F8) = $F0 then Need := 4
-  else Exit;
-  if (N - I + 1) < Need then
-    Result := N - I + 1;
+  if not (ATarget in [lekWindows, lekUnix, lekMac]) then ATarget := lekWindows;
+  Result := ConvertTextFile(ASrcPath, ADstPath, AEncoding, '', ATarget, Stats, AError);
 end;
 
 function ConvertTextFileEncoding(const ASrcPath, ADstPath: string;
   const ASrcEnc, ADstEnc: string; out AError: string): Boolean;
 var
-  Src, Dst: TFileStream;
-  Head, Chunk, Carry, Piece, OutBytes, Bom: AnsiString;
-  Skip, N, Keep: Integer;
-  WidePiece: string;
-  SrcU, DstU: string;
-  SrcCP: UINT;
-  SrcIsCp: Boolean;
+  Stats: TConvertStats;
+  Dst: string;
 begin
-  Result := False;
-  AError := '';
-  SrcU := Trim(ASrcEnc);
-  DstU := Trim(ADstEnc);
-  if SrcU = '' then SrcU := 'ANSI';
-  if DstU = '' then DstU := 'ANSI';
-  SrcIsCp := TryGetCodePageFromEncoding(SrcU, SrcCP) and (not IsUnicodeFileEncoding(SrcU));
-  try
-    Src := TFileStream.Create(ASrcPath, fmOpenRead or fmShareDenyNone);
-    try
-      Dst := TFileStream.Create(ADstPath, fmCreate);
-      try
-        SetLength(Head, 4);
-        Skip := Src.Read(Pointer(Head)^, 4);
-        SetLength(Head, Skip);
-        Skip := SkipBomSize(SrcU, Head);
-        Src.Position := Skip;
+  Dst := Trim(ADstEnc);
+  if Dst = '' then Dst := 'ANSI';
+  Result := ConvertTextFile(ASrcPath, ADstPath, ASrcEnc, Dst, lekUnknown, Stats, AError);
+end;
 
-        Bom := '';
-        if EncodingWantsBom(DstU) or IsUtf16LEEncoding(DstU) or IsUtf16BEEncoding(DstU) or
-           IsUtf32LEEncoding(DstU) or IsUtf32BEEncoding(DstU) then
-        begin
-          if IsUtf8Encoding(DstU) and EncodingWantsBom(DstU) then
-            Bom := AnsiChar($EF) + AnsiChar($BB) + AnsiChar($BF)
-          else if IsUtf8Encoding(DstU) then
-            Bom := ''
-          else
-            Bom := BomBytesForEncoding(DstU);
-          { UTF-16/32 convert always write BOM (Notepad++ style) }
-          if IsUtf16BEEncoding(DstU) then
-            Bom := AnsiChar($FE) + AnsiChar($FF)
-          else if IsUtf16LEEncoding(DstU) or
-                  ((PosBMH('UTF-16', UpperCase(DstU)) > 0) and
-                   (PosBMH('BE', UpperCase(DstU)) = 0)) then
-            Bom := AnsiChar($FF) + AnsiChar($FE)
-          else if IsUtf32BEEncoding(DstU) then
-            Bom := AnsiChar(#0) + AnsiChar(#0) + AnsiChar($FE) + AnsiChar($FF)
-          else if IsUtf32LEEncoding(DstU) then
-            Bom := AnsiChar($FF) + AnsiChar($FE) + AnsiChar(#0) + AnsiChar(#0);
-        end
-        else if IsUtf8Encoding(DstU) and EncodingWantsBom(DstU) then
-          Bom := AnsiChar($EF) + AnsiChar($BB) + AnsiChar($BF);
-
-        if (PosBMH('UTF-8 (BOM)', UpperCase(DstU)) > 0) or
-           (SameText(DstU, 'UTF-8 BOM')) then
-          Bom := AnsiChar($EF) + AnsiChar($BB) + AnsiChar($BF);
-
-        if Bom <> '' then
-          Dst.WriteBuffer(Pointer(Bom)^, Length(Bom));
-
-        Carry := '';
-        SetLength(Chunk, CHUNK_SIZE);
-        repeat
-          N := Src.Read(Pointer(Chunk)^, CHUNK_SIZE);
-          if N <= 0 then Break;
-          SetLength(Chunk, N);
-          Piece := Carry + Chunk;
-          Carry := '';
-          if IsUtf8Encoding(SrcU) then
-          begin
-            Keep := Utf8CarryBytes(Piece);
-            if Keep > 0 then
-            begin
-              Carry := Copy(Piece, Length(Piece) - Keep + 1, Keep);
-              SetLength(Piece, Length(Piece) - Keep);
-            end;
-          end
-          else if IsUtf16LEEncoding(SrcU) or IsUtf16BEEncoding(SrcU) or
-                  (PosBMH('UTF-16', UpperCase(SrcU)) > 0) then
-          begin
-            if (Length(Piece) mod 2) <> 0 then
-            begin
-              Carry := Copy(Piece, Length(Piece), 1);
-              SetLength(Piece, Length(Piece) - 1);
-            end;
-          end
-          else if IsUtf32LEEncoding(SrcU) or IsUtf32BEEncoding(SrcU) then
-          begin
-            Keep := Length(Piece) mod 4;
-            if Keep > 0 then
-            begin
-              Carry := Copy(Piece, Length(Piece) - Keep + 1, Keep);
-              SetLength(Piece, Length(Piece) - Keep);
-            end;
-          end
-          else if SrcIsCp then
-          begin
-            Keep := MbcsIncompleteTrailingBytes(Piece, SrcCP);
-            if Keep > 0 then
-            begin
-              Carry := Copy(Piece, Length(Piece) - Keep + 1, Keep);
-              SetLength(Piece, Length(Piece) - Keep);
-            end;
-          end;
-
-          if Piece <> '' then
-          begin
-            WidePiece := FileBytesToUnicodeText(Piece, SrcU);
-            OutBytes := UnicodeTextToFileBytes(WidePiece, DstU);
-            if OutBytes <> '' then
-              Dst.WriteBuffer(Pointer(OutBytes)^, Length(OutBytes));
-          end;
-          SetLength(Chunk, CHUNK_SIZE);
-        until N < CHUNK_SIZE;
-
-        if Carry <> '' then
-        begin
-          WidePiece := FileBytesToUnicodeText(Carry, SrcU);
-          OutBytes := UnicodeTextToFileBytes(WidePiece, DstU);
-          if OutBytes <> '' then
-            Dst.WriteBuffer(Pointer(OutBytes)^, Length(OutBytes));
-        end;
-        Result := True;
-      finally
-        Dst.Free;
-      end;
-    finally
-      Src.Free;
-    end;
-  except
-    on E: Exception do
+function FirstCharNotInEncoding(const S, Enc: string): string;
+var
+  CP: UINT;
+  I, L: Integer;
+  Used: BOOL;
+  B: array[0..7] of AnsiChar;
+begin
+  Result := '';
+  if IsAsciiOnlyText(S) or IsUnicodeFileEncoding(Enc) then Exit;
+  if (not TryGetCodePageFromEncoding(Enc, CP)) or (CP = CP_ACP) then CP := GetACP;
+  if not CodePageTakesFlags(CP) then Exit;
+  I := 1;
+  while I <= Length(S) do
+  begin
+    L := 1;
+    if (S[I] >= #$D800) and (S[I] <= #$DBFF) and (I < Length(S)) then L := 2;
+    if S[I] > #127 then
     begin
-      AError := E.Message;
-      Result := False;
+      Used := False;
+      if (WideCharToMultiByte(CP, WC_NO_BEST_FIT_CHARS, PChar(S) + I - 1, L, @B[0], SizeOf(B),
+        nil, @Used) = 0) or Used then Exit(Copy(S, I, L));
     end;
+    Inc(I, L);
   end;
+end;
+
+function SameEncodingChoice(const A, B: string): Boolean;
+var
+  CA, CB: UINT;
+begin
+  if IsUnicodeFileEncoding(A) or IsUnicodeFileEncoding(B) then
+    Exit(SameTextEncodingFamily(A, B) and
+      ((not IsUtf8Encoding(A)) or (EncodingWantsBom(A) = EncodingWantsBom(B))));
+  if TryGetCodePageFromEncoding(A, CA) and TryGetCodePageFromEncoding(B, CB) then
+    Result := CA = CB
+  else
+    Result := SameText(Trim(A), Trim(B));
+end;
+
+function AnsiDisplayCaption: string;
+begin
+  if GetACP = CP_UTF8 then
+    Result := 'ANSI (UTF-8)'
+  else
+    Result := Format('ANSI (Windows-%d)', [GetACP]);
 end;
 
 end.

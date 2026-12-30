@@ -37,6 +37,7 @@ scrolls as smoothly as a 10 KB one.
 - **Session history details** – before/after of every change, field-by-field compare, restore the previous state of a line, export to TXT/CSV/JSON.
 - **Source check** – JSON, HTML and SQL inside FastFile; Java, Go and C# with the compiler already on this PC.
 - **Regex examples** – Filter and the line editor show a few patterns and can ask the AI for one. The proposal is not run until you use it.
+- **Encoding and line endings** – choose the defaults for new files (UTF-8, UTF-16, ANSI or a regional character set; CR LF, LF or CR). Convert files of any size in the background, with Cancel and a warning before any character is lost.
 - **Recent languages** – the language list keeps the ones you used first. Type to search. The list closes while the new language loads. Each name has a country flag.
 - **Right to left** – Arabic and Hebrew mirror forms, dialogs and controls. File text stays left to right. In those languages the file-list columns read from the right.
 - **Equal parts on the toolbar** – the button sits right after Merge files (Ctrl+Shift+P) and opens Split file into equal parts.
@@ -44,7 +45,7 @@ scrolls as smoothly as a 10 KB one.
 - **Unicode localization** – Hindi, Russian, Korean, Dutch, Turkish, Ukrainian, Thai, Greek, Norwegian, Swedish, Danish and Icelandic use left-to-right layouts. Translation catalogs are generated offline with checks for missing entries, format parameters and separators.
 - **Skinnable UI** – AlphaSkins themes and adjustable UI scaling (PPI) for high-DPI monitors.
 
-Current version: **FastFile Professional 3.0.5.291** (2026-12-27) — see [src/CHANGELOG_IMPLEMENTACOES.md](src/CHANGELOG_IMPLEMENTACOES.md).
+Current version: **FastFile Professional 3.0.5.300** (2026-12-30) — see [src/CHANGELOG_IMPLEMENTACOES.md](src/CHANGELOG_IMPLEMENTACOES.md).
 
 ## glob / grep quick start
 

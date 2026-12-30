@@ -329,6 +329,7 @@ type
 
   TEditFileThread = class(TThread)
   private
+    FFileBom: RawByteString;
     FAutoHide: Boolean;
     FShowLoadingUI: Boolean;
     FLoadingMsg: string;
@@ -379,6 +380,8 @@ type
     function ShouldOmitLineForDelete(const ACurrentLine: Int64): Boolean;
     function InReplacedSpan(const ACurrentLine: Int64): Boolean;
     procedure LogEditHistory;
+    { Arquivo vazio: nao ha o que mapear; a primeira linha e gravada direto. }
+    procedure WriteFirstLines;
     function WriteInsertLines(DestWriter: TBufferedTextWriter): Integer;
     { otEdit/otReplace: FContent pode ter varias linhas (memo). }
     function WriteContentLines(DestWriter: TBufferedTextWriter): Integer;
@@ -1879,9 +1882,7 @@ var
 begin
   Result := '';
   if FOperation = otDelete then Exit;
-  Eol := EncodedOutputEolBytes(ResolveEditEncoding,
-    EolKindForFile(FFileName) = lekWindows,
-    EolKindForFile(FFileName) = lekMac);
+  Eol := OutputEolBytesForFile(FFileName, ResolveEditEncoding);
   M := TMemoryStream.Create;
   try
     if (FOperation = otInsert) and Assigned(FInsertLines) and (FInsertLines.Count > 0) then
@@ -1915,6 +1916,33 @@ begin
       Move(M.Memory^, Result[1], M.Size);
   finally
     M.Free;
+  end;
+end;
+
+procedure TEditFileThread.WriteFirstLines;
+var
+  F: TFileStream;
+  Data: RawByteString;
+begin
+  try
+    Data := BuildEditPayload;
+    F := TFileStream.Create(FFileName, fmOpenReadWrite or fmShareDenyWrite);
+    try
+      if F.Size > 0 then
+        raise EReadError.Create(TrText('File changed on disk since load'));
+      if Data <> '' then F.WriteBuffer(Data[1], Length(Data));
+      FFileSizeAfter := F.Size;
+    finally
+      F.Free;
+    end;
+    FFileSizeBefore := 0;
+    FSuccess := True;
+  except
+    on E: Exception do
+    begin
+      FSuccess := False;
+      FErrorMsg := DiskOperationFailureMessage(E);
+    end;
   end;
 end;
 
@@ -1986,6 +2014,10 @@ begin
   { UTF-16/32: terminador multi-byte; o indice por byte nao se aplica. }
   if (not FIsRawContent) and
      (EncodedLineScanKindOf(ResolveEditEncoding) <> elskByte) then Exit;
+  { A linha 1 comeca depois do BOM. Trocar o texto: o BOM vai junto. Inserir antes dela ou
+    apaga-la: caminho completo, que mantem o BOM no inicio. }
+  if FFileBom <> '' then
+    if (FTargetLine = 1) and (FOperation in [otInsert, otDelete]) then Exit;
   Req.FileName := FFileName;
   case FOperation of
     otInsert: Req.Kind := fekInsert;
@@ -1996,6 +2028,7 @@ begin
   Req.TargetLine := FTargetLine;
   Req.SpanLines := FSpanLineCount;
   Req.Payload := BuildEditPayload;
+  if FTargetLine = 1 then Req.Payload := FFileBom + Req.Payload;
   Req.TermByte := Byte(LineTermCharForFile(FFileName));
   FCurrentPercent := 0;
   FLastProgressThousandths := -100;
@@ -2193,6 +2226,9 @@ begin
       frmMain.SchedulePostEditLineRestore(FOperation, FTargetLine, LightSpan);
       if FHasProgressiveEdit then
         frmMain.FinishProgressiveEdit(FFileName, FTargetLine, FOperation)
+      else if (FFileSizeBefore = 0) or (FFileSizeBefore = Length(FFileBom)) then
+        { Primeiro texto do arquivo: ainda nao havia indice de linhas. }
+        frmMain.RequestPostEditRefresh
       else if FFastMode = femInPlace then
         { Mesmo tamanho e mesmos inicios de linha: indices continuam validos. }
         frmMain.ApplyMetadataOnlyPostEdit(0)
@@ -2373,6 +2409,20 @@ var
 begin
   inherited;
   if FHasProgressiveEdit and Terminated then Exit;
+  if (not FHasProgressiveEdit) and (UnUtils.GetFileSize(FFileName) = 0) and FileExists(FFileName) then
+  begin
+    WriteFirstLines;
+    Synchronize(FinishThread);
+    Exit;
+  end;
+  if not FHasProgressiveEdit then
+    FFileBom := FileBomBytes(FFileName);
+  if (FFileBom <> '') and (FTargetLine <= 1) then
+  begin
+    if (FContent <> '') and (FContent[1] = #$FEFF) then Delete(FContent, 1, 1);
+    if Assigned(FInsertLines) and (FInsertLines.Count > 0) and (FInsertLines[0] <> '') and
+      (FInsertLines[0][1] = #$FEFF) then FInsertLines[0] := Copy(FInsertLines[0], 2, MaxInt);
+  end;
   if TryFastEdit then
   begin
     Synchronize(FinishThread);
@@ -2397,9 +2447,7 @@ begin
     DestWriter := TBufferedTextWriter.Create(FTempFileName, 16 * 1024 * 1024);
     EncScan := ResolveEditEncoding;
     ScanKind := EncodedLineScanKindOf(EncScan);
-    DestWriter.LineBreak := EncodedOutputEolBytes(EncScan,
-      EolKindForFile(FFileName) = lekWindows,
-      EolKindForFile(FFileName) = lekMac);
+    DestWriter.LineBreak := OutputEolBytesForFile(FFileName, EncScan);
     if FOperation in [otDelete, otInsert] then
     begin
       CkptFileName := FastFileExeDirPath(TEMP_CKPT_FILE);
@@ -2411,7 +2459,9 @@ begin
       CkptWriter.WriteOffsetDirect(1);
     end;
     CurrentLine := 1;
-    AbsOffset := 0;
+    { O BOM nao e texto da linha 1: fica no inicio em qualquer operacao. }
+    AbsOffset := Length(FFileBom);
+    if AbsOffset > 0 then DestWriter.WriteRaw(Pointer(FFileBom), Length(FFileBom));
     InsertDone := False;
     TailWithoutEol := False;
     FCurrentPercent := 0;
@@ -2733,6 +2783,7 @@ var
   ScanKind: TEncodedLineScanKind;
   HitTerm: Boolean;
   Target: String;
+  Bom: RawByteString;
 
   function ForceDeleteFile(const FileName: string): Boolean;
   var
@@ -2841,16 +2892,16 @@ begin
   MMF := TMMFReader.Create(FFileName);
   DestWriter := TBufferedTextWriter.Create(FTempFileName, 16 * 1024 * 1024);
   ScanKind := EncodedLineScanKindOf(FEnc);
-  DestWriter.LineBreak := EncodedOutputEolBytes(FEnc,
-    EolKindForFile(FFileName) = lekWindows,
-    EolKindForFile(FFileName) = lekMac);
+  DestWriter.LineBreak := OutputEolBytesForFile(FFileName, FEnc);
   TermCh := LineTermCharForFile(FFileName);
   try
     try
       begin
       FTotalSize := MMF.FileSize;
       CurrentLine := 1;
-      AbsOffset := 0;
+      Bom := FileBomBytes(FFileName);
+      AbsOffset := Length(Bom);
+      if Bom <> '' then DestWriter.WriteRaw(Pointer(Bom), Length(Bom));
       FCurrentPercent := 0;
       dIndex := 0;
 
@@ -3013,6 +3064,8 @@ begin
     { Mesma conversao que o caminho completo (EncodeDeltaText). }
     A := EncodeDeltaText(ADelta[I].NewText);
     Entries[I].Payload := A + Eol;
+    if ADelta[I].LineNumber = 1 then
+      Entries[I].Payload := FileBomBytes(FFileName) + Entries[I].Payload;
   end;
   FCurrentPercent := 0;
   try
@@ -5213,6 +5266,7 @@ var
   SrcEnc: string;
   ScanKind: TEncodedLineScanKind;
   HitTerm: Boolean;
+  Bom: RawByteString;
 
   procedure OnKeptLineWritten;
   begin
@@ -5263,14 +5317,14 @@ begin
       OutLineCount := 0;
       CkptWriter.WriteOffsetDirect(1);
       CurrentLine := 1;
-      AbsOffset := 0;
+      Bom := FileBomBytes(AFileName);
+      AbsOffset := Length(Bom);
+      if Bom <> '' then DestWriter.WriteRaw(Pointer(Bom), Length(Bom));
       LastPct := 0;
       TermCh := LineTermCharForFile(AFileName);
       SrcEnc := DetectTextFileEncoding(AFileName);
       ScanKind := EncodedLineScanKindOf(SrcEnc);
-      DestWriter.LineBreak := EncodedOutputEolBytes(SrcEnc,
-        EolKindForFile(AFileName) = lekWindows,
-        EolKindForFile(AFileName) = lekMac);
+      DestWriter.LineBreak := OutputEolBytesForFile(AFileName, SrcEnc);
 
       while AbsOffset < TotalSize do
       begin
@@ -6331,9 +6385,7 @@ begin
   TermB := LineTermByteForFile(FOriginalFileName);
   SrcEnc := DetectTextFileEncoding(FOriginalFileName);
   ScanKind := EncodedLineScanKindOf(SrcEnc);
-  OutEol := EncodedOutputEolBytes(SrcEnc,
-    EolKindForFile(FOriginalFileName) = lekWindows,
-    EolKindForFile(FOriginalFileName) = lekMac);
+  OutEol := OutputEolBytesForFile(FOriginalFileName, SrcEnc);
   EntryIdx := 0;
   CurrentLine0 := 0;
   LastProgressTick := GetTickCount;
@@ -7710,9 +7762,7 @@ begin
   TermB := LineTermByteForFile(FSourceFileName);
   SrcEnc := DetectTextFileEncoding(FSourceFileName);
   ScanKind := EncodedLineScanKindOf(SrcEnc);
-  OutEol := EncodedOutputEolBytes(SrcEnc,
-    EolKindForFile(FSourceFileName) = lekWindows,
-    EolKindForFile(FSourceFileName) = lekMac);
+  OutEol := OutputEolBytesForFile(FSourceFileName, SrcEnc);
   ChunkBaseOfs := 0;
   FExportedCount := 0;
 
