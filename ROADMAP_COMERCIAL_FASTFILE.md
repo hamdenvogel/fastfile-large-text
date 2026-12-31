@@ -1,9 +1,10 @@
 # FastFile Professional - Roadmap comercial
 
-**Versao atual: 3.0.5.304 (30/12/2026).**
+**Versao atual: 3.0.5.305 (30/12/2026).**
 
 O documento completo e mantido em
 [src/ROADMAP_COMERCIAL_FASTFILE.md](src/ROADMAP_COMERCIAL_FASTFILE.md).
+A entrega **3.0.5.305** abre o FastMerge sem nada selecionado e traz a opção de limpar a seleção.
 A entrega **3.0.5.304** faz o FastMerge mostrar as mesmas diferenças do WinMerge.
 A entrega **3.0.5.303** permite editar várias linhas selecionadas de uma vez, também em
 arquivos enormes de abertura instantânea. A entrega **3.0.5.302** ajusta o programa inteiro a janelas pequenas, a partir de

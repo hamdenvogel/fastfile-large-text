@@ -3,11 +3,20 @@
 **Data:** 30 de dezembro de 2026  
 **Projeto:** FastFile (Delphi 7 / Delphi 10.4.2 Win64)  
 **Pasta:** `FileReadThread-2\Src` (host D10: `delphi10_4_2\FastFile\src`)  
-**Versão publicada actual:** **`3.0.5.304`** — FastMerge com as mesmas diferenças do WinMerge. As entregas **3.0.5.303** (editar várias linhas selecionadas de uma vez), **3.0.5.302** (o programa inteiro em janelas pequenas, 800x600), **3.0.5.301** (converter codificação e fim de linha de vários arquivos ou de uma pasta), **3.0.5.300** (padrão de arquivos novos, conversão em segundo plano e avisos de perda), **3.0.5.292–299** (FastMerge, arquivos recentes, dividir e mesclar, Localizar e Filtro, barra personalizável), **3.0.5.291** (diff de dois arquivos), **3.0.5.281–290** (receitas de macro Python, IA, SQL com join, varreduras paralelas, proteção de arquivos gigantes), **3.0.5.275–280** (UTF-16, ribbon, Recent Files, seleção suave) e anteriores permanecem no histórico, sem repetição.
+**Versão publicada actual:** **`3.0.5.305`** — FastMerge abre sem nada selecionado. As entregas **3.0.5.304** (FastMerge com as mesmas diferenças do WinMerge), **3.0.5.303** (editar várias linhas selecionadas de uma vez), **3.0.5.302** (o programa inteiro em janelas pequenas, 800x600), **3.0.5.301** (converter codificação e fim de linha de vários arquivos ou de uma pasta), **3.0.5.300** (padrão de arquivos novos, conversão em segundo plano e avisos de perda), **3.0.5.292–299** (FastMerge, arquivos recentes, dividir e mesclar, Localizar e Filtro, barra personalizável), **3.0.5.291** (diff de dois arquivos), **3.0.5.281–290** (receitas de macro Python, IA, SQL com join, varreduras paralelas, proteção de arquivos gigantes), **3.0.5.275–280** (UTF-16, ribbon, Recent Files, seleção suave) e anteriores permanecem no histórico, sem repetição.
 
 ---
 
-## ★ FastFile 3.0.5.304 (atual) — FastMerge igual ao WinMerge (30/12/2026)
+## ★ FastFile 3.0.5.305 (atual) — FastMerge abre sem nada selecionado (30/12/2026)
+
+- **Ao comparar:** a tela fica no começo do arquivo, sem diferença atual, como no WinMerge. Todas aparecem em amarelo até um clique ou uma navegação (F7/F8, Alt+setas, legenda).
+- **Opções > Ir para a primeira diferença ao comparar:** volta ao jeito anterior. Vem desligada e fica guardada entre sessões.
+- **Limpar seleção (Ctrl+D):** em Opções e no botão direito. Tira a seleção de linhas e a diferença atual, sem sair do lugar.
+- **Sem seleção:** os botões ◄ e ► e Ctrl+C não fazem nada; Ctrl+Alt+← / → vai para a próxima diferença sem copiar.
+- **Verificação:** parte `select` do `DiffPanelTest` (nova).
+- **Sync:** `APPLICATION_VERSION` **3.0.5.305**, `HISTORY`, F1 (`FF_HELP.RecentFeaturesBlock18`, em `uI18nMergeAlign`) nos **30 idiomas** e metadados do executável.
+
+## ★ FastFile 3.0.5.304 — FastMerge igual ao WinMerge (30/12/2026)
 
 - **Corrigido:** entre linhas repetidas, o FastMerge podia mostrar as diferenças em lugares diferentes do WinMerge. Exemplo: 2 linhas inseridas à direita e 2 removidas à esquerda apareciam como 1 inserida, 1 alterada e 1 sem par. O alinhamento próprio deu lugar ao algoritmo do GNU diff, o mesmo do WinMerge.
 - **Destaque dentro da linha:** em códigos longos sem espaços, um trecho só, do primeiro ao último caractere trocado, como no WinMerge. Antes, cada campo trocado tinha o seu.

@@ -69,6 +69,8 @@ type
     FHPos: Integer;
     FSide: THdSide;
     FCur: Integer;
+    { False: ha' cursor, mas nenhuma linha ou diferenca selecionada (como o WinMerge ao abrir). }
+    FPicked: Boolean;
     FCells: TArray<TDvCell>;
     FCellsTop: Int64;
     FCellsOk: Boolean;
@@ -142,6 +144,8 @@ type
     { Bloco movido: vai para onde o mesmo texto esta' do outro lado. }
     function GotoMoved: Boolean;
     procedure SelectAll;
+    { O contrario de selecionar: nenhuma linha nem diferenca atual, sem sair do lugar. }
+    procedure ClearSelection;
     function SelFirst: Int64;
     function SelLast: Int64;
     { Blocos tocados pela selecao. }
@@ -152,6 +156,9 @@ type
     property Caret: Int64 read FCaret;
     property Side: THdSide read FSide write FSide;
     property CurBlock: Integer read FCur;
+    property HasSelection: Boolean read FPicked;
+    { A linha do cursor, como aparece no rodape. }
+    function DetailText(S: THdSide): string;
     { True: nao ler os arquivos (gravacao em andamento). }
     property Busy: Boolean read FBusy write FBusy;
     property OnChange: TNotifyEvent read FOnChange write FOnChange;
@@ -667,6 +674,7 @@ begin
   FAnchor := 0;
   FHPos := 0;
   FCur := -1;
+  FPicked := False;
   FCellsOk := False;
   FDetailRow := -1;
   Sync;
@@ -711,7 +719,9 @@ begin
   if FAnchor >= FTotal then FAnchor := FCaret;
   { Os blocos podem ter mudado sob o cursor (gravacao, desfazer). }
   FCur := -1;
-  if Resolve(FCaret, R) and (R.Kind = dvBlock) then FCur := R.Block;
+  if FPicked and Resolve(FCaret, R) and (R.Kind = dvBlock) then FCur := R.Block;
+  { O rodape pode ter sido lido antes de a linha do cursor existir. }
+  if Old <> FTotal then FDetailRow := -1;
   { Linhas novas alem da tela nao mudam o que esta' desenhado. }
   if (Old <> FTotal) and (Old < FTop + VisibleRows + 1) then FCellsOk := False;
   UpdateBars;
@@ -1387,8 +1397,23 @@ begin
   Result := Max(FCaret, FAnchor);
 end;
 
+function TDiffMergeView.DetailText(S: THdSide): string;
+begin
+  Result := FDetail.Text[S];
+end;
+
+procedure TDiffMergeView.ClearSelection;
+begin
+  EndEdit(True);
+  FPicked := False;
+  FSelecting := False;
+  FAnchor := FCaret;
+  Changed;
+end;
+
 procedure TDiffMergeView.SelectAll;
 begin
+  FPicked := FTotal > 0;
   FAnchor := 0;
   FCaret := Max(Int64(0), FTotal - 1);
   Changed;
@@ -1401,7 +1426,7 @@ var
   A, Z, S: Int64;
 begin
   Result := False;
-  if FTotal = 0 then Exit;
+  if (FTotal = 0) or not FPicked then Exit;
   A := SelFirst;
   Z := SelLast;
   { Primeiro bloco que termina em A ou depois; ultimo que comeca em Z ou antes. }
@@ -1433,7 +1458,7 @@ var
   R: TDvRow;
 begin
   FCur := -1;
-  if Resolve(FCaret, R) and (R.Kind = dvBlock) then FCur := R.Block;
+  if FPicked and Resolve(FCaret, R) and (R.Kind = dvBlock) then FCur := R.Block;
   Invalidate;
   if Assigned(FOnChange) then FOnChange(Self);
 end;
@@ -1444,6 +1469,7 @@ begin
   if FTotal = 0 then Exit;
   FCaret := EnsureRange(ARow, 0, FTotal - 1);
   FAnchor := FCaret;
+  FPicked := True;
   if (FCaret < FTop) or (FCaret >= FTop + VisibleRows) then
     if ACenter then FTop := FCaret - VisibleRows div 3
     else if FCaret < FTop then FTop := FCaret
@@ -1474,7 +1500,8 @@ begin
   else
     I := Lo;
     D := 1;
-    if (I < FMapCount) and (RowOfBlock(I) <= FCaret) then Inc(I);
+    { Sem selecao, a diferenca em que o cursor esta' ainda e' a proxima. }
+    if FPicked and (I < FMapCount) and (RowOfBlock(I) <= FCaret) then Inc(I);
   end;
   while (I >= 0) and (I < FMapCount) do
   begin
@@ -1493,15 +1520,17 @@ end;
 procedure TDiffMergeView.SetContext(const Value: Integer);
 var
   R: TDvRow;
-  Ok: Boolean;
+  Ok, Was: Boolean;
 begin
   if FContext = Value then Exit;
+  Was := FPicked;
   Ok := Resolve(FCaret, R);
   FContext := Value;
   FMapVersion := -1;
   Sync;
   if Ok and (R.Line[hdLeft] > 0) then GotoRow(RowOfLine(hdLeft, R.Line[hdLeft]))
   else if Ok and (R.Line[hdRight] > 0) then GotoRow(RowOfLine(hdRight, R.Line[hdRight]));
+  if not Was then ClearSelection;
 end;
 
 function TDiffMergeView.RowAtY(Y: Integer): Int64;
@@ -1531,13 +1560,14 @@ begin
   if X < PaneRect(hdRight).Left then FSide := hdLeft else FSide := hdRight;
   Row := RowAtY(Y);
   { Botao direito dentro da selecao: manter a selecao para o menu. }
-  if (Button = mbRight) and (Row >= SelFirst) and (Row <= SelLast) then
+  if (Button = mbRight) and FPicked and (Row >= SelFirst) and (Row <= SelLast) then
   begin
     Invalidate;
     Exit;
   end;
   FCaret := Row;
-  if not (ssShift in Shift) then FAnchor := Row;
+  if not (ssShift in Shift) or not FPicked then FAnchor := Row;
+  FPicked := True;
   FSelecting := Button = mbLeft;
   Changed;
 end;
@@ -1621,13 +1651,14 @@ begin
   C := EnsureRange(C, 0, FTotal - 1);
   if (ssShift in Shift) then
   begin
+    FPicked := True;
     FCaret := C;
     if FCaret < FTop then FTop := FCaret
     else if FCaret >= FTop + VisibleRows then FTop := FCaret - VisibleRows + 1;
     UpdateBars;
     Changed;
   end
-  else if C <> FCaret then
+  else if (C <> FCaret) or not FPicked and (Key in [VK_UP, VK_DOWN, VK_PRIOR, VK_NEXT]) then
     GotoRow(C, False)
   else
   begin

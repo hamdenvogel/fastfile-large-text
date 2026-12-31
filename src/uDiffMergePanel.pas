@@ -72,6 +72,7 @@ type
     FNote: string;
     FLastState: THdState;
     FJumpFirst: Boolean;
+    FGoFirst: Boolean;         { opcao: ao comparar, ir para a primeira diferenca }
     FFindText: string;
     FFindDown: Boolean;
     FFound: Int64;
@@ -201,6 +202,8 @@ type
     procedure SetRules(const ARules: TDiffRules);
     { O resumo das diferencas que vai para a IA. }
     function AiText(AAnonymous: Boolean): string;
+    { Os itens do menu Opcoes, com o estado de agora. }
+    procedure FillOptions;
     property Legend: TDiffLegend read FLegend;
     property KeyPanel: TKeyDiffPanel read FKeyPanel;
     property KeyDiff: TKeyDiff read FKey;
@@ -295,6 +298,8 @@ const
   cmAskAgain = 54;
   cmClear = 55;
   cmExportLines = 56;
+  cmDeselect = 57;
+  cmGoFirst = 58;
 
   cAutoCompareBytes = Int64(256) * 1024 * 1024;
   cContextLines = 3;
@@ -892,6 +897,12 @@ end;
 
 procedure TDiffMergePanel.ShowOptions(ABtn: TControl);
 begin
+  FillOptions;
+  DropMenu(FPop, ABtn);
+end;
+
+procedure TDiffMergePanel.FillOptions;
+begin
   FPop.Items.Clear;
   AddItem(FPop, TrText('DiffX.White0'), cmWhite0, True, FOpt.White = hwCompare).RadioItem := True;
   AddItem(FPop, TrText('DiffX.White1'), cmWhite0 + 1, True, FOpt.White = hwChanges).RadioItem := True;
@@ -903,13 +914,15 @@ begin
   AddItem(FPop, TrText('DiffX.IgnoreNumbers'), cmNumbers, True, FOpt.IgnoreNumbers);
   AddItem(FPop, TrText('DiffX.Filter'), cmFilter, True, FOpt.Filter <> '');
   AddItem(FPop, '-', 0);
+  AddItem(FPop, TrText('FMx.GoFirst'), cmGoFirst, True, FGoFirst);
+  AddItem(FPop, TrText('FMx.Deselect') + #9'Ctrl+D', cmDeselect, FView.HasSelection);
+  AddItem(FPop, '-', 0);
   AddItem(FPop, TrText('FMx.ShowLegend'), cmLegend, True, FShowLegend);
   AddItem(FPop, TrText('DiffX.Backup'), cmBackup, True, FBackup);
   AddItem(FPop, TrText('FMx.UndoSaves'), cmUndoSaves, True, FUndoSaves);
   if not FAskUndo or (FKeepBig <> 0) then AddItem(FPop, TrText('FMx.AskAgain'), cmAskAgain);
   AddItem(FPop, TrText('DiffX.SaveCopy'), cmSaveCopy, FModel.Ready and not Assigned(FJob));
   AddItem(FPop, TrText('FMx.LogView') + '...', cmLogView);
-  DropMenu(FPop, ABtn);
 end;
 
 procedure TDiffMergePanel.CtxPopup(Sender: TObject);
@@ -934,8 +947,9 @@ begin
   else AddItem(FCtx, TrText('Redo'), cmRedo, Ok and FModel.CanRedo);
   AddItem(FCtx, '-', 0);
   AddItem(FCtx, TrText('FMx.ExpDiffs') + '...', cmExportLines, Ok and PathsMatch and (FModel.Count > 0));
-  AddItem(FCtx, TrText('Copy selection'), cmCopyText, FView.Total > 0);
+  AddItem(FCtx, TrText('Copy selection'), cmCopyText, FView.HasSelection);
   AddItem(FCtx, TrText('Select all'), cmSelectAll, FView.Total > 0);
+  AddItem(FCtx, TrText('FMx.Deselect') + #9'Ctrl+D', cmDeselect, FView.HasSelection);
   AddItem(FCtx, TrText('Ir para linha'), cmGoto, FView.Total > 0);
 end;
 
@@ -1010,6 +1024,8 @@ begin
     cmEdit: EditCurrentLine(nil);
     cmCopyText: CopyText;
     cmSelectAll: FView.SelectAll;
+    cmDeselect: FView.ClearSelection;
+    cmGoFirst: begin FGoFirst := not FGoFirst; SavePrefs; end;
     cmOnlyDiffs:
       begin
         if FView.Context < 0 then FView.Context := cContextLines else FView.Context := -1;
@@ -1095,6 +1111,7 @@ begin
       Ord('G'): Cmd := cmGoto;
       Ord('C'), VK_INSERT: Cmd := cmCopyText;
       Ord('A'): Cmd := cmSelectAll;
+      Ord('D'): Cmd := cmDeselect;
       Ord('S'):
         begin
           Key := 0;
@@ -1194,7 +1211,7 @@ begin
   DiffPairAdd(L, R);
   LogBegin('');
   FCompareLog := True;
-  FJumpFirst := True;
+  FJumpFirst := FGoFirst;
   FLastState := hsRunning;
   FView.Reset;
   UpdateInfo;
@@ -1241,7 +1258,7 @@ begin
   if (St <> hsRunning) and (St = FLastState) then Exit;
   FView.Sync;
   { Mostra a primeira diferenca assim que ela aparece, sem esperar o fim do arquivo. }
-  if FJumpFirst and (FModel.Count > 0) and (FView.Caret = 0) then
+  if FJumpFirst and (FModel.Count > 0) and not FView.HasSelection then
     if FView.GotoDiff(-2) then FJumpFirst := False;
   if St <> FLastState then
   begin
@@ -2599,7 +2616,7 @@ var
   T: TArray<RawByteString>;
   N, Max1: Integer;
 begin
-  if FView.Total = 0 then Exit;
+  if not FView.HasSelection then Exit;
   Max1 := Min(cMaxCopyLines, PrefExportClipboardMaxLines);
   B := TStringBuilder.Create;
   try
@@ -2787,6 +2804,7 @@ var
 begin
   FBackup := False;
   FShowLegend := True;
+  FGoFirst := False;
   FUndoSaves := True;
   FAskUndo := True;
   FKeepBig := 0;
@@ -2800,6 +2818,7 @@ begin
       FOpt.IgnoreNumbers := Ini.ReadBool('Diff', 'IgnoreNumbers', False);
       FBackup := Ini.ReadBool('Diff', 'Backup', False);
       FShowLegend := Ini.ReadBool('Diff', 'Legend', True);
+      FGoFirst := Ini.ReadBool('Diff', 'GoFirst', False);
       FUndoSaves := Ini.ReadBool('Diff', 'UndoSaves', True);
       FAskUndo := Ini.ReadBool('Diff', 'AskUndo', True);
       FKeepBig := EnsureRange(Ini.ReadInteger('Diff', 'KeepBig', 0), 0, 2);
@@ -2828,6 +2847,7 @@ begin
       Ini.WriteBool('Diff', 'IgnoreNumbers', FOpt.IgnoreNumbers);
       Ini.WriteBool('Diff', 'Backup', FBackup);
       Ini.WriteBool('Diff', 'Legend', FShowLegend);
+      Ini.WriteBool('Diff', 'GoFirst', FGoFirst);
       Ini.WriteBool('Diff', 'UndoSaves', FUndoSaves);
       Ini.WriteBool('Diff', 'AskUndo', FAskUndo);
       Ini.WriteInteger('Diff', 'KeepBig', FKeepBig);

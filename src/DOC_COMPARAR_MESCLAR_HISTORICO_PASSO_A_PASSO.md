@@ -42,6 +42,7 @@ O botão **▼** de cada lado mostra: arquivos já comparados, arquivos parecido
 - Mapa de posição à esquerda: clicar leva ao ponto do arquivo.
 - Dois painéis com números de linha e divisória móvel. Embaixo, a linha atual dos dois lados.
 - Cores: amarelo = diferença, vermelho = diferença atual, cinza = linha inexistente deste lado, claro = palavras alteradas, laranja = linha sem par, verde = cópia ainda não gravada, azul claro = bloco movido, rosa = conflito (três vias).
+- **Ao comparar**, nada fica selecionado: todas as diferenças aparecem em amarelo até você clicar ou navegar. **Opções → Ir para a primeira diferença ao comparar** muda isso. **Limpar seleção** (Opções ou botão direito) tira a seleção.
 - **Legenda** embaixo dos painéis, com a quantidade de cada tipo. Clicar num tipo vai para a próxima diferença dele.
 - **Edição no próprio painel:** Enter confirma, Esc cancela, ↑ ↓ confirma e edita a linha seguinte. Edita uma linha por vez; não insere linhas novas.
 - **Mostrar só as diferenças** esconde as linhas iguais e deixa 3 de contexto.
@@ -57,6 +58,7 @@ O botão **▼** de cada lado mostra: arquivos já comparados, arquivos parecido
 | Ctrl+S | Salvar os lados alterados |
 | Ctrl+F, F3, Shift+F3 | Localizar no lado atual |
 | Ctrl+G | Ir para linha |
+| Ctrl+A / Ctrl+D | Selecionar tudo / limpar a seleção |
 | Enter ou duplo clique | Editar a linha |
 | Esc | Cancelar o que estiver em andamento; parado, fechar a aba |
 

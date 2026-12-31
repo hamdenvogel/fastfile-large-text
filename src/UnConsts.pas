@@ -10,7 +10,7 @@ const
   APPLICATION_NAME = 'FastFile';
   APPLICATION_EDITION = 'Professional';
   APPLICATION_DISPLAY_NAME = APPLICATION_NAME + ' ' + APPLICATION_EDITION;
-  APPLICATION_VERSION = '3.0.5.304';
+  APPLICATION_VERSION = '3.0.5.305';
   APPLICATION_FULLNAME = 'Professional editor for huge text files';
   APPLICATION_DEVELOPER = 'Copyright (c) 2025 - 2026, Hamden Vogel.' + #13#10 + 'All rights reserved.';
   ASKIN_INI = 'ASkin.ini';
@@ -473,7 +473,17 @@ const
     '*******************************************************'#13#10 +
     ''#13#10 +
     '-------------------------------------------------------'#13#10 +
-    '  v3.0.5.304  (2026-12-30)  (current)'#13#10 +
+    '  v3.0.5.305  (2026-12-30)  (current)'#13#10 +
+    '-------------------------------------------------------'#13#10 +
+    '  FastMerge opens with nothing selected:'#13#10 +
+    '    Every difference is yellow until you click or navigate.'#13#10 +
+    '    Options > Go to the first difference after comparing brings'#13#10 +
+    '      back the previous way.'#13#10 +
+    '    Clear selection (Ctrl+D), in Options and in the right-click'#13#10 +
+    '      menu: the opposite of selecting.'#13#10 +
+    ''#13#10 +
+    '-------------------------------------------------------'#13#10 +
+    '  v3.0.5.304  (2026-12-30)'#13#10 +
     '-------------------------------------------------------'#13#10 +
     '  FastMerge shows the same differences as WinMerge:'#13#10 +
     '    Among repeated lines, inserted, removed and changed lines now'#13#10 +

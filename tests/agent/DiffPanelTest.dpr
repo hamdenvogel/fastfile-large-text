@@ -7,7 +7,7 @@ program DiffPanelTest;
 
 uses
   Winapi.Windows, Winapi.Messages, System.SysUtils, System.Classes, System.IOUtils, System.Math,
-  Vcl.Forms, Vcl.Buttons, Vcl.Controls, Vcl.Graphics, Vcl.Imaging.pngimage,
+  Vcl.Forms, Vcl.Buttons, Vcl.Controls, Vcl.Graphics, Vcl.Menus, Vcl.Imaging.pngimage,
   Winapi.CommCtrl, Vcl.StdCtrls, Vcl.ExtCtrls, Vcl.ComCtrls, uDiffRules, uDiffLegend, uKeyDiff, uKeyDiffPanel,
   uPatchApply, uFastMergeDlgs, uFastMergeLog, uI18nFastMerge,
   uI18n, uBidiLayout, uHugeDiff, uDiffMergeView, uDiffMergePanel, uDiffVersions, uFastMergeUI, uDiffExport,
@@ -616,7 +616,7 @@ begin
     P.PathEdit(hdRight).Text := Dir + 'h2.txt';
     CompareWait;
     Check('host compared', P.Model.State = hsDone);
-    P.View.GotoDiff(-1);
+    P.View.GotoDiff(-2);
     First := P.View.CurBlock;
     K := VK_F8;
     THostKeys(M).KeyDown(K, []);
@@ -693,6 +693,7 @@ begin
   P.SetFiles(Dir + 'clientes.log', Dir + 'clientes_v2.log');
   P.ApplyLanguage;
   CompareWait;
+  Shot('ao_abrir');
   P.View.GotoDiff(1);
   Shot('pt');
   Key(VK_RIGHT, [ssAlt]);
@@ -815,6 +816,119 @@ begin
   Check('moved other end', (P.View.CurBlock <> I) and (P.Model.Blocks[P.View.CurBlock].Kind = hkMoved));
   SetCurrentLanguage(alPortuguese);
   P.ApplyLanguage;
+end;
+
+{ Ao comparar nada fica selecionado; a opcao vai para a primeira diferenca; Ctrl+D limpa. }
+procedure TestSelect;
+var
+  A, B: TDvRow;
+  Panel, Second: TDiffMergePanel;
+
+  procedure ClickRow(ARow: Integer; AShift: Boolean = False);
+  var
+    H, K: Integer;
+    M: TBitmap;
+  begin
+    M := TBitmap.Create;
+    try
+      M.Canvas.Font.Assign(P.View.Font);
+      H := M.Canvas.TextHeight('Wg') + 2;
+    finally
+      M.Free;
+    end;
+    if AShift then K := MK_SHIFT else K := 0;
+    P.View.Perform(WM_LBUTTONDOWN, K, MakeLParam(P.View.Width - 60, ARow * H + H div 2));
+    P.View.Perform(WM_LBUTTONUP, K, MakeLParam(P.View.Width - 60, ARow * H + H div 2));
+    Pump;
+  end;
+
+  { As opcoes do menu, pelo texto. }
+  procedure Pick(const AKey: string; out AChecked, AEnabled: Boolean; AClick: Boolean);
+  var
+    M: TPopupMenu;
+    I, J: Integer;
+  begin
+    AChecked := False;
+    AEnabled := False;
+    P.FillOptions;
+    for I := 0 to P.ComponentCount - 1 do
+      if P.Components[I] is TPopupMenu then
+      begin
+        M := TPopupMenu(P.Components[I]);
+        for J := 0 to M.Items.Count - 1 do
+          if Pos(TrText(AKey), StringReplace(M.Items[J].Caption, '&', '', [rfReplaceAll])) = 1 then
+          begin
+            AChecked := M.Items[J].Checked;
+            AEnabled := M.Items[J].Enabled;
+            if AClick then M.Items[J].Click;
+            Exit;
+          end;
+      end;
+    Check('menu item ' + AKey, False);
+  end;
+
+var
+  C, E: Boolean;
+begin
+  { A primeira linha ja' e' uma diferenca. }
+  PutFile(Dir + 's1.txt', 'a'#10'b'#10'c'#10'd'#10'e'#10);
+  PutFile(Dir + 's2.txt', 'X'#10'b'#10'c'#10'Y'#10'e'#10);
+  P.SetFiles(Dir + 's1.txt', Dir + 's2.txt');
+  Pick('FMx.GoFirst', C, E, False);
+  if C then Pick('FMx.GoFirst', C, E, True);
+  CompareWait;
+  Check('opens without selection', not P.View.HasSelection and (P.View.CurBlock < 0) and
+    (P.View.Caret = 0) and not P.View.SelectedBlocks(A, B));
+  P.View.Repaint;
+  Check('cursor line at the bottom', (P.View.DetailText(hdLeft) = 'a') and (P.View.DetailText(hdRight) = 'X'));
+  Pick('FMx.Deselect', C, E, False);
+  Check('clear is off without selection', not E);
+  Key(VK_RIGHT, [ssAlt]);
+  Check('copy without selection does nothing', not P.HasPending);
+  Key(VK_F8, []);
+  Check('next is the first one', P.View.HasSelection and (P.View.CurBlock = 0));
+  Key(VK_F8, []);
+  Check('then the second', P.View.CurBlock = 1);
+  Key(Ord('D'), [ssCtrl]);
+  Check('Ctrl+D clears', not P.View.HasSelection and (P.View.CurBlock < 0) and (P.View.Caret = 3));
+  P.View.Sync;
+  Check('still clear after sync', P.View.CurBlock < 0);
+  P.View.Context := 3;
+  P.View.Context := -1;
+  Check('still clear after context', not P.View.HasSelection and (P.View.Caret = 3));
+  Key(VK_F8, []);
+  Check('next from there', P.View.CurBlock = 1);
+  Key(Ord('A'), [ssCtrl]);
+  Check('select all', P.View.SelLast - P.View.SelFirst = P.View.Total - 1);
+  Pick('FMx.Deselect', C, E, True);
+  Check('menu clears', E and not P.View.HasSelection and (P.View.SelFirst = P.View.SelLast));
+  ClickRow(0);
+  Check('click selects', P.View.HasSelection and (P.View.CurBlock = 0));
+  Key(Ord('D'), [ssCtrl]);
+  ClickRow(3, True);
+  Check('shift click after clear is one line', (P.View.SelFirst = 3) and (P.View.SelLast = 3) and (P.View.CurBlock = 1));
+  Key(VK_RIGHT, [ssAlt]);
+  Check('copy after click', P.HasPending);
+  Key(Ord('Z'), [ssCtrl]);
+  { A opcao, guardada para a proxima vez. }
+  Pick('FMx.GoFirst', C, E, True);
+  Check('option was off', not C);
+  CompareWait;
+  Check('option goes to the first', P.View.HasSelection and (P.View.CurBlock = 0));
+  Panel := P;
+  Second := TDiffMergePanel.Create(F);
+  try
+    Second.Parent := F;
+    P := Second;
+    Pick('FMx.GoFirst', C, E, False);
+    Check('option is kept', C);
+  finally
+    P := Panel;
+    Second.Free;
+  end;
+  Pick('FMx.GoFirst', C, E, True);
+  Pick('FMx.GoFirst', C, E, False);
+  Check('option off again', not C);
 end;
 
 procedure EditLine;
@@ -1821,6 +1935,7 @@ begin
         TestHost;
       end;
       if Part('legend') then TestLegend;
+      if Part('select') then TestSelect;
       if Part('edit') then TestLineEdit;
       if Part('key') then TestKeyPanel;
       if Part('tools') then TestTools;
