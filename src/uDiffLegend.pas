@@ -25,6 +25,7 @@ type
     end;
     FCounts: THdKindCounts;
     FReady: Boolean;
+    FShowSeen: Boolean;
     FHot: Integer;
     FOnPick: TDiffLegendPick;
     procedure Build;
@@ -38,8 +39,8 @@ type
     procedure MouseUp(Button: TMouseButton; Shift: TShiftState; X, Y: Integer); override;
   public
     constructor Create(AOwner: TComponent); override;
-    { True: a legenda mudou de tamanho; a tela precisa ser arrumada. }
-    function SetCounts(const ACounts: THdKindCounts; AReady: Boolean): Boolean;
+    { AShowSeen: ha' diferencas revisadas. True: a legenda mudou de tamanho; a tela precisa ser arrumada. }
+    function SetCounts(const ACounts: THdKindCounts; AReady: Boolean; AShowSeen: Boolean = False): Boolean;
     procedure ApplyLanguage;
     { Arruma os itens na largura e devolve a altura. }
     function Arrange(AWidth: Integer): Integer;
@@ -102,6 +103,7 @@ begin
     if (K in [hkChanged, hkOnlyLeft, hkOnlyRight, hkPending]) or (FCounts[K] > 0) then
       Add(cKeys[K], cColors[K], '', Ord(K), FCounts[K]);
   Add('FMx.Legend.Current', cDvSel, '', -1, 0);
+  if FShowSeen then Add('FMx.Legend.Seen', cDvSeen, '', -1, 0);
   Add('FMx.Legend.Words', cDvWord, '', -1, 0);
   Add('FMx.Legend.Extra', cDvExtra, '', -1, 0);
   Add('FMx.Legend.Ghost', cDvGhost, '', -1, 0);
@@ -109,14 +111,15 @@ begin
   Add('FMx.Legend.Edited', clNone, '*', -1, 0);
 end;
 
-function TDiffLegend.SetCounts(const ACounts: THdKindCounts; AReady: Boolean): Boolean;
+function TDiffLegend.SetCounts(const ACounts: THdKindCounts; AReady, AShowSeen: Boolean): Boolean;
 var
   H: Integer;
 begin
   Result := False;
-  if (AReady = FReady) and CompareMem(@ACounts, @FCounts, SizeOf(FCounts)) then Exit;
+  if (AReady = FReady) and (AShowSeen = FShowSeen) and CompareMem(@ACounts, @FCounts, SizeOf(FCounts)) then Exit;
   FCounts := ACounts;
   FReady := AReady;
+  FShowSeen := AShowSeen;
   H := Height;
   Build;
   Result := Arrange(Width) <> H;

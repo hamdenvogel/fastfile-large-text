@@ -3,11 +3,23 @@
 **Data:** 31 de dezembro de 2026  
 **Projeto:** FastFile (Delphi 7 / Delphi 10.4.2 Win64)  
 **Pasta:** `FileReadThread-2\Src` (host D10: `delphi10_4_2\FastFile\src`)  
-**Versão publicada actual:** **`3.0.5.306`** — FastMerge com botões com texto e marca [Modificado]. As entregas **3.0.5.305** (FastMerge abre sem nada selecionado), **3.0.5.304** (FastMerge com as mesmas diferenças do WinMerge), **3.0.5.303** (editar várias linhas selecionadas de uma vez), **3.0.5.302** (o programa inteiro em janelas pequenas, 800x600), **3.0.5.301** (converter codificação e fim de linha de vários arquivos ou de uma pasta), **3.0.5.300** (padrão de arquivos novos, conversão em segundo plano e avisos de perda), **3.0.5.292–299** (FastMerge, arquivos recentes, dividir e mesclar, Localizar e Filtro, barra personalizável), **3.0.5.291** (diff de dois arquivos), **3.0.5.281–290** (receitas de macro Python, IA, SQL com join, varreduras paralelas, proteção de arquivos gigantes), **3.0.5.275–280** (UTF-16, ribbon, Recent Files, seleção suave) e anteriores permanecem no histórico, sem repetição.
+**Versão publicada actual:** **`3.0.5.310`** — FastMerge com setas entre os painéis, revisão antes de salvar, sessões, diferenças revisadas e aviso de arquivo alterado no disco. As entregas **3.0.5.306** (FastMerge com botões com texto e marca [Modificado]), **3.0.5.305** (FastMerge abre sem nada selecionado), **3.0.5.304** (FastMerge com as mesmas diferenças do WinMerge), **3.0.5.303** (editar várias linhas selecionadas de uma vez), **3.0.5.302** (o programa inteiro em janelas pequenas, 800x600), **3.0.5.301** (converter codificação e fim de linha de vários arquivos ou de uma pasta), **3.0.5.300** (padrão de arquivos novos, conversão em segundo plano e avisos de perda), **3.0.5.292–299** (FastMerge, arquivos recentes, dividir e mesclar, Localizar e Filtro, barra personalizável), **3.0.5.291** (diff de dois arquivos), **3.0.5.281–290** (receitas de macro Python, IA, SQL com join, varreduras paralelas, proteção de arquivos gigantes), **3.0.5.275–280** (UTF-16, ribbon, Recent Files, seleção suave) e anteriores permanecem no histórico, sem repetição.
 
 ---
 
-## ★ FastFile 3.0.5.306 (atual) — FastMerge: navegação mais clara e marca [Modificado] (31/12/2026)
+## ★ FastFile 3.0.5.310 (atual) — FastMerge: setas, revisão, sessões, revisadas e aviso de disco (31/12/2026)
+
+- **3.0.5.307 — Setas entre os painéis:** ◄ e ► ao lado de cada diferença copiam com um clique, sem selecionar antes e sem rolar a tela. Depois de copiada, um ✕ desfaz só aquela cópia.
+- **3.0.5.307 — Revisão antes de salvar:** lista virtual com lado, linha, tipo, antes e depois. O que for desmarcado não é gravado e continua pendente. Pode ser desligada em Opções. Se a gravação exigir comparar de novo, as decisões que ficaram voltam sozinhas.
+- **3.0.5.308 — Sessões (`.ffmerge`):** Ferramentas > Salvar sessão guarda a comparação, as decisões não salvas, as linhas editadas, as marcas de revisada e a base de três arquivos. Abrir a sessão (ou soltar o arquivo na tela) continua sem comparar de novo. O arquivo tem soma de conferência; se um dos arquivos comparados mudou, o programa diz qual e não abre nada.
+- **3.0.5.309 — Diferenças revisadas:** Espaço ou o ✓ entre os painéis marca e vai para a próxima; progresso na linha de estado; menu **2 / 15 ▾** para ocultar as revisadas ou limpar as marcas. As marcas continuam ao comparar de novo os mesmos arquivos.
+- **3.0.5.310 — Aviso de arquivo alterado no disco:** faixa com **Comparar de novo** e **Ignorar**. Lê só tamanho e data, em thread própria.
+- **Tradução:** "Arquivo direito" em árabe e hebraico dizia "arquivo correto"; corrigido.
+- **Desempenho:** com 1 milhão de diferenças, revisar, salvar e abrir a sessão levam menos de 1 s cada (parte `big` do `DiffPanelTest`).
+- **Verificação:** partes novas do `DiffPanelTest`: `gutter`, `review1`–`review5`, `session`, `seen`, `disk` e `big`.
+- **Sync:** `APPLICATION_VERSION` **3.0.5.310**, `HISTORY`, F1 (`FF_HELP.RecentFeaturesBlock20`, em `uI18nMergeFlow`) nos **30 idiomas** e metadados do executável.
+
+## ★ FastFile 3.0.5.306 — FastMerge: navegação mais clara e marca [Modificado] (31/12/2026)
 
 - **Botões com texto:** Anterior, Próxima, Copiar para a esquerda, Copiar para a direita, Desfazer, Refazer e Trocar os lados. Antes eram só símbolos, e a descrição sumia com as dicas do programa desligadas.
 - **Menos botões:** dos dez de navegar e copiar ficaram seis. **2 / 15 ▾** mostra a diferença atual e o total e leva à primeira ou à última. **Copiar mais ▾** reúne copiar e ir para a próxima, copiar só as linhas selecionadas e copiar tudo. Os atalhos não mudaram.

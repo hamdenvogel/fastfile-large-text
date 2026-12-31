@@ -44,6 +44,11 @@ O botão **▼** de cada lado mostra: arquivos já comparados, arquivos parecido
 - Cores: amarelo = diferença, vermelho = diferença atual, cinza = linha inexistente deste lado, claro = palavras alteradas, laranja = linha sem par, verde = cópia ainda não gravada, azul claro = bloco movido, rosa = conflito (três vias).
 - **Ao comparar**, nada fica selecionado: todas as diferenças aparecem em amarelo até você clicar ou navegar. **Opções → Ir para a primeira diferença ao comparar** muda isso. **Limpar seleção** (Opções ou botão direito) tira a seleção.
 - **Barra:** ▲ Anterior, **2 / 15 ▾** (posição; leva à primeira ou à última), ▼ Próxima, Copiar para a esquerda, Copiar para a direita e **Copiar mais ▾** (copiar e ir para a próxima, só as linhas selecionadas, tudo). A linha de estado explica o botão sob o mouse.
+- **Setas entre os painéis:** ◄ e ► copiam a diferença ao lado com um clique; ✕ desfaz aquela cópia; ✓ marca como revisada.
+- **Revisar antes de salvar:** a lista mostra antes e depois de cada alteração; o que for desmarcado continua pendente. Liga e desliga em **Opções**.
+- **Espaço:** marca a diferença como revisada e vai para a próxima. No menu **2 / 15 ▾**: ocultar as revisadas e limpar as marcas.
+- **Ferramentas > Salvar sessão / Abrir sessão:** guarda a comparação e as decisões em um arquivo `.ffmerge` para continuar depois, sem comparar de novo. Os arquivos comparados não podem ter mudado.
+- **Aviso amarelo:** um dos arquivos mudou no disco depois da comparação. **Comparar de novo** ou **Ignorar**.
 - **[Modificado] – arquivo**, acima de um lado: ele tem alterações ainda não salvas. Some ao salvar ou desfazer.
 - **Legenda** embaixo dos painéis, com a quantidade de cada tipo. Clicar num tipo vai para a próxima diferença dele.
 - **Edição no próprio painel:** Enter confirma, Esc cancela, ↑ ↓ confirma e edita a linha seguinte. Edita uma linha por vez; não insere linhas novas.

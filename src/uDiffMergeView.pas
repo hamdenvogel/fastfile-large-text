@@ -18,7 +18,7 @@ type
     Block: Integer;           { dvBlock }
     BlockRow: Int64;
     Line: array[THdSide] of Int64;   { 0 = nao existe deste lado }
-    Hidden: Int64;            { dvGap: linhas iguais escondidas }
+    Hidden: Int64;            { dvGap: linhas iguais escondidas ou, com Block, as de um bloco revisado }
   end;
 
   TDvSpan = record
@@ -35,12 +35,17 @@ type
     { Linha que sobra num bloco alterado (2 linhas trocadas por 3). }
     Extra: Boolean;
     Moved, Conflict: Boolean;
+    Seen, Taken: Boolean;     { revisado; copiado de um lado para o outro }
     { 3 arquivos: a linha da base. }
     HasBase: Boolean;
     BaseText: string;
   end;
 
   TDvDropEvent = procedure(ASide: THdSide; const APath: string) of object;
+
+  { Botoes entre os dois paineis, ao lado de cada diferenca. }
+  TDvGutter = (dgNone, dgLeft, dgDrop, dgSeen, dgRight);
+  TDvGutterEvent = procedure(ABlock: Integer; AAction: TDvGutter) of object;
 
   { AText: texto novo, se AChanged. AMove: -1/+1 para editar tambem a linha de cima/baixo. }
   TDvEditEvent = procedure(const AText: string; AChanged: Boolean; AMove: Integer) of object;
@@ -84,6 +89,18 @@ type
     FOnChange, FOnEditLine: TNotifyEvent;
     FOnKey: TKeyEvent;
     FOnDrop: TDvDropEvent;
+    FHideSeen: Boolean;
+    FHotBlock: Integer;
+    FHot: TDvGutter;
+    FOnGutter, FOnGutterHover: TDvGutterEvent;
+    procedure SetHideSeen(AValue: Boolean);
+    function HiddenBlock(I: Integer): Boolean;
+    function BlockRows(I: Integer): Int64;
+    function GutterCell: Integer;
+    function GutterW: Integer;
+    procedure SetHot(ABlock: Integer; AAction: TDvGutter);
+    procedure CMMouseLeave(var Msg: TMessage); message CM_MOUSELEAVE;
+    procedure PaintGutter(ACanvas: TCanvas);
     procedure Metrics;
     function MapW: Integer;
     function PaneRect(S: THdSide): TRect;
@@ -128,12 +145,18 @@ type
     { Recalcula linhas da tela depois de mudancas no modelo. }
     procedure Sync;
     procedure Reset;
+    { Mudou o que cada linha da tela mostra: refaz e fica no mesmo lugar. AKeepTop: sem rolar
+      ate' o cursor. }
+    procedure Remap(const AChange: TProc; AKeepTop: Boolean = False);
     function Resolve(const ARow: Int64; out R: TDvRow): Boolean;
     function RowOfBlock(I: Integer): Int64;
     function RowOfLine(S: THdSide; const ALine: Int64): Int64;
     procedure GotoRow(const ARow: Int64; ACenter: Boolean = True);
     { ADir: -1/+1 a partir do cursor; -2 primeira; 2 ultima. }
-    function GotoDiff(ADir: Integer): Boolean;
+    function GotoDiff(ADir: Integer; ASkipSeen: Boolean = False): Boolean;
+    { O botao entre os paineis neste ponto, e onde fica o de um bloco (vazio: fora da tela). }
+    function GutterAt(X, Y: Integer; out ABlock: Integer): TDvGutter;
+    function GutterRect(ABlock: Integer; AAction: TDvGutter): TRect;
     procedure ScrollWheel(ADelta: Integer);
     { Abre o editor sobre a linha do cursor, no lado atual. }
     procedure BeginEdit(const AText: string; const AOnAccept: TDvEditEvent);
@@ -152,6 +175,10 @@ type
     function SelectedBlocks(out AFirst, ALast: TDvRow): Boolean;
     property Model: THugeDiff read FModel write FModel;
     property Context: Integer read FContext write SetContext;   { -1 = todas as linhas }
+    { Blocos revisados viram uma linha so'. }
+    property HideSeen: Boolean read FHideSeen write SetHideSeen;
+    property OnGutter: TDvGutterEvent read FOnGutter write FOnGutter;
+    property OnGutterHover: TDvGutterEvent read FOnGutterHover write FOnGutterHover;
     property Total: Int64 read FTotal;
     property Caret: Int64 read FCaret;
     property Side: THdSide read FSide write FSide;
@@ -184,6 +211,7 @@ const
   { Do FastMerge: bloco movido e conflito entre tres arquivos. }
   cDvMoved = TColor($00FFDCBE);
   cDvConflict = TColor($00BE96FF);
+  cDvSeen = TColor($00CCE0E6);
 
 { Trechos diferentes entre duas linhas: por palavra ou, dentro de uma palavra muito longa (dados
   de largura fixa), por caractere. }
@@ -392,6 +420,7 @@ begin
   FCur := -1;
   FMapVersion := -1;
   FDetailRow := -1;
+  FHotBlock := -1;
   ParentFont := False;
   Font.Name := 'Consolas';
   Font.Size := 9;
@@ -576,7 +605,7 @@ begin
     for N := 1 to FMapCount do
     begin
       Mid := (From + N) mod FMapCount;
-      if FModel.Blocks[Mid].Kind = AKind then
+      if (FModel.Blocks[Mid].Kind = AKind) and not HiddenBlock(Mid) then
       begin
         I := Mid;
         Break;
@@ -628,9 +657,172 @@ begin
   W := Max(100, ClientWidth - MapW);
   L := Round(W * FSplit);
   if S = hdLeft then
-    Result := Rect(MapW, 0, MapW + L - 2, DetailRect.Top)
+    Result := Rect(MapW, 0, MapW + L - GutterW div 2, DetailRect.Top)
   else
-    Result := Rect(MapW + L + 2, 0, ClientWidth, DetailRect.Top);
+    Result := Rect(MapW + L - GutterW div 2 + GutterW, 0, ClientWidth, DetailRect.Top);
+end;
+
+{ --- entre os paineis --- }
+
+function TDiffMergeView.GutterCell: Integer;
+begin
+  Result := EnsureRange(FLineH, 14, 32);
+end;
+
+function TDiffMergeView.GutterW: Integer;
+begin
+  Result := 3 * GutterCell + 4;
+end;
+
+{ Os botoes ficam na primeira linha visivel de cada bloco. }
+function TDiffMergeView.GutterRect(ABlock: Integer; AAction: TDvGutter): TRect;
+var
+  I, K: Integer;
+begin
+  Result := Rect(0, 0, 0, 0);
+  if (AAction = dgNone) or not Assigned(FModel) or not FModel.Ready then Exit;
+  for I := 0 to High(FCells) do
+    if (FCells[I].Row.Block = ABlock) and (FCells[I].Row.Hidden >= 0) then
+    begin
+      if (I + 1) * FLineH > DetailRect.Top then Exit;
+      if FCells[I].Row.Kind = dvGap then
+      begin
+        if AAction <> dgSeen then Exit;
+      end
+      else if FCells[I].Taken then
+      begin
+        if AAction <> dgDrop then Exit;
+      end
+      else if (AAction = dgDrop) or (AAction = dgSeen) and FCells[I].Trivial then Exit;
+      K := 1;
+      if AAction = dgLeft then K := 0 else if AAction = dgRight then K := 2;
+      Result.Left := PaneRect(hdLeft).Right + 2 + K * GutterCell;
+      Result.Top := I * FLineH;
+      Result.Right := Result.Left + GutterCell;
+      Result.Bottom := Result.Top + FLineH;
+      Exit;
+    end;
+end;
+
+function TDiffMergeView.GutterAt(X, Y: Integer; out ABlock: Integer): TDvGutter;
+var
+  I: Integer;
+  G: TDvGutter;
+begin
+  Result := dgNone;
+  ABlock := -1;
+  if (X < PaneRect(hdLeft).Right) or (X >= PaneRect(hdRight).Left) or (Y < 0) or (Y >= DetailRect.Top) then Exit;
+  I := Y div Max(1, FLineH);
+  if (I > High(FCells)) or (FCells[I].Row.Block < 0) then Exit;
+  for G := dgLeft to dgRight do
+    if PtInRect(GutterRect(FCells[I].Row.Block, G), Point(X, Y)) then
+    begin
+      ABlock := FCells[I].Row.Block;
+      Exit(G);
+    end;
+end;
+
+procedure TDiffMergeView.SetHot(ABlock: Integer; AAction: TDvGutter);
+begin
+  if AAction = dgNone then ABlock := -1;
+  if (ABlock = FHotBlock) and (AAction = FHot) then Exit;
+  FHotBlock := ABlock;
+  FHot := AAction;
+  Invalidate;
+  if Assigned(FOnGutterHover) then FOnGutterHover(ABlock, AAction);
+end;
+
+procedure TDiffMergeView.CMMouseLeave(var Msg: TMessage);
+begin
+  inherited;
+  SetHot(-1, dgNone);
+end;
+
+procedure TDiffMergeView.PaintGutter(ACanvas: TCanvas);
+var
+  Area, R: TRect;
+  I, Last, X, Y, D: Integer;
+  G: TDvGutter;
+begin
+  Area := Rect(PaneRect(hdLeft).Right, 0, PaneRect(hdRight).Left, DetailRect.Top);
+  ACanvas.Brush.Color := clBtnFace;
+  ACanvas.FillRect(Area);
+  ACanvas.Brush.Color := clBtnShadow;
+  ACanvas.FillRect(Rect(Area.Left, Area.Top, Area.Left + 1, Area.Bottom));
+  ACanvas.FillRect(Rect(Area.Right - 1, Area.Top, Area.Right, Area.Bottom));
+  Last := -1;
+  for I := 0 to High(FCells) do
+  begin
+    if (FCells[I].Row.Block < 0) or (FCells[I].Row.Block = Last) then Continue;
+    Last := FCells[I].Row.Block;
+    for G := dgLeft to dgRight do
+    begin
+      R := GutterRect(Last, G);
+      if R.Right <= R.Left then Continue;
+      if (FHotBlock = Last) and (FHot = G) then
+      begin
+        ACanvas.Brush.Color := clWhite;
+        ACanvas.Pen.Color := clBtnShadow;
+        ACanvas.Pen.Width := 1;
+        ACanvas.Rectangle(R);
+      end;
+      { Desenhado, e nao letra: igual em qualquer fonte. }
+      X := (R.Left + R.Right) div 2;
+      Y := (R.Top + R.Bottom) div 2;
+      D := Max(3, GutterCell div 4);
+      case G of
+        dgLeft, dgRight:
+          begin
+            ACanvas.Brush.Color := $00B06000;
+            ACanvas.Pen.Color := $00B06000;
+            if G = dgLeft then ACanvas.Polygon([Point(X + D, Y - D), Point(X + D, Y + D), Point(X - D, Y)])
+            else ACanvas.Polygon([Point(X - D, Y - D), Point(X - D, Y + D), Point(X + D, Y)]);
+          end;
+        dgDrop, dgSeen:
+          begin
+            ACanvas.Pen.Width := Max(2, GutterCell div 9);
+            if G = dgDrop then
+            begin
+              ACanvas.Pen.Color := $003030C0;
+              ACanvas.MoveTo(X - D, Y - D);
+              ACanvas.LineTo(X + D, Y + D);
+              ACanvas.MoveTo(X + D, Y - D);
+              ACanvas.LineTo(X - D, Y + D);
+            end
+            else
+            begin
+              if FCells[I].Seen then ACanvas.Pen.Color := $00308030 else ACanvas.Pen.Color := $00B8B8B8;
+              ACanvas.MoveTo(X - D, Y);
+              ACanvas.LineTo(X - D div 3, Y + D - 1);
+              ACanvas.LineTo(X + D, Y - D + 1);
+            end;
+            ACanvas.Pen.Width := 1;
+          end;
+      end;
+    end;
+  end;
+end;
+
+{ --- blocos revisados --- }
+
+function TDiffMergeView.HiddenBlock(I: Integer): Boolean;
+begin
+  Result := FHideSeen and FModel.Blocks[I].Seen;
+end;
+
+function TDiffMergeView.BlockRows(I: Integer): Int64;
+begin
+  if HiddenBlock(I) then Result := 1 else Result := FModel.Blocks[I].Rows;
+end;
+
+procedure TDiffMergeView.SetHideSeen(AValue: Boolean);
+begin
+  if AValue = FHideSeen then Exit;
+  Remap(
+    procedure
+    begin
+      FHideSeen := AValue;
+    end);
 end;
 
 function TDiffMergeView.VisibleRows: Integer;
@@ -707,7 +899,7 @@ begin
     for I := From to FModel.Count - 1 do
     begin
       FMap[I] := Row;
-      Inc(Row, GapRows(I, GapLines(I)) + FModel.Blocks[I].Rows);
+      Inc(Row, GapRows(I, GapLines(I)) + BlockRows(I));
     end;
     FMapCount := FModel.Count;
     FMap[FMapCount] := Row;
@@ -779,8 +971,14 @@ begin
     end;
     Dec(K, Rows);
     if Lo >= FMapCount then Exit(False);
-    R.Kind := dvBlock;
     R.Block := Lo;
+    if HiddenBlock(Lo) then
+    begin
+      R.Kind := dvGap;
+      R.Hidden := FModel.Blocks[Lo].Rows;
+      Exit;
+    end;
+    R.Kind := dvBlock;
     R.BlockRow := K;
     for S := hdLeft to hdRight do
       if K < FModel.Blocks[Lo].Count[S] then
@@ -822,7 +1020,8 @@ begin
     begin
       B := FModel.Blocks[Lo];
       if (ALine >= B.Line[S]) then
-        Exit(FMap[Lo] + GapRows(Lo, GapLines(Lo)) + ALine - B.Line[S]);
+        if HiddenBlock(Lo) then Exit(FMap[Lo] + GapRows(Lo, GapLines(Lo)))
+        else Exit(FMap[Lo] + GapRows(Lo, GapLines(Lo)) + ALine - B.Line[S]);
     end;
     if Lo > 0 then
       K := ALine - FModel.Blocks[Lo - 1].Line[S] - FModel.Blocks[Lo - 1].Count[S]
@@ -854,7 +1053,11 @@ begin
     C.Row.Hidden := -1;
     Exit;
   end;
-  if C.Row.Kind = dvGap then Exit;
+  if C.Row.Kind = dvGap then
+  begin
+    C.Seen := C.Row.Block >= 0;
+    Exit;
+  end;
   if C.Row.Kind = dvBlock then
   begin
     FModel.Lock;
@@ -862,6 +1065,8 @@ begin
     FModel.Unlock;
     C.Trivial := B.Trivial;
     C.Pending := B.Pending;
+    C.Seen := B.Seen;
+    C.Taken := B.Take <> htNone;
     C.Moved := B.Kind = hkMoved;
     C.Conflict := B.Kind = hkConflict;
     if (B.Base > 0) and (C.Row.BlockRow < B.BaseCount) then
@@ -1081,6 +1286,7 @@ var
         else if D.Line[Q] = 0 then Cv.Brush.Color := cDvGhost
         else if B.Trivial then Cv.Brush.Color := cDvTrivial
         else if D.Block = FCur then Cv.Brush.Color := cDvSel
+        else if B.Seen then Cv.Brush.Color := cDvSeen
         else if B.Conflict then Cv.Brush.Color := cDvConflict
         else if B.Moved > 0 then Cv.Brush.Color := cDvMoved
         else Cv.Brush.Color := cDvDiff;
@@ -1121,13 +1327,14 @@ begin
       R := Rect(P.Left + FNumW, Y, P.Right, Min(Y + FLineH, P.Bottom));
       if C.Row.Kind = dvGap then
       begin
-        Cv.Brush.Color := cDvTrivial;
+        if C.Row.Block >= 0 then Cv.Brush.Color := cDvSeen else Cv.Brush.Color := cDvTrivial;
         if C.Row.Hidden < 0 then Cv.Brush.Color := clWhite;
         Cv.FillRect(Rect(P.Left, R.Top, P.Right, R.Bottom));
         if C.Row.Hidden > 0 then
         begin
           Cv.Font.Color := clGray;
-          Txt := DvUiText(Format(TrText('DiffX.Hidden: %s'), [FormatFloat('#,##0', C.Row.Hidden)]));
+          if C.Row.Block >= 0 then Txt := TrText('FMx.SeenHidden: %s') else Txt := TrText('DiffX.Hidden: %s');
+          Txt := DvUiText(Format(Txt, [FormatFloat('#,##0', C.Row.Hidden)]));
           Cv.TextRect(R, R.Left + 3, R.Top + 1, Txt);
           Cv.Font.Color := clBlack;
         end;
@@ -1144,6 +1351,7 @@ begin
           Back := cDvSel;
           Mark := cDvSelWord;
         end
+        else if C.Seen then Back := cDvSeen
         else if C.Conflict then Back := cDvConflict
         else if C.Moved then Back := cDvMoved
         else Back := cDvDiff;
@@ -1177,8 +1385,7 @@ begin
   end;
   { Divisoria }
   P := PaneRect(hdLeft);
-  Cv.Brush.Color := clBtnShadow;
-  Cv.FillRect(Rect(P.Right, 0, PaneRect(hdRight).Left, P.Bottom));
+  PaintGutter(Cv);
   if Assigned(FModel) then PaintMap
   else
   begin
@@ -1437,6 +1644,8 @@ begin
     Mid := (Lo + Hi) div 2;
     if FMap[Mid + 1] <= A then Lo := Mid + 1 else Hi := Mid;
   end;
+  { Um bloco escondido nao e' ponta de selecao. }
+  while (Lo < FMapCount) and HiddenBlock(Lo) do Inc(Lo);
   if (Lo >= FMapCount) or (RowOfBlock(Lo) > Z) then Exit;
   S := Max(A, RowOfBlock(Lo));
   if not Resolve(S, AFirst) then Exit;
@@ -1446,6 +1655,7 @@ begin
     Mid := (Lo + Hi + 1) div 2;
     if RowOfBlock(Mid) <= Z then Lo := Mid else Hi := Mid - 1;
   end;
+  while (Lo > AFirst.Block) and HiddenBlock(Lo) do Dec(Lo);
   FModel.Lock;
   B := FModel.Blocks[Lo];
   FModel.Unlock;
@@ -1478,7 +1688,7 @@ begin
   Changed;
 end;
 
-function TDiffMergeView.GotoDiff(ADir: Integer): Boolean;
+function TDiffMergeView.GotoDiff(ADir: Integer; ASkipSeen: Boolean): Boolean;
 var
   I, Lo, Hi, Mid, D: Integer;
   B: THdBlock;
@@ -1508,7 +1718,7 @@ begin
     FModel.Lock;
     B := FModel.Blocks[I];
     FModel.Unlock;
-    if not B.Trivial and (B.Take = htNone) then
+    if not B.Trivial and (B.Take = htNone) and not (B.Seen and (ASkipSeen or FHideSeen)) then
     begin
       GotoRow(RowOfBlock(I));
       Exit(True);
@@ -1518,18 +1728,65 @@ begin
 end;
 
 procedure TDiffMergeView.SetContext(const Value: Integer);
-var
-  R: TDvRow;
-  Ok, Was: Boolean;
 begin
   if FContext = Value then Exit;
+  Remap(
+    procedure
+    begin
+      FContext := Value;
+    end);
+end;
+
+procedure TDiffMergeView.Remap(const AChange: TProc; AKeepTop: Boolean);
+var
+  R, T: TDvRow;
+  Ok, Was, TopOk: Boolean;
+  Off: Integer;
+
+  { A linha dos arquivos que esta' em ARow, mesmo com o bloco escondido. }
+  function At(const ARow: Int64; out X: TDvRow): Boolean;
+  begin
+    Result := Resolve(ARow, X);
+    if not Result or (X.Kind <> dvGap) then Exit;
+    if X.Block < 0 then Exit(False);
+    if FModel.Blocks[X.Block].Count[hdLeft] > 0 then
+      X.Line[hdLeft] := FModel.Blocks[X.Block].Line[hdLeft]
+    else
+      X.Line[hdRight] := FModel.Blocks[X.Block].Line[hdRight];
+  end;
+
+  function RowOf(const X: TDvRow): Int64;
+  begin
+    if X.Line[hdLeft] > 0 then Result := RowOfLine(hdLeft, X.Line[hdLeft])
+    else Result := RowOfLine(hdRight, X.Line[hdRight]);
+  end;
+
+begin
   Was := FPicked;
-  Ok := Resolve(FCaret, R);
-  FContext := Value;
+  Ok := At(FCaret, R);
+  Off := 0;
+  TopOk := False;
+  if AKeepTop then
+    while (Off < VisibleRows) and not TopOk do
+    begin
+      TopOk := At(FTop + Off, T);
+      if not TopOk then Inc(Off);
+    end;
+  AChange();
   FMapVersion := -1;
   Sync;
-  if Ok and (R.Line[hdLeft] > 0) then GotoRow(RowOfLine(hdLeft, R.Line[hdLeft]))
-  else if Ok and (R.Line[hdRight] > 0) then GotoRow(RowOfLine(hdRight, R.Line[hdRight]));
+  if AKeepTop then
+  begin
+    { A tela nao sai do lugar, mesmo com o cursor longe dela. }
+    if Ok then FCaret := EnsureRange(RowOf(R), 0, Max(Int64(0), FTotal - 1));
+    FAnchor := FCaret;
+    if TopOk then FTop := RowOf(T) - Off;
+    FCellsOk := False;
+    UpdateBars;
+    Changed;
+    Exit;
+  end;
+  if Ok then GotoRow(RowOf(R));
   if not Was then ClearSelection;
 end;
 
@@ -1542,6 +1799,8 @@ end;
 procedure TDiffMergeView.MouseDown(Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
 var
   Row: Int64;
+  B: Integer;
+  G: TDvGutter;
 begin
   inherited;
   if CanFocus and not Focused then SetFocus;
@@ -1554,7 +1813,17 @@ begin
   end;
   if (X >= PaneRect(hdLeft).Right - 2) and (X <= PaneRect(hdRight).Left + 2) then
   begin
-    FSplitting := Button = mbLeft;
+    { Uma edicao aberta pode criar um bloco: primeiro ela, depois o botao sob o mouse. }
+    EndEdit(True);
+    LoadCells;
+    G := GutterAt(X, Y, B);
+    if G = dgNone then FSplitting := Button = mbLeft
+    { O segundo clique de um duplo nao desfaz o primeiro. }
+    else if (Button = mbLeft) and not (ssDouble in Shift) and not FBusy and Assigned(FOnGutter) then
+    begin
+      SetHot(-1, dgNone);
+      FOnGutter(B, G);
+    end;
     Exit;
   end;
   if X < PaneRect(hdRight).Left then FSide := hdLeft else FSide := hdRight;
@@ -1575,6 +1844,8 @@ end;
 procedure TDiffMergeView.MouseMove(Shift: TShiftState; X, Y: Integer);
 var
   Row: Int64;
+  B: Integer;
+  G: TDvGutter;
 begin
   inherited;
   if FSplitting then
@@ -1584,7 +1855,11 @@ begin
     Invalidate;
     Exit;
   end;
-  if (X >= PaneRect(hdLeft).Right - 2) and (X <= PaneRect(hdRight).Left + 2) and
+  G := dgNone;
+  if not FSelecting then G := GutterAt(X, Y, B);
+  SetHot(B, G);
+  if G <> dgNone then Cursor := crHandPoint
+  else if (X >= PaneRect(hdLeft).Right - 2) and (X <= PaneRect(hdRight).Left + 2) and
      (Y < DetailRect.Top) then Cursor := crHSplit
   else Cursor := crDefault;
   if not FSelecting then Exit;
@@ -1606,9 +1881,13 @@ begin
 end;
 
 procedure TDiffMergeView.DblClick;
+var
+  X: Integer;
 begin
   inherited;
   FSelecting := False;
+  X := ScreenToClient(Mouse.CursorPos).X;
+  if (X >= PaneRect(hdLeft).Right - 2) and (X <= PaneRect(hdRight).Left + 2) then Exit;
   if (FTotal > 0) and (ScreenToClient(Mouse.CursorPos).X >= MapW) and Assigned(FOnEditLine) then
     FOnEditLine(Self);
 end;

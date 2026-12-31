@@ -10,7 +10,7 @@ const
   APPLICATION_NAME = 'FastFile';
   APPLICATION_EDITION = 'Professional';
   APPLICATION_DISPLAY_NAME = APPLICATION_NAME + ' ' + APPLICATION_EDITION;
-  APPLICATION_VERSION = '3.0.5.306';
+  APPLICATION_VERSION = '3.0.5.310';
   APPLICATION_FULLNAME = 'Professional editor for huge text files';
   APPLICATION_DEVELOPER = 'Copyright (c) 2025 - 2026, Hamden Vogel.' + #13#10 + 'All rights reserved.';
   ASKIN_INI = 'ASkin.ini';
@@ -473,7 +473,45 @@ const
     '*******************************************************'#13#10 +
     ''#13#10 +
     '-------------------------------------------------------'#13#10 +
-    '  v3.0.5.306  (2026-12-31)  (current)'#13#10 +
+    '  v3.0.5.310  (2026-12-31)  (current)'#13#10 +
+    '-------------------------------------------------------'#13#10 +
+    '  FastMerge warns when a file changes on disk:'#13#10 +
+    '    A notice appears after the comparison, with Compare again and'#13#10 +
+    '      Ignore. Saves made by FastMerge itself do not count.'#13#10 +
+    '    It reads only size and date, in the background.'#13#10 +
+    ''#13#10 +
+    '-------------------------------------------------------'#13#10 +
+    '  v3.0.5.309  (2026-12-31)'#13#10 +
+    '-------------------------------------------------------'#13#10 +
+    '  FastMerge, reviewed differences:'#13#10 +
+    '    Space, or the tick between the panes, marks a difference as'#13#10 +
+    '      reviewed and goes to the next one.'#13#10 +
+    '    Progress in the bottom line: Reviewed: 120 of 450.'#13#10 +
+    '    2 / 15 menu: hide the reviewed ones or clear all marks.'#13#10 +
+    '    The marks stay after comparing the same files again.'#13#10 +
+    ''#13#10 +
+    '-------------------------------------------------------'#13#10 +
+    '  v3.0.5.308  (2026-12-31)'#13#10 +
+    '-------------------------------------------------------'#13#10 +
+    '  FastMerge, save and resume the session:'#13#10 +
+    '    Tools > Save session keeps the comparison, the decisions not'#13#10 +
+    '      saved yet and the reviewed marks in a .ffmerge file.'#13#10 +
+    '    Tools > Open session, or dropping the file, continues without'#13#10 +
+    '      comparing again, at any file size.'#13#10 +
+    '    If one of the files changed, it says which and opens nothing.'#13#10 +
+    ''#13#10 +
+    '-------------------------------------------------------'#13#10 +
+    '  v3.0.5.307  (2026-12-31)'#13#10 +
+    '-------------------------------------------------------'#13#10 +
+    '  FastMerge, arrows and review before saving:'#13#10 +
+    '    Arrows between the two panes: one click copies the difference,'#13#10 +
+    '      and the X undoes that copy.'#13#10 +
+    '    Before saving, a list shows the line, before and after of each'#13#10 +
+    '      change. Unchecked changes stay pending.'#13#10 +
+    '    Can be turned off in Options.'#13#10 +
+    ''#13#10 +
+    '-------------------------------------------------------'#13#10 +
+    '  v3.0.5.306  (2026-12-31)'#13#10 +
     '-------------------------------------------------------'#13#10 +
     '  FastMerge, clearer navigation:'#13#10 +
     '    The buttons have text: Previous, Next, Copy to the left, Copy'#13#10 +

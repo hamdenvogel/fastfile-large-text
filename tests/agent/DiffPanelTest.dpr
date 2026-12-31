@@ -10,7 +10,7 @@ uses
   Vcl.Forms, Vcl.Buttons, Vcl.Controls, Vcl.Graphics, Vcl.Menus, Vcl.Imaging.pngimage,
   Winapi.CommCtrl, Vcl.StdCtrls, Vcl.ExtCtrls, Vcl.ComCtrls, uDiffRules, uDiffLegend, uKeyDiff, uKeyDiffPanel,
   uPatchApply, uFastMergeDlgs, uFastMergeLog, uI18nFastMerge,
-  uI18n, uBidiLayout, uHugeDiff, uDiffMergeView, uDiffMergePanel, uDiffVersions, uFastMergeUI, uDiffExport,
+  uI18n, uBidiLayout, uHugeDiff, uDiffMergeView, uDiffMergePanel, uDiffVersions, uFastMergeUI, uDiffExport, uDiffWatch,
   sSpeedButton;
 
 function PrintWindow(Wnd: HWND; DC: HDC; Flags: UINT): BOOL; stdcall; external user32;
@@ -613,6 +613,7 @@ begin
     Check('host left file', SameText(M.Panel.PathEdit(hdLeft).Text, Dir + 'h1.txt'));
     Check('host fills tab', (M.Parent = F) and (M.ClientWidth = F.ClientWidth));
     P := M.Panel;
+    P.ReviewSave := False;
     P.PathEdit(hdRight).Text := Dir + 'h2.txt';
     CompareWait;
     Check('host compared', P.Model.State = hsDone);
@@ -699,12 +700,22 @@ begin
   Key(VK_RIGHT, [ssAlt]);
   Key(VK_DOWN, [ssAlt]);
   Key(VK_LEFT, [ssAlt]);
+  Key(VK_SPACE, []);
   Shot('pt_modificado');
+  P.View.HideSeen := True;
+  Shot('pt_revisada_escondida');
+  P.View.HideSeen := False;
   P.View.Context := 3;
   P.ApplyLanguage;
   Shot('pt_so_diferencas');
   F.Width := 760;
   Shot('pt_estreito');
+  PutFile(Dir + 'clientes.log', GetFile(Dir + 'clientes.log') + 'x');
+  Pump(1200);
+  F.Width := 560;
+  Shot('pt_aviso_560');
+  F.Width := 1000;
+  Shot('pt_aviso_1000');
   F.Width := 1200;
   SetCurrentLanguage(alGerman);
   P.ApplyLanguage;
@@ -713,6 +724,7 @@ begin
   P.ApplyLanguage;
   BidiApplyForm(F);
   Shot('ar');
+  P.ClearAll;
 end;
 
 { --- legenda, edicao direta, ferramentas -------------------------------------------- }
@@ -926,6 +938,7 @@ begin
     Check('option is kept', C);
   finally
     P := Panel;
+  P.ReviewSave := False;
     Second.Free;
   end;
   Pick('FMx.GoFirst', C, E, True);
@@ -1639,6 +1652,7 @@ begin
   try
     M.OnEscapeEmbedded := H.OnEscape;
     P := M.Panel;
+    P.ReviewSave := False;
     P.WaitAfterMs := 0;
     P.PathEdit(hdRight).Text := Dir + 'c2.txt';
     TFmLog.Clear;
@@ -1775,6 +1789,599 @@ begin
   end;
 end;
 
+{ --- setas, revisao, sessao, revisadas e aviso de disco --- }
+
+procedure ClickAt(const R: TRect; ADouble: Boolean = False);
+var
+  X, Y: Integer;
+begin
+  X := (R.Left + R.Right) div 2;
+  Y := (R.Top + R.Bottom) div 2;
+  SendMessage(P.View.Handle, WM_MOUSEMOVE, 0, MakeLParam(X, Y));
+  if ADouble then SendMessage(P.View.Handle, WM_LBUTTONDBLCLK, MK_LBUTTON, MakeLParam(X, Y))
+  else SendMessage(P.View.Handle, WM_LBUTTONDOWN, MK_LBUTTON, MakeLParam(X, Y));
+  SendMessage(P.View.Handle, WM_LBUTTONUP, 0, MakeLParam(X, Y));
+  Pump;
+end;
+
+{ Decisoes ao acaso, inclusive linhas editadas. }
+procedure RandomDecisions;
+var
+  I, K: Integer;
+  R: TDvRow;
+begin
+  for K := 1 to 6 do
+    case Random(4) of
+      0, 1:
+        begin
+          I := Random(P.Model.Count);
+          P.Model.TakeBlocks(I, I, THdTake(Random(3)));
+        end;
+      2:
+        begin
+          P.View.Sync;
+          if P.View.Resolve(Random(P.View.Total), R) then
+            if (R.Kind = dvEqual) and (R.Line[hdLeft] > 0) then
+              P.Model.EditLine(THdSide(Random(2)), -1, 0, R.Line[hdLeft], R.Line[hdRight], 'edited ' + IntToStr(K))
+            else if (R.Kind = dvBlock) and (R.Line[hdLeft] > 0) then
+              P.Model.EditLine(hdLeft, R.Block, R.BlockRow, 0, 0, 'EDITED ' + IntToStr(K));
+        end;
+      3:
+        begin
+          I := Random(P.Model.Count);
+          P.Model.MarkSeen(I, I, True);
+        end;
+    end;
+  P.View.Sync;
+end;
+
+function State: string;
+var
+  I: Integer;
+  S: THdSide;
+  B: THdBlock;
+begin
+  Result := Format('%d/%d/%d', [P.Model.Count, P.Model.DiffTotal, P.Model.DiffLines]);
+  for I := 0 to P.Model.Count - 1 do
+  begin
+    B := P.Model.Blocks[I];
+    Result := Result + Format('|%d%d%d%d', [Ord(B.Take), Ord(B.Seen), Ord(B.Trivial), Ord(B.Conflict)]);
+    for S := hdLeft to hdRight do
+    begin
+      Result := Result + Format(',%d+%d@%d+%d', [B.Line[S], B.Count[S], B.Ofs[S], B.Len[S]]);
+      if B.Edit[S] <> 0 then Result := Result + '=' + string(P.Model.EditText(B.Edit[S]));
+    end;
+    Result := Result + Format('~%d~%d+%d', [B.Moved, B.Base, B.BaseCount]);
+  end;
+end;
+
+procedure RandomScreen(const A, B: string);
+var
+  L, R: RawByteString;
+begin
+  P.ClearAll;
+  repeat until RandomPair(L, R) > 1;
+  PutFile(A, L);
+  PutFile(B, R);
+  P.SetFiles(A, B);
+  CompareWait;
+end;
+
+procedure TestGutter;
+var
+  I: Integer;
+  Row, Tot: Int64;
+  L, R: RawByteString;
+  B: Integer;
+begin
+  L := '';
+  R := '';
+  for I := 1 to 60 do
+  begin
+    L := L + RawByteString('line ' + IntToStr(I) + ' left'#10);
+    if I mod 10 = 5 then R := R + RawByteString('line ' + IntToStr(I) + ' right'#10)
+    else R := R + RawByteString('line ' + IntToStr(I) + ' left'#10);
+  end;
+  PutFile(Dir + 'g1.txt', L);
+  PutFile(Dir + 'g2.txt', R);
+  P.SetFiles(Dir + 'g1.txt', Dir + 'g2.txt');
+  CompareWait;
+  P.View.GotoRow(0);
+  P.View.ClearSelection;
+  Pump(100);
+  Check('gutter found', P.View.GutterAt((P.View.GutterRect(0, dgLeft).Left + P.View.GutterRect(0, dgLeft).Right) div 2,
+    P.View.GutterRect(0, dgLeft).Top + 3, B) = dgLeft);
+  Check('gutter block', B = 0);
+  Check('no undo arrow yet', P.View.GutterRect(0, dgDrop).IsEmpty);
+  Check('no arrow on equal lines', P.View.GutterAt(P.View.GutterRect(0, dgLeft).Left + 3, 2, B) = dgNone);
+  ClickAt(P.View.GutterRect(0, dgRight));
+  Check('arrow right', P.Model.Blocks[0].Take = htLeft);
+  Check('nothing selected by the arrow', not P.View.HasSelection and (P.View.Caret = 0));
+  Pump(50);
+  Check('taken shows only undo', P.View.GutterRect(0, dgLeft).IsEmpty and not P.View.GutterRect(0, dgDrop).IsEmpty);
+  ClickAt(P.View.GutterRect(1, dgLeft));
+  Check('arrow left', P.Model.Blocks[1].Take = htRight);
+  Pump(50);
+  ClickAt(P.View.GutterRect(1, dgDrop));
+  Check('undo this copy', P.Model.Blocks[1].Take = htNone);
+  Pump(50);
+  Check('modified mark', (P.ModifiedText(hdRight) <> '') and (P.ModifiedText(hdLeft) = ''));
+  { O segundo clique de um duplo nao desfaz. }
+  ClickAt(P.View.GutterRect(1, dgLeft));
+  Pump(50);
+  ClickAt(P.View.GutterRect(1, dgDrop), True);
+  Check('double click keeps the copy', P.Model.Blocks[1].Take = htRight);
+  P.Model.TakeBlocks(1, 1, htNone);
+  P.View.Sync;
+  Pump(50);
+  ClickAt(P.View.GutterRect(2, dgSeen));
+  Check('tick marks', P.Model.Blocks[2].Seen);
+  Pump(50);
+  ClickAt(P.View.GutterRect(2, dgSeen));
+  Check('tick unmarks', not P.Model.Blocks[2].Seen);
+  { Escondendo as revisadas, a tela nao pula para o cursor. }
+  P.View.HideSeen := True;
+  Tot := P.View.Total;
+  P.View.GotoRow(0);
+  for I := 1 to 5 do P.View.ScrollWheel(-WHEEL_DELTA);
+  Pump(100);
+  Row := P.View.GutterRect(3, dgSeen).Top;
+  Check('block 3 on the screen', not P.View.GutterRect(3, dgSeen).IsEmpty);
+  ClickAt(P.View.GutterRect(3, dgSeen));
+  Pump(100);
+  Check('tick keeps the place', P.View.GutterRect(3, dgSeen).Top = Row);
+  Check('one row stays', P.View.Total = Tot);
+  ClickAt(P.View.GutterRect(3, dgSeen));
+  Check('hidden one comes back', not P.Model.Blocks[3].Seen);
+  P.View.HideSeen := False;
+  Key(Ord('S'), [ssCtrl]);
+  WaitJob;
+  L := GetFile(Dir + 'g2.txt');
+  Check('arrow saved', (Pos('line 5 left', L) > 0) and (Pos('line 15 right', L) > 0));
+end;
+
+{ AFrom..ATo: partes que rodam ao mesmo tempo, cada uma com o seu sorteio. }
+procedure TestReview(AFrom, ATo: Integer);
+var
+  I, J, N, Seen: Integer;
+  L1, R1, L2, R2: RawByteString;
+  Cancel: Boolean;
+  Skipped: Integer;
+  V: TListView;
+  K: Word;
+  D: TForm;
+
+  procedure Settle;
+  var
+    T: Cardinal;
+  begin
+    WaitJob;
+    T := GetTickCount;
+    repeat Pump(200) until (P.Model.State <> hsRunning) or (GetTickCount - T > 20000);
+    Pump(200);
+  end;
+
+begin
+  Cancel := False;
+  Seen := 0;
+  FmDlgProbe :=
+    function(ADlg: TObject): Boolean
+    var
+      Q: Integer;
+    begin
+      Inc(Seen);
+      D := TForm(ADlg);
+      V := nil;
+      for Q := 0 to D.ComponentCount - 1 do
+        if D.Components[Q] is TListView then V := TListView(D.Components[Q]);
+      V.HandleNeeded;
+      N := V.Items.Count;
+      Skipped := 0;
+      for Q := 0 to N - 1 do
+      begin
+        Check('review row has text', (V.Items[Q].SubItems.Count = 3) and (V.Items[Q].SubItems[0] <> '') and
+          (V.Items[Q].SubItems[1] + V.Items[Q].SubItems[2] <> ''));
+        if (Random(2) = 0) and (Skipped < N - 1) then
+        begin
+          ListView_SetItemState(V.Handle, -1, 0, LVIS_SELECTED);
+          ListView_SetItemState(V.Handle, Q, LVIS_SELECTED, LVIS_SELECTED);
+          K := VK_SPACE;
+          V.OnKeyDown(V, K, []);
+          Inc(Skipped);
+          Check('review box off', V.Items[Q].Caption[1] = #$2610);
+        end;
+      end;
+      Result := not Cancel;
+    end;
+  try
+    RandSeed := RandSeed + AFrom;
+    for I := AFrom to ATo do
+    begin
+      RandomScreen(Dir + 'r1.txt', Dir + 'r2.txt');
+      RandomDecisions;
+      { Ultima linha sem quebra: grava e compara de novo; o que ficou volta depois. }
+      if I mod 5 = 0 then
+      begin
+        L1 := GetFile(Dir + 'r1.txt');
+        SetLength(L1, Length(L1) - 2);
+        PutFile(Dir + 'r1.txt', L1 + 'z');
+        PutFile(Dir + 'r2.txt', GetFile(Dir + 'r2.txt') + 'more'#13#10'last');
+        P.ReviewSave := False;
+        P.Model.TakeBlocks(0, P.Model.Count - 1, htNone);
+        P.ClearAll;
+        P.SetFiles(Dir + 'r1.txt', Dir + 'r2.txt');
+        CompareWait;
+        P.Model.TakeBlocks(P.Model.Count - 1, P.Model.Count - 1, htRight);
+        P.Model.TakeBlocks(0, 0, htLeft);
+        P.View.Sync;
+      end;
+      if P.Model.PendingCount(hdLeft) + P.Model.PendingCount(hdRight) = 0 then Continue;
+      { O resultado de salvar tudo de uma vez, em copias. }
+      L1 := GetFile(Dir + 'r1.txt');
+      R1 := GetFile(Dir + 'r2.txt');
+      P.ReviewSave := False;
+      P.UndoSaves := True;
+      Key(Ord('S'), [ssCtrl]);
+      Settle;
+      L2 := GetFile(Dir + 'r1.txt');
+      R2 := GetFile(Dir + 'r2.txt');
+      Check('saved something ' + IntToStr(I), (L1 <> L2) or (R1 <> R2));
+      for J := 1 to 2 do
+        if P.Model.CanUndoSave then
+        begin
+          Answers := 'y';
+          Key(Ord('Z'), [ssCtrl]);
+          Settle;
+          Answers := '';
+        end;
+      Check('back to the start ' + IntToStr(I), (GetFile(Dir + 'r1.txt') = L1) and (GetFile(Dir + 'r2.txt') = R1));
+      P.ReviewSave := True;
+      Cancel := True;
+      Key(Ord('S'), [ssCtrl]);
+      Settle;
+      Check('review cancelled ' + IntToStr(I), (GetFile(Dir + 'r1.txt') = L1) and (GetFile(Dir + 'r2.txt') = R1));
+      Cancel := False;
+      Key(Ord('S'), [ssCtrl]);
+      Settle;
+      Check(Format('unchecked stay pending %d (%d of %d)', [I, Skipped, N]),
+        P.Model.PendingCount(hdLeft) + P.Model.PendingCount(hdRight) = Skipped);
+      P.ReviewSave := False;
+      Key(Ord('S'), [ssCtrl]);
+      Settle;
+      Check('in two steps = at once ' + IntToStr(I), (GetFile(Dir + 'r1.txt') = L2) and (GetFile(Dir + 'r2.txt') = R2));
+    end;
+    Check('review shown', Seen > ATo - AFrom);
+  finally
+    FmDlgProbe := nil;
+    P.ReviewSave := False;
+  end;
+end;
+
+procedure TestSession;
+var
+  I: Integer;
+  Old: string;
+  Row: Int64;
+  L1, R1, L2, R2, B: RawByteString;
+begin
+  for I := 1 to 25 do
+  begin
+    RandomScreen(Dir + 's1.txt', Dir + 's2.txt');
+    RandomDecisions;
+    P.View.HideSeen := Odd(I);
+    if I mod 3 = 0 then P.View.Context := 3 else P.View.Context := -1;
+    P.View.GotoDiff(-2);
+    Row := P.View.Caret;
+    Old := State;
+    P.StartSaveSession(Dir + 's.ffmerge');
+    WaitJob;
+    Check('session keeps the screen', State = Old);
+    { Tudo guardado: limpar nao pergunta (uma pergunta aqui terminaria o teste). }
+    Check('nothing to lose', P.ConfirmDiscard);
+    P.ClearAll;
+    Check('cleared', P.Model.Count = 0);
+    P.View.OnDropFile(hdLeft, Dir + 's.ffmerge');
+    WaitJob;
+    Check('same state ' + IntToStr(I), State = Old);
+    Check('same screen ' + IntToStr(I), (P.View.HideSeen = Odd(I)) and (P.View.Caret = Row) and
+      (P.View.Context = IfThen(I mod 3 = 0, 3, -1)));
+    Check('paths back', SameText(P.PathEdit(hdLeft).Text, Dir + 's1.txt') and
+      SameText(P.PathEdit(hdRight).Text, Dir + 's2.txt'));
+    P.View.HideSeen := False;
+    P.View.Context := -1;
+    CheckRows('session ' + IntToStr(I));
+    { Salvar depois de retomar da' o mesmo que salvar direto. }
+    L1 := GetFile(Dir + 's1.txt');
+    R1 := GetFile(Dir + 's2.txt');
+    Key(Ord('S'), [ssCtrl]);
+    WaitJob;
+    P.Model.WaitDone;
+    Pump(400);
+    L2 := GetFile(Dir + 's1.txt');
+    R2 := GetFile(Dir + 's2.txt');
+    P.ClearAll;
+    PutFile(Dir + 's1.txt', L1);
+    PutFile(Dir + 's2.txt', R1);
+    Check('decisions written ' + IntToStr(I), (L1 <> L2) or (R1 <> R2) or (Pos('ED', Old) + Pos('|1', Old) + Pos('|2', Old) = 0));
+  end;
+  { Arquivo mudado: avisa e a tela fica como estava. }
+  RandomScreen(Dir + 's1.txt', Dir + 's2.txt');
+  P.StartSaveSession(Dir + 's.ffmerge');
+  WaitJob;
+  P.ClearAll;
+  RandomScreen(Dir + 'x1.txt', Dir + 'x2.txt');
+  PutFile(Dir + 's2.txt', GetFile(Dir + 's2.txt') + 'one more');
+  Old := State;
+  Answers := 'y';
+  P.StartOpenSession(Dir + 's.ffmerge');
+  WaitJob;
+  Pump(400);
+  Check('told which file changed', (Answers = '') and (Pos('s2.txt', Asked) > 0));
+  Check('screen untouched', (State = Old) and SameText(P.PathEdit(hdLeft).Text, Dir + 'x1.txt'));
+  { Estragada em qualquer ponto: nunca abre, nunca quebra. }
+  RandomDecisions;
+  P.StartSaveSession(Dir + 'bad.ffmerge');
+  WaitJob;
+  B := GetFile(Dir + 'bad.ffmerge');
+  Old := State;
+  for I := 1 to 25 do
+  begin
+    L1 := B;
+    if I mod 4 = 0 then SetLength(L1, Random(Length(B)))
+    else
+    begin
+      Row := 1 + Random(Length(B));
+      L1[Row] := AnsiChar(Ord(L1[Row]) xor (1 + Random(255)));
+    end;
+    PutFile(Dir + 'bad.ffmerge', L1);
+    Answers := 'y';
+    P.StartOpenSession(Dir + 'bad.ffmerge');
+    WaitJob;
+    Pump(350);
+    Check('damaged session ' + IntToStr(I), (Answers = '') and (Pos(TrText('FMx.SesBad'), Asked) > 0) and (State = Old));
+  end;
+  Answers := '';
+  { Tres arquivos: a base volta junto. }
+  P.ClearAll;
+  PutFile(Dir + 'b0.txt', 'k1'#10'one'#10'k2'#10'two'#10'k3'#10'three'#10);
+  PutFile(Dir + 'b1.txt', 'k1'#10'ONE'#10'k2'#10'two'#10'k3'#10'left'#10);
+  PutFile(Dir + 'b2.txt', 'k1'#10'one'#10'k2'#10'TWO'#10'k3'#10'right'#10);
+  P.SetFiles(Dir + 'b1.txt', Dir + 'b2.txt');
+  CompareWait;
+  P.StartBase(Dir + 'b0.txt');
+  WaitJob;
+  Old := State;
+  P.StartSaveSession(Dir + 's.ffmerge');
+  WaitJob;
+  P.ClearAll;
+  P.StartOpenSession(Dir + 's.ffmerge');
+  WaitJob;
+  Check('base back', P.Model.HasBase and (State = Old) and SameText(P.Model.BasePath, Dir + 'b0.txt'));
+  Check('base text', P.Model.BaseText(6, 100) = 'three');
+  P.ClearAll;
+end;
+
+procedure TestSeen;
+var
+  I, N: Integer;
+  Seen: string;
+
+  function Marks: string;
+  var
+    Q: Integer;
+  begin
+    Result := '';
+    for Q := 0 to P.Model.Count - 1 do Result := Result + IntToStr(Ord(P.Model.Blocks[Q].Seen));
+  end;
+
+begin
+  for I := 1 to 15 do
+  begin
+    RandomScreen(Dir + 'v1.txt', Dir + 'v2.txt');
+    P.View.HideSeen := I mod 3 = 0;
+    P.View.GotoDiff(-2);
+    N := 0;
+    { Espaco marca e avanca ate' acabar. }
+    while (P.Model.DoneCount < P.Model.SeenTotal) and (N < 1000) do
+    begin
+      Key(VK_SPACE, []);
+      Inc(N);
+      Check('one more', P.Model.DoneCount = N);
+    end;
+    Check('space goes through all ' + IntToStr(I), N = P.Model.Count);
+    if P.View.HideSeen then
+    begin
+      P.View.Context := -1;
+      Check('hidden = one row each', P.View.Total < P.Model.EndLine(hdLeft) + P.Model.EndLine(hdRight));
+      Check('none to visit', not P.View.GotoDiff(-2));
+      P.View.HideSeen := False;
+    end;
+    CheckRows('seen ' + IntToStr(I));
+    { Espaco de novo desmarca. }
+    P.View.GotoDiff(-2);
+    Key(VK_SPACE, []);
+    Check('space unmarks', not P.Model.Blocks[0].Seen);
+    { F5 com os mesmos arquivos mantem as marcas. }
+    Seen := Marks;
+    CompareWait;
+    Check('marks after F5 ' + IntToStr(I), Marks = Seen);
+    { Proxima pula as revisadas. }
+    P.View.GotoRow(0);
+    P.View.ClearSelection;
+    Key(VK_F8, []);
+    Check('next skips the reviewed', P.View.CurBlock = 0);
+    { Outro arquivo: pergunta antes de perder. }
+    if I = 1 then
+    begin
+      Answers := 'n';
+      Check('asks before losing marks', not P.ConfirmDiscard and (Pos(TrText('FMx.SeenLost'), Asked) > 0));
+    end;
+    P.ClearAll;
+    Check('clear', P.Model.SeenMarks = 0);
+  end;
+end;
+
+{ Um milhao de diferencas: nada pode parecer travado. }
+procedure TestBig;
+var
+  A, B: TStringBuilder;
+  I, N: Integer;
+  T: Cardinal;
+  C: THdDecisions;
+  Old: Int64;
+  Ask: Boolean;
+
+  procedure Took(const AName: string; AMax: Cardinal);
+  begin
+    T := GetTickCount - T;
+    Writeln(Format('  %s: %d ms', [AName, T]));
+    Check(Format('%s fast enough (%d ms)', [AName, T]), T <= AMax);
+    T := GetTickCount;
+  end;
+
+begin
+  A := TStringBuilder.Create;
+  B := TStringBuilder.Create;
+  for I := 1 to 1000000 do
+  begin
+    A.Append('same line ').Append(I).Append(#10'left ').Append(I).Append(#10);
+    B.Append('same line ').Append(I).Append(#10'right ').Append(I).Append(#10);
+  end;
+  PutFile(Dir + 'm1.txt', RawByteString(A.ToString));
+  PutFile(Dir + 'm2.txt', RawByteString(B.ToString));
+  A.Free;
+  B.Free;
+  P.SetFiles(Dir + 'm1.txt', Dir + 'm2.txt');
+  CompareWait;
+  Writeln('  blocks: ', P.Model.Count);
+  Check('a million', P.Model.Count > 900000);
+  T := GetTickCount;
+  P.Model.TakeBlocks(0, P.Model.Count - 1, htLeft);
+  P.View.Sync;
+  P.ReviewSave := False;
+  Pump;
+  Took('take all', 1500);
+  P.Model.MarkSeen(0, P.Model.Count div 2, True);
+  P.View.Sync;
+  Pump;
+  Took('mark half', 1000);
+  P.View.HideSeen := True;
+  Pump;
+  P.View.HideSeen := False;
+  Pump;
+  Took('hide and show', 1500);
+  FmDlgProbe :=
+    function(ADlg: TObject): Boolean
+    begin
+      Result := False;
+    end;
+  Ask := True;
+  ReviewChanges(F, P.Model, True, True, Ask);
+  FmDlgProbe := nil;
+  Took('review window', 2000);
+  C := P.Model.TakeDecisions(True);
+  N := Length(C);
+  Took('keep decisions', 2000);
+  P.Model.TakeBlocks(0, P.Model.Count - 1, htNone);
+  T := GetTickCount;
+  Check('all decisions fit', P.Model.ApplyDecisions(C) = 0);
+  Check('all are back', (N = P.Model.Count) and (P.Model.PendingCount(hdRight) = N));
+  Took('put them back', 3000);
+  C := nil;
+  P.StartSaveSession(Dir + 'm.ffmerge');
+  WaitJob;
+  Took('save session', 15000);
+  Writeln('  session bytes: ', Length(GetFile(Dir + 'm.ffmerge')));
+  Old := P.Model.DiffTotal;
+  P.ClearAll;
+  T := GetTickCount;
+  P.StartOpenSession(Dir + 'm.ffmerge');
+  WaitJob;
+  Took('open session', 15000);
+  Check('session of a million', (P.Model.DiffTotal = Old) and (P.Model.PendingCount(hdRight) = N));
+  P.ClearAll;
+end;
+
+procedure TestDisk;
+var
+  T: Cardinal;
+
+  function Notice(AWant: Boolean): Boolean;
+  begin
+    T := GetTickCount;
+    repeat Pump(50) until ((P.DiskText <> '') = AWant) or (GetTickCount - T > 6000);
+    Result := (P.DiskText <> '') = AWant;
+  end;
+
+  function Btn(const ACaption: string): TButton;
+  var
+    I: Integer;
+  begin
+    Result := nil;
+    for I := 0 to P.DiskPanel.ControlCount - 1 do
+      if (P.DiskPanel.Controls[I] is TButton) and (TButton(P.DiskPanel.Controls[I]).Caption = ACaption) then
+        Result := TButton(P.DiskPanel.Controls[I]);
+  end;
+
+  procedure Layout(AWidth: Integer);
+  var
+    I: Integer;
+    A, B: TControl;
+    J: Integer;
+  begin
+    F.Width := AWidth;
+    Pump(50);
+    for I := 0 to P.DiskPanel.ControlCount - 1 do
+    begin
+      A := P.DiskPanel.Controls[I];
+      Check('notice inside ' + IntToStr(AWidth), (A.Left >= 0) and (A.Top >= 0) and
+        (A.Left + A.Width <= P.DiskPanel.ClientWidth) and (A.Top + A.Height <= P.DiskPanel.ClientHeight));
+      for J := I + 1 to P.DiskPanel.ControlCount - 1 do
+      begin
+        B := P.DiskPanel.Controls[J];
+        Check('notice apart ' + IntToStr(AWidth), not TRect.Intersect(A.BoundsRect, B.BoundsRect).IntersectsWith(A.BoundsRect));
+      end;
+    end;
+    Check('panes under the notice', P.View.Top >= P.DiskPanel.Top + P.DiskPanel.Height);
+  end;
+
+begin
+  PutFile(Dir + 'k1.txt', 'a'#10'b'#10);
+  PutFile(Dir + 'k2.txt', 'a'#10'c'#10);
+  P.SetFiles(Dir + 'k1.txt', Dir + 'k2.txt');
+  CompareWait;
+  Pump(1200);
+  Check('quiet when nothing changed', P.DiskText = '');
+  PutFile(Dir + 'k2.txt', 'a'#10'cc'#10);
+  Check('notice', Notice(True) and (Pos('k2.txt', P.DiskText) > 0) and (Pos('k1.txt', P.DiskText) = 0));
+  Layout(1200);
+  Layout(800);
+  Layout(520);
+  F.Width := 1200;
+  Btn(TrText('FMx.CompareAgain')).Click;
+  P.Model.WaitDone;
+  Check('gone after comparing', Notice(False));
+  Pump(1200);
+  Check('stays gone', P.DiskText = '');
+  { A propria gravacao nao avisa. }
+  P.Model.TakeBlocks(0, 0, htLeft);
+  P.View.Sync;
+  Key(Ord('S'), [ssCtrl]);
+  WaitJob;
+  Pump(1200);
+  Check('own save is not a change', P.DiskText = '');
+  PutFile(Dir + 'k1.txt', 'other'#10);
+  Check('notice left', Notice(True) and (Pos('k1.txt', P.DiskText) > 0));
+  Btn(TrText('FMx.Ignore')).Click;
+  Pump(1200);
+  Check('ignored', P.DiskText = '');
+  CompareWait;
+  System.SysUtils.DeleteFile(Dir + 'k1.txt');
+  Check('deleted file', Notice(True));
+  P.ClearAll;
+  Check('cleared', P.DiskText = '');
+end;
+
 procedure SaveForm(AForm: TCustomForm; const AName: string);
 var
   B: TBitmap;
@@ -1848,7 +2455,7 @@ var
   Ko: TKeyOptions;
   Me: THdMergeRule;
   Tk: THdTake;
-  T: string;
+  T, T0: string;
   Seen: Integer;
   LogOn: Boolean;
   Cn: TDxCounts;
@@ -1865,6 +2472,12 @@ begin
   Me := Default(THdMergeRule);
   Me.Text := 'erro';
   Me.Kinds := [hkChanged];
+  PutFile(Dir + 'd1.txt', 'x'#10'a1 '#9'text'#10'y'#10'only'#10'z'#10);
+  PutFile(Dir + 'd2.txt', 'x'#10'b1 text'#10'y'#10'z'#10);
+  P.SetFiles(Dir + 'd1.txt', Dir + 'd2.txt');
+  CompareWait;
+  P.Model.TakeBlocks(0, 0, htRight);
+  P.Model.TakeBlocks(1, 1, htLeft);
   FmDlgProbe :=
     function(ADlg: TObject): Boolean
     var
@@ -1898,6 +2511,7 @@ begin
       for Small := False to True do
       begin
         T := AppLanguageCode(L) + '_' + IntToStr(Ord(Small));
+        T0 := T;
         Name := T + '_rules';
         EditDiffRules(F, Ru);
         Name := T + '_key';
@@ -1929,9 +2543,12 @@ begin
         Name := StringReplace(Name, '_export', '_log', []);
         LogOn := False;
         ShowFmLog(F, LogOn);
+        Name := T0 + '_review';
+        LogOn := True;
+        ReviewChanges(F, P.Model, True, True, LogOn);
       end;
     end;
-    if not AShots then Check('dialogs seen', Seen = 360);
+    if not AShots then Check('dialogs seen', Seen = 420);
   finally
     FmDlgProbe := nil;
     SetCurrentLanguage(alPortuguese);
@@ -2013,6 +2630,9 @@ begin
   P := TDiffMergePanel.Create(F);
   P.Parent := F;
   P.Align := alClient;
+  Check('review is on by default', P.ReviewSave);
+  P.ReviewSave := False;
+  DiffWatchMs := 200;
   P.ApplyLanguage;
   ShowWindow(F.Handle, SW_SHOWNOACTIVATE);
   F.Visible := True;
@@ -2059,6 +2679,13 @@ begin
       if Part('export') then TestExport;
       if Part('clear') then TestClear;
       if Part('undo') then TestUndoSave;
+      if Part('gutter') then TestGutter;
+      for var Q := 0 to 4 do
+        if Part('review' + IntToStr(Q + 1)) then TestReview(Q * 6 + 1, Q * 6 + 6);
+      if Part('session') then TestSession;
+      if Part('seen') then TestSeen;
+      if Part('big') then TestBig;
+      if Part('disk') then TestDisk;
       if Part('cancel') then TestCancel;
       if Part('log') then TestLog;
       if Part('texts') then TestTexts;

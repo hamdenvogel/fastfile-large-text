@@ -20,6 +20,9 @@ function EditMergeRule(AOwner: TComponent; var ARule: THdMergeRule; var ATake: T
   const APreview: TRulePreview): Boolean;
 { AMake: o texto, com ou sem dados anonimos. }
 function ConfirmAiText(AOwner: TComponent; const AMake: TFunc<Boolean, string>; out AText: string): Boolean;
+{ As alteracoes por salvar, com antes e depois. O que for desmarcado fica com Skip no modelo.
+  AAsk: mostrar esta janela antes de salvar. False: cancelado. }
+function ReviewChanges(AOwner: TComponent; AModel: THugeDiff; ALeft, ARight: Boolean; var AAsk: Boolean): Boolean;
 { O que exportar. ACounts: linhas de cada tipo; APending: ha' decisoes por salvar. }
 function EditExport(AOwner: TComponent; const ACounts: TDxCounts; APending: Boolean;
   var AOpt: TDxOptions): Boolean;
@@ -33,9 +36,9 @@ var
 implementation
 
 uses
-  Winapi.Windows, Winapi.Messages, System.Types, System.Math,
-  System.RegularExpressions, Vcl.Graphics, Vcl.Controls, Vcl.Forms, Vcl.StdCtrls, Vcl.ExtCtrls,
-  uI18n, UnConsts, uFastFileScale, uFastFileMsgDlg, uBidiLayout, uFastMergeLog;
+  Winapi.Windows, Winapi.Messages, Winapi.CommCtrl, System.Types, System.Math,
+  System.RegularExpressions, Vcl.Graphics, Vcl.Controls, Vcl.Forms, Vcl.StdCtrls, Vcl.ExtCtrls, Vcl.ComCtrls,
+  uI18n, UnConsts, uFastFileScale, uFastFileMsgDlg, uBidiLayout, uFastMergeLog, uDiffMergeView;
 
 type
   TFmDlg = class(TForm)
@@ -52,6 +55,8 @@ type
   public
     { Confere os campos; mostra o aviso e devolve False para ficar na janela. }
     OnCheck: TFunc<Boolean>;
+    { Depois de arrumar a janela: larguras das colunas. }
+    OnArrange: TProc;
     constructor CreateDlg(AOwner: TComponent; const ATitle, AOkText: string; AWidth, AHeight: Integer);
     destructor Destroy; override;
     procedure OkClick(Sender: TObject);
@@ -60,6 +65,8 @@ type
     function AddCombo(const ALabel: string; const AItems: array of string; AIndex: Integer): TComboBox;
     function AddCheck(const S: string; AValue: Boolean): TCheckBox;
     function AddMemo(AHeight: Integer): TMemo;
+    { Lista virtual: so' le' as linhas que aparecem. }
+    function AddList(const ACols: array of string; AHeight: Integer): TListView;
     { Botao a mais, do lado oposto ao OK. }
     function AddFootButton(const S: string): TButton;
     function Run: Boolean;
@@ -208,6 +215,26 @@ begin
   FRows.Add(Result);
 end;
 
+function TFmDlg.AddList(const ACols: array of string; AHeight: Integer): TListView;
+var
+  S: string;
+begin
+  Result := TListView.Create(Self);
+  Result.Parent := FBox;
+  { Conteudo dos arquivos: da esquerda para a direita em qualquer idioma. }
+  BidiKeepLtr(Result);
+  Result.ViewStyle := vsReport;
+  Result.ReadOnly := True;
+  Result.RowSelect := True;
+  Result.MultiSelect := True;
+  Result.HideSelection := False;
+  Result.OwnerData := True;
+  Result.DoubleBuffered := True;
+  for S in ACols do Result.Columns.Add.Caption := S;
+  Result.Height := FfPx(AHeight);
+  FRows.Add(Result);
+end;
+
 function TFmDlg.AddFootButton(const S: string): TButton;
 begin
   Result := TButton.Create(Self);
@@ -268,7 +295,7 @@ begin
       if C is TLabel then H := TextH(TLabel(C).Caption, W) + 2
       else if C is TCheckBox then H := TextH(TCheckBox(C).Caption, W - FfPx(22)) + FfPx(4)
       else H := C.Height;
-      if C is TMemo then Memo := C;
+      if (C is TMemo) or (C is TListView) then Memo := C;
       C.SetBounds(M, Y, W, H);
       Inc(Y, H);
       { O nome fica junto do seu campo. }
@@ -282,6 +309,7 @@ begin
       for I := FRows.IndexOf(Memo) + 1 to FRows.Count - 1 do
         TControl(FRows[I]).Top := TControl(FRows[I]).Top + Rest;
     end;
+    if Assigned(OnArrange) then OnArrange();
   finally
     Bl := nil;
     FLaying := False;
@@ -555,6 +583,248 @@ begin
     Result := D.Run;
     AText := Memo.Text;
   finally
+    D.Free;
+  end;
+end;
+
+{ --- revisar antes de salvar ---------------------------------------------------------- }
+
+type
+  { A lista: so' numeros; os textos sao lidos quando a linha aparece. }
+  TReviewList = class(TComponent)
+  private
+    FModel: THugeDiff;
+    FItems: array[THdSide] of TArray<Integer>;
+    FList: TListView;
+    FOnChange: TProc;
+    procedure Data(Sender: TObject; Item: TListItem);
+    procedure Click(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
+    procedure Key(Sender: TObject; var K: Word; Shift: TShiftState);
+    function At(I: Integer; out S: THdSide): Integer;
+    procedure Texts(const B: THdBlock; S: THdSide; out AKind, ABefore, AAfter: string);
+  public
+    On1: array[THdSide] of Integer;     { marcados em cada lado }
+    function Total: Integer;
+    procedure SetOn(I: Integer; AOn: Boolean);
+    procedure SetAll(AOn: Boolean);
+  end;
+
+function TReviewList.Total: Integer;
+begin
+  Result := Length(FItems[hdLeft]) + Length(FItems[hdRight]);
+end;
+
+function TReviewList.At(I: Integer; out S: THdSide): Integer;
+begin
+  S := hdLeft;
+  if I >= Length(FItems[hdLeft]) then
+  begin
+    S := hdRight;
+    Dec(I, Length(FItems[hdLeft]));
+  end;
+  Result := FItems[S][I];
+end;
+
+procedure TReviewList.SetOn(I: Integer; AOn: Boolean);
+var
+  S: THdSide;
+  B: Integer;
+begin
+  B := At(I, S);
+  if FModel.Blocks[B].Skip[S] <> AOn then Exit;
+  FModel.SetSkip(S, B, not AOn);
+  if AOn then Inc(On1[S]) else Dec(On1[S]);
+end;
+
+procedure TReviewList.SetAll(AOn: Boolean);
+var
+  I: Integer;
+begin
+  for I := 0 to Total - 1 do SetOn(I, AOn);
+  FList.Invalidate;
+  FOnChange();
+end;
+
+{ O que muda no lado S, a partir de onde os textos deixam de ser iguais. }
+procedure TReviewList.Texts(const B: THdBlock; S: THdSide; out AKind, ABefore, AAfter: string);
+const
+  cLines = 20;
+  cChars = 64 * 1024;
+  cShow = 240;
+  cLead = 20;
+var
+  Src: THdSide;
+  E, I, K, M: Integer;
+  A, Z: TArray<RawByteString>;
+  N: Int64;
+
+  function Cut(const V: string): string;
+  var
+    J: Integer;
+  begin
+    Result := Copy(V, K, cShow);
+    if K > 1 then Result := #$2026 + Result;
+    if K + cShow <= Length(V) then Result := Result + #$2026;
+    for J := 1 to Length(Result) do
+      if Result[J] < ' ' then Result[J] := ' ';
+  end;
+
+begin
+  AKind := '';
+  ABefore := '';
+  AAfter := '';
+  if not FModel.SourceOf(B, S, Src, E) then Exit;
+  A := FModel.BlockHead(S, B, cLines, cChars);
+  if E <> 0 then Z := [FModel.EditText(E)] else Z := FModel.BlockHead(Src, B, cLines, cChars);
+  N := Max(B.Count[S], B.Count[Src]);
+  if B.Count[S] = 0 then AKind := TrText('FMx.RevAdded')
+  else if B.Count[Src] = 0 then AKind := TrText('FMx.RevRemoved')
+  else if E <> 0 then AKind := TrText('FMx.Legend.Edited')
+  else AKind := TrText('FMx.Legend.Changed');
+  if N > 1 then AKind := AKind + ' (' + FormatFloat('#,##0', N) + ')';
+  { A primeira linha que muda. }
+  I := 0;
+  if (Length(A) > 0) and (Length(Z) > 0) then
+    while (I < High(A)) and (I < High(Z)) and
+      (FModel.DecodeText(S, A[I]) = FModel.DecodeText(Src, Z[I])) do Inc(I);
+  if I <= High(A) then ABefore := FModel.DecodeText(S, A[I]);
+  if I <= High(Z) then AAfter := FModel.DecodeText(Src, Z[I]);
+  K := 1;
+  M := Min(Length(ABefore), Length(AAfter));
+  while (K <= M) and (ABefore[K] = AAfter[K]) do Inc(K);
+  if (K <= 2 * cLead) or (ABefore = AAfter) then K := 1 else Dec(K, cLead);
+  { Nao comecar no meio de um caractere de dois codigos. }
+  if (K > 1) and (K <= M) and (Word(ABefore[K]) and $FC00 = $DC00) then Dec(K);
+  ABefore := Cut(ABefore);
+  AAfter := Cut(AAfter);
+end;
+
+procedure TReviewList.Data(Sender: TObject; Item: TListItem);
+const
+  cBox: array[Boolean] of string = (#$2611' ', #$2610' ');
+  cArrow: array[THdSide] of string = (#$25C4' ', #$25BA' ');
+var
+  S: THdSide;
+  I: Integer;
+  B: THdBlock;
+  K, X, Y: string;
+begin
+  if (Item.Index < 0) or (Item.Index >= Total) then Exit;
+  I := At(Item.Index, S);
+  B := FModel.Blocks[I];
+  Item.Caption := cBox[B.Skip[S]] + cArrow[S] + FormatFloat('#,##0', B.Line[S]);
+  try
+    Texts(B, S, K, X, Y);
+  except
+    { O arquivo pode ter sumido: a gravacao avisa. }
+    X := '?';
+  end;
+  Item.SubItems.Add(DvUiText(K));
+  Item.SubItems.Add(X);
+  Item.SubItems.Add(Y);
+end;
+
+procedure TReviewList.Click(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
+var
+  H: TLVHitTestInfo;
+  S: THdSide;
+begin
+  if (Button <> mbLeft) or (Shift * [ssShift, ssCtrl] <> []) then Exit;
+  FillChar(H, SizeOf(H), 0);
+  H.pt := Point(X, Y);
+  if (SendMessage(FList.Handle, LVM_SUBITEMHITTEST, 0, LPARAM(@H)) < 0) or (H.iSubItem <> 0) or
+     (H.iItem < 0) or (H.iItem >= Total) then Exit;
+  SetOn(H.iItem, FModel.Blocks[At(H.iItem, S)].Skip[S]);
+  FList.Invalidate;
+  FOnChange();
+end;
+
+procedure TReviewList.Key(Sender: TObject; var K: Word; Shift: TShiftState);
+var
+  I: Integer;
+  S: THdSide;
+  V: Boolean;
+begin
+  if (K <> VK_SPACE) or (Shift <> []) then Exit;
+  K := 0;
+  I := ListView_GetNextItem(FList.Handle, -1, LVNI_SELECTED);
+  if (I < 0) or (I >= Total) then Exit;
+  { Todos os selecionados ficam como o primeiro passar a estar. }
+  V := FModel.Blocks[At(I, S)].Skip[S];
+  while I >= 0 do
+  begin
+    SetOn(I, V);
+    I := ListView_GetNextItem(FList.Handle, I, LVNI_SELECTED);
+  end;
+  FList.Invalidate;
+  FOnChange();
+end;
+
+function ReviewChanges(AOwner: TComponent; AModel: THugeDiff; ALeft, ARight: Boolean; var AAsk: Boolean): Boolean;
+var
+  D: TFmDlg;
+  L: TReviewList;
+  V: TListView;
+  Count: TLabel;
+  Ask: TCheckBox;
+begin
+  D := TFmDlg.CreateDlg(AOwner, TrText('FMx.Review'), TrText('FMx.SaveNow'), 860, 520);
+  try
+    L := TReviewList.Create(D);
+    L.FModel := AModel;
+    AModel.ClearSkips;
+    if ALeft then L.FItems[hdLeft] := AModel.PendingBlocks(hdLeft);
+    if ARight then L.FItems[hdRight] := AModel.PendingBlocks(hdRight);
+    L.On1[hdLeft] := Length(L.FItems[hdLeft]);
+    L.On1[hdRight] := Length(L.FItems[hdRight]);
+    if ALeft then D.AddLabel(#$25C4' ' + TrText('Left file') + ': ' + ExtractFileName(AModel.Info(hdLeft).Path));
+    if ARight then D.AddLabel(#$25BA' ' + TrText('Right file') + ': ' + ExtractFileName(AModel.Info(hdRight).Path));
+    D.AddLabel(TrText('FMx.RevInfo'), True);
+    V := D.AddList([TrText('Line'), TrText('FMx.Col.Kind'), TrText('FMx.Col.Before'),
+      TrText('FMx.Col.After')], 260);
+    L.FList := V;
+    V.OnData := L.Data;
+    V.OnMouseDown := L.Click;
+    V.OnKeyDown := L.Key;
+    Count := D.AddLabel(' ');
+    Ask := D.AddCheck(TrText('FMx.Review'), AAsk);
+    L.FOnChange :=
+      procedure
+      begin
+        Count.Caption := Format(TrText('FMx.RevSel: %s %s'), [FormatFloat('#,##0', L.On1[hdLeft] + L.On1[hdRight]),
+          FormatFloat('#,##0', L.Total)]);
+      end;
+    L.FOnChange();
+    V.Items.Count := L.Total;
+    D.OnArrange :=
+      procedure
+      var
+        W: Integer;
+      begin
+        D.Canvas.Font.Assign(D.Font);
+        V.Columns[0].Width := Max(FfPx(110), D.Canvas.TextWidth(V.Columns[0].Caption) + FfPx(24));
+        V.Columns[1].Width := Max(FfPx(120), D.Canvas.TextWidth(V.Columns[1].Caption) + FfPx(24));
+        W := V.Width - V.Columns[0].Width - V.Columns[1].Width - GetSystemMetrics(SM_CXVSCROLL) - 6;
+        W := Max(FfPx(120), W div 2);
+        V.Columns[2].Width := W;
+        V.Columns[3].Width := W;
+      end;
+    D.AddFootButton(TrText('FMx.RevToggle')).OnClick := Handler(D,
+      procedure
+      begin
+        L.SetAll(L.On1[hdLeft] + L.On1[hdRight] < L.Total);
+      end);
+    D.OnCheck :=
+      function: Boolean
+      begin
+        Result := L.On1[hdLeft] + L.On1[hdRight] > 0;
+        if not Result then FastFileMsgWarn(TrText('FMx.RevNone'));
+      end;
+    Result := D.Run;
+    if Result then AAsk := Ask.Checked
+    else AModel.ClearSkips;
+  finally
+    D.OnArrange := nil;
     D.Free;
   end;
 end;

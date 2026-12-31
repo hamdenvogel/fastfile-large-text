@@ -67,6 +67,8 @@ type
     { Bloco que so' existe de um lado e aparece igual no outro: linha de la'. 0 = nao. }
     Moved: Int64;
     Base, BaseCount: Int64;   { 3 arquivos: linhas da base; Base = 0: sem correspondencia }
+    Skip: array[THdSide] of Boolean;   { fica fora da proxima gravacao deste lado }
+    Seen: Boolean;       { marcado pelo usuario como revisado }
     function Kind: THdKind;
     function Rows: Int64;
     function Pending: Boolean;
@@ -113,6 +115,43 @@ type
   EHdNoSpace = class(EHdError)
   public
     Needed, FreeBytes: Int64;
+  end;
+
+  EHdBadSession = class(EHdError);
+
+  { Uma decisao pelas linhas dos arquivos, para sobreviver a outra comparacao deles. }
+  THdDecision = record
+    Line, Count: THdBoth;
+    Take: THdTake;
+    Seen: Boolean;
+    Skip, HasText: array[THdSide] of Boolean;
+    Text: array[THdSide] of RawByteString;
+  end;
+  THdDecisions = TArray<THdDecision>;
+
+  { Onde a tela estava ao guardar a sessao. }
+  THdSessionUi = record
+    Row: Int64;              { -1: nada selecionado }
+    Side: THdSide;
+    Context: Integer;
+    HideSeen: Boolean;
+  end;
+
+  { Uma comparacao guardada em disco: com os arquivos iguais, volta sem comparar de novo. }
+  THdSession = class
+  public
+    Path, Enc: array[THdSide] of string;
+    Size, Time: THdBoth;
+    Opt: THdOptions;
+    Blocks: THdBlocks;
+    Points: array[THdSide] of TArray<THdPoint>;
+    EndLine, EndOfs: THdBoth;
+    DiffTotal, DiffLines: Int64;
+    Grouped, Stopped: Boolean;
+    Texts: TArray<RawByteString>;
+    Ui: THdSessionUi;
+    Base: THdSession;
+    destructor Destroy; override;
   end;
 
   THdStop = reference to function: Boolean;
@@ -195,6 +234,8 @@ type
     FKinds: THdKindCounts;       { blocos [0, FKindDone) }
     FKindDone, FKindVer: Integer;
     FBase: THugeDiff;            { base x esquerda, depois de Merge3 }
+    FSeenVer: Integer;           { versao em que FSeenDone e FSeenMarks foram contados }
+    FSeenDone, FSeenMarks, FSeenTotal: Integer;
     FSaveUndo, FSaveRedo: TObjectList<TObject>;   { THdSaved }
     function SamePair(const ALeft, ARight: string): Boolean;
     procedure SnapDrop(AAll: Boolean);
@@ -232,7 +273,15 @@ type
     function SwapUndo(U: THdUndo): THdUndo;
     procedure ConvertTo(ASrc, ADst: THdSide; AData: RawByteString; const ASink: THdSink;
       var ALossy: Int64);
-    function SourceOf(const B: THdBlock; S: THdSide; out ASrc: THdSide; out AEdit: Integer): Boolean;
+    procedure Prepare(const ALeft, ARight: string; const AOpt: THdOptions);
+    procedure FinishPrepare;
+    procedure CountSeen;
+    { Saves: SourceOf, menos o que o usuario deixou para depois. }
+    function Saves(const B: THdBlock; S: THdSide; out ASrc: THdSide; out AEdit: Integer): Boolean;
+    function EqualBlock(const ALeftLine, ARightLine: Int64; out X: THdBlock; out APos: Integer): Boolean;
+    function ApplyOne(const D: THdDecision): Boolean;
+    procedure WriteState(AOut: TObject; const AStop: THdStop; const AProgress: THdProgress);
+    procedure Adopt(X: THdSession);
     procedure RawRange(S: THdSide; const AOfs, ALen: Int64; const ASink: THdSink);
     function EditLineOf(const AText: string; S: THdSide; const AOldRaw: RawByteString): RawByteString;
     function SplitPoint(const B: THdBlock; ARow: Int64; out A, C: THdBlock): Boolean;
@@ -306,6 +355,30 @@ type
     procedure Undo;
     procedure Redo;
     function PendingCount(S: THdSide): Integer;
+    { De onde vem o conteudo novo do lado S. False: este bloco nao muda o lado S. }
+    function SourceOf(const B: THdBlock; S: THdSide; out ASrc: THdSide; out AEdit: Integer): Boolean;
+    { Os blocos que mudam o lado S, em ordem. }
+    function PendingBlocks(S: THdSide): TArray<Integer>;
+    procedure SetSkip(S: THdSide; ABlock: Integer; ASkip: Boolean);
+    procedure ClearSkips;
+    { Marca de revisado. Nao muda os arquivos nem entra no desfazer. }
+    procedure MarkSeen(AFirst, ALast: Integer; AOn: Boolean);
+    { Revisadas ou ja' decididas, para o progresso; e so' as marcadas. }
+    function DoneCount: Integer;
+    function SeenMarks: Integer;
+    { Quantas diferencas ha' para revisar. }
+    function SeenTotal: Integer;
+    { Decisoes (ou so' as marcas de revisado) para aplicar depois de comparar de novo os mesmos
+      arquivos. ApplyDecisions devolve quantas decisoes nao couberam mais. }
+    function TakeDecisions(APending: Boolean): THdDecisions;
+    function ApplyDecisions(const A: THdDecisions): Integer;
+    { Sessao: tudo o que foi comparado e decidido. WriteSession e ReadSession podem rodar em outra
+      thread. Restore: EHdChanged, com o caminho, se um arquivo mudou; nada se perde nesse caso. }
+    procedure WriteSession(const AOut: string; const AUi: THdSessionUi; const AStop: THdStop;
+      const AProgress: THdProgress);
+    class function ReadSession(const APath: string; const AStop: THdStop;
+      const AProgress: THdProgress): THdSession; static;
+    procedure Restore(ASession: THdSession);
     function KindCounts: THdKindCounts;
     { Linhas que a regra alcanca; ARows: quantas. Le' o texto dos blocos. }
     function FindMarks(const ARule: THdMergeRule; const AStop: THdStop;
@@ -1913,6 +1986,28 @@ begin
   end;
 end;
 
+{ Opcoes e dados dos dois arquivos, antes de comparar ou de voltar a uma sessao. }
+procedure THugeDiff.Prepare(const ALeft, ARight: string; const AOpt: THdOptions);
+begin
+  FStop := False;
+  FOpt := AOpt;
+  FHasRegex := AOpt.Filter <> '';
+  if FHasRegex then
+    FRegex := TRegEx.Create(AOpt.Filter, [roCompiled]);
+  LoadInfos(ALeft, ARight);
+  { Texto Unicode so' e' preciso quando os bytes nao podem ser comparados diretamente. }
+  FNeedText := not SameTextEncodingFamily(FInfo[hdLeft].Enc, FInfo[hdRight].Enc);
+end;
+
+procedure THugeDiff.FinishPrepare;
+begin
+  FPlainHash := (FRuleSet[hdLeft] = nil) and not FNeedText and (FOpt.White = hwCompare) and not FOpt.IgnoreCase and
+    not FOpt.IgnoreNumbers;
+  { Bytes iguais sao texto igual, mesmo que so' um lado tenha sido reconhecido como UTF-8. }
+  FFast := (FInfo[hdLeft].Term = FInfo[hdRight].Term) and
+    (FInfo[hdLeft].Kind = FInfo[hdRight].Kind);
+end;
+
 procedure THugeDiff.Start(const ALeft, ARight: string; const AOpt: THdOptions);
 var
   S: THdSide;
@@ -1922,14 +2017,7 @@ begin
   CloseViews;
   { Os mesmos dois arquivos, sem mudanca de fora: as gravacoes ainda podem voltar. }
   SnapDrop(not SamePair(ALeft, ARight));
-  FStop := False;
-  FOpt := AOpt;
-  FHasRegex := AOpt.Filter <> '';
-  if FHasRegex then
-    FRegex := TRegEx.Create(AOpt.Filter, [roCompiled]);
-  LoadInfos(ALeft, ARight);
-  { Texto Unicode so' e' preciso quando os bytes nao podem ser comparados diretamente. }
-  FNeedText := not SameTextEncodingFamily(FInfo[hdLeft].Enc, FInfo[hdRight].Enc);
+  Prepare(ALeft, ARight, AOpt);
   try
     BuildRules;
   except
@@ -1973,11 +2061,7 @@ begin
   finally
     Unlock;
   end;
-  FPlainHash := (FRuleSet[hdLeft] = nil) and not FNeedText and (AOpt.White = hwCompare) and not AOpt.IgnoreCase and
-    not AOpt.IgnoreNumbers;
-  { Bytes iguais sao texto igual, mesmo que so' um lado tenha sido reconhecido como UTF-8. }
-  FFast := (FInfo[hdLeft].Term = FInfo[hdRight].Term) and
-    (FInfo[hdLeft].Kind = FInfo[hdRight].Kind);
+  FinishPrepare;
   FThread := THdThread.Create(True);
   THdThread(FThread).FOwner := Self;
   FThread.Start;
@@ -3599,15 +3683,44 @@ begin
     Result := Result + Copy(AOldRaw, N + 1, MaxInt);
 end;
 
+{ Um bloco novo de uma linha igual dos dois lados, e a posicao dele. Chamar com Lock. }
+function THugeDiff.EqualBlock(const ALeftLine, ARightLine: Int64; out X: THdBlock;
+  out APos: Integer): Boolean;
+var
+  Q: THdSide;
+  O: Int64;
+  B, I: Integer;
+begin
+  X := Default(THdBlock);
+  X.Line[hdLeft] := ALeftLine;
+  X.Line[hdRight] := ARightLine;
+  for Q := hdLeft to hdRight do
+  begin
+    X.Count[Q] := 1;
+    if not LocateLine(Q, X.Line[Q], X.Ofs[Q]) or not LocateLine(Q, X.Line[Q] + 1, O) or
+       (O <= X.Ofs[Q]) then Exit(False);
+    X.Len[Q] := O - X.Ofs[Q];
+  end;
+  APos := 0;
+  B := FCount;
+  while APos < B do
+  begin
+    I := (APos + B) div 2;
+    if FBlocks[I].Line[hdLeft] + FBlocks[I].Line[hdRight] <= ALeftLine + ARightLine then
+      APos := I + 1
+    else
+      B := I;
+  end;
+  Result := True;
+end;
+
 function THugeDiff.EditLine(S: THdSide; ABlock: Integer; const ARow: Int64;
   const ALeftLine, ARightLine: Int64; const AText: string): Boolean;
 var
   U: THdUndo;
   P: THdPoint;
-  A, B, I: Integer;
+  A, B: Integer;
   X: THdBlock;
-  Q: THdSide;
-  O: Int64;
   Old: RawByteString;
   Av: NativeInt;
   Ptr: PByte;
@@ -3629,29 +3742,10 @@ begin
       end
       else
       begin
-        X := Default(THdBlock);
-        X.Line[hdLeft] := ALeftLine;
-        X.Line[hdRight] := ARightLine;
-        for Q := hdLeft to hdRight do
+        if not EqualBlock(ALeftLine, ARightLine, X, A) then
         begin
-          X.Count[Q] := 1;
-          if not LocateLine(Q, X.Line[Q], X.Ofs[Q]) or not LocateLine(Q, X.Line[Q] + 1, O) or
-             (O <= X.Ofs[Q]) then
-          begin
-            FreeAndNil(U);
-            Exit;
-          end;
-          X.Len[Q] := O - X.Ofs[Q];
-        end;
-        A := 0;
-        B := FCount;
-        while A < B do
-        begin
-          I := (A + B) div 2;
-          if FBlocks[I].Line[hdLeft] + FBlocks[I].Line[hdRight] <= ALeftLine + ARightLine then
-            A := I + 1
-          else
-            B := I;
+          FreeAndNil(U);
+          Exit;
         end;
         U.First := A;
         U.CurCount := 1;
@@ -4836,7 +4930,7 @@ begin
   Total := 0;
   LastHasTerm := EndsWithTerm(S, FInfo[S].Size);
   for I := 0 to FCount - 1 do
-    if SourceOf(FBlocks[I], S, Src, E) then
+    if Saves(FBlocks[I], S, Src, E) then
     begin
       if N >= Length(Items) then SetLength(Items, Max(64, N * 2));
       Items[N].Block := I;
@@ -4922,6 +5016,779 @@ begin
   Result := Res;
 end;
 
+{ --- revisao, marcas e sessao --- }
+
+function THugeDiff.Saves(const B: THdBlock; S: THdSide; out ASrc: THdSide; out AEdit: Integer): Boolean;
+begin
+  Result := SourceOf(B, S, ASrc, AEdit) and not B.Skip[S];
+end;
+
+function THugeDiff.PendingBlocks(S: THdSide): TArray<Integer>;
+var
+  I, N, E: Integer;
+  Q: THdSide;
+begin
+  SetLength(Result, PendingCount(S));
+  N := 0;
+  for I := 0 to FCount - 1 do
+    if (N < Length(Result)) and SourceOf(FBlocks[I], S, Q, E) then
+    begin
+      Result[N] := I;
+      Inc(N);
+    end;
+end;
+
+procedure THugeDiff.SetSkip(S: THdSide; ABlock: Integer; ASkip: Boolean);
+begin
+  FBlocks[ABlock].Skip[S] := ASkip;
+end;
+
+procedure THugeDiff.ClearSkips;
+var
+  I: Integer;
+begin
+  Lock;
+  try
+    for I := 0 to FCount - 1 do
+    begin
+      FBlocks[I].Skip[hdLeft] := False;
+      FBlocks[I].Skip[hdRight] := False;
+    end;
+  finally
+    Unlock;
+  end;
+end;
+
+procedure THugeDiff.MarkSeen(AFirst, ALast: Integer; AOn: Boolean);
+var
+  I: Integer;
+begin
+  Lock;
+  try
+    for I := Max(0, AFirst) to Min(ALast, FCount - 1) do
+      if not AOn or not FBlocks[I].Trivial then FBlocks[I].Seen := AOn;
+    Inc(FVersion);
+  finally
+    Unlock;
+  end;
+end;
+
+procedure THugeDiff.CountSeen;
+var
+  I: Integer;
+begin
+  Lock;
+  try
+    { Durante a comparacao os blocos novos nao mudam a versao; e nada esta' marcado. }
+    if (FSeenVer = FVersion) and (FState <> hsRunning) then Exit;
+    FSeenDone := 0;
+    FSeenMarks := 0;
+    FSeenTotal := 0;
+    FSeenVer := FVersion - 1;
+    if FState = hsRunning then Exit;
+    for I := 0 to FCount - 1 do
+    begin
+      if FBlocks[I].Seen then Inc(FSeenMarks);
+      if not FBlocks[I].Trivial then Inc(FSeenTotal);
+      if (FBlocks[I].Seen or FBlocks[I].Pending) and not FBlocks[I].Trivial then Inc(FSeenDone);
+    end;
+    FSeenVer := FVersion;
+  finally
+    Unlock;
+  end;
+end;
+
+function THugeDiff.DoneCount: Integer;
+begin
+  CountSeen;
+  Result := FSeenDone;
+end;
+
+function THugeDiff.SeenTotal: Integer;
+begin
+  CountSeen;
+  Result := FSeenTotal;
+end;
+
+function THugeDiff.SeenMarks: Integer;
+begin
+  CountSeen;
+  Result := FSeenMarks;
+end;
+
+function THugeDiff.TakeDecisions(APending: Boolean): THdDecisions;
+var
+  I, N: Integer;
+  S: THdSide;
+  D: THdDecision;
+begin
+  Result := nil;
+  N := 0;
+  for I := 0 to FCount - 1 do
+    if FBlocks[I].Seen or (APending and FBlocks[I].Pending) then
+    begin
+      D := Default(THdDecision);
+      for S := hdLeft to hdRight do
+      begin
+        D.Line[S] := FBlocks[I].Line[S];
+        D.Count[S] := FBlocks[I].Count[S];
+        D.Skip[S] := FBlocks[I].Skip[S];
+        D.HasText[S] := APending and (FBlocks[I].Edit[S] <> 0);
+        if D.HasText[S] then D.Text[S] := FTexts[FBlocks[I].Edit[S] - 1];
+      end;
+      if APending then D.Take := FBlocks[I].Take;
+      D.Seen := FBlocks[I].Seen;
+      if N >= Length(Result) then SetLength(Result, Max(64, N * 2));
+      Result[N] := D;
+      Inc(N);
+    end;
+  SetLength(Result, N);
+end;
+
+{ Chamar com Lock. }
+function THugeDiff.ApplyOne(const D: THdDecision): Boolean;
+var
+  S, Q: THdSide;
+  A, Z, M: Integer;
+  X: THdBlock;
+  P, E: THdPoint;
+  Off: Int64;
+  U: THdUndo;
+  N: THdBlocks;
+begin
+  Result := False;
+  if D.Count[hdLeft] > 0 then S := hdLeft else S := hdRight;
+  { Primeiro bloco que acaba depois da linha. }
+  A := 0;
+  Z := FCount;
+  while A < Z do
+  begin
+    M := (A + Z) div 2;
+    if FBlocks[M].Line[S] + FBlocks[M].Count[S] <= D.Line[S] then A := M + 1 else Z := M;
+  end;
+  if (A < FCount) and (FBlocks[A].Line[S] <= D.Line[S]) then
+  begin
+    X := FBlocks[A];
+    Off := D.Line[S] - X.Line[S];
+    for Q := hdLeft to hdRight do
+      if (X.Line[Q] + Min(Off, X.Count[Q]) <> D.Line[Q]) or
+         (D.Count[Q] > X.Count[Q] - Min(Off, X.Count[Q])) then Exit;
+    M := A;
+    if (X.Count[hdLeft] <> D.Count[hdLeft]) or (X.Count[hdRight] <> D.Count[hdRight]) then
+    begin
+      { So' uma parte do bloco: o corte tem de dar as mesmas linhas. }
+      Z := A;
+      Off := Max(D.Count[hdLeft], D.Count[hdRight]);
+      for Q := hdLeft to hdRight do
+        if Min(D.Line[S] - X.Line[S] + Off, X.Count[Q]) - Min(D.Line[S] - X.Line[S], X.Count[Q]) <> D.Count[Q] then Exit;
+      P.Line := A;
+      P.Ofs := D.Line[S] - X.Line[S];
+      E.Line := A;
+      E.Ofs := P.Ofs + Off - 1;
+      U := THdUndo.Create;
+      try
+        IsolateRows(P, E, M, Z, U);
+      finally
+        U.Free;
+      end;
+    end;
+  end
+  else
+  begin
+    { Linha igual dos dois lados que tinha sido editada. }
+    if (D.Count[hdLeft] <> 1) or (D.Count[hdRight] <> 1) or not (D.HasText[hdLeft] or D.HasText[hdRight]) then Exit;
+    if not EqualBlock(D.Line[hdLeft], D.Line[hdRight], X, M) then Exit;
+    if M > 0 then
+    begin
+      if D.Line[hdLeft] - FBlocks[M - 1].Line[hdLeft] - FBlocks[M - 1].Count[hdLeft] <>
+         D.Line[hdRight] - FBlocks[M - 1].Line[hdRight] - FBlocks[M - 1].Count[hdRight] then Exit;
+    end
+    else if D.Line[hdLeft] <> D.Line[hdRight] then Exit;
+    SetLength(N, 1);
+    N[0] := X;
+    ReplaceBlocks(M, 0, N);
+  end;
+  for Q := hdLeft to hdRight do
+  begin
+    if D.HasText[Q] then
+    begin
+      FTexts.Add(D.Text[Q]);
+      FBlocks[M].Edit[Q] := FTexts.Count;
+      FBlocks[M].Trivial := False;
+    end;
+    FBlocks[M].Skip[Q] := D.Skip[Q];
+  end;
+  FBlocks[M].Take := D.Take;
+  FBlocks[M].Seen := D.Seen;
+  Result := True;
+end;
+
+function THugeDiff.ApplyDecisions(const A: THdDecisions): Integer;
+var
+  I: Integer;
+begin
+  Result := 0;
+  if A = nil then Exit;
+  Lock;
+  try
+    for I := 0 to High(A) do
+      if not ApplyOne(A[I]) and ((A[I].Take <> htNone) or A[I].HasText[hdLeft] or A[I].HasText[hdRight]) then
+        Inc(Result);
+    FUndo.Clear;
+    FRedo.Clear;
+    Inc(FVersion);
+  finally
+    Unlock;
+  end;
+end;
+
+const
+  cSesMagic: array[0..7] of AnsiChar = 'FFMERGE1';
+  cSesBuf = 1024 * 1024;
+
+type
+  { Numeros de tamanho variavel e, no fim, a conferencia de todos os bytes. }
+  TSesFile = class
+  private
+    FH: THandle;
+    FBuf: TBytes;
+    FPos, FLen: Integer;
+    FHash: UInt64;
+    FLeft: Int64;
+    FWriting: Boolean;
+    procedure Flush;
+  public
+    Size: Int64;
+    constructor Create(const APath: string; AWrite: Boolean);
+    destructor Destroy; override;
+    procedure PutByte(B: Byte);
+    function GetByte: Byte;
+    procedure Put(const V: Int64);
+    function Get: Int64;
+    { Quantidade de itens: nunca mais que os bytes do arquivo. }
+    function GetCount: Integer;
+    procedure PutRaw(const S: RawByteString);
+    function GetRaw: RawByteString;
+    procedure PutText(const S: string);
+    function GetText: string;
+    procedure Finish;
+    property Left: Int64 read FLeft;
+  end;
+
+procedure SesBad;
+begin
+  raise EHdBadSession.Create('bad session');
+end;
+
+constructor TSesFile.Create(const APath: string; AWrite: Boolean);
+begin
+  FWriting := AWrite;
+  FHash := UInt64($CBF29CE484222325);
+  SetLength(FBuf, cSesBuf);
+  if AWrite then
+  begin
+    FH := CreateFile(PChar(APath), GENERIC_WRITE, 0, nil, CREATE_ALWAYS, FILE_FLAG_SEQUENTIAL_SCAN, 0);
+    if FH = INVALID_HANDLE_VALUE then RaiseLastOSError;
+  end
+  else
+  begin
+    FH := OpenShared(APath);
+    if not GetFileSizeEx(FH, Size) then RaiseLastOSError;
+    FLeft := Size;
+  end;
+end;
+
+destructor TSesFile.Destroy;
+begin
+  if (FH <> 0) and (FH <> INVALID_HANDLE_VALUE) then CloseHandle(FH);
+  inherited;
+end;
+
+procedure TSesFile.Flush;
+begin
+  if FPos > 0 then WriteAll(FH, @FBuf[0], FPos);
+  FPos := 0;
+end;
+
+procedure TSesFile.PutByte(B: Byte);
+begin
+  if FPos = Length(FBuf) then Flush;
+  FBuf[FPos] := B;
+  Inc(FPos);
+  {$Q-}{$R-}
+  FHash := (FHash xor B) * UInt64($100000001B3);
+end;
+
+function TSesFile.GetByte: Byte;
+var
+  Got: DWORD;
+begin
+  if FPos = FLen then
+  begin
+    FPos := 0;
+    if not ReadFile(FH, FBuf[0], Length(FBuf), Got, nil) then RaiseLastOSError;
+    FLen := Got;
+    if FLen = 0 then SesBad;
+  end;
+  Result := FBuf[FPos];
+  Inc(FPos);
+  Dec(FLeft);
+  FHash := (FHash xor Result) * UInt64($100000001B3);
+end;
+
+procedure TSesFile.Put(const V: Int64);
+var
+  U: UInt64;
+begin
+  U := UInt64(V) shl 1;
+  if V < 0 then U := not U;
+  while U >= 128 do
+  begin
+    PutByte(Byte(U) or 128);
+    U := U shr 7;
+  end;
+  PutByte(Byte(U));
+end;
+
+function TSesFile.Get: Int64;
+var
+  U: UInt64;
+  B: Byte;
+  Sh: Integer;
+begin
+  U := 0;
+  Sh := 0;
+  repeat
+    B := GetByte;
+    if Sh > 63 then SesBad;
+    U := U or (UInt64(B and 127) shl Sh);
+    Inc(Sh, 7);
+  until B < 128;
+  if U and 1 <> 0 then Result := Int64(not (U shr 1)) else Result := Int64(U shr 1);
+end;
+
+function TSesFile.GetCount: Integer;
+var
+  V: Int64;
+begin
+  V := Get;
+  if (V < 0) or (V > FLeft) or (V > MaxInt div 2) then SesBad;
+  Result := Integer(V);
+end;
+
+procedure TSesFile.PutRaw(const S: RawByteString);
+var
+  I: Integer;
+begin
+  Put(Length(S));
+  for I := 1 to Length(S) do PutByte(Byte(S[I]));
+end;
+
+function TSesFile.GetRaw: RawByteString;
+var
+  I: Integer;
+begin
+  SetLength(Result, GetCount);
+  for I := 1 to Length(Result) do Result[I] := AnsiChar(GetByte);
+end;
+
+procedure TSesFile.PutText(const S: string);
+begin
+  PutRaw(UTF8Encode(S));
+end;
+
+function TSesFile.GetText: string;
+begin
+  Result := UTF8ToString(GetRaw);
+end;
+
+procedure TSesFile.Finish;
+var
+  H: UInt64;
+  I: Integer;
+  V: UInt64;
+begin
+  H := FHash;
+  if FWriting then
+  begin
+    for I := 0 to 7 do PutByte(Byte(H shr (8 * I)));
+    Flush;
+    if not FlushFileBuffers(FH) then RaiseLastOSError;
+    Exit;
+  end;
+  if FLeft <> 8 then SesBad;
+  V := 0;
+  for I := 0 to 7 do V := V or (UInt64(GetByte) shl (8 * I));
+  if V <> H then SesBad;
+end;
+
+destructor THdSession.Destroy;
+begin
+  Base.Free;
+  inherited;
+end;
+
+function TimeOf(const A: TByHandleFileInformation): Int64;
+begin
+  Result := (Int64(A.ftLastWriteTime.dwHighDateTime) shl 32) or A.ftLastWriteTime.dwLowDateTime;
+end;
+
+procedure THugeDiff.WriteState(AOut: TObject; const AStop: THdStop; const AProgress: THdProgress);
+var
+  F: TSesFile;
+  S: THdSide;
+  I: Integer;
+  B: ^THdBlock;
+  Last: THdBoth;
+  LastPt: THdPoint;
+  Total: Int64;
+
+  procedure Tick(const ADone: Int64);
+  begin
+    if Assigned(AStop) and AStop() then raise EHdCancelled.Create('stopped');
+    if Assigned(AProgress) then AProgress(ADone, Total);
+  end;
+
+begin
+  F := TSesFile(AOut);
+  Total := Int64(FCount) + 1;
+  for S := hdLeft to hdRight do
+  begin
+    F.PutText(FInfo[S].Path);
+    F.PutText(FInfo[S].Enc);
+    F.Put(FInfo[S].Size);
+    F.Put(TimeOf(FInfo[S].Id));
+    F.Put(FEndLine[S]);
+    F.Put(FEndOfs[S]);
+  end;
+  F.Put(Ord(FOpt.White));
+  F.Put(Ord(FOpt.IgnoreCase) or Ord(FOpt.IgnoreEol) shl 1 or Ord(FOpt.IgnoreBlank) shl 2 or
+    Ord(FOpt.IgnoreNumbers) shl 3 or Ord(FOpt.Rules.Fixed) shl 4 or Ord(FOpt.Rules.Header) shl 5 or
+    Ord(FOpt.Rules.IgnoreDates) shl 6 or Ord(FOpt.Rules.ByValue) shl 7);
+  F.PutText(FOpt.Filter);
+  F.Put(Ord(FOpt.Rules.Delim));
+  F.PutText(FOpt.Rules.Ignore);
+  F.PutText(FloatToStr(FOpt.Rules.Tolerance, TFormatSettings.Invariant));
+  F.Put(Ord(FGrouped) or Ord(FState = hsStopped) shl 1);
+  F.Put(FDiffTotal);
+  F.Put(FDiffLines);
+  F.Put(FTexts.Count);
+  for I := 0 to FTexts.Count - 1 do F.PutRaw(FTexts[I]);
+  F.Put(FCount);
+  Last := Default(THdBoth);
+  for I := 0 to FCount - 1 do
+  begin
+    if I and 65535 = 0 then Tick(I);
+    B := @FBlocks[I];
+    F.PutByte(Ord(B.Take) or Ord(B.Trivial) shl 2 or Ord(B.Conflict) shl 3 or Ord(B.Seen) shl 4 or
+      Ord((B.Edit[hdLeft] or B.Edit[hdRight]) <> 0) shl 5 or Ord(B.Moved <> 0) shl 6 or
+      Ord((B.Base or B.BaseCount) <> 0) shl 7);
+    for S := hdLeft to hdRight do
+    begin
+      { Quase sempre perto do bloco anterior: ocupa pouco. }
+      F.Put(B.Line[S] - Last[S]);
+      F.Put(B.Count[S]);
+      F.Put(B.Ofs[S]);
+      F.Put(B.Len[S]);
+      Last[S] := B.Line[S] + B.Count[S];
+      if (B.Edit[hdLeft] or B.Edit[hdRight]) <> 0 then F.Put(B.Edit[S]);
+    end;
+    if B.Moved <> 0 then F.Put(B.Moved);
+    if (B.Base or B.BaseCount) <> 0 then
+    begin
+      F.Put(B.Base);
+      F.Put(B.BaseCount);
+    end;
+  end;
+  for S := hdLeft to hdRight do
+  begin
+    F.Put(FPointCount[S]);
+    LastPt := Default(THdPoint);
+    for I := 0 to FPointCount[S] - 1 do
+    begin
+      if I and 65535 = 0 then Tick(FCount);
+      F.Put(FPoints[S][I].Line - LastPt.Line);
+      F.Put(FPoints[S][I].Ofs - LastPt.Ofs);
+      LastPt := FPoints[S][I];
+    end;
+  end;
+  F.Put(Ord(Assigned(FBase)));
+  if Assigned(FBase) then FBase.WriteState(F, AStop, nil);
+  Tick(Total);
+end;
+
+procedure THugeDiff.WriteSession(const AOut: string; const AUi: THdSessionUi; const AStop: THdStop;
+  const AProgress: THdProgress);
+var
+  F: TSesFile;
+  Tmp: string;
+  I: Integer;
+begin
+  if not Ready then raise EHdError.Create('compare first');
+  Tmp := FastFileScratchTempPathNearFile('session', AOut);
+  try
+    F := TSesFile.Create(Tmp, True);
+    try
+      for I := 0 to 7 do F.PutByte(Byte(cSesMagic[I]));
+      F.Put(AUi.Row);
+      F.Put(Ord(AUi.Side));
+      F.Put(AUi.Context);
+      F.Put(Ord(AUi.HideSeen));
+      WriteState(F, AStop, AProgress);
+      F.Finish;
+    finally
+      F.Free;
+    end;
+    { A sessao anterior so' sai quando a nova esta' inteira. }
+    if not MoveFileEx(PChar(Tmp), PChar(AOut), MOVEFILE_REPLACE_EXISTING or MOVEFILE_WRITE_THROUGH) then
+      RaiseLastOSError;
+  except
+    System.SysUtils.DeleteFile(Tmp);
+    raise;
+  end;
+end;
+
+function ReadState(F: TSesFile; ADepth: Integer; const AStop: THdStop; const AProgress: THdProgress): THdSession;
+var
+  S: THdSide;
+  I, N: Integer;
+  V: Int64;
+  Fl: Byte;
+  TextCount: Integer;
+  Last: THdBoth;
+  LastPt: THdPoint;
+
+  procedure Tick;
+  begin
+    if Assigned(AStop) and AStop() then raise EHdCancelled.Create('stopped');
+    if Assigned(AProgress) then AProgress(F.Size - F.Left, F.Size);
+  end;
+
+  function GetEdit: Integer;
+  var
+    E: Int64;
+  begin
+    E := F.Get;
+    if (E < 0) or (E > TextCount) then SesBad;
+    GetEdit := Integer(E);
+  end;
+
+begin
+  if ADepth > 1 then SesBad;
+  Result := THdSession.Create;
+  try
+    for S := hdLeft to hdRight do
+    begin
+      Result.Path[S] := F.GetText;
+      Result.Enc[S] := F.GetText;
+      Result.Size[S] := F.Get;
+      Result.Time[S] := F.Get;
+      Result.EndLine[S] := F.Get;
+      Result.EndOfs[S] := F.Get;
+    end;
+    Result.Opt := THdOptions.Default;
+    V := F.Get;
+    if (V < 0) or (V > Ord(High(THdWhite))) then SesBad;
+    Result.Opt.White := THdWhite(V);
+    V := F.Get;
+    Result.Opt.IgnoreCase := V and 1 <> 0;
+    Result.Opt.IgnoreEol := V and 2 <> 0;
+    Result.Opt.IgnoreBlank := V and 4 <> 0;
+    Result.Opt.IgnoreNumbers := V and 8 <> 0;
+    Result.Opt.Rules.Fixed := V and 16 <> 0;
+    Result.Opt.Rules.Header := V and 32 <> 0;
+    Result.Opt.Rules.IgnoreDates := V and 64 <> 0;
+    Result.Opt.Rules.ByValue := V and 128 <> 0;
+    Result.Opt.Filter := F.GetText;
+    Result.Opt.Rules.Delim := Char(Word(F.Get));
+    Result.Opt.Rules.Ignore := F.GetText;
+    if not TryStrToFloat(F.GetText, Result.Opt.Rules.Tolerance, TFormatSettings.Invariant) then SesBad;
+    V := F.Get;
+    Result.Grouped := V and 1 <> 0;
+    Result.Stopped := V and 2 <> 0;
+    Result.DiffTotal := F.Get;
+    Result.DiffLines := F.Get;
+    N := F.GetCount;
+    SetLength(Result.Texts, N);
+    TextCount := N;
+    for I := 0 to N - 1 do Result.Texts[I] := F.GetRaw;
+    N := F.GetCount;
+    { Cresce com o que foi lido: um numero estragado nao reserva memoria 'a toa. }
+    Last := Default(THdBoth);
+    for I := 0 to N - 1 do
+    begin
+      if I and 65535 = 0 then Tick;
+      if I >= Length(Result.Blocks) then SetLength(Result.Blocks, Min(N, Max(65536, I * 2)));
+      with Result.Blocks[I] do
+      begin
+        Fl := F.GetByte;
+        if Fl and 3 > Ord(High(THdTake)) then SesBad;
+        Take := THdTake(Fl and 3);
+        Trivial := Fl and 4 <> 0;
+        Conflict := Fl and 8 <> 0;
+        Seen := Fl and 16 <> 0;
+        for S := hdLeft to hdRight do
+        begin
+          Line[S] := F.Get + Last[S];
+          Count[S] := F.Get;
+          Ofs[S] := F.Get;
+          Len[S] := F.Get;
+          if (Count[S] < 0) or (Len[S] < 0) or (Ofs[S] < 0) or (Line[S] < Last[S]) or
+             (Ofs[S] + Len[S] > Result.Size[S]) then SesBad;
+          Last[S] := Line[S] + Count[S];
+          if Fl and 32 <> 0 then Edit[S] := GetEdit;
+        end;
+        if Fl and 64 <> 0 then Moved := F.Get;
+        if Fl and 128 <> 0 then
+        begin
+          Base := F.Get;
+          BaseCount := F.Get;
+        end;
+      end;
+    end;
+    SetLength(Result.Blocks, N);
+    for S := hdLeft to hdRight do
+    begin
+      N := F.GetCount;
+      SetLength(Result.Points[S], N);
+      LastPt := Default(THdPoint);
+      for I := 0 to N - 1 do
+      begin
+        if I and 65535 = 0 then Tick;
+        Inc(LastPt.Line, F.Get);
+        Inc(LastPt.Ofs, F.Get);
+        Result.Points[S][I] := LastPt;
+      end;
+    end;
+    if F.Get <> 0 then Result.Base := ReadState(F, ADepth + 1, AStop, nil);
+  except
+    Result.Free;
+    raise;
+  end;
+end;
+
+class function THugeDiff.ReadSession(const APath: string; const AStop: THdStop;
+  const AProgress: THdProgress): THdSession;
+var
+  F: TSesFile;
+  I: Integer;
+  Ui: THdSessionUi;
+  V: Int64;
+begin
+  F := TSesFile.Create(APath, False);
+  try
+    if F.Size < 16 then SesBad;
+    for I := 0 to 7 do
+      if AnsiChar(F.GetByte) <> cSesMagic[I] then SesBad;
+    Ui.Row := F.Get;
+    V := F.Get;
+    if (V < 0) or (V > 1) then SesBad;
+    Ui.Side := THdSide(V);
+    V := F.Get;
+    if (V < -1) or (V > 1000000) then SesBad;
+    Ui.Context := Integer(V);
+    Ui.HideSeen := F.Get <> 0;
+    Result := ReadState(F, 0, AStop, AProgress);
+    try
+      F.Finish;
+      Result.Ui := Ui;
+    except
+      Result.Free;
+      raise;
+    end;
+  finally
+    F.Free;
+  end;
+end;
+
+{ Os dados da sessao no lugar dos da comparacao. FInfo ja' e' dos arquivos dela. }
+procedure THugeDiff.Adopt(X: THdSession);
+var
+  S: THdSide;
+  I: Integer;
+begin
+  Lock;
+  try
+    FBlocks := X.Blocks;
+    FCount := Length(X.Blocks);
+    FDiffTotal := X.DiffTotal;
+    FDiffLines := X.DiffLines;
+    FGrouped := X.Grouped;
+    FNeedRecompare := False;
+    FTexts.Clear;
+    for I := 0 to High(X.Texts) do FTexts.Add(X.Texts[I]);
+    FUndo.Clear;
+    FRedo.Clear;
+    for S := hdLeft to hdRight do
+    begin
+      FPoints[S] := X.Points[S];
+      FPointCount[S] := Length(X.Points[S]);
+      FEndLine[S] := X.EndLine[S];
+      FEndOfs[S] := X.EndOfs[S];
+    end;
+    FError := '';
+    if X.Stopped then FState := hsStopped else FState := hsDone;
+    Inc(FVersion);
+  finally
+    Unlock;
+  end;
+end;
+
+procedure THugeDiff.Restore(ASession: THdSession);
+var
+  T: THugeDiff;
+  X: THdSession;
+  S: THdSide;
+
+  procedure Same(const APath: string; const ASize, ATime: Int64);
+  var
+    I: TByHandleFileInformation;
+  begin
+    try
+      I := FileInfoOf(APath);
+    except
+      on EOSError do raise EHdChanged.Create(APath);
+    end;
+    if (((Int64(I.nFileSizeHigh) shl 32) or I.nFileSizeLow) <> ASize) or (TimeOf(I) <> ATime) then
+      raise EHdChanged.Create(APath);
+  end;
+
+begin
+  X := ASession;
+  { Primeiro confere tudo: se algo mudou, a comparacao da tela continua valendo. }
+  for S := hdLeft to hdRight do Same(X.Path[S], X.Size[S], X.Time[S]);
+  if Assigned(X.Base) then Same(X.Base.Path[hdLeft], X.Base.Size[hdLeft], X.Base.Time[hdLeft]);
+  T := THugeDiff.Create;
+  try
+    T.Prepare(X.Path[hdLeft], X.Path[hdRight], X.Opt);
+    for S := hdLeft to hdRight do
+      if not SameText(T.FInfo[S].Enc, X.Enc[S]) then raise EHdChanged.Create(X.Path[S]);
+    T.BuildRules;
+  finally
+    T.Free;
+  end;
+  Stop;
+  WaitDone;
+  CloseViews;
+  SnapDrop(True);
+  FreeAndNil(FBase);
+  Prepare(X.Path[hdLeft], X.Path[hdRight], X.Opt);
+  BuildRules;
+  FinishPrepare;
+  Adopt(X);
+  if not Assigned(X.Base) then Exit;
+  { Da base so' se le' o texto: o outro lado dela pode ter sido gravado depois. }
+  T := THugeDiff.Create;
+  try
+    T.Prepare(X.Base.Path[hdLeft], X.Path[hdLeft], X.Opt);
+    T.Adopt(X.Base);
+  except
+    T.Free;
+    raise;
+  end;
+  FBase := T;
+end;
+
 { --- desfazer uma gravacao ---------------------------------------------------- }
 
 { Bytes que entram e que saem do lado S. }
@@ -4933,7 +5800,7 @@ begin
   ANew := 0;
   AOld := 0;
   for I := 0 to FCount - 1 do
-    if SourceOf(FBlocks[I], S, Src, E) then
+    if Saves(FBlocks[I], S, Src, E) then
     begin
       Inc(ANew, FBlocks[I].Len[Src]);
       Inc(AOld, FBlocks[I].Len[S]);
