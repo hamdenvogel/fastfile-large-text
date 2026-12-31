@@ -310,15 +310,18 @@ begin
   Long := InLongWord(A, Pre) or InLongWord(B, Pre) or InLongWord(A, LA - Suf) or InLongWord(B, LB - Suf);
   if Long and (LA = LB) then
   begin
-    { Campos trocados no lugar: as posicoes se correspondem. }
+    { Campos trocados no lugar: as posicoes se correspondem. Dentro da mesma palavra vale um
+      trecho so', da primeira 'a ultima troca, como no WinMerge. }
     I := Pre + 1;
     while I <= LA - Suf do
     begin
       J := I;
       NA := I;
-      while (J <= LA - Suf) and (J - NA <= cJoin + 1) do
+      NB := I;                 { ate' aqui a palavra nao acabou }
+      while (J <= LA - Suf) and ((J - NA <= cJoin + 1) or (NB = J)) do
       begin
         if A[J] <> B[J] then NA := J;
+        if (NB = J) and IsCharAlphaNumericW(A[J]) and IsCharAlphaNumericW(B[J]) then Inc(NB);
         Inc(J);
       end;
       Mark(MA, I, NA - I + 1);

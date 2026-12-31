@@ -299,10 +299,10 @@ end;
 
 procedure Texts;
 const
-  KEYS: array[0..8] of string = ('MultiEdit.Menu', 'MultiEdit.PrefMaxLines',
+  KEYS: array[0..9] of string = ('MultiEdit.Menu', 'MultiEdit.PrefMaxLines',
     'MultiEdit.PrefOtherActions', 'MultiEdit.OtherLimitsHint', 'MultiEdit.LineBlocked',
     'MultiEdit.TooBig', 'MultiEdit.UndoAsk', 'MultiEdit.RedoAsk',
-    'FF_HELP.RecentFeaturesBlock16');
+    'FF_HELP.RecentFeaturesBlock16', 'FF_HELP.RecentFeaturesBlock17');
 var
   L: TAppLanguage;
   K, En: string;

@@ -10,7 +10,7 @@ Este documento descreve, em sequência, como funcionam o diff entre dois ficheir
 
 ### Passo 1 — Duas abas, dois botões
 
-- **FastMerge** (**Ctrl+Alt+H**): comparação e mesclagem no estilo do WinMerge (Partes B, C e E). O nome é igual nos 30 idiomas.
+- **FastMerge** (**Ctrl+Alt+H**): comparação e mesclagem no estilo do WinMerge, com as diferenças nos mesmos lugares (Partes B, C e E). O nome é igual nos 30 idiomas.
 - **Histórico da sessão** (**Ctrl+Shift+H**): registro da sessão e pré-visualização do arquivo com cores (Parte D).
 
 As duas ficam na barra principal e em **Ferramentas → Dividir / mesclar**. Com a aba já aberta, o botão só volta para ela; para fechar, use o **X** da aba.

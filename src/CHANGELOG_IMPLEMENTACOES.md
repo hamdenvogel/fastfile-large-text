@@ -3,11 +3,21 @@
 **Data:** 30 de dezembro de 2026  
 **Projeto:** FastFile (Delphi 7 / Delphi 10.4.2 Win64)  
 **Pasta:** `FileReadThread-2\Src` (host D10: `delphi10_4_2\FastFile\src`)  
-**Versão publicada actual:** **`3.0.5.303`** — editar várias linhas selecionadas de uma vez. As entregas **3.0.5.302** (o programa inteiro em janelas pequenas, 800x600), **3.0.5.301** (converter codificação e fim de linha de vários arquivos ou de uma pasta), **3.0.5.300** (padrão de arquivos novos, conversão em segundo plano e avisos de perda), **3.0.5.292–299** (FastMerge, arquivos recentes, dividir e mesclar, Localizar e Filtro, barra personalizável), **3.0.5.291** (diff de dois arquivos), **3.0.5.281–290** (receitas de macro Python, IA, SQL com join, varreduras paralelas, proteção de arquivos gigantes), **3.0.5.275–280** (UTF-16, ribbon, Recent Files, seleção suave) e anteriores permanecem no histórico, sem repetição.
+**Versão publicada actual:** **`3.0.5.304`** — FastMerge com as mesmas diferenças do WinMerge. As entregas **3.0.5.303** (editar várias linhas selecionadas de uma vez), **3.0.5.302** (o programa inteiro em janelas pequenas, 800x600), **3.0.5.301** (converter codificação e fim de linha de vários arquivos ou de uma pasta), **3.0.5.300** (padrão de arquivos novos, conversão em segundo plano e avisos de perda), **3.0.5.292–299** (FastMerge, arquivos recentes, dividir e mesclar, Localizar e Filtro, barra personalizável), **3.0.5.291** (diff de dois arquivos), **3.0.5.281–290** (receitas de macro Python, IA, SQL com join, varreduras paralelas, proteção de arquivos gigantes), **3.0.5.275–280** (UTF-16, ribbon, Recent Files, seleção suave) e anteriores permanecem no histórico, sem repetição.
 
 ---
 
-## ★ FastFile 3.0.5.303 (atual) — Editar várias linhas de uma vez (30/12/2026)
+## ★ FastFile 3.0.5.304 (atual) — FastMerge igual ao WinMerge (30/12/2026)
+
+- **Corrigido:** entre linhas repetidas, o FastMerge podia mostrar as diferenças em lugares diferentes do WinMerge. Exemplo: 2 linhas inseridas à direita e 2 removidas à esquerda apareciam como 1 inserida, 1 alterada e 1 sem par. O alinhamento próprio deu lugar ao algoritmo do GNU diff, o mesmo do WinMerge.
+- **Destaque dentro da linha:** em códigos longos sem espaços, um trecho só, do primeiro ao último caractere trocado, como no WinMerge. Antes, cada campo trocado tinha o seu.
+- **O que muda na tela:** uma linha editada no meio de linhas idênticas pode aparecer como removida num ponto e inserida em outro. É o que o WinMerge mostra; a versão 3.0.5.297 tentava evitar isso.
+- **Arquivos grandes:** até 64 MB por lado, a comparação é feita de uma vez. Acima disso, segue por janelas, com memória limitada; em trechos muito repetitivos, um bloco ou outro ainda pode ficar deslocado em relação ao WinMerge.
+- **Velocidade:** dois arquivos de 2,9 GB em cerca de 4 s, como antes. Arquivos com quase tudo diferente e poucos valores repetidos levam mais tempo (700 mil linhas: de 0,7 s para 3,8 s), e **Esc** cancela na hora.
+- **Verificação:** respostas do próprio WinMerge 2.16 guardadas em `tests/agent/ref/winmerge_pairs.txt` e conferidas pelo `HugeDiffTest`. Além disso, 1560 pares aleatórios comparados com o GNU diff, sem divergência. `HugeDiffTest pairs <pasta>` lista as diferenças de vários pares.
+- **Sync:** `APPLICATION_VERSION` **3.0.5.304**, `HISTORY`, F1 (`FF_HELP.RecentFeaturesBlock17`, em `uI18nMergeAlign`) nos **30 idiomas** e metadados do executável.
+
+## ★ FastFile 3.0.5.303 — Editar várias linhas de uma vez (30/12/2026)
 
 - **Editar linhas selecionadas (Ctrl+Shift+Y):** no botão direito da lista, em **Ferramentas > Linhas** e no botão **Editar linhas**. As linhas podem ser seguidas ou salteadas.
 - **Editor:** cada linha mostra o seu número no arquivo. Linhas a mais ou a menos são contadas enquanto se digita. Antes de gravar, uma prévia mostra o antes e o depois.

@@ -451,15 +451,19 @@ begin
   Check('inline same', (A = nil) and (B = nil));
   DvInlineDiff('', 'x', A, B);
   Check('inline empty', (A = nil) and (Length(B) = 1));
-  { Fixed-width data: one endless word, only the changed fields are marked. }
+  { Fixed-width data: one endless word, from its first to its last change, as WinMerge does. }
   DvInlineDiff('020066102003648262005500100001155811032010009600020700005XXX0000',
     '020066102003245262005500100001155811032010009600020700005XXX0000', A, B);
   Check('inline long word', (Length(A) = 1) and (A[0].A = 12) and (A[0].B = 15) and
     (Length(B) = 1) and (B[0].A = 12) and (B[0].B = 15));
   DvInlineDiff('08480397421847624788937940979748989342899734471364743281',
     '04260397421847624788937940979756522342899734471364743281', A, B);
-  Check('inline two fields', (Length(A) = 2) and (A[0].A = 1) and (A[0].B = 4) and
-    (A[1].A = 30) and (A[1].B = 35) and (Length(B) = 2) and (B[1].A = 30) and (B[1].B = 35));
+  Check('inline two fields', (Length(A) = 1) and (A[0].A = 1) and (A[0].B = 35) and
+    (Length(B) = 1) and (B[0].A = 1) and (B[0].B = 35));
+  DvInlineDiff('ab12cdefghijklmnopqrstuvwxyz0123456789 k=200, zz',
+    'ab34cdefghijklmnopqXstuvwxyz0123456789 k=300, zz', A, B);
+  Check('inline fields of two words', (Length(A) = 2) and (A[0].A = 2) and (A[0].B = 20) and
+    (A[1].A = 41) and (A[1].B = 42) and (Length(B) = 2));
   DvInlineDiff('0200661020036482620055001000011558110320100', '02006610200348262005500100001155811032010', A, B);
   Check('inline long word, other size', (Length(A) = 1) and (A[0].A >= 11) and (Length(B) <= 1));
 end;

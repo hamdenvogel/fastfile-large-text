@@ -702,13 +702,86 @@ begin
   end;
 end;
 
-{ Lines changed in place among identical lines are changed lines, not one removed here and
-  another one inserted further down. }
+function BlockList(D: THugeDiff): string;
+var
+  I: Integer;
+begin
+  Result := '';
+  for I := 0 to D.Count - 1 do
+    with D.Blocks[I] do
+      Result := Result + Format(' %d+%d/%d+%d', [Line[hdLeft], Count[hdLeft], Line[hdRight], Count[hdRight]]);
+  Result := Trim(Result);
+end;
+
+{ ref\winmerge_pairs.txt: "left|right|differences", as WinMerge 2.16 reports them. Each number is
+  a line, "7*3" the same line three times. }
+procedure WinMergePairs;
+var
+  D: THugeDiff;
+  Ref: TStringList;
+  F, Got: string;
+  P: TArray<string>;
+  I, Bad: Integer;
+
+  function Lines(const S: string): RawByteString;
+  var
+    X: string;
+    Q: TArray<string>;
+    K: Integer;
+    B: TStringBuilder;
+  begin
+    B := TStringBuilder.Create;
+    try
+      for X in S.Split([' ']) do
+      begin
+        Q := X.Split(['*']);
+        if Length(Q) = 1 then Q := Q + ['1'];
+        for K := 1 to StrToInt(Q[1]) do B.Append('line ').Append(Q[0]).Append(#13#10);
+      end;
+      Result := RawByteString(B.ToString);
+    finally
+      B.Free;
+    end;
+  end;
+
+begin
+  F := '..\agent\ref\winmerge_pairs.txt';
+  if not FileExists(F) then F := ExtractFilePath(ParamStr(0)) + F;
+  Check('winmerge reference', FileExists(F), F);
+  if not FileExists(F) then Exit;
+  Ref := TStringList.Create;
+  D := THugeDiff.Create;
+  try
+    Ref.LoadFromFile(F);
+    Bad := 0;
+    for I := 0 to Ref.Count - 1 do
+    begin
+      P := Ref[I].Split(['|']);
+      D.CloseViews;
+      PutFile(LPath, Lines(P[0]));
+      PutFile(RPath, Lines(P[1]));
+      Compare(D, THdOptions.Default);
+      CheckModel('winmerge ' + IntToStr(I + 1), D);
+      Got := BlockList(D);
+      if Got = P[2] then Continue;
+      Inc(Bad);
+      if Bad <= 3 then Writeln(I + 1, ' expected ', Copy(P[2], 1, 200), #13#10'  got ', Copy(Got, 1, 200));
+    end;
+    Check('same as WinMerge', (Bad = 0) and (Ref.Count > 80), Format('%d of %d', [Bad, Ref.Count]));
+  finally
+    Ref.Free;
+    Cur := nil;
+    D.Free;
+  end;
+end;
+
+{ Edited lines among identical lines. }
 procedure RepeatedLines;
 var
   D: THugeDiff;
   A, B: TStringList;
   T, I, K, N, Edits, Bad: Integer;
+  Sum: Int64;
   Marked: TArray<Boolean>;
 
   procedure Run(const AName: string);
@@ -798,13 +871,16 @@ begin
         if Odd(T div 2) then A[K] := 'left ' + IntToStr(K) else B[K] := 'right ' + IntToStr(K);
       end;
       Run('runs ' + IntToStr(T));
-      if not InPlace then
+      { Where each one appears is WinMerge's choice (WinMergePairs); never more lines than edited. }
+      Sum := 0;
+      for I := 0 to D.Count - 1 do Inc(Sum, D.Blocks[I].Count[hdLeft] + D.Blocks[I].Count[hdRight]);
+      if Sum > 2 * Edits then
       begin
         Inc(Bad);
         if Bad <= 5 then Dump(IntToStr(T) + ' edits ' + IntToStr(Edits));
       end;
     end;
-    Check('runs in place', Bad = 0, Format('%d of 600', [Bad]));
+    Check('runs only edited lines', Bad = 0, Format('%d of 600', [Bad]));
 
     { A line really inserted before a long run stays one inserted line. }
     A.Clear;
@@ -1362,6 +1438,22 @@ begin
       FreeAndNil(Cur);
       Exit;
     end;
+    { All pairs <n>a.txt / <n>b.txt of a folder, one line for each, to compare with other programs. }
+    if ParamStr(1) = 'pairs' then
+    begin
+      Cur := THugeDiff.Create;
+      K := 0;
+      while FileExists(IncludeTrailingPathDelimiter(ParamStr(2)) + IntToStr(K) + 'a.txt') do
+      begin
+        Cur.Start(IncludeTrailingPathDelimiter(ParamStr(2)) + IntToStr(K) + 'a.txt',
+          IncludeTrailingPathDelimiter(ParamStr(2)) + IntToStr(K) + 'b.txt', THdOptions.Default);
+        Cur.WaitDone;
+        Writeln(BlockList(Cur));
+        Inc(K);
+      end;
+      FreeAndNil(Cur);
+      Exit;
+    end;
     if ParamStr(1) = 'find' then
     begin
       BenchFind(ParamStr(2), ParamStr(3));
@@ -1370,6 +1462,7 @@ begin
     if Part('options') then OptionChecks;
     if Part('far') then FarResync;
     if Part('repeated') then RepeatedLines;
+    if Part('winmerge') then WinMergePairs;
     if Part('texts') then FindChecks;
     if Part('export') then ExportChecks;
     for K := 1 to 4 do

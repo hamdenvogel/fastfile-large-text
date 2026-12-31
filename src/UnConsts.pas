@@ -10,7 +10,7 @@ const
   APPLICATION_NAME = 'FastFile';
   APPLICATION_EDITION = 'Professional';
   APPLICATION_DISPLAY_NAME = APPLICATION_NAME + ' ' + APPLICATION_EDITION;
-  APPLICATION_VERSION = '3.0.5.303';
+  APPLICATION_VERSION = '3.0.5.304';
   APPLICATION_FULLNAME = 'Professional editor for huge text files';
   APPLICATION_DEVELOPER = 'Copyright (c) 2025 - 2026, Hamden Vogel.' + #13#10 + 'All rights reserved.';
   ASKIN_INI = 'ASkin.ini';
@@ -473,7 +473,16 @@ const
     '*******************************************************'#13#10 +
     ''#13#10 +
     '-------------------------------------------------------'#13#10 +
-    '  v3.0.5.303  (2026-12-30)  (current)'#13#10 +
+    '  v3.0.5.304  (2026-12-30)  (current)'#13#10 +
+    '-------------------------------------------------------'#13#10 +
+    '  FastMerge shows the same differences as WinMerge:'#13#10 +
+    '    Among repeated lines, inserted, removed and changed lines now'#13#10 +
+    '      appear in the same places, with the same count.'#13#10 +
+    '    Long codes without spaces: one highlight from the first to'#13#10 +
+    '      the last changed character of the code.'#13#10 +
+    ''#13#10 +
+    '-------------------------------------------------------'#13#10 +
+    '  v3.0.5.303  (2026-12-30)'#13#10 +
     '-------------------------------------------------------'#13#10 +
     '  Edit several lines at once:'#13#10 +
     '    Select the lines and choose "Edit selected lines" in the'#13#10 +
