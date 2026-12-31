@@ -2023,6 +2023,112 @@ begin
   P.ClearAll;
 end;
 
+{ As diferencas desenhadas no mapa: o clique vai exatamente a elas. }
+procedure TestMarks;
+const
+  cLines = 200000;
+  cAt: array[0..4] of Integer = (1, 50001, 50401, 120001, cLines);
+var
+  A, B: TStringBuilder;
+  I, K, Y, H, Seen, Runs: Integer;
+  T: string;
+  R: TDvRow;
+  Last: Int64;
+
+  procedure Click(AY: Integer);
+  begin
+    SendMessage(P.View.Handle, WM_LBUTTONDOWN, MK_LBUTTON, MakeLParam(10, Word(AY)));
+    { A mao treme. }
+    SendMessage(P.View.Handle, WM_MOUSEMOVE, MK_LBUTTON, MakeLParam(10, Word(AY + 2)));
+    SendMessage(P.View.Handle, WM_LBUTTONUP, 0, MakeLParam(10, Word(AY + 2)));
+    Pump(20);
+  end;
+
+begin
+  A := TStringBuilder.Create;
+  B := TStringBuilder.Create;
+  K := 0;
+  for I := 1 to cLines do
+  begin
+    T := 'line ' + IntToStr(I);
+    A.Append(T).Append(#10);
+    if (K <= High(cAt)) and (I = cAt[K]) then
+    begin
+      T := T + ' changed';
+      Inc(K);
+    end;
+    B.Append(T).Append(#10);
+  end;
+  PutFile(Dir + 'k1.txt', RawByteString(A.ToString));
+  PutFile(Dir + 'k2.txt', RawByteString(B.ToString));
+  P.SetFiles(Dir + 'k1.txt', Dir + 'k2.txt');
+  CompareWait;
+  Check('marks: five', P.Model.Count = 5);
+  P.View.ClearSelection;
+  Pump(50);
+  H := P.View.Height;
+  for I := 0 to High(cAt) do
+  begin
+    Y := 0;
+    while (Y < H) and (P.View.MapRowAt(Y) <> cAt[I] - 1) do Inc(Y);
+    Check('marks: drawn ' + IntToStr(I), (Y < H) or (I = 2));
+    if Y >= H then Continue;   { 50401 divide o ponto com 50001 }
+    Seen := 0;
+    while (Y + Seen < H) and (P.View.MapRowAt(Y + Seen) = cAt[I] - 1) do Inc(Seen);
+    Check('marks: easy to hit ' + IntToStr(I), Seen >= 3);
+    SendMessage(P.View.Handle, WM_MOUSEMOVE, 0, MakeLParam(10, Y + Seen div 2));
+    Check('marks: hand ' + IntToStr(I), P.View.Cursor = crHandPoint);
+    Click(Y + Seen div 2);
+    Check('marks: exact line ' + IntToStr(I), (P.View.Caret = cAt[I] - 1) and (P.View.CurBlock = I));
+    Check('marks: on the screen ' + IntToStr(I), (P.View.TopRow <= P.View.Caret) and (P.View.TopRow > P.View.Caret - 60));
+  end;
+  { Longe das marcas: a linha proporcional, como antes. }
+  Y := H div 8;
+  Check('marks: nothing here', P.View.MapRowAt(Y) < 0);
+  SendMessage(P.View.Handle, WM_MOUSEMOVE, 0, MakeLParam(10, Y));
+  Check('marks: no hand', P.View.Cursor <> crHandPoint);
+  Click(Y);
+  Check('marks: plain place', (P.View.CurBlock < 0) and (P.View.Caret > cLines div 20));
+  { Escondida entre as revisadas: sem desenho. }
+  P.Model.MarkSeen(3, 3, True);
+  P.View.HideSeen := True;
+  Pump(50);
+  Seen := 0;
+  for I := 0 to H do
+    if P.View.Resolve(P.View.MapRowAt(I), R) and (R.Block = 3) then Inc(Seen);
+  Check('marks: hidden one is not drawn', Seen = 0);
+  P.View.HideSeen := False;
+  P.Model.MarkSeen(3, 3, False);
+  { Muitas: continuam separadas. }
+  A.Clear;
+  B.Clear;
+  for I := 1 to 120 do
+  begin
+    A.Append('same ').Append(I).Append(#10'left ').Append(I).Append(#10'also ').Append(I).Append(#10);
+    B.Append('same ').Append(I).Append(#10'right ').Append(I).Append(#10'also ').Append(I).Append(#10);
+  end;
+  PutFile(Dir + 'k1.txt', RawByteString(A.ToString));
+  PutFile(Dir + 'k2.txt', RawByteString(B.ToString));
+  A.Free;
+  B.Free;
+  P.Compare;
+  CompareWait;
+  Pump(50);
+  Last := -1;
+  Runs := 0;
+  for I := 0 to H do
+    if (P.View.MapRowAt(I) >= 0) and (P.View.MapRowAt(I) <> Last) then
+    begin
+      Last := P.View.MapRowAt(I);
+      Inc(Runs);
+      Check('marks: a difference ' + IntToStr(I), P.View.Resolve(Last, R) and (R.Kind = dvBlock));
+    end;
+  Check('marks: all 120', Runs = 120);
+  P.ClearAll;
+  Pump(20);
+  Check('marks: empty', P.View.MapRowAt(5) < 0);
+end;
+
 { Autocompletar dos caminhos. }
 procedure TestPaths;
 var
@@ -3057,6 +3163,7 @@ begin
       if Part('undo') then TestUndoSave;
       if Part('gutter') then TestGutter;
       if Part('map') then TestMap;
+      if Part('marks') then TestMarks;
       if Part('paths') then TestPaths;
       for var Q := 0 to 4 do
         if Part('review' + IntToStr(Q + 1)) then TestReview(Q * 6 + 1, Q * 6 + 6);

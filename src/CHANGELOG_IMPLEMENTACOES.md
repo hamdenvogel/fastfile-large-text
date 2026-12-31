@@ -3,11 +3,20 @@
 **Data:** 31 de dezembro de 2026  
 **Projeto:** FastFile (Delphi 7 / Delphi 10.4.2 Win64)  
 **Pasta:** `FileReadThread-2\Src` (host D10: `delphi10_4_2\FastFile\src`)  
-**Versão publicada actual:** **`3.0.5.314`** — no FastMerge, os campos de arquivo completam o caminho ao digitar (314) e o mapa de posição rola arrastando (313). A entrega **3.0.5.312** fez o cursor continuar na mesma diferença depois de salvar. A entrega **3.0.5.311** corrigiu o FastMerge com skin. A entrega **3.0.5.310** trouxe o FastMerge com setas entre os painéis, revisão antes de salvar, sessões, diferenças revisadas e aviso de arquivo alterado no disco. As entregas **3.0.5.306** (FastMerge com botões com texto e marca [Modificado]), **3.0.5.305** (FastMerge abre sem nada selecionado), **3.0.5.304** (FastMerge com as mesmas diferenças do WinMerge), **3.0.5.303** (editar várias linhas selecionadas de uma vez), **3.0.5.302** (o programa inteiro em janelas pequenas, 800x600), **3.0.5.301** (converter codificação e fim de linha de vários arquivos ou de uma pasta), **3.0.5.300** (padrão de arquivos novos, conversão em segundo plano e avisos de perda), **3.0.5.292–299** (FastMerge, arquivos recentes, dividir e mesclar, Localizar e Filtro, barra personalizável), **3.0.5.291** (diff de dois arquivos), **3.0.5.281–290** (receitas de macro Python, IA, SQL com join, varreduras paralelas, proteção de arquivos gigantes), **3.0.5.275–280** (UTF-16, ribbon, Recent Files, seleção suave) e anteriores permanecem no histórico, sem repetição.
+**Versão publicada actual:** **`3.0.5.315`** — no FastMerge, o mapa de posição marca cada diferença e o clique vai à linha exata (315), os campos de arquivo completam o caminho ao digitar (314) e o mapa de posição rola arrastando (313). A entrega **3.0.5.312** fez o cursor continuar na mesma diferença depois de salvar. A entrega **3.0.5.311** corrigiu o FastMerge com skin. A entrega **3.0.5.310** trouxe o FastMerge com setas entre os painéis, revisão antes de salvar, sessões, diferenças revisadas e aviso de arquivo alterado no disco. As entregas **3.0.5.306** (FastMerge com botões com texto e marca [Modificado]), **3.0.5.305** (FastMerge abre sem nada selecionado), **3.0.5.304** (FastMerge com as mesmas diferenças do WinMerge), **3.0.5.303** (editar várias linhas selecionadas de uma vez), **3.0.5.302** (o programa inteiro em janelas pequenas, 800x600), **3.0.5.301** (converter codificação e fim de linha de vários arquivos ou de uma pasta), **3.0.5.300** (padrão de arquivos novos, conversão em segundo plano e avisos de perda), **3.0.5.292–299** (FastMerge, arquivos recentes, dividir e mesclar, Localizar e Filtro, barra personalizável), **3.0.5.291** (diff de dois arquivos), **3.0.5.281–290** (receitas de macro Python, IA, SQL com join, varreduras paralelas, proteção de arquivos gigantes), **3.0.5.275–280** (UTF-16, ribbon, Recent Files, seleção suave) e anteriores permanecem no histórico, sem repetição.
 
 ---
 
-## ★ FastFile 3.0.5.314 (atual) — FastMerge: rolagem rápida e autocompletar dos caminhos (31/12/2026)
+## ★ FastFile 3.0.5.315 (atual) — FastMerge: diferenças marcadas no mapa (31/12/2026)
+
+- **Marcas:** cada diferença isolada tem pelo menos 3 pontos de altura no mapa, que ficou mais largo; antes, uma linha em um arquivo grande era um traço de 1 ponto. Entre diferenças vizinhas continua um vão, e a atual fica por cima.
+- **Clique:** em cima da marca (ou até 2 pontos ao lado), vai exatamente à diferença; fora dela, à linha proporcional. O arraste só começa depois de alguns pontos, para o tremor da mão não tirar a tela do lugar.
+- **Mouse em cima:** cursor de mão e "Diferença X de Y" na linha de estado.
+- **Técnico:** `LoadMarks`/`MapRowAt` (`uDiffMergeView.pas`), com busca binária por ponto do mapa: o custo não depende do tamanho do arquivo.
+- **Testes:** `DiffPanelTest` parte `marks`.
+- **Sync:** `APPLICATION_VERSION` **3.0.5.315**, `HISTORY`, F1 (`FF_HELP.RecentFeaturesBlock21`, ampliado) nos **30 idiomas** e metadados do executável.
+
+## ★ FastFile 3.0.5.314 — FastMerge: rolagem rápida e autocompletar dos caminhos (31/12/2026)
 
 - **3.0.5.314 — Autocompletar:** os dois campos de arquivo sugerem pastas e arquivos com o caminho completo, como no WinMerge. As setas escolhem, **Enter** compara, **Esc** fecha só a lista; **Enter** em uma pasta entra nela. Quem procura os nomes é o Windows, em outra thread.
 - **3.0.5.313 — Mapa de posição:** arrastar no mapa à esquerda rola a tela, como a barra de rolagem; antes, só o clique funcionava. O cursor não sai do lugar durante o arraste.

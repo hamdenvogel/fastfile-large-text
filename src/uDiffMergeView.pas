@@ -43,8 +43,8 @@ type
 
   TDvDropEvent = procedure(ASide: THdSide; const APath: string) of object;
 
-  { Botoes entre os dois paineis, ao lado de cada diferenca. }
-  TDvGutter = (dgNone, dgLeft, dgDrop, dgSeen, dgRight);
+  { Botoes entre os dois paineis, ao lado de cada diferenca; dgMap: a diferenca no mapa. }
+  TDvGutter = (dgNone, dgLeft, dgDrop, dgSeen, dgRight, dgMap);
   TDvGutterEvent = procedure(ABlock: Integer; AAction: TDvGutter) of object;
 
   { AText: texto novo, se AChanged. AMove: -1/+1 para editar tambem a linha de cima/baixo. }
@@ -92,9 +92,11 @@ type
     FSplit: Double;
     FSplitting, FSelecting: Boolean;
     { Arraste no mapa: como a barra de rolagem, a tela acompanha o mouse. }
-    FMapDrag: Boolean;
+    FMapDrag, FMapMoved: Boolean;
     FMapDragY: Integer;
     FMapDragTop: Int64;
+    { Linha da tela da diferenca desenhada em cada ponto do mapa; -1: nenhuma. }
+    FMapMarks: TArray<Int64>;
     FBusy: Boolean;
     FBmp: TBitmap;
     FOnChange, FOnEditLine: TNotifyEvent;
@@ -122,6 +124,7 @@ type
     procedure LoadCell(const ARow: Int64; var C: TDvCell);
     procedure LoadCells;
     procedure FillText(var ACells: TArray<TDvCell>);
+    procedure LoadMarks(H: Integer);
     procedure UpdateBars;
     { Rola e desenha na hora, sem esperar o mouse parar. }
     procedure ScrollTo(const ATop: Int64);
@@ -176,6 +179,8 @@ type
     { O botao entre os paineis neste ponto, e onde fica o de um bloco (vazio: fora da tela). }
     function GutterAt(X, Y: Integer; out ABlock: Integer): TDvGutter;
     function GutterRect(ABlock: Integer; AAction: TDvGutter): TRect;
+    { A diferenca desenhada no mapa neste ponto ou logo ao lado; -1: nenhuma. }
+    function MapRowAt(Y: Integer): Int64;
     procedure ScrollWheel(ADelta: Integer);
     { Abre o editor sobre a linha do cursor, no lado atual. }
     procedure BeginEdit(const AText: string; const AOnAccept: TDvEditEvent);
@@ -247,7 +252,9 @@ uses
 const
   cMaxText = 32 * 1024;
   cTab = 4;
-  cMapWidth = 34;
+  cMapWidth = 44;
+  { Altura minima de uma diferenca no mapa. }
+  cMapMark = 3;
 
 function DvUiText(const S: string): string;
 begin
@@ -1251,6 +1258,77 @@ begin
   ExtTextOut(Cv.Handle, R.Left + 3, R.Top + 1, ETO_CLIPPED, @Q, PChar(T), Length(T), nil);
 end;
 
+{ Uma diferenca pequena em um arquivo grande ocupa menos de um ponto: sozinha, fica com a altura
+  minima. Entre vizinhas sobra sempre um vao, para nao parecerem uma so'. }
+procedure TDiffMergeView.LoadMarks(H: Integer);
+var
+  Py, A, B, Lo, Hi, M: Integer;
+  Ra, Rb, BR: Int64;
+
+  function Blank(Y: Integer): Boolean;
+  begin
+    Result := (Y < 0) or (Y >= H) or (FMapMarks[Y] < 0);
+  end;
+
+begin
+  SetLength(FMapMarks, H);
+  for Py := 0 to H - 1 do
+  begin
+    FMapMarks[Py] := -1;
+    Ra := Trunc(Py / H * FTotal);
+    Rb := Max(Ra + 1, Trunc((Py + 1) / H * FTotal));
+    { Primeiro bloco que termina depois de Ra. }
+    Lo := 0;
+    Hi := FMapCount;
+    while Lo < Hi do
+    begin
+      M := (Lo + Hi) div 2;
+      if FMap[M + 1] <= Ra then Lo := M + 1 else Hi := M;
+    end;
+    if Lo >= FMapCount then Continue;
+    BR := RowOfBlock(Lo);
+    if (BR < Rb) and not HiddenBlock(Lo) then FMapMarks[Py] := Max(BR, Ra);
+  end;
+  B := 0;
+  while B < H do
+  begin
+    A := B;
+    while (B < H) and not Blank(B) do Inc(B);
+    if B = A then
+    begin
+      Inc(B);
+      Continue;
+    end;
+    while B - A < cMapMark do
+      if (B < H) and Blank(B) and Blank(B + 1) then
+      begin
+        FMapMarks[B] := FMapMarks[B - 1];
+        Inc(B);
+      end
+      else if (A > 0) and Blank(A - 1) and Blank(A - 2) then
+      begin
+        FMapMarks[A - 1] := FMapMarks[A];
+        Dec(A);
+      end
+      else
+        Break;
+  end;
+end;
+
+function TDiffMergeView.MapRowAt(Y: Integer): Int64;
+const
+  cNear = 2;
+var
+  D: Integer;
+begin
+  for D := 0 to cNear do
+  begin
+    if (Y - D >= 0) and (Y - D < Length(FMapMarks)) and (FMapMarks[Y - D] >= 0) then Exit(FMapMarks[Y - D]);
+    if (Y + D >= 0) and (Y + D < Length(FMapMarks)) and (FMapMarks[Y + D] >= 0) then Exit(FMapMarks[Y + D]);
+  end;
+  Result := -1;
+end;
+
 procedure TDiffMergeView.Paint;
 var
   Cv: TCanvas;
@@ -1265,44 +1343,20 @@ var
   procedure PaintMap;
   var
     H, Py, Half: Integer;
-    Ra, Rb: Int64;
-    D: TDvRow;
-    B: THdBlock;
-    Q: THdSide;
     X: TRect;
-    Lo, Hi, M: Integer;
-    BR: Int64;
-  begin
-    H := DetailRect.Top;
-    Cv.Brush.Color := clBtnFace;
-    Cv.FillRect(Rect(0, 0, MapW, H));
-    if (FTotal = 0) or (H < 10) then Exit;
-    Half := (MapW - 12) div 2;
-    Cv.Brush.Color := clWhite;
-    Cv.FillRect(Rect(4, 0, 4 + Half, H));
-    Cv.FillRect(Rect(8 + Half, 0, 8 + 2 * Half, H));
-    for Py := 0 to H - 1 do
+
+    procedure Mark(AFrom, ATo: Integer; const ARow: Int64);
+    var
+      D: TDvRow;
+      B: THdBlock;
+      Q: THdSide;
     begin
-      Ra := Trunc(Py / H * FTotal);
-      Rb := Max(Ra + 1, Trunc((Py + 1) / H * FTotal));
-      { Primeiro bloco que termina depois de Ra. }
-      Lo := 0;
-      Hi := FMapCount;
-      while Lo < Hi do
-      begin
-        M := (Lo + Hi) div 2;
-        if FMap[M + 1] <= Ra then Lo := M + 1 else Hi := M;
-      end;
-      if Lo >= FMapCount then Break;
-      BR := RowOfBlock(Lo);
-      if BR >= Rb then Continue;
-      if not Resolve(Max(BR, Ra), D) or (D.Kind <> dvBlock) then Continue;
+      if not Resolve(ARow, D) or (D.Kind <> dvBlock) then Exit;
       FModel.Lock;
       B := FModel.Blocks[D.Block];
       FModel.Unlock;
       for Q := hdLeft to hdRight do
       begin
-        X := Rect(4 + Ord(Q) * (Half + 4), Py, 4 + Ord(Q) * (Half + 4) + Half, Py + 1);
         if B.Pending then Cv.Brush.Color := cDvPending
         else if D.Line[Q] = 0 then Cv.Brush.Color := cDvGhost
         else if B.Trivial then Cv.Brush.Color := cDvTrivial
@@ -1311,8 +1365,29 @@ var
         else if B.Conflict then Cv.Brush.Color := cDvConflict
         else if B.Moved > 0 then Cv.Brush.Color := cDvMoved
         else Cv.Brush.Color := cDvDiff;
-        Cv.FillRect(X);
+        Cv.FillRect(Rect(4 + Ord(Q) * (Half + 4), AFrom, 4 + Ord(Q) * (Half + 4) + Half, ATo));
       end;
+    end;
+
+  begin
+    H := DetailRect.Top;
+    Cv.Brush.Color := clBtnFace;
+    Cv.FillRect(Rect(0, 0, MapW, H));
+    FMapMarks := nil;
+    if (FTotal = 0) or (H < 10) then Exit;
+    Half := (MapW - 12) div 2;
+    Cv.Brush.Color := clWhite;
+    Cv.FillRect(Rect(4, 0, 4 + Half, H));
+    Cv.FillRect(Rect(8 + Half, 0, 8 + 2 * Half, H));
+    LoadMarks(H);
+    for Py := 0 to H - 1 do
+      if FMapMarks[Py] >= 0 then Mark(Py, Py + 1, FMapMarks[Py]);
+    { A atual por cima: outra diferenca pode ocupar o mesmo ponto. }
+    if (FCur >= 0) and (FCur < FMapCount) and not HiddenBlock(FCur) then
+    begin
+      Py := EnsureRange(Trunc(RowOfBlock(FCur) / FTotal * H), 0, H - cMapMark);
+      Mark(Py, EnsureRange(Trunc((RowOfBlock(FCur) + BlockRows(FCur)) / FTotal * H), Py + cMapMark, H),
+        RowOfBlock(FCur));
     end;
     Py := Trunc(FTop / FTotal * H);
     X := Rect(1, Py, MapW - 1, Max(Py + 4, Trunc(Min(FTotal, FTop + VisibleRows) / FTotal * H)));
@@ -1941,8 +2016,12 @@ begin
   begin
     if Button = mbLeft then
     begin
-      GotoRow(Trunc(Y / Max(1, DetailRect.Top) * FTotal));
+      { Em cima de uma diferenca: exatamente nela, e nao na linha proporcional. }
+      Row := MapRowAt(Y);
+      if Row < 0 then Row := Trunc(Y / Max(1, DetailRect.Top) * FTotal);
+      GotoRow(Row);
       FMapDrag := True;
+      FMapMoved := False;
       FMapDragY := Y;
       FMapDragTop := FTop;
     end;
@@ -1980,6 +2059,7 @@ end;
 
 procedure TDiffMergeView.MouseMove(Shift: TShiftState; X, Y: Integer);
 var
+  R: TDvRow;
   Row: Int64;
   B: Integer;
   G: TDvGutter;
@@ -1988,6 +2068,9 @@ begin
   if FMapDrag and not (ssLeft in Shift) then FMapDrag := False;
   if FMapDrag then
   begin
+    { A mao treme no clique: um ponto do mapa pode valer milhares de linhas. }
+    if not FMapMoved and (Abs(Y - FMapDragY) <= GetSystemMetrics(SM_CYDRAG)) then Exit;
+    FMapMoved := True;
     ScrollTo(FMapDragTop + Trunc((Y - FMapDragY) / Max(1, DetailRect.Top) * FTotal));
     Exit;
   end;
@@ -1999,7 +2082,13 @@ begin
     Exit;
   end;
   G := dgNone;
-  if not FSelecting then G := GutterAt(X, Y, B);
+  if not FSelecting then
+    if X >= MapW then G := GutterAt(X, Y, B)
+    else if (Y < DetailRect.Top) and Resolve(MapRowAt(Y), R) and (R.Kind = dvBlock) then
+    begin
+      G := dgMap;
+      B := R.Block;
+    end;
   SetHot(B, G);
   if G <> dgNone then Cursor := crHandPoint
   else if (X >= PaneRect(hdLeft).Right - 2) and (X <= PaneRect(hdRight).Left + 2) and

@@ -1868,7 +1868,7 @@ end;
 { Um clique, sem selecionar antes: a selecao e a rolagem ficam como estao. }
 procedure TDiffMergePanel.GutterClick(ABlock: Integer; AAction: TDvGutter);
 const
-  cTake: array[TDvGutter] of THdTake = (htNone, htRight, htNone, htNone, htLeft);
+  cTake: array[dgNone..dgRight] of THdTake = (htNone, htRight, htNone, htNone, htLeft);
 begin
   if not FModel.Ready or Assigned(FJob) or not PathsMatch or (ABlock < 0) or (ABlock >= FModel.Count) then Exit;
   FNote := '';
@@ -1892,6 +1892,7 @@ begin
     dgRight: FHover := TrText('DiffX.ToRight') + ' '#$25BA;
     dgDrop: FHover := TrText('FMx.DropCopy');
     dgSeen: FHover := TrText('FMx.MarkSeen');
+    dgMap: FHover := Format(TrText('DiffX.Position: %s %s'), [Num(ABlock + 1), Num(FModel.Count)]);
   else
     FHover := '';
   end;
