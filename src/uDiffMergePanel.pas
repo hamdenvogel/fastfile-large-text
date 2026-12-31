@@ -130,6 +130,7 @@ type
     { Decisoes e marcas para devolver quando a comparacao dos mesmos arquivos terminar. }
     FCarry: THdDecisions;
     FCarryPending: Boolean;
+    FPlaceBack: Boolean;       { depois desta comparacao, voltar aonde o cursor estava ao gravar }
     FSession: THdSession;
     FSessionVer: Integer;      { versao do modelo que esta' guardada em uma sessao }
     FJobVer: Integer;
@@ -1576,6 +1577,7 @@ begin
   FDiscardOk := False;
   FCarry := nil;
   FCarryPending := False;
+  FPlaceBack := False;
   if Same then FCarry := FModel.TakeDecisions(False);
   FDiskIgnore := False;
   ShowDisk('');
@@ -1671,6 +1673,9 @@ begin
       FView.GotoRow(FView.RowOfLine(FGotoSide, FGotoLine));
       FJumpFirst := False;
     end;
+    { Quem ja' escolheu outra linha enquanto comparava fica nela. }
+    if FPlaceBack and (St in [hsDone, hsStopped]) and not FView.HasSelection then FView.BackToPlace(True);
+    FPlaceBack := False;
     FGotoLine := 0;
     if St = hsFailed then
       if FModel.Error = '*longline*' then FastFileMsgWarn(TrText('DiffX.LongLine'))
@@ -2075,6 +2080,7 @@ begin
     ShowDisk('');
     FOpt := X.Opt;
     FGotoLine := 0;
+    FPlaceBack := False;
     FJumpFirst := False;
     FCompareLog := False;
     FAutoDone := True;
@@ -2845,6 +2851,7 @@ begin
   FNote := '';
   FFound := 0;
   FGotoLine := 0;
+  FPlaceBack := False;
   FJumpFirst := False;
   FCompareLog := False;
   FDiscardOk := False;
@@ -2867,6 +2874,7 @@ begin
   if AKind in [djSaveCopy, djExport, djPatch, djKeyExport, djLines, djSesSave, djSesOpen] then LogBegin(FNote) else LogBegin('');
   FJobTick := GetTickCount;
   FJobShown := False;
+  if AKind in [djSave, djUndoSave, djRedoSave] then FView.KeepPlace;
   FView.Busy := True;
   FJob := TDiffJob.Create(AWork);
   UpdateButtons;
@@ -3260,7 +3268,7 @@ begin
         if Assigned(FOnSaved) then FOnSaved(FModel.Info(S).Path);
       end;
       FNote := Msg;
-      FView.Sync;
+      if FModel.NeedRecompare then FView.Sync else FView.BackToPlace(False);
       UpdateInfo;
       if Lossy > 0 then
         FastFileMsgWarn(Format(TrText('ScriptOut.Lossy'), [Num(Lossy)]));
@@ -3272,6 +3280,7 @@ begin
         FModel.Start(FModel.Info(hdLeft).Path, FModel.Info(hdRight).Path, FOpt);
         FLastState := hsRunning;
         FView.Reset;
+        FPlaceBack := True;
       end;
     end
     else if J.Error = nil then

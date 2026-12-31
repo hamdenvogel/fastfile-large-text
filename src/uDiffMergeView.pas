@@ -71,6 +71,13 @@ type
     FTotal: Int64;
     FContext: Integer;
     FTop, FCaret, FAnchor: Int64;
+    { KeepPlace: cursor, ancora e topo da tela. }
+    FHeld: array[0..2] of Int64;
+    FHeldPicked: Boolean;
+    { Como BackToPlace deixou a tela: se nada mudou, o lugar guardado ainda e' o exato, mesmo
+      que a linha tenha ficado escondida entre as iguais. }
+    FBack: array[0..2] of Int64;
+    FBackVersion: Integer;
     FHPos: Integer;
     FSide: THdSide;
     FCur: Integer;
@@ -116,6 +123,8 @@ type
     procedure DrawCellText(const C: TDvCell; S: THdSide; const R: TRect; ABack, AMark: TColor);
     function RowScale: Int64;
     function RowAtY(Y: Integer): Int64;
+    function SpotAt(const ARow: Int64): THdSpot;
+    function RowOfSpot(const X: THdSpot): Int64;
     procedure SetContext(const Value: Integer);
     procedure WMGetDlgCode(var Msg: TWMGetDlgCode); message WM_GETDLGCODE;
     procedure WMVScroll(var Msg: TWMVScroll); message WM_VSCROLL;
@@ -148,6 +157,10 @@ type
     { Mudou o que cada linha da tela mostra: refaz e fica no mesmo lugar. AKeepTop: sem rolar
       ate' o cursor. }
     procedure Remap(const AChange: TProc; AKeepTop: Boolean = False);
+    { Antes de gravar e depois: o cursor continua na mesma diferenca, na mesma altura da tela.
+      ACompared: os arquivos foram comparados de novo e so' os numeros das linhas valem. }
+    procedure KeepPlace;
+    procedure BackToPlace(ACompared: Boolean);
     function Resolve(const ARow: Int64; out R: TDvRow): Boolean;
     function RowOfBlock(I: Integer): Int64;
     function RowOfLine(S: THdSide; const ALine: Int64): Int64;
@@ -181,6 +194,7 @@ type
     property OnGutterHover: TDvGutterEvent read FOnGutterHover write FOnGutterHover;
     property Total: Int64 read FTotal;
     property Caret: Int64 read FCaret;
+    property TopRow: Int64 read FTop;
     property Side: THdSide read FSide write FSide;
     property CurBlock: Integer read FCur;
     property HasSelection: Boolean read FPicked;
@@ -866,6 +880,7 @@ begin
   FAnchor := 0;
   FHPos := 0;
   FCur := -1;
+  FBackVersion := -1;
   FPicked := False;
   FCellsOk := False;
   FDetailRow := -1;
@@ -1773,6 +1788,7 @@ begin
       if not TopOk then Inc(Off);
     end;
   AChange();
+  FBackVersion := -1;
   FMapVersion := -1;
   Sync;
   if AKeepTop then
@@ -1788,6 +1804,108 @@ begin
   end;
   if Ok then GotoRow(RowOf(R));
   if not Was then ClearSelection;
+end;
+
+function TDiffMergeView.SpotAt(const ARow: Int64): THdSpot;
+var
+  R: TDvRow;
+  S: THdSide;
+  B: THdBlock;
+begin
+  Result := Default(THdSpot);
+  Result.Block := -1;
+  Result.Next[hdLeft] := 1;
+  Result.Next[hdRight] := 1;
+  if not Resolve(ARow, R) then Exit;
+  if R.Block >= 0 then
+  begin
+    B := FModel.Blocks[R.Block];
+    Result.Block := R.Block;
+    Result.Row := R.BlockRow;
+    for S := hdLeft to hdRight do Result.Next[S] := B.Line[S] + Min(R.BlockRow, B.Count[S]);
+    if R.BlockRow >= B.Count[hdLeft] then Result.Side := hdRight;
+  end
+  else if R.Kind = dvEqual then
+    for S := hdLeft to hdRight do Result.Next[S] := R.Line[S]
+  else if ARow + 1 < FTotal then
+  begin
+    { Linhas iguais escondidas: a ultima delas. }
+    Result := SpotAt(ARow + 1);
+    Result.Block := -1;
+    Result.Side := hdLeft;
+    for S := hdLeft to hdRight do Dec(Result.Next[S]);
+  end
+  else
+    for S := hdLeft to hdRight do Result.Next[S] := FModel.EndLine(S);
+end;
+
+function TDiffMergeView.RowOfSpot(const X: THdSpot): Int64;
+begin
+  if (X.Block >= 0) and (X.Block < FMapCount) then
+    Result := RowOfBlock(X.Block) + Min(X.Row, BlockRows(X.Block) - 1)
+  else
+    Result := RowOfLine(X.Side, X.Next[X.Side]);
+  Result := EnsureRange(Result, 0, Max(Int64(0), FTotal - 1));
+end;
+
+procedure TDiffMergeView.KeepPlace;
+var
+  I: Integer;
+begin
+  FHeld[0] := FCaret;
+  FHeld[1] := FAnchor;
+  FHeld[2] := FTop;
+  FHeldPicked := FPicked;
+  FModel.Lock;
+  try
+    for I := 0 to High(FHeld) do
+      if (FBackVersion <> FModel.Version) or (FBack[I] <> FHeld[I]) then
+        FModel.Spots[I] := SpotAt(FHeld[I]);
+  finally
+    FModel.Unlock;
+  end;
+end;
+
+procedure TDiffMergeView.BackToPlace(ACompared: Boolean);
+var
+  Now: array[0..2] of Int64;
+  I: Integer;
+  Last: Int64;
+begin
+  if ACompared then
+  begin
+    for I := 0 to High(Now) do
+    begin
+      Now[I] := FHeld[I];
+      FModel.Spots[I].Block := -1;
+    end;
+    FPicked := FHeldPicked;
+  end
+  else
+  begin
+    { Quem andou pela tela durante a gravacao continua a essa distancia. }
+    Now[0] := FCaret;
+    Now[1] := FAnchor;
+    Now[2] := FTop;
+  end;
+  FMapVersion := -1;
+  Sync;
+  Last := Max(Int64(0), FTotal - 1);
+  FCaret := EnsureRange(RowOfSpot(FModel.Spots[0]) + Now[0] - FHeld[0], 0, Last);
+  FAnchor := EnsureRange(RowOfSpot(FModel.Spots[1]) + Now[1] - FHeld[1], 0, Last);
+  if (Now[0] >= Now[2]) and (Now[0] < Now[2] + VisibleRows) then
+    FTop := FCaret - (Now[0] - Now[2])
+  else
+    FTop := RowOfSpot(FModel.Spots[2]) + Now[2] - FHeld[2];
+  FCellsOk := False;
+  FDetailRow := -1;
+  UpdateBars;
+  FBackVersion := FModel.Version;
+  { Quem andou durante a gravacao, ou rolou junto com o cursor, nao esta' mais no lugar guardado. }
+  FBack[0] := IfThen(Now[0] = FHeld[0], FCaret, -1);
+  FBack[1] := IfThen(Now[1] = FHeld[1], FAnchor, -1);
+  FBack[2] := -1;
+  Changed;
 end;
 
 function TDiffMergeView.RowAtY(Y: Integer): Int64;

@@ -2057,6 +2057,188 @@ begin
   end;
 end;
 
+{ Depois de gravar, desfazer e refazer a gravacao, o cursor segue a mesma linha, na mesma altura. }
+procedure TestPlace(APart: Integer);
+var
+  I, J, N, Gone, Kept, Again: Integer;
+  Row, Off: Int64;
+  R: TDvRow;
+  T: THdTake;
+  Was: string;
+  Picked: Boolean;
+  BigA, BigB: RawByteString;
+
+  function TextOf(S: THdSide; const ALine: Int64): string;
+  var
+    L: TArray<RawByteString>;
+  begin
+    Result := '-';
+    if ALine < 1 then Exit;
+    L := P.Model.ReadLines(S, ALine, 1, 200);
+    if Length(L) > 0 then Result := string(L[0]);
+  end;
+
+  function Here: string;
+  var
+    X: TDvRow;
+  begin
+    if not P.View.Resolve(P.View.Caret, X) then Exit('nowhere');
+    if (X.Kind = dvGap) then Exit('gap');
+    Result := TextOf(hdLeft, X.Line[hdLeft]) + ' / ' + TextOf(hdRight, X.Line[hdRight]);
+  end;
+
+  procedure Settle;
+  var
+    C: Cardinal;
+  begin
+    WaitJob;
+    C := GetTickCount;
+    repeat Pump(20) until (P.Model.State <> hsRunning) or (GetTickCount - C > 20000);
+    Pump(150);
+  end;
+
+  procedure Same(const AName: string);
+  var
+    Want, Last: Int64;
+  begin
+    { Com as iguais ocultas, a linha pode ficar escondida quando a diferenca vizinha some. }
+    Check(Format('%s %d: line [%s] was [%s]', [AName, I, Here, Was]), (Here = Was) or
+      ((Here = 'gap') and (P.View.Context >= 0) and (R.Kind = dvEqual) and (AName <> 'all undone')));
+    Check(AName + ' selection ' + IntToStr(I), P.View.HasSelection = Picked);
+    Last := Max(Int64(0), P.View.Total - 1);
+    { As pontas do arquivo limitam a rolagem. }
+    Want := P.View.Caret - Off;
+    if (Want >= 0) and (P.View.TopRow <> Want) then
+      Check(Format('%s %d: height %d, was %d', [AName, I, P.View.Caret - P.View.TopRow, Off]),
+        P.View.TopRow + 60 > Last);
+  end;
+
+begin
+  P.ReviewSave := False;
+  P.AskUndo := False;
+  P.UndoSaves := True;
+  F.Height := 420;
+  Gone := 0;
+  Kept := 0;
+  Again := 0;
+  RandSeed := RandSeed + APart;
+  if APart < 5 then
+  for I := APart * 15 - 14 to APart * 15 do
+  begin
+    RandomScreen(Dir + 'p1.txt', Dir + 'p2.txt');
+    if I mod 3 = 0 then P.View.Context := 2 else P.View.Context := -1;
+    { O cursor em qualquer linha; o bloco dele, se houver, fica por decidir. }
+    N := 0;
+    repeat
+      Row := Random(P.View.Total);
+      Inc(N);
+    until P.View.Resolve(Row, R) and (R.Kind <> dvGap) and ((R.Kind = dvBlock) or (I mod 4 = 0) or (N > 200));
+    if R.Kind = dvBlock then Inc(Kept);
+    for J := 0 to P.Model.Count - 1 do
+      if J <> R.Block then
+      begin
+        case I mod 5 of
+          0: T := htLeft;
+          1: T := htRight;
+        else
+          T := THdTake(Random(3));
+        end;
+        P.Model.TakeBlocks(J, J, T);
+      end;
+    P.View.Sync;
+    if P.Model.PendingCount(hdLeft) + P.Model.PendingCount(hdRight) = 0 then Continue;
+    P.View.GotoRow(Row);
+    Picked := I mod 7 <> 0;
+    if not Picked then P.View.ClearSelection;
+    Was := Here;
+    if Was <> 'gap' then
+    begin
+      Off := P.View.Caret - P.View.TopRow;
+      Key(Ord('S'), [ssCtrl]);
+      Settle;
+      Same('save');
+      if (R.Kind = dvBlock) and Picked then Check('still the current difference ' + IntToStr(I), P.View.CurBlock >= 0);
+      for J := 1 to 2 do
+        if P.Model.CanUndoSave then
+        begin
+          Key(Ord('Z'), [ssCtrl]);
+          Settle;
+          Same('undo');
+        end;
+      Same('all undone');
+      while P.Model.CanRedoSave do
+      begin
+        Key(Ord('Y'), [ssCtrl]);
+        Settle;
+        Same('redo');
+      end;
+    end;
+    P.View.Context := -1;
+    P.Model.TakeBlocks(0, P.Model.Count - 1, htNone);
+  end;
+  { A diferenca do cursor e' a gravada: fica nas linhas que ficaram. }
+  Picked := True;
+  if APart = 5 then
+  for I := 1 to 20 do
+  begin
+    RandomScreen(Dir + 'p1.txt', Dir + 'p2.txt');
+    P.Model.TakeBlocks(0, P.Model.Count - 1, htLeft);
+    P.View.Sync;
+    for J := 0 to P.Model.Count - 1 do
+      if P.Model.Blocks[J].Count[hdLeft] > 0 then
+      begin
+        P.View.GotoRow(P.View.RowOfBlock(J));
+        if Random(2) = 0 then Break;
+      end;
+    if not P.View.Resolve(P.View.Caret, R) or (R.Line[hdLeft] = 0) then Continue;
+    Inc(Gone);
+    Off := P.View.Caret - P.View.TopRow;
+    Was := TextOf(hdLeft, R.Line[hdLeft]) + ' / ' + TextOf(hdLeft, R.Line[hdLeft]);
+    Key(Ord('S'), [ssCtrl]);
+    Settle;
+    Same('saved one');
+  end;
+  { Arquivo sem quebra no fim: a gravacao compara tudo de novo e volta ao lugar. }
+  if APart = 5 then
+  for I := 1 to 3 do
+  begin
+    P.ClearAll;
+    BigA := '';
+    BigB := '';
+    for J := 1 to 200 do
+    begin
+      if J mod 20 <> 0 then BigA := BigA + RawByteString('text ' + IntToStr(J) + #10);
+      if J mod 50 = 10 then BigB := BigB + RawByteString('changed ' + IntToStr(J) + #10)
+      else BigB := BigB + RawByteString('text ' + IntToStr(J) + #10);
+    end;
+    SetLength(BigA, Length(BigA) - 1);
+    BigB := BigB + 'more 1'#10'more 2'#10;
+    PutFile(Dir + 'p1.txt', BigA);
+    PutFile(Dir + 'p2.txt', BigB);
+    P.SetFiles(Dir + 'p1.txt', Dir + 'p2.txt');
+    CompareWait;
+    for J := 0 to P.Model.Count - 1 do
+      if J <> 8 then P.Model.TakeBlocks(J, J, htRight);
+    P.View.Sync;
+    P.View.GotoRow(P.View.RowOfBlock(8));
+    Picked := True;
+    Was := Here;
+    Off := P.View.Caret - P.View.TopRow;
+    N := P.Model.Version;
+    Key(Ord('S'), [ssCtrl]);
+    Settle;
+    if P.Model.Version > N + 1 then Inc(Again);
+    Same('compared again');
+    Check('compared again: current ' + IntToStr(I), P.View.CurBlock >= 0);
+    P.Model.TakeBlocks(0, P.Model.Count - 1, htNone);
+  end;
+  Writeln(Format('  kept %d, saved %d, compared again %d', [Kept, Gone, Again]));
+  Check('all cases seen', ((APart < 5) and (Kept > 5)) or ((Gone > 10) and (Again = 3)));
+  P.ClearAll;
+  P.AskUndo := True;
+  F.Height := 700;
+end;
+
 procedure TestSession;
 var
   I: Integer;
@@ -2684,6 +2866,8 @@ begin
       if Part('gutter') then TestGutter;
       for var Q := 0 to 4 do
         if Part('review' + IntToStr(Q + 1)) then TestReview(Q * 6 + 1, Q * 6 + 6);
+      for var Q := 1 to 5 do
+        if Part('place' + IntToStr(Q)) then TestPlace(Q);
       if Part('session') then TestSession;
       if Part('seen') then TestSeen;
       if Part('big') then TestBig;

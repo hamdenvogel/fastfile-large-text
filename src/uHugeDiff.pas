@@ -129,6 +129,14 @@ type
   end;
   THdDecisions = TArray<THdDecision>;
 
+  { Um lugar da comparacao que a gravacao acompanha enquanto as linhas mudam de numero. }
+  THdSpot = record
+    Block: Integer;          { -1: linha igual dos dois lados }
+    Row: Int64;              { dentro do bloco }
+    Next: THdBoth;           { a linha de cada lado, ou a seguinte se ali nao ha' }
+    Side: THdSide;           { lado em que a linha existe }
+  end;
+
   { Onde a tela estava ao guardar a sessao. }
   THdSessionUi = record
     Row: Int64;              { -1: nada selecionado }
@@ -280,6 +288,8 @@ type
     function Saves(const B: THdBlock; S: THdSide; out ASrc: THdSide; out AEdit: Integer): Boolean;
     function EqualBlock(const ALeftLine, ARightLine: Int64; out X: THdBlock; out APos: Integer): Boolean;
     function ApplyOne(const D: THdDecision): Boolean;
+    procedure SpotFollow(var X: THdSpot; AFixed: THdSide);
+    procedure SpotsSwapped(const AWas: THdBlocks; AFixed: THdSide);
     procedure WriteState(AOut: TObject; const AStop: THdStop; const AProgress: THdProgress);
     procedure Adopt(X: THdSession);
     procedure RawRange(S: THdSide; const AOfs, ALen: Int64; const ASink: THdSink);
@@ -287,6 +297,8 @@ type
     function SplitPoint(const B: THdBlock; ARow: Int64; out A, C: THdBlock): Boolean;
     procedure IsolateRows(const AFirst, ALast: THdPoint; out AFrom, ATo: Integer; U: THdUndo);
   public
+    { Preenchido por quem mostra a tela, antes de gravar; Save, UndoSave e RedoSave atualizam. }
+    Spots: array[0..2] of THdSpot;
     { FindMarks: tempo maximo em ms (0 = sem limite) e se parou por ele. }
     MarksMaxMs: Cardinal;
     MarksCut: Boolean;
@@ -4839,6 +4851,7 @@ var
     B: THdBlock;
     Keep: Boolean;
     Old: THdBlock;
+    Q: Integer;
   begin
     dOfs := 0;
     dLine := 0;
@@ -4880,6 +4893,9 @@ var
           Keep := LineHashOf(S, B) <> LineHashOf(O, B);
         Inc(M);
       end;
+      for Q := 0 to High(Spots) do
+        if Spots[Q].Block = J then
+          if Keep then Spots[Q].Block := K else Spots[Q].Block := -1;
       if Keep then
       begin
         FBlocks[K] := B;
@@ -4897,6 +4913,7 @@ var
     FCount := K;
     Inc(FEndLine[S], dLine);
     Inc(FEndOfs[S], dOfs);
+    for Q := 0 to High(Spots) do SpotFollow(Spots[Q], O);
     FDiffTotal := 0;
     FDiffLines := 0;
     for J := 0 to FCount - 1 do
@@ -5014,6 +5031,82 @@ begin
     Saved.Free;
   end;
   Result := Res;
+end;
+
+{ As linhas de AFixed nao mudaram: por elas se acha o lugar na lista nova. Chamar com Lock. }
+procedure THugeDiff.SpotFollow(var X: THdSpot; AFixed: THdSide);
+var
+  A, Z, M: Integer;
+  S: THdSide;
+  L: Int64;
+begin
+  S := HdOther(AFixed);
+  if X.Block < 0 then
+  begin
+    L := X.Next[AFixed];
+    A := 0;
+    Z := FCount;
+    while A < Z do
+    begin
+      M := (A + Z) div 2;
+      if FBlocks[M].Line[AFixed] + FBlocks[M].Count[AFixed] <= L then A := M + 1 else Z := M;
+    end;
+    if (A < FCount) and (FBlocks[A].Line[AFixed] <= L) then
+    begin
+      X.Block := A;
+      X.Row := L - FBlocks[A].Line[AFixed];
+    end
+    else
+    begin
+      X.Side := AFixed;
+      X.Next[S] := L;
+      if A > 0 then
+        X.Next[S] := L - FBlocks[A - 1].Line[AFixed] - FBlocks[A - 1].Count[AFixed] +
+          FBlocks[A - 1].Line[S] + FBlocks[A - 1].Count[S];
+      Exit;
+    end;
+  end;
+  X.Row := Max(Int64(0), Min(X.Row, FBlocks[X.Block].Rows - 1));
+  for S := hdLeft to hdRight do
+    X.Next[S] := FBlocks[X.Block].Line[S] + Min(X.Row, FBlocks[X.Block].Count[S]);
+  if X.Row < FBlocks[X.Block].Count[AFixed] then X.Side := AFixed else X.Side := HdOther(AFixed);
+end;
+
+{ Outra lista de blocos no lugar de AWas: o mesmo bloco, se ainda existir. Chamar com Lock. }
+procedure THugeDiff.SpotsSwapped(const AWas: THdBlocks; AFixed: THdSide);
+var
+  Q, A, Z, M: Integer;
+  B: THdBlock;
+  S: THdSide;
+begin
+  S := HdOther(AFixed);
+  for Q := 0 to High(Spots) do
+  begin
+    if (Spots[Q].Block >= 0) and (Spots[Q].Block < Length(AWas)) then
+    begin
+      B := AWas[Spots[Q].Block];
+      Spots[Q].Block := -1;
+      A := 0;
+      Z := FCount;
+      while A < Z do
+      begin
+        M := (A + Z) div 2;
+        if FBlocks[M].Line[AFixed] < B.Line[AFixed] then A := M + 1 else Z := M;
+      end;
+      { Blocos que so' existem no outro lado repetem a linha deste. }
+      while (A < FCount) and (FBlocks[A].Line[AFixed] = B.Line[AFixed]) do
+      begin
+        if (FBlocks[A].Count[AFixed] = B.Count[AFixed]) and (FBlocks[A].Count[S] = B.Count[S]) and
+          (FBlocks[A].Len[S] = B.Len[S]) then
+        begin
+          Spots[Q].Block := A;
+          Break;
+        end;
+        Inc(A);
+      end;
+    end;
+    SpotFollow(Spots[Q], AFixed);
+  end;
 end;
 
 { --- revisao, marcas e sessao --- }
@@ -6030,9 +6123,11 @@ var
   From, Dest: TObjectList<TObject>;
   E: THdSaved;
   S, Q: THdSide;
+  I: Integer;
   Old: string;
   L: TStringList;
   T: string;
+  Was: THdBlocks;
 begin
   if AUndo then
   begin
@@ -6086,7 +6181,18 @@ begin
     FInfo[S].Size := (Int64(FInfo[S].Id.nFileSizeHigh) shl 32) or FInfo[S].Id.nFileSizeLow;
     From.Extract(E);
     Dest.Add(E);
-    if Assigned(E.Snap) then SnapSwap(E.Snap) else FNeedRecompare := True;
+    if Assigned(E.Snap) then
+    begin
+      Was := FBlocks;
+      SnapSwap(E.Snap);
+      SpotsSwapped(Was, HdOther(S));
+    end
+    else
+    begin
+      FNeedRecompare := True;
+      { Vai ser comparado de novo: valem as linhas do lado que nao mudou. }
+      for I := 0 to High(Spots) do Spots[I].Side := HdOther(S);
+    end;
     Inc(FVersion);
   finally
     Unlock;
