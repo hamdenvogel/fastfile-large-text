@@ -698,6 +698,8 @@ begin
   Shot('pt');
   Key(VK_RIGHT, [ssAlt]);
   Key(VK_DOWN, [ssAlt]);
+  Key(VK_LEFT, [ssAlt]);
+  Shot('pt_modificado');
   P.View.Context := 3;
   P.ApplyLanguage;
   Shot('pt_so_diferencas');
@@ -929,6 +931,119 @@ begin
   Pick('FMx.GoFirst', C, E, True);
   Pick('FMx.GoFirst', C, E, False);
   Check('option off again', not C);
+end;
+
+{ Barra com texto, posicao, menus, descricao na linha de estado e a marca [Modificado]. }
+procedure TestToolbar;
+var
+  L: TAppLanguage;
+  W, I: Integer;
+
+  function Btn(const AText: string): TsSpeedButton;
+  var
+    J: Integer;
+  begin
+    for J := 0 to P.ControlCount - 1 do
+      if (P.Controls[J] is TsSpeedButton) and (Pos(AText, TsSpeedButton(P.Controls[J]).Caption) > 0) then
+        Exit(TsSpeedButton(P.Controls[J]));
+    Check('button ' + AText, False);
+    Result := nil;
+  end;
+
+  function Status(const AText: string): Boolean;
+  var
+    J: Integer;
+  begin
+    Result := False;
+    for J := 0 to P.ControlCount - 1 do
+      if (P.Controls[J] is TLabel) and (Pos(AText, TLabel(P.Controls[J]).Caption) > 0) and
+        (P.Controls[J].Top > P.View.Top) then Exit(True);
+  end;
+
+  procedure Pick(const AKey: string);
+  var
+    M: TPopupMenu;
+    I, J: Integer;
+  begin
+    for I := 0 to P.ComponentCount - 1 do
+      if P.Components[I] is TPopupMenu then
+      begin
+        M := TPopupMenu(P.Components[I]);
+        for J := 0 to M.Items.Count - 1 do
+          if Pos(TrText(AKey), StringReplace(M.Items[J].Caption, '&', '', [rfReplaceAll])) = 1 then
+          begin
+            M.Items[J].Click;
+            Exit;
+          end;
+      end;
+    Check('menu item ' + AKey, False);
+  end;
+
+begin
+  SetCurrentLanguage(alEnglish);
+  P.ApplyLanguage;
+  PutFile(Dir + 'n1.txt', 'a'#10'b'#10'c'#10'd'#10'e'#10'f'#10);
+  PutFile(Dir + 'n2.txt', 'X'#10'b'#10'Y'#10'd'#10'Z'#10'f'#10);
+  P.SetFiles(Dir + 'n1.txt', Dir + 'n2.txt');
+  CompareWait;
+  Check('position without selection', Btn('/ 3').Caption = #$2013' / 3 '#$25BE);
+  Check('not modified', (P.ModifiedText(hdLeft) = '') and (P.ModifiedText(hdRight) = ''));
+  Btn('Copy to the right').Click;
+  Check('copy asks for a difference', not P.HasPending and Status(TrText('FMx.PickDiff')));
+  Btn(TrText('FMx.Next')).Click;
+  Check('next button', (P.View.CurBlock = 0) and (Btn('/ 3').Caption = '1 / 3 '#$25BE));
+  Btn(TrText('FMx.Next')).Click;
+  Btn(TrText('FMx.Prev')).Click;
+  Check('previous button', P.View.CurBlock = 0);
+  P.FillNavMenu;
+  Pick('DiffX.Last');
+  Check('last in the menu', (P.View.CurBlock = 2) and (Btn('/ 3').Caption = '3 / 3 '#$25BE));
+  P.FillNavMenu;
+  Pick('DiffX.First');
+  Check('first in the menu', P.View.CurBlock = 0);
+  Btn('Copy to the right').Perform(CM_MOUSEENTER, 0, 0);
+  Check('status explains the button', Status(TrText('DiffX.ToRight') + ' (Alt'));
+  Btn('Copy to the right').Click;
+  Check('status back after the click', not Status(TrText('DiffX.ToRight') + ' (Alt'));
+  Check('right modified', (P.ModifiedText(hdLeft) = '') and
+    (P.ModifiedText(hdRight) = '[Modified] '#$2013' n2.txt'));
+  P.FillCopyMenu;
+  Pick('DiffX.AllLeft');
+  Check('left modified by copy all', (P.ModifiedText(hdLeft) = '[Modified] '#$2013' n1.txt') and
+    (P.ModifiedText(hdRight) = ''));
+  for L := Low(TAppLanguage) to High(TAppLanguage) do
+  begin
+    SetCurrentLanguage(L);
+    P.ApplyLanguage;
+    for W in [1900, 1200, 800, 640] do
+    begin
+      F.Width := W;
+      Pump;
+      Check('bar right below the files ' + IntToStr(Ord(L)) + ' ' + IntToStr(W),
+        Btn('/ 3').Top < P.PathEdit(hdLeft).Top + 3 * P.PathEdit(hdLeft).Height);
+      CheckBar('modified ' + IntToStr(Ord(L)) + ' ' + IntToStr(W));
+      Check('panes keep room ' + IntToStr(Ord(L)) + ' ' + IntToStr(W), P.View.Height > P.ClientHeight div 2);
+    end;
+  end;
+  SetCurrentLanguage(alEnglish);
+  P.ApplyLanguage;
+  F.Width := 1200;
+  for I := 1 to 2 do Key(Ord('Z'), [ssCtrl]);
+  Check('undo clears the mark', (P.ModifiedText(hdLeft) = '') and (P.ModifiedText(hdRight) = ''));
+  P.View.GotoDiff(-2);
+  Key(VK_LEFT, [ssAlt]);
+  Check('left modified', P.ModifiedText(hdLeft) <> '');
+  Key(Ord('S'), [ssCtrl]);
+  WaitJob;
+  Check('save clears the mark', P.ModifiedText(hdLeft) = '');
+  Key(VK_F8, []);
+  P.FillCopyMenu;
+  Pick('DiffX.ToRightNext');
+  Check('copy and next', P.HasPending and (P.ModifiedText(hdRight) <> ''));
+  P.ClearAll;
+  Check('clear all removes the mark', P.ModifiedText(hdRight) = '');
+  SetCurrentLanguage(alPortuguese);
+  P.ApplyLanguage;
 end;
 
 procedure EditLine;
@@ -1936,6 +2051,7 @@ begin
       end;
       if Part('legend') then TestLegend;
       if Part('select') then TestSelect;
+      if Part('toolbar') then TestToolbar;
       if Part('edit') then TestLineEdit;
       if Part('key') then TestKeyPanel;
       if Part('tools') then TestTools;

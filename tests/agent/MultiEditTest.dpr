@@ -299,11 +299,13 @@ end;
 
 procedure Texts;
 const
-  KEYS: array[0..12] of string = ('MultiEdit.Menu', 'MultiEdit.PrefMaxLines',
+  KEYS: array[0..21] of string = ('MultiEdit.Menu', 'MultiEdit.PrefMaxLines',
     'MultiEdit.PrefOtherActions', 'MultiEdit.OtherLimitsHint', 'MultiEdit.LineBlocked',
     'MultiEdit.TooBig', 'MultiEdit.UndoAsk', 'MultiEdit.RedoAsk',
     'FF_HELP.RecentFeaturesBlock16', 'FF_HELP.RecentFeaturesBlock17',
-    'FF_HELP.RecentFeaturesBlock18', 'FMx.GoFirst', 'FMx.Deselect');
+    'FF_HELP.RecentFeaturesBlock18', 'FMx.GoFirst', 'FMx.Deselect',
+    'FF_HELP.RecentFeaturesBlock19', 'FMx.Prev', 'FMx.Next', 'FMx.CopyMore', 'FMx.CopyMoreHint',
+    'FMx.NavHint', 'FMx.Modified', 'FMx.ModifiedHint: %s', 'FMx.PickDiff');
 var
   L: TAppLanguage;
   K, En: string;

@@ -45,6 +45,10 @@ type
     FEdit: array[THdSide] of TEdit;
     FBrowse, FVers: array[THdSide] of TButton;
     FInfo: array[THdSide] of TLabel;
+    FMod: array[THdSide] of TLabel;   { [Modificado]: ha' alteracoes por salvar neste lado }
+    FHover: string;            { o que faz o botao sob o mouse: na linha de estado }
+    FPosLen: Integer;          { tamanho do maior texto do botao '2 / 15' }
+    FCompact: Boolean;         { janela estreita: alguns botoes so' com o simbolo }
     FBtns: array of TsSpeedButton;
     FStatus: TLabel;
     FBar: TProgressBar;
@@ -110,6 +114,12 @@ type
     procedure LegendPick(AKind: THdKind);
     procedure UpdateLegend;
     procedure ShowTools(ABtn: TControl);
+    procedure BtnEnter(Sender: TObject);
+    procedure BtnLeave(Sender: TObject);
+    function BarText(ATag: Integer; ACompact: Boolean): string;
+    function PositionText(AWidest: Boolean): string;
+    procedure UpdatePosition;
+    procedure UpdateModified;
     procedure KeyCompare;
     procedure KeyTick;
     procedure SetKeyMode(AOn: Boolean);
@@ -204,6 +214,11 @@ type
     function AiText(AAnonymous: Boolean): string;
     { Os itens do menu Opcoes, com o estado de agora. }
     procedure FillOptions;
+    { Os menus ao lado dos botoes de navegar e de copiar. }
+    procedure FillNavMenu;
+    procedure FillCopyMenu;
+    { A marca [Modificado] de um lado. '' = nada por salvar. }
+    function ModifiedText(S: THdSide): string;
     property Legend: TDiffLegend read FLegend;
     property KeyPanel: TKeyDiffPanel read FKeyPanel;
     property KeyDiff: TKeyDiff read FKey;
@@ -300,6 +315,8 @@ const
   cmExportLines = 56;
   cmDeselect = 57;
   cmGoFirst = 58;
+  cmNavMenu = 59;
+  cmCopyMenu = 60;
 
   cAutoCompareBytes = Int64(256) * 1024 * 1024;
   cContextLines = 3;
@@ -307,6 +324,7 @@ const
   cAskKeepBytes = Int64(1) shl 30;
   cMaxCopyLines = 100000;
   cMaxEditChars = 30000;
+  cModifiedBack = TColor($00005AB4);   { com letra branca, legivel em qualquer tema }
 
 function Num(const V: Int64): string;
 begin
@@ -399,27 +417,37 @@ begin
     FInfo[S].Parent := Self;
     FInfo[S].AutoSize := False;
     FInfo[S].Transparent := True;
+    FMod[S] := TLabel.Create(Self);
+    FMod[S].Parent := Self;
+    FMod[S].AutoSize := False;
+    FMod[S].Visible := False;
+    FMod[S].Transparent := False;
+    FMod[S].Color := cModifiedBack;
+    FMod[S].Font.Color := clWhite;
+    FMod[S].Font.Style := [fsBold];
+    FMod[S].Alignment := taCenter;
+    FMod[S].Layout := tlCenter;
+    FMod[S].EllipsisPosition := epEndEllipsis;
+    FMod[S].ShowAccelChar := False;
+    FMod[S].ShowHint := True;
   end;
   AddBtn(cmCompare, '');
   AddBtn(cmClear, '');
-  AddBtn(cmFirst, #$2912);
-  AddBtn(cmPrev, #$25B2);
-  AddBtn(cmNext, #$25BC);
-  AddBtn(cmLast, #$2913);
-  AddBtn(cmToLeft, #$25C4);
-  AddBtn(cmToRight, #$25BA);
-  AddBtn(cmToLeftNext, #$25C4#$25BC);
-  AddBtn(cmToRightNext, #$25BA#$25BC);
-  AddBtn(cmAllLeft, #$25C4#$25C4);
-  AddBtn(cmAllRight, #$25BA#$25BA);
-  AddBtn(cmUndo, #$21B6);
-  AddBtn(cmRedo, #$21B7);
+  { Primeira, ultima, copiar tudo e copiar e avancar ficam nos dois menus. }
+  AddBtn(cmPrev, '');
+  AddBtn(cmNavMenu, '');
+  AddBtn(cmNext, '');
+  AddBtn(cmToLeft, '');
+  AddBtn(cmToRight, '');
+  AddBtn(cmCopyMenu, '');
+  AddBtn(cmUndo, '');
+  AddBtn(cmRedo, '');
   AddBtn(cmSaveLeft, '');
   AddBtn(cmSaveRight, '');
   AddBtn(cmFind, '');
   AddBtn(cmGoto, '');
   AddBtn(cmOnlyDiffs, '');
-  AddBtn(cmSwap, #$21C4);
+  AddBtn(cmSwap, '');
   AddBtn(cmReport, '');
   AddBtn(cmTools, '');
   AddBtn(cmOptions, '');
@@ -570,12 +598,115 @@ begin
     B.Font.Name := FONT_TAHOMA;
   B.Font.Size := 9;
   B.OnClick := BtnClick;
+  B.OnMouseEnter := BtnEnter;
+  B.OnMouseLeave := BtnLeave;
   try
     B.SkinData.SkinSection := 'TOOLBUTTON';
   except
   end;
   SetLength(FBtns, Length(FBtns) + 1);
   FBtns[High(FBtns)] := B;
+end;
+
+{ Vale tambem com as dicas do programa desligadas. }
+procedure TDiffMergePanel.BtnEnter(Sender: TObject);
+begin
+  FHover := TControl(Sender).Hint;
+  UpdateStatus;
+end;
+
+procedure TDiffMergePanel.BtnLeave(Sender: TObject);
+begin
+  FHover := '';
+  UpdateStatus;
+end;
+
+{ Textos dos botoes com simbolo. ACompact: so' o simbolo, nos menos usados. }
+function TDiffMergePanel.BarText(ATag: Integer; ACompact: Boolean): string;
+
+  function Sign(const ASign, AKey: string): string;
+  begin
+    if ACompact then Result := ASign else Result := ASign + ' ' + TrText(AKey);
+  end;
+
+begin
+  Result := '';
+  case ATag of
+    cmPrev: Result := #$25B2' ' + TrText('FMx.Prev');
+    cmNext: Result := #$25BC' ' + TrText('FMx.Next');
+    cmNavMenu: Result := PositionText(False);
+    cmToLeft: Result := #$25C4' ' + TrText('DiffX.ToLeft');
+    cmToRight: Result := TrText('DiffX.ToRight') + ' '#$25BA;
+    cmCopyMenu: Result := TrText('FMx.CopyMore') + ' '#$25BE;
+    cmUndo: Result := Sign(#$21B6, 'Undo');
+    cmRedo: Result := Sign(#$21B7, 'Redo');
+    cmSwap: Result := Sign(#$21C4, 'DiffX.Swap');
+  end;
+end;
+
+{ '2 / 15': a diferenca atual e o total. AWidest: o texto mais largo com este total. }
+function TDiffMergePanel.PositionText(AWidest: Boolean): string;
+var
+  T: string;
+begin
+  if AWidest then T := Num(FModel.Count)
+  else if FView.CurBlock >= 0 then T := Num(FView.CurBlock + 1)
+  else T := #$2013;
+  Result := T + ' / ' + Num(FModel.Count) + ' '#$25BE;
+end;
+
+procedure TDiffMergePanel.UpdatePosition;
+var
+  B: TsSpeedButton;
+  T: string;
+  Grew: Boolean;
+begin
+  for B in FBtns do
+    if B.Tag = cmNavMenu then
+    begin
+      T := PositionText(False);
+      if B.Caption = T then Exit;
+      { A largura so' muda com o numero de algarismos: a barra nao fica mexendo. }
+      Grew := Length(PositionText(True)) <> FPosLen;
+      FPosLen := Length(PositionText(True));
+      B.Caption := T;
+      if Grew then DoLayout;
+      Exit;
+    end;
+end;
+
+function TDiffMergePanel.ModifiedText(S: THdSide): string;
+begin
+  Result := '';
+  if FMod[S].Visible then Result := FMod[S].Caption;
+end;
+
+{ Durante uma gravacao fica como estava: o modelo e' da thread. }
+procedure TDiffMergePanel.UpdateModified;
+var
+  S: THdSide;
+  N: Integer;
+  T: string;
+  Moved: Boolean;
+begin
+  if Assigned(FJob) then Exit;
+  Moved := False;
+  for S := hdLeft to hdRight do
+  begin
+    N := 0;
+    if not Running then N := FModel.PendingCount(S);
+    T := '';
+    if N > 0 then
+    begin
+      T := DvUiText('[' + TrText('FMx.Modified') + '] '#$2013' ' + ExtractFileName(FModel.Info(S).Path));
+      FMod[S].Hint := FModel.Info(S).Path + #13#10 + Format(TrText('FMx.ModifiedHint: %s'), [Num(N)]);
+    end;
+    if (T = FMod[S].Caption) and (FMod[S].Visible = (N > 0)) then Continue;
+    FMod[S].Caption := T;
+    FMod[S].Visible := N > 0;
+    Moved := True;
+  end;
+  if Moved then DoLayout;
 end;
 
 procedure TDiffMergePanel.ApplyLanguage;
@@ -596,24 +727,22 @@ begin
         if Running or FKeyBusy or Assigned(FJob) then Text(TrText('Hub.Stop'), TrText('Hub.Stop') + ' (Esc)')
         else Text(TrText('DiffX.Compare'), TrText('DiffX.Compare') + ' (F5)');
       cmClear: Text(TrText('FMx.Reset'), TrText('FMx.ResetHint'));
-      cmFirst: Text('', TrText('DiffX.First') + ' (Alt+Home)');
-      cmPrev: Text('', TrText('Diff.PrevChange') + ' (Alt+'#$2191')');
-      cmNext: Text('', TrText('Diff.NextChange') + ' (Alt+'#$2193')');
-      cmLast: Text('', TrText('DiffX.Last') + ' (Alt+End)');
-      cmToLeft: Text('', TrText('DiffX.ToLeft') + ' (Alt+'#$2190')');
-      cmToRight: Text('', TrText('DiffX.ToRight') + ' (Alt+'#$2192')');
-      cmToLeftNext: Text('', TrText('DiffX.ToLeftNext') + ' (Ctrl+Alt+'#$2190')');
-      cmToRightNext: Text('', TrText('DiffX.ToRightNext') + ' (Ctrl+Alt+'#$2192')');
-      cmAllLeft: Text('', TrText('DiffX.AllLeft'));
-      cmAllRight: Text('', TrText('DiffX.AllRight'));
-            cmSaveLeft: Text(TrText('DiffX.SaveLeft'), TrText('DiffX.SaveLeft') + ' (Ctrl+S)');
+      { A tecla F7/F8 ja' esta' no texto. }
+      cmPrev: Text(BarText(cmPrev, False), TrText('Diff.PrevChange') + ' (Alt+'#$2191')');
+      cmNext: Text(BarText(cmNext, False), TrText('Diff.NextChange') + ' (Alt+'#$2193')');
+      cmNavMenu: Text(PositionText(False), TrText('FMx.NavHint'));
+      cmToLeft: Text(BarText(cmToLeft, False), TrText('DiffX.ToLeft') + ' (Alt+'#$2190')');
+      cmToRight: Text(BarText(cmToRight, False), TrText('DiffX.ToRight') + ' (Alt+'#$2192')');
+      cmCopyMenu: Text(BarText(cmCopyMenu, False), TrText('FMx.CopyMoreHint'));
+      cmUndo, cmRedo: B.Caption := BarText(B.Tag, FCompact);
+      cmSaveLeft: Text(TrText('DiffX.SaveLeft'), TrText('DiffX.SaveLeft') + ' (Ctrl+S)');
       cmSaveRight: Text(TrText('DiffX.SaveRight'), TrText('DiffX.SaveRight') + ' (Ctrl+S)');
       cmFind: Text(TrText('Search'), TrText('Search') + ' (Ctrl+F, F3)');
       cmGoto: Text(TrText('Ir para linha'), TrText('Ir para linha') + ' (Ctrl+G)');
       cmOnlyDiffs:
         if FView.Context < 0 then Text(TrText('DiffX.ShowDiffs'), TrText('DiffX.ShowDiffs'))
         else Text(TrText('DiffX.ShowAll'), TrText('DiffX.ShowAll'));
-      cmSwap: Text('', TrText('DiffX.Swap'));
+      cmSwap: Text(BarText(cmSwap, FCompact), TrText('DiffX.Swap'));
       cmReport: Text(TrText('DiffX.Report'), TrText('DiffX.Report'));
       cmTools: Text(TrText('FMx.Tools') + ' '#$25BE, TrText('FMx.Tools'));
       cmOptions: Text(TrText('Options') + ' '#$25BE, TrText('Options'));
@@ -644,11 +773,61 @@ begin
 end;
 
 procedure TDiffMergePanel.DoLayout;
+const
+  { Ultimo botao de cada grupo; os que vem depois de Salvar quebram um a um. }
+  cGroupEnd = [cmClear, cmNext, cmCopyMenu, cmRedo, cmSaveRight, cmFind, cmGoto, cmOnlyDiffs, cmSwap,
+    cmReport, cmTools, cmOptions];
+  cGap = [cmClear, cmNext, cmCopyMenu, cmRedo, cmSaveRight, cmOnlyDiffs];
 var
   Bmp: TBitmap;
-  H, Y, X, W, Half, BW, TH: Integer;
+  H, Y, X, W, Half, BW, TH, BarY: Integer;
   S: THdSide;
-  B: TsSpeedButton;
+
+  function BtnW(B: TsSpeedButton): Integer;
+  begin
+    Bmp.Canvas.Font.Assign(B.Font);
+    if B.Tag = cmNavMenu then Result := Bmp.Canvas.TextWidth(PositionText(True))
+    else Result := Bmp.Canvas.TextWidth(B.Caption);
+    Result := Max(H, Result + 16);
+  end;
+
+  { Os botoes, a partir de Y; um grupo so' se divide se nao couber em uma linha. }
+  function Bar(ACompact: Boolean): Integer;
+  var
+    I, J, GW: Integer;
+    First: Boolean;
+    B: TsSpeedButton;
+  begin
+    for B in FBtns do
+      if B.Tag in [cmUndo, cmRedo, cmSwap] then B.Caption := BarText(B.Tag, ACompact);
+    Result := 1;
+    X := 4;
+    First := True;
+    for I := 0 to High(FBtns) do
+    begin
+      B := FBtns[I];
+      W := BtnW(B);
+      GW := W;
+      if First then
+        for J := I to High(FBtns) - 1 do
+        begin
+          if FBtns[J].Tag in cGroupEnd then Break;
+          Inc(GW, BtnW(FBtns[J + 1]) + 2);
+        end;
+      if GW > ClientWidth - 8 then GW := W;
+      if (X + GW > ClientWidth - 4) and (X > 4) then
+      begin
+        X := 4;
+        Inc(Y, H + 2);
+        Inc(Result);
+      end;
+      B.SetBounds(X, Y, W, H);
+      Inc(X, W + 2);
+      First := B.Tag in cGroupEnd;
+      if B.Tag in cGap then Inc(X, 12);
+    end;
+  end;
+
 begin
   if (ClientWidth < 100) or not Assigned(FView) then Exit;
   Bmp := TBitmap.Create;
@@ -665,23 +844,25 @@ begin
       FEdit[S].SetBounds(X, 4, Max(60, Half - BW - H - 6), H);
       FVers[S].SetBounds(X + Half - BW - H - 3, 4, H, H);
       FBrowse[S].SetBounds(X + Half - BW, 4, BW, H);
-      FInfo[S].SetBounds(X + 2, 6 + H, Half - 4, TH + 2);
+      W := 0;
+      if FMod[S].Visible then
+      begin
+        Bmp.Canvas.Font.Assign(FMod[S].Font);
+        W := Min(Half - 4, Bmp.Canvas.TextWidth(FMod[S].Caption) + 14);
+        FMod[S].SetBounds(X, 6 + H, W, TH + 2);
+        Inc(W, 6);
+        Bmp.Canvas.Font.Assign(FBtns[0].Font);
+      end;
+      FInfo[S].SetBounds(X + 2 + W, 6 + H, Max(0, Half - 4 - W), TH + 2);
     end;
     Y := H + TH + 10;
-    X := 4;
-    for B in FBtns do
+    { Em janela estreita, desfazer, refazer e trocar ficam so' com o simbolo. }
+    BarY := Y;
+    FCompact := Bar(False) > 2;
+    if FCompact then
     begin
-      Bmp.Canvas.Font.Assign(B.Font);
-      W := Max(H, Bmp.Canvas.TextWidth(B.Caption) + 16);
-      if (X + W > ClientWidth - 4) and (X > 4) then
-      begin
-        X := 4;
-        Inc(Y, H + 2);
-      end;
-      B.SetBounds(X, Y, W, H);
-      Inc(X, W + 2);
-      { Separacao entre os grupos. }
-      if B.Tag in [cmClear, cmLast, cmAllRight, cmRedo, cmSaveRight] then Inc(X, 8);
+      Y := BarY;
+      Bar(True);
     end;
     Inc(Y, H + 4);
     W := Min(260, ClientWidth div 4);
@@ -925,6 +1106,30 @@ begin
   AddItem(FPop, TrText('FMx.LogView') + '...', cmLogView);
 end;
 
+procedure TDiffMergePanel.FillNavMenu;
+begin
+  FPop.Items.Clear;
+  AddItem(FPop, TrText('DiffX.First') + #9'Alt+Home', cmFirst);
+  AddItem(FPop, TrText('DiffX.Last') + #9'Alt+End', cmLast);
+end;
+
+procedure TDiffMergePanel.FillCopyMenu;
+var
+  A, B: TDvRow;
+  Sel: Boolean;
+begin
+  Sel := FView.SelectedBlocks(A, B);
+  FPop.Items.Clear;
+  AddItem(FPop, TrText('DiffX.ToLeftNext') + #9'Ctrl+Alt+'#$2190, cmToLeftNext);
+  AddItem(FPop, TrText('DiffX.ToRightNext') + #9'Ctrl+Alt+'#$2192, cmToRightNext);
+  AddItem(FPop, '-', 0);
+  AddItem(FPop, TrText('DiffX.LinesLeft'), cmLinesLeft, Sel);
+  AddItem(FPop, TrText('DiffX.LinesRight'), cmLinesRight, Sel);
+  AddItem(FPop, '-', 0);
+  AddItem(FPop, TrText('DiffX.AllLeft'), cmAllLeft);
+  AddItem(FPop, TrText('DiffX.AllRight'), cmAllRight);
+end;
+
 procedure TDiffMergePanel.CtxPopup(Sender: TObject);
 var
   A, B: TDvRow;
@@ -960,6 +1165,16 @@ begin
     ShowOptions(TControl(Sender))
   else if TComponent(Sender).Tag = cmTools then
     ShowTools(TControl(Sender))
+  else if TComponent(Sender).Tag = cmNavMenu then
+  begin
+    FillNavMenu;
+    DropMenu(FPop, TControl(Sender));
+  end
+  else if TComponent(Sender).Tag = cmCopyMenu then
+  begin
+    FillCopyMenu;
+    DropMenu(FPop, TControl(Sender));
+  end
   else
     Command(TComponent(Sender).Tag);
 end;
@@ -976,6 +1191,7 @@ procedure TDiffMergePanel.Command(ACmd: Integer);
 begin
   FView.EndEdit(True);
   FNote := '';
+  FHover := '';     { o resultado do comando aparece na linha de estado }
   FDiscardOk := False;
   case ACmd of
     cmCompare:
@@ -1291,7 +1507,8 @@ begin
   if not FModel.Ready or Assigned(FJob) or not PathsMatch then Exit;
   if not FView.SelectedBlocks(A, B) then
   begin
-    if ANext then FView.GotoDiff(1);
+    if ANext then FView.GotoDiff(1)
+    else FNote := TrText('FMx.PickDiff');
     Exit;
   end;
   Row := FView.Caret;
@@ -2673,11 +2890,11 @@ begin
   Saves := not Running and not Assigned(FJob) and not FKeyMode and not FKeyBusy and PathsMatch;
   for B in FBtns do
     case B.Tag of
-      cmFirst..cmLast: B.Enabled := HasBlocks;
+      cmPrev, cmNext, cmNavMenu: B.Enabled := HasBlocks;
       { Durante uma comparacao tambem: ela para. Os outros trabalhos se cancelam antes. }
       cmClear: B.Enabled := not Assigned(FJob) and ((FModel.State <> hsIdle) or FKeyMode or FKeyBusy or
         (FEdit[hdLeft].Text <> '') or (FEdit[hdRight].Text <> ''));
-      cmToLeft..cmAllRight: B.Enabled := Ok and HasBlocks;
+      cmToLeft, cmToRight, cmCopyMenu: B.Enabled := Ok and HasBlocks;
       cmUndo:
         begin
           B.Enabled := (Ok and FModel.CanUndo) or (Saves and FModel.CanUndoSave);
@@ -2715,6 +2932,8 @@ var
 begin
   T := '';
   UpdateLegend;
+  UpdatePosition;
+  UpdateModified;
   if FKeyBusy then
     Add(TrText('FMx.KeyCompare') + ': ' + FormatFloat('0.0', FKey.Percent) + '%')
   else if FKeyMode then
@@ -2776,6 +2995,8 @@ begin
       FBar.Position := Trunc(FJob.Done * 1000.0 / Max(Int64(1), FJob.Total))
     else
       FBar.Position := Trunc(FModel.Percent * 10);
+  { O que o botao sob o mouse faz, enquanto nada estiver em andamento. }
+  if (FHover <> '') and not FBar.Visible then T := FHover;
   T := DvUiText(T);
   if FStatus.Caption <> T then
   begin

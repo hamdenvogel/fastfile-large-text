@@ -10,7 +10,7 @@ const
   APPLICATION_NAME = 'FastFile';
   APPLICATION_EDITION = 'Professional';
   APPLICATION_DISPLAY_NAME = APPLICATION_NAME + ' ' + APPLICATION_EDITION;
-  APPLICATION_VERSION = '3.0.5.305';
+  APPLICATION_VERSION = '3.0.5.306';
   APPLICATION_FULLNAME = 'Professional editor for huge text files';
   APPLICATION_DEVELOPER = 'Copyright (c) 2025 - 2026, Hamden Vogel.' + #13#10 + 'All rights reserved.';
   ASKIN_INI = 'ASkin.ini';
@@ -473,7 +473,20 @@ const
     '*******************************************************'#13#10 +
     ''#13#10 +
     '-------------------------------------------------------'#13#10 +
-    '  v3.0.5.305  (2026-12-30)  (current)'#13#10 +
+    '  v3.0.5.306  (2026-12-31)  (current)'#13#10 +
+    '-------------------------------------------------------'#13#10 +
+    '  FastMerge, clearer navigation:'#13#10 +
+    '    The buttons have text: Previous, Next, Copy to the left, Copy'#13#10 +
+    '      to the right, Undo, Redo and Swap sides.'#13#10 +
+    '    The 2 / 15 button shows where you are and goes to the first or'#13#10 +
+    '      the last difference. Copy more has the other copies.'#13#10 +
+    '    The bottom line explains the button under the mouse, also with'#13#10 +
+    '      hints turned off.'#13#10 +
+    '    [Modified] with the file name, above each side that has changes'#13#10 +
+    '      not saved yet.'#13#10 +
+    ''#13#10 +
+    '-------------------------------------------------------'#13#10 +
+    '  v3.0.5.305  (2026-12-30)'#13#10 +
     '-------------------------------------------------------'#13#10 +
     '  FastMerge opens with nothing selected:'#13#10 +
     '    Every difference is yellow until you click or navigate.'#13#10 +

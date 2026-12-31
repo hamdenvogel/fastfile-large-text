@@ -43,6 +43,8 @@ O botão **▼** de cada lado mostra: arquivos já comparados, arquivos parecido
 - Dois painéis com números de linha e divisória móvel. Embaixo, a linha atual dos dois lados.
 - Cores: amarelo = diferença, vermelho = diferença atual, cinza = linha inexistente deste lado, claro = palavras alteradas, laranja = linha sem par, verde = cópia ainda não gravada, azul claro = bloco movido, rosa = conflito (três vias).
 - **Ao comparar**, nada fica selecionado: todas as diferenças aparecem em amarelo até você clicar ou navegar. **Opções → Ir para a primeira diferença ao comparar** muda isso. **Limpar seleção** (Opções ou botão direito) tira a seleção.
+- **Barra:** ▲ Anterior, **2 / 15 ▾** (posição; leva à primeira ou à última), ▼ Próxima, Copiar para a esquerda, Copiar para a direita e **Copiar mais ▾** (copiar e ir para a próxima, só as linhas selecionadas, tudo). A linha de estado explica o botão sob o mouse.
+- **[Modificado] – arquivo**, acima de um lado: ele tem alterações ainda não salvas. Some ao salvar ou desfazer.
 - **Legenda** embaixo dos painéis, com a quantidade de cada tipo. Clicar num tipo vai para a próxima diferença dele.
 - **Edição no próprio painel:** Enter confirma, Esc cancela, ↑ ↓ confirma e edita a linha seguinte. Edita uma linha por vez; não insere linhas novas.
 - **Mostrar só as diferenças** esconde as linhas iguais e deixa 3 de contexto.

@@ -1,6 +1,6 @@
 ﻿unit uI18nMergeAlign;
 
-{ FastMerge: blocos da ajuda (F1) sobre o alinhamento e a selecao, e os textos da selecao no menu,
+{ FastMerge: blocos da ajuda (F1) das ultimas versoes e os textos da selecao, da barra e da marca [Modificado],
   nos 30 idiomas. }
 
 interface
@@ -13,12 +13,31 @@ procedure AddMergeAlignTexts(const APut: TFFmtPut);
 implementation
 
 uses
-  uI18n;
+  System.SysUtils, uI18n;
 
 procedure AddMergeAlignTexts(const APut: TFFmtPut);
+var
+  Titles: array[TAppLanguage] of string;
+
+  procedure PutBar(ALang: TAppLanguage; const APrev, ANext, ACopyMore, ACopyMoreHint, ANavHint, AModified,
+    AModifiedHint, APick, ABarHelp, AModHelp: string);
+  begin
+    APut(ALang, 'FMx.Prev', APrev);
+    APut(ALang, 'FMx.Next', ANext);
+    APut(ALang, 'FMx.CopyMore', ACopyMore);
+    APut(ALang, 'FMx.CopyMoreHint', ACopyMoreHint);
+    APut(ALang, 'FMx.NavHint', ANavHint);
+    APut(ALang, 'FMx.Modified', AModified);
+    APut(ALang, 'FMx.ModifiedHint: %s', AModifiedHint);
+    APut(ALang, 'FMx.PickDiff', APick);
+    APut(ALang, 'FF_HELP.RecentFeaturesBlock19', Titles[ALang] + ' (v3.0.5.306)'#13#10 +
+      StringOfChar('-', 63) + #13#10'  ' + ABarHelp + #13#10'  ' +
+      StringReplace(AModHelp, '{M}', AModified, []) + #13#10);
+  end;
 
   procedure Put(ALang: TAppLanguage; const ATitle, ALine1, ALine2, AGoFirst, ADeselect, ASelHelp: string);
   begin
+    Titles[ALang] := ATitle;
     APut(ALang, 'FF_HELP.RecentFeaturesBlock17', ATitle + ' (v3.0.5.304)'#13#10 +
       StringOfChar('-', 63) + #13#10'  ' + ALine1 + #13#10'  ' + ALine2 + #13#10);
     APut(ALang, 'FMx.GoFirst', AGoFirst);
@@ -180,6 +199,247 @@ begin
     'Trong mã dài không có dấu cách, một vùng tô sáng kéo dài từ ký tự thay đổi đầu tiên đến ký tự cuối cùng.',
     'Đến khác biệt đầu tiên sau khi so sánh', 'Bỏ chọn',
     'FastMerge mở ra mà không chọn gì: mọi khác biệt đều có màu vàng cho đến khi bạn nhấp hoặc di chuyển.');
+  { A barra e a marca [Modificado]. }
+  PutBar(alEnglish,
+    'Previous', 'Next', 'Copy more',
+    'Copy and go to the next, copy only the selected lines or copy everything',
+    'Go to the first or the last difference',
+    'Modified', 'Changes not saved to disk yet: %s',
+    'Click a difference first, or use Next',
+    'FastMerge: the buttons now have text, and the bottom line explains the button under the mouse.',
+    '[{M}] above a file: that side has changes not saved yet.');
+  PutBar(alPortuguese,
+    'Anterior', 'Próxima', 'Copiar mais',
+    'Copiar e ir para a próxima, copiar só as linhas selecionadas ou copiar tudo',
+    'Ir para a primeira ou a última diferença',
+    'Modificado', 'Alterações ainda não gravadas no disco: %s',
+    'Clique primeiro em uma diferença ou use Próxima',
+    'FastMerge: os botões agora têm texto, e a linha de baixo explica o botão que está sob o mouse.',
+    '[{M}] acima de um arquivo: aquele lado tem alterações ainda não salvas.');
+  PutBar(alPortuguesePT,
+    'Anterior', 'Seguinte', 'Copiar mais',
+    'Copiar e ir para a seguinte, copiar só as linhas selecionadas ou copiar tudo',
+    'Ir para a primeira ou a última diferença',
+    'Modificado', 'Alterações ainda não guardadas no disco: %s',
+    'Clique primeiro numa diferença ou use Seguinte',
+    'FastMerge: os botões têm agora texto, e a linha inferior explica o botão que está sob o rato.',
+    '[{M}] acima de um ficheiro: esse lado tem alterações ainda não guardadas.');
+  PutBar(alSpanish,
+    'Anterior', 'Siguiente', 'Copiar más',
+    'Copiar e ir a la siguiente, copiar solo las líneas seleccionadas o copiar todo',
+    'Ir a la primera o a la última diferencia',
+    'Modificado', 'Cambios aún no guardados en el disco: %s',
+    'Haga clic primero en una diferencia o use Siguiente',
+    'FastMerge: los botones ahora tienen texto, y la línea inferior explica el botón que está bajo el ratón.',
+    '[{M}] encima de un archivo: ese lado tiene cambios aún no guardados.');
+  PutBar(alFrench,
+    'Précédente', 'Suivante', 'Copier plus',
+    'Copier et aller à la suivante, copier seulement les lignes sélectionnées ou tout copier',
+    'Aller à la première ou à la dernière différence',
+    'Modifié', 'Modifications pas encore enregistrées sur le disque : %s',
+    'Cliquez d''abord sur une différence ou utilisez Suivante',
+    'FastMerge : les boutons ont maintenant un texte, et la ligne du bas explique celui qui est sous la souris.',
+    '[{M}] au-dessus d''un fichier : ce côté a des modifications pas encore enregistrées.');
+  PutBar(alGerman,
+    'Zurück', 'Weiter', 'Mehr kopieren',
+    'Kopieren und zum nächsten gehen, nur die ausgewählten Zeilen oder alles kopieren',
+    'Zum ersten oder letzten Unterschied gehen',
+    'Geändert', 'Noch nicht auf dem Datenträger gespeicherte Änderungen: %s',
+    'Klicken Sie zuerst auf einen Unterschied oder verwenden Sie Weiter',
+    'FastMerge: Die Schaltflächen haben jetzt Text, und die untere Zeile erklärt die Schaltfläche unter der Maus.',
+    '[{M}] über einer Datei: Diese Seite hat noch nicht gespeicherte Änderungen.');
+  PutBar(alItalian,
+    'Precedente', 'Successiva', 'Copia altro',
+    'Copia e vai alla successiva, copia solo le righe selezionate o copia tutto',
+    'Vai alla prima o all''ultima differenza',
+    'Modificato', 'Modifiche non ancora salvate su disco: %s',
+    'Fare prima clic su una differenza o usare Successiva',
+    'FastMerge: i pulsanti ora hanno un testo, e la riga in basso spiega quello sotto il mouse.',
+    '[{M}] sopra un file: quel lato ha modifiche non ancora salvate.');
+  PutBar(alPolish,
+    'Poprzednia', 'Następna', 'Kopiuj więcej',
+    'Kopiuj i przejdź do następnej, kopiuj tylko zaznaczone wiersze lub kopiuj wszystko',
+    'Przejdź do pierwszej lub ostatniej różnicy',
+    'Zmodyfikowany', 'Zmiany jeszcze niezapisane na dysku: %s',
+    'Najpierw kliknij różnicę lub użyj przycisku Następna',
+    'FastMerge: przyciski mają teraz tekst, a dolny wiersz objaśnia przycisk pod kursorem myszy.',
+    '[{M}] nad plikiem: ta strona ma jeszcze niezapisane zmiany.');
+  PutBar(alRomanian,
+    'Anterioara', 'Următoarea', 'Copiază mai mult',
+    'Copiază și mergi la următoarea, copiază doar liniile selectate sau copiază tot',
+    'Mergi la prima sau la ultima diferență',
+    'Modificat', 'Modificări încă nesalvate pe disc: %s',
+    'Faceți clic mai întâi pe o diferență sau folosiți Următoarea',
+    'FastMerge: butoanele au acum text, iar linia de jos explică butonul de sub mouse.',
+    '[{M}] deasupra unui fișier: acea parte are modificări încă nesalvate.');
+  PutBar(alHungarian,
+    'Előző', 'Következő', 'További másolás',
+    'Másolás és ugrás a következőre, csak a kijelölt sorok másolása vagy minden másolása',
+    'Ugrás az első vagy az utolsó eltérésre',
+    'Módosítva', 'Lemezre még nem mentett módosítások: %s',
+    'Először kattintson egy eltérésre, vagy használja a Következő gombot',
+    'FastMerge: a gombokon már szöveg is van, az alsó sor pedig elmagyarázza az egér alatti gombot.',
+    '[{M}] egy fájl felett: azon az oldalon még nem mentett módosítások vannak.');
+  PutBar(alCzech,
+    'Předchozí', 'Další', 'Kopírovat více',
+    'Kopírovat a přejít na další, kopírovat jen vybrané řádky nebo kopírovat vše',
+    'Přejít na první nebo poslední rozdíl',
+    'Změněno', 'Změny dosud neuložené na disk: %s',
+    'Nejprve klikněte na rozdíl nebo použijte Další',
+    'FastMerge: tlačítka mají nyní text a spodní řádek vysvětluje tlačítko pod myší.',
+    '[{M}] nad souborem: tato strana má dosud neuložené změny.');
+  PutBar(alJapanese,
+    '前へ', '次へ', 'その他のコピー',
+    'コピーして次へ移動、選択した行だけをコピー、またはすべてをコピー',
+    '最初または最後の差分へ移動',
+    '変更あり', 'ディスクに未保存の変更: %s',
+    '先に差分をクリックするか、「次へ」を使ってください',
+    'FastMerge: ボタンに文字が付き、マウスを重ねたボタンの説明が下の行に表示されます。',
+    'ファイルの上の [{M}]: その側に未保存の変更があります。');
+  PutBar(alChineseSimplified,
+    '上一处', '下一处', '更多复制',
+    '复制并转到下一处、仅复制所选行或全部复制',
+    '转到第一处或最后一处差异',
+    '已修改', '尚未保存到磁盘的更改：%s',
+    '请先单击一处差异，或使用“下一处”',
+    'FastMerge：按钮现在带有文字，底部的行会说明鼠标所指的按钮。',
+    '文件上方的 [{M}]：该侧有尚未保存的更改。');
+  PutBar(alChineseTraditional,
+    '上一處', '下一處', '更多複製',
+    '複製並移至下一處、僅複製選取的行或全部複製',
+    '移至第一處或最後一處差異',
+    '已修改', '尚未儲存到磁碟的變更：%s',
+    '請先按一下一處差異，或使用「下一處」',
+    'FastMerge：按鈕現在帶有文字，底部的行會說明滑鼠所指的按鈕。',
+    '檔案上方的 [{M}]：該側有尚未儲存的變更。');
+  PutBar(alArabic,
+    'السابق', 'التالي', 'نسخ المزيد',
+    'النسخ والانتقال إلى التالي، أو نسخ الأسطر المحددة فقط، أو نسخ الكل',
+    'الانتقال إلى أول اختلاف أو آخر اختلاف',
+    'معدَّل', 'تغييرات لم تُحفظ على القرص بعد: %s',
+    'انقر أولاً على اختلاف أو استخدم «التالي»',
+    'FastMerge: أصبحت الأزرار تحمل نصًا، والسطر السفلي يشرح الزر الموجود تحت الماوس.',
+    '[{M}] فوق ملف: في ذلك الجانب تغييرات لم تُحفظ بعد.');
+  PutBar(alHebrew,
+    'הקודם', 'הבא', 'העתקה נוספת',
+    'העתקה ומעבר להבא, העתקת השורות שנבחרו בלבד או העתקת הכול',
+    'מעבר להבדל הראשון או האחרון',
+    'שונה', 'שינויים שטרם נשמרו בדיסק: %s',
+    'יש ללחוץ תחילה על הבדל או להשתמש ב"הבא"',
+    'FastMerge: לכפתורים יש כעת טקסט, והשורה התחתונה מסבירה את הכפתור שמתחת לעכבר.',
+    '[{M}] מעל קובץ: באותו צד יש שינויים שטרם נשמרו.');
+  PutBar(alHindi,
+    'पिछला', 'अगला', 'और कॉपी करें',
+    'कॉपी करके अगले पर जाएँ, केवल चयनित पंक्तियाँ कॉपी करें या सब कुछ कॉपी करें',
+    'पहले या आखिरी अंतर पर जाएँ',
+    'संशोधित', 'डिस्क पर अभी तक न सहेजे गए बदलाव: %s',
+    'पहले किसी अंतर पर क्लिक करें या अगला का उपयोग करें',
+    'FastMerge: बटनों पर अब टेक्स्ट है, और नीचे की पंक्ति माउस के नीचे वाले बटन को समझाती है।',
+    'फ़ाइल के ऊपर [{M}]: उस ओर अभी तक न सहेजे गए बदलाव हैं।');
+  PutBar(alRussian,
+    'Предыдущее', 'Следующее', 'Копировать ещё',
+    'Копировать и перейти к следующему, копировать только выбранные строки или копировать всё',
+    'Перейти к первому или последнему различию',
+    'Изменён', 'Изменения, ещё не сохранённые на диск: %s',
+    'Сначала щёлкните различие или нажмите «Следующее»',
+    'FastMerge: у кнопок теперь есть текст, а нижняя строка поясняет кнопку под указателем мыши.',
+    '[{M}] над файлом: на этой стороне есть несохранённые изменения.');
+  PutBar(alKorean,
+    '이전', '다음', '추가 복사',
+    '복사 후 다음으로 이동, 선택한 줄만 복사 또는 모두 복사',
+    '첫 번째 또는 마지막 차이로 이동',
+    '수정됨', '아직 디스크에 저장되지 않은 변경: %s',
+    '먼저 차이를 클릭하거나 다음을 사용하세요',
+    'FastMerge: 이제 버튼에 글자가 있고, 아래 줄에 마우스가 가리키는 버튼의 설명이 표시됩니다.',
+    '파일 위의 [{M}]: 해당 쪽에 아직 저장되지 않은 변경이 있습니다.');
+  PutBar(alDutch,
+    'Vorige', 'Volgende', 'Meer kopiëren',
+    'Kopiëren en naar het volgende gaan, alleen de geselecteerde regels of alles kopiëren',
+    'Naar het eerste of laatste verschil gaan',
+    'Gewijzigd', 'Wijzigingen die nog niet op schijf zijn opgeslagen: %s',
+    'Klik eerst op een verschil of gebruik Volgende',
+    'FastMerge: de knoppen hebben nu tekst, en de onderste regel legt de knop onder de muis uit.',
+    '[{M}] boven een bestand: die kant heeft nog niet opgeslagen wijzigingen.');
+  PutBar(alTurkish,
+    'Önceki', 'Sonraki', 'Daha fazla kopyala',
+    'Kopyala ve sonrakine git, yalnızca seçili satırları kopyala veya tümünü kopyala',
+    'İlk veya son farka git',
+    'Değiştirildi', 'Henüz diske kaydedilmemiş değişiklikler: %s',
+    'Önce bir farka tıklayın veya Sonraki düğmesini kullanın',
+    'FastMerge: düğmelerde artık metin var ve alttaki satır farenin altındaki düğmeyi açıklıyor.',
+    'Dosyanın üstünde [{M}]: o tarafta henüz kaydedilmemiş değişiklikler var.');
+  PutBar(alUkrainian,
+    'Попередня', 'Наступна', 'Копіювати ще',
+    'Копіювати й перейти до наступної, копіювати лише вибрані рядки або копіювати все',
+    'Перейти до першої або останньої відмінності',
+    'Змінено', 'Зміни, ще не збережені на диск: %s',
+    'Спершу клацніть відмінність або натисніть «Наступна»',
+    'FastMerge: кнопки тепер мають текст, а нижній рядок пояснює кнопку під вказівником миші.',
+    '[{M}] над файлом: на цьому боці є ще не збережені зміни.');
+  PutBar(alThai,
+    'ก่อนหน้า', 'ถัดไป', 'คัดลอกเพิ่มเติม',
+    'คัดลอกแล้วไปยังรายการถัดไป คัดลอกเฉพาะบรรทัดที่เลือก หรือคัดลอกทั้งหมด',
+    'ไปยังความแตกต่างแรกหรือสุดท้าย',
+    'แก้ไขแล้ว', 'การเปลี่ยนแปลงที่ยังไม่ได้บันทึกลงดิสก์: %s',
+    'คลิกความแตกต่างก่อน หรือใช้ปุ่มถัดไป',
+    'FastMerge: ปุ่มต่าง ๆ มีข้อความแล้ว และบรรทัดล่างจะอธิบายปุ่มที่อยู่ใต้เมาส์',
+    '[{M}] เหนือไฟล์: ด้านนั้นมีการเปลี่ยนแปลงที่ยังไม่ได้บันทึก');
+  PutBar(alGreek,
+    'Προηγούμενη', 'Επόμενη', 'Περισσότερη αντιγραφή',
+    'Αντιγραφή και μετάβαση στην επόμενη, αντιγραφή μόνο των επιλεγμένων γραμμών ή αντιγραφή όλων',
+    'Μετάβαση στην πρώτη ή στην τελευταία διαφορά',
+    'Τροποποιημένο', 'Αλλαγές που δεν έχουν αποθηκευτεί ακόμη στον δίσκο: %s',
+    'Κάντε πρώτα κλικ σε μια διαφορά ή χρησιμοποιήστε το Επόμενη',
+    'FastMerge: τα κουμπιά έχουν πλέον κείμενο και η κάτω γραμμή εξηγεί το κουμπί κάτω από το ποντίκι.',
+    '[{M}] πάνω από ένα αρχείο: εκείνη η πλευρά έχει αλλαγές που δεν έχουν αποθηκευτεί.');
+  PutBar(alNorwegian,
+    'Forrige', 'Neste', 'Kopier mer',
+    'Kopier og gå til neste, kopier bare de merkede linjene eller kopier alt',
+    'Gå til den første eller siste forskjellen',
+    'Endret', 'Endringer som ennå ikke er lagret på disken: %s',
+    'Klikk på en forskjell først, eller bruk Neste',
+    'FastMerge: knappene har nå tekst, og den nederste linjen forklarer knappen under musen.',
+    '[{M}] over en fil: den siden har endringer som ennå ikke er lagret.');
+  PutBar(alSwedish,
+    'Föregående', 'Nästa', 'Kopiera mer',
+    'Kopiera och gå till nästa, kopiera bara de markerade raderna eller kopiera allt',
+    'Gå till den första eller sista skillnaden',
+    'Ändrad', 'Ändringar som ännu inte sparats på disken: %s',
+    'Klicka först på en skillnad eller använd Nästa',
+    'FastMerge: knapparna har nu text, och den nedersta raden förklarar knappen under musen.',
+    '[{M}] ovanför en fil: den sidan har ändringar som ännu inte sparats.');
+  PutBar(alDanish,
+    'Forrige', 'Næste', 'Kopiér mere',
+    'Kopiér og gå til næste, kopiér kun de markerede linjer eller kopiér alt',
+    'Gå til den første eller sidste forskel',
+    'Ændret', 'Ændringer, der endnu ikke er gemt på disken: %s',
+    'Klik først på en forskel, eller brug Næste',
+    'FastMerge: knapperne har nu tekst, og den nederste linje forklarer knappen under musen.',
+    '[{M}] over en fil: den side har ændringer, der endnu ikke er gemt.');
+  PutBar(alIcelandic,
+    'Fyrri', 'Næsti', 'Afrita meira',
+    'Afrita og fara í næsta, afrita aðeins valdar línur eða afrita allt',
+    'Fara í fyrsta eða síðasta mismun',
+    'Breytt', 'Breytingar sem ekki hafa verið vistaðar á disk: %s',
+    'Smelltu fyrst á mismun eða notaðu Næsti',
+    'FastMerge: hnapparnir hafa nú texta og neðsta línan útskýrir hnappinn undir músinni.',
+    '[{M}] fyrir ofan skrá: sú hlið er með óvistaðar breytingar.');
+  PutBar(alFinnish,
+    'Edellinen', 'Seuraava', 'Kopioi lisää',
+    'Kopioi ja siirry seuraavaan, kopioi vain valitut rivit tai kopioi kaikki',
+    'Siirry ensimmäiseen tai viimeiseen eroon',
+    'Muokattu', 'Muutoksia, joita ei ole vielä tallennettu levylle: %s',
+    'Napsauta ensin eroa tai käytä Seuraava-painiketta',
+    'FastMerge: painikkeissa on nyt teksti, ja alin rivi selittää hiiren alla olevan painikkeen.',
+    '[{M}] tiedoston yläpuolella: sillä puolella on tallentamattomia muutoksia.');
+  PutBar(alVietnamese,
+    'Trước', 'Tiếp', 'Sao chép thêm',
+    'Sao chép và đến khác biệt tiếp theo, chỉ sao chép các dòng đã chọn hoặc sao chép tất cả',
+    'Đến khác biệt đầu tiên hoặc cuối cùng',
+    'Đã sửa đổi', 'Thay đổi chưa lưu vào đĩa: %s',
+    'Hãy nhấp vào một khác biệt trước hoặc dùng nút Tiếp',
+    'FastMerge: các nút nay đã có chữ, và dòng dưới cùng giải thích nút đang nằm dưới con trỏ chuột.',
+    '[{M}] phía trên một tệp: bên đó có thay đổi chưa được lưu.');
 end;
 
 end.
