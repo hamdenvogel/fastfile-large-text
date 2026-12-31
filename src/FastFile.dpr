@@ -75,6 +75,7 @@ uses
   uConvertBatch in 'uConvertBatch.pas',
   uConvertTab in 'uConvertTab.pas',
   uNewFileDlg in 'uNewFileDlg.pas',
+  uPathEdit in 'uPathEdit.pas',
   uFastMergeUI in 'uFastMergeUI.pas',
   uMainToolbar in 'uMainToolbar.pas',
   uToolbarOrder in 'uToolbarOrder.pas',

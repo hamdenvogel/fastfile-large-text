@@ -3,11 +3,20 @@
 **Data:** 31 de dezembro de 2026  
 **Projeto:** FastFile (Delphi 7 / Delphi 10.4.2 Win64)  
 **Pasta:** `FileReadThread-2\Src` (host D10: `delphi10_4_2\FastFile\src`)  
-**Versão publicada actual:** **`3.0.5.312`** — no FastMerge, o cursor continua na mesma diferença depois de salvar. A entrega **3.0.5.311** corrigiu o FastMerge com skin. A entrega **3.0.5.310** trouxe o FastMerge com setas entre os painéis, revisão antes de salvar, sessões, diferenças revisadas e aviso de arquivo alterado no disco. As entregas **3.0.5.306** (FastMerge com botões com texto e marca [Modificado]), **3.0.5.305** (FastMerge abre sem nada selecionado), **3.0.5.304** (FastMerge com as mesmas diferenças do WinMerge), **3.0.5.303** (editar várias linhas selecionadas de uma vez), **3.0.5.302** (o programa inteiro em janelas pequenas, 800x600), **3.0.5.301** (converter codificação e fim de linha de vários arquivos ou de uma pasta), **3.0.5.300** (padrão de arquivos novos, conversão em segundo plano e avisos de perda), **3.0.5.292–299** (FastMerge, arquivos recentes, dividir e mesclar, Localizar e Filtro, barra personalizável), **3.0.5.291** (diff de dois arquivos), **3.0.5.281–290** (receitas de macro Python, IA, SQL com join, varreduras paralelas, proteção de arquivos gigantes), **3.0.5.275–280** (UTF-16, ribbon, Recent Files, seleção suave) e anteriores permanecem no histórico, sem repetição.
+**Versão publicada actual:** **`3.0.5.314`** — no FastMerge, os campos de arquivo completam o caminho ao digitar (314) e o mapa de posição rola arrastando (313). A entrega **3.0.5.312** fez o cursor continuar na mesma diferença depois de salvar. A entrega **3.0.5.311** corrigiu o FastMerge com skin. A entrega **3.0.5.310** trouxe o FastMerge com setas entre os painéis, revisão antes de salvar, sessões, diferenças revisadas e aviso de arquivo alterado no disco. As entregas **3.0.5.306** (FastMerge com botões com texto e marca [Modificado]), **3.0.5.305** (FastMerge abre sem nada selecionado), **3.0.5.304** (FastMerge com as mesmas diferenças do WinMerge), **3.0.5.303** (editar várias linhas selecionadas de uma vez), **3.0.5.302** (o programa inteiro em janelas pequenas, 800x600), **3.0.5.301** (converter codificação e fim de linha de vários arquivos ou de uma pasta), **3.0.5.300** (padrão de arquivos novos, conversão em segundo plano e avisos de perda), **3.0.5.292–299** (FastMerge, arquivos recentes, dividir e mesclar, Localizar e Filtro, barra personalizável), **3.0.5.291** (diff de dois arquivos), **3.0.5.281–290** (receitas de macro Python, IA, SQL com join, varreduras paralelas, proteção de arquivos gigantes), **3.0.5.275–280** (UTF-16, ribbon, Recent Files, seleção suave) e anteriores permanecem no histórico, sem repetição.
 
 ---
 
-## ★ FastFile 3.0.5.312 (atual) — FastMerge: o cursor fica na mesma diferença depois de salvar (31/12/2026)
+## ★ FastFile 3.0.5.314 (atual) — FastMerge: rolagem rápida e autocompletar dos caminhos (31/12/2026)
+
+- **3.0.5.314 — Autocompletar:** os dois campos de arquivo sugerem pastas e arquivos com o caminho completo, como no WinMerge. As setas escolhem, **Enter** compara, **Esc** fecha só a lista; **Enter** em uma pasta entra nela. Quem procura os nomes é o Windows, em outra thread.
+- **3.0.5.313 — Mapa de posição:** arrastar no mapa à esquerda rola a tela, como a barra de rolagem; antes, só o clique funcionava. O cursor não sai do lugar durante o arraste.
+- **3.0.5.313 — Velocidade:** cada salto lia 8 MB de cada arquivo; agora lê blocos de 256 KB. Mapa, barra e roda do mouse desenham na hora. Medido com dois arquivos de 2,76 GB: de 17 ms para 9 ms por salto.
+- **Técnico:** `uPathEdit.pas` (`IAutoComplete2`, `ACListISF`); `ScrollTo`/`FMapDrag` (`uDiffMergeView.pas`); `THdReader.Chunk` (`uHugeDiff.pas`).
+- **Testes:** `DiffPanelTest` partes `map` e `paths`; `map <arquivo1> <arquivo2>` mede com arquivos reais.
+- **Sync:** `APPLICATION_VERSION` **3.0.5.314**, `HISTORY`, F1 (`FF_HELP.RecentFeaturesBlock21`, em `uI18nMergeFlow`) nos **30 idiomas** e metadados do executável.
+
+## ★ FastFile 3.0.5.312 — FastMerge: o cursor fica na mesma diferença depois de salvar (31/12/2026)
 
 - **Depois de salvar:** o cursor, a seleção e a altura da tela acompanham as linhas, mesmo quando a gravação elimina ou acrescenta linhas acima. Antes, o cursor ficava no mesmo número de linha da tela e perdia a diferença atual.
 - **Desfazer e refazer a gravação:** mesma regra.

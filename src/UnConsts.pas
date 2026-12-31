@@ -10,7 +10,7 @@ const
   APPLICATION_NAME = 'FastFile';
   APPLICATION_EDITION = 'Professional';
   APPLICATION_DISPLAY_NAME = APPLICATION_NAME + ' ' + APPLICATION_EDITION;
-  APPLICATION_VERSION = '3.0.5.312';
+  APPLICATION_VERSION = '3.0.5.314';
   APPLICATION_FULLNAME = 'Professional editor for huge text files';
   APPLICATION_DEVELOPER = 'Copyright (c) 2025 - 2026, Hamden Vogel.' + #13#10 + 'All rights reserved.';
   ASKIN_INI = 'ASkin.ini';
@@ -473,7 +473,23 @@ const
     '*******************************************************'#13#10 +
     ''#13#10 +
     '-------------------------------------------------------'#13#10 +
-    '  v3.0.5.312  (2026-12-31)  (current)'#13#10 +
+    '  v3.0.5.314  (2026-12-31)  (current)'#13#10 +
+    '-------------------------------------------------------'#13#10 +
+    '  FastMerge, file names complete while you type:'#13#10 +
+    '    Both boxes suggest folders and files with the full path, as in'#13#10 +
+    '      WinMerge. The arrows choose, Enter compares, Esc closes the'#13#10 +
+    '      list. Enter on a folder goes into it.'#13#10 +
+    ''#13#10 +
+    '-------------------------------------------------------'#13#10 +
+    '  v3.0.5.313  (2026-12-31)'#13#10 +
+    '-------------------------------------------------------'#13#10 +
+    '  FastMerge, faster scrolling:'#13#10 +
+    '    Drag the position map on the left to scroll, like a scroll bar.'#13#10 +
+    '    Each jump reads only what the screen needs, and the panes'#13#10 +
+    '      follow the mouse, in files of any size.'#13#10 +
+    ''#13#10 +
+    '-------------------------------------------------------'#13#10 +
+    '  v3.0.5.312  (2026-12-31)'#13#10 +
     '-------------------------------------------------------'#13#10 +
     '  FastMerge, after saving:'#13#10 +
     '    The cursor stays on the same difference, at the same height of'#13#10 +

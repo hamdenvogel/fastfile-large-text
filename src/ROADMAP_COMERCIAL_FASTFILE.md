@@ -4,10 +4,17 @@
 
 **Data:** 31 de dezembro de 2026  
 **Projeto:** FastFile (Delphi 7 / Delphi 10.4.2 Win64) — editor de arquivos de texto enormes (GB+)  
-**Versão atual:** **3.0.5.312** — FastMerge com setas entre os painéis, revisão antes de salvar, sessões, diferenças revisadas e aviso de arquivo alterado no disco; botões com texto e marca [Modificado]; abre sem nada selecionado, com as mesmas diferenças do WinMerge; edição de várias linhas selecionadas de uma vez; programa inteiro em janelas pequenas (800x600); conversão de vários arquivos ou de uma pasta, com prévia e cópia `.bak`; codificação e fim de linha padrão para arquivos novos, conversão em segundo plano com aviso de perda; FastMerge completo; diff de dois arquivos com mesclagem para qualquer tamanho; receitas de macro Python, histórico das execuções de IA, Desenvolvedor IA, SQL com join, varreduras paralelas e proteção de arquivos gigantes; interface em **30 idiomas**.  
+**Versão atual:** **3.0.5.314** — FastMerge com rolagem rápida pelo mapa e caminhos que se completam ao digitar; FastMerge com setas entre os painéis, revisão antes de salvar, sessões, diferenças revisadas e aviso de arquivo alterado no disco; botões com texto e marca [Modificado]; abre sem nada selecionado, com as mesmas diferenças do WinMerge; edição de várias linhas selecionadas de uma vez; programa inteiro em janelas pequenas (800x600); conversão de vários arquivos ou de uma pasta, com prévia e cópia `.bak`; codificação e fim de linha padrão para arquivos novos, conversão em segundo plano com aviso de perda; FastMerge completo; diff de dois arquivos com mesclagem para qualquer tamanho; receitas de macro Python, histórico das execuções de IA, Desenvolvedor IA, SQL com join, varreduras paralelas e proteção de arquivos gigantes; interface em **30 idiomas**.  
 **Objetivo deste documento:** consolidar sugestões técnicas, de UX e de negócio para tornar o FastFile um produto comercialmente competitivo.
 
 ---
+
+## ★ Actualização 3.0.5.314 (31/12/2026)
+
+| Trilha interna | Entrega |
+|---|---|
+| **3.0.5.314** | FastMerge: autocompletar do caminho completo nos dois campos de arquivo; F1 (`FF_HELP.RecentFeaturesBlock21`) nos 30 idiomas. |
+| **3.0.5.313** | FastMerge: o mapa de posição rola arrastando e cada salto lê só o que a tela mostra. |
 
 ## ★ Actualização 3.0.5.312 (31/12/2026)
 

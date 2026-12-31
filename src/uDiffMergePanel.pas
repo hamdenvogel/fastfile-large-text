@@ -188,7 +188,7 @@ type
     procedure VersionsClick(Sender: TObject);
     procedure VersionPick(Sender: TObject);
     procedure MenuPick(Sender: TObject);
-    procedure EditKey(Sender: TObject; var Key: Char);
+    procedure EditEnter(Sender: TObject);
     procedure ViewKey(Sender: TObject; var Key: Word; Shift: TShiftState);
     procedure ViewChange(Sender: TObject);
     procedure ViewDrop(ASide: THdSide; const APath: string);
@@ -311,7 +311,7 @@ implementation
 
 uses
   Winapi.ShellAPI, System.Math, System.IniFiles, System.RegularExpressions, uI18n, UnConsts, uBidiLayout,
-  uFastFileMsgDlg, uFastMergeDlgs, uFastMergeLog, uSaveUndo, uAnonymize, uDiffVersions, uFastFilePaths, uTextEncoding, uUserPrefs, UnUtils;
+  uFastFileMsgDlg, uFastMergeDlgs, uFastMergeLog, uSaveUndo, uAnonymize, uDiffVersions, uFastFilePaths, uTextEncoding, uUserPrefs, UnUtils, uPathEdit;
 
 const
   cmCompare = 1;
@@ -485,10 +485,10 @@ begin
   KeptCleanup;
   for S := hdLeft to hdRight do
   begin
-    FEdit[S] := TEdit.Create(Self);
+    FEdit[S] := uPathEdit.TEdit.Create(Self);
     FEdit[S].Parent := Self;
     FEdit[S].Tag := Ord(S);
-    FEdit[S].OnKeyPress := EditKey;
+    uPathEdit.TEdit(FEdit[S]).OnEnterKey := EditEnter;
     FEdit[S].OnChange := EditChange;
     FVers[S] := TButton.Create(Self);
     FVers[S].Parent := Self;
@@ -630,7 +630,7 @@ begin
   inherited;
 end;
 
-function TDiffMergePanel.PathEdit(S: THdSide): TEdit;
+function TDiffMergePanel.PathEdit(S: THdSide): Vcl.StdCtrls.TEdit;
 begin
   Result := FEdit[S];
 end;
@@ -1106,10 +1106,18 @@ begin
   end;
 end;
 
-procedure TDiffMergePanel.EditKey(Sender: TObject; var Key: Char);
+procedure TDiffMergePanel.EditEnter(Sender: TObject);
+var
+  E: TCustomEdit;
 begin
-  if Key <> #13 then Exit;
-  Key := #0;
+  E := TCustomEdit(Sender);
+  { Pasta escolhida na lista: entra nela, para continuar ate' o arquivo. }
+  if (Trim(E.Text) <> '') and DirectoryExists(Trim(E.Text)) then
+  begin
+    E.Text := IncludeTrailingPathDelimiter(Trim(E.Text));
+    E.SelStart := Length(E.Text);
+    Exit;
+  end;
   Compare;
 end;
 

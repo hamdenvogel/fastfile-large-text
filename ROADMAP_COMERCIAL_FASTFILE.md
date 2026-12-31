@@ -1,9 +1,11 @@
 # FastFile Professional - Roadmap comercial
 
-**Versao atual: 3.0.5.312 (31/12/2026).**
+**Versao atual: 3.0.5.314 (31/12/2026).**
 
 O documento completo e mantido em
 [src/ROADMAP_COMERCIAL_FASTFILE.md](src/ROADMAP_COMERCIAL_FASTFILE.md).
+A entrega **3.0.5.314** completa os caminhos dos arquivos do FastMerge durante a digitação.
+A entrega **3.0.5.313** faz o mapa de posição do FastMerge rolar arrastando, com saltos mais rápidos.
 A entrega **3.0.5.312** mantém o cursor do FastMerge na mesma diferença depois de salvar.
 A entrega **3.0.5.311** corrige as cores do FastMerge com skin e o foco ao abrir uma sessão.
 As entregas **3.0.5.307** a **3.0.5.310** trazem ao FastMerge as setas entre os painéis, a revisão antes de salvar, as sessões, as diferenças revisadas e o aviso de arquivo alterado no disco.

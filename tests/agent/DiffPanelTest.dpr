@@ -8,7 +8,7 @@ program DiffPanelTest;
 uses
   Winapi.Windows, Winapi.Messages, System.SysUtils, System.Classes, System.IOUtils, System.Math,
   Vcl.Forms, Vcl.Buttons, Vcl.Controls, Vcl.Graphics, Vcl.Menus, Vcl.Imaging.pngimage,
-  Winapi.CommCtrl, Vcl.StdCtrls, Vcl.ExtCtrls, Vcl.ComCtrls, uDiffRules, uDiffLegend, uKeyDiff, uKeyDiffPanel,
+  uPathEdit, Winapi.CommCtrl, Vcl.StdCtrls, Vcl.ExtCtrls, Vcl.ComCtrls, uDiffRules, uDiffLegend, uKeyDiff, uKeyDiffPanel,
   uPatchApply, uFastMergeDlgs, uFastMergeLog, uI18nFastMerge,
   uI18n, uBidiLayout, uHugeDiff, uDiffMergeView, uDiffMergePanel, uDiffVersions, uFastMergeUI, uDiffExport, uDiffWatch,
   sSpeedButton;
@@ -1940,6 +1940,198 @@ begin
   Check('arrow saved', (Pos('line 5 left', L) > 0) and (Pos('line 15 right', L) > 0));
 end;
 
+{ O mapa a' esquerda rola arrastando, como a barra. "scroll <a> <b>": mede com arquivos reais. }
+procedure TestMap;
+var
+  A: TStringBuilder;
+  I, H, Y: Integer;
+  T, Worst, Sum: Int64;
+  F1, F2: string;
+  Fq, T0, T1: Int64;
+  Top, Caret: Int64;
+
+  procedure Mouse(AMsg: UINT; AKeys: WPARAM; AY: Integer);
+  begin
+    SendMessage(P.View.Handle, AMsg, AKeys, MakeLParam(10, Word(AY)));
+  end;
+
+begin
+  F1 := ParamStr(2);
+  F2 := ParamStr(3);
+  if F2 = '' then
+  begin
+    F1 := Dir + 's1.txt';
+    F2 := Dir + 's2.txt';
+    A := TStringBuilder.Create;
+    for I := 1 to 700000 do A.Append('line ').Append(I).Append(StringOfChar('0', 100)).Append(#13#10);
+    PutFile(F1, RawByteString(A.ToString));
+    A.Append('last'#13#10);
+    PutFile(F2, RawByteString(A.ToString));
+    A.Free;
+  end;
+  P.SetFiles(F1, F2);
+  P.Compare;
+  P.Model.WaitDone;
+  Pump(500);
+  Check('map: compared', P.Model.State = hsDone);
+  P.View.GotoRow(0);
+  Pump(50);
+  H := P.View.Height * 2 div 3;
+  Mouse(WM_LBUTTONDOWN, MK_LBUTTON, 2);
+  Caret := P.View.Caret;
+  Worst := 0;
+  Sum := 0;
+  QueryPerformanceFrequency(Fq);
+  for I := 1 to 60 do
+  begin
+    { Pontos espalhados: nada fica aproveitado do passo anterior. }
+    Y := 2 + (I * 37) mod (H - 2);
+    Top := P.View.TopRow;
+    QueryPerformanceCounter(T0);
+    Mouse(WM_MOUSEMOVE, MK_LBUTTON, Y);
+    QueryPerformanceCounter(T1);
+    T := (T1 - T0) * 1000000 div Fq;
+    Worst := Max(Worst, T);
+    Inc(Sum, T);
+    if P.View.TopRow = Top then Check('map: moved ' + IntToStr(I), False);
+    Check('map: painted ' + IntToStr(I), not GetUpdateRect(P.View.Handle, nil, False));
+  end;
+  Writeln(Format('  map drag: average %d us, worst %d us', [Sum div 60, Worst]));
+  Check('map: smooth', Sum div 60 < 60000);
+  Check('map: the cursor stays', P.View.Caret = Caret);
+  Mouse(WM_MOUSEMOVE, MK_LBUTTON, 5000);
+  Check('map: end', P.View.TopRow > P.View.Total - 200);
+  Mouse(WM_MOUSEMOVE, MK_LBUTTON, -500);
+  Check('map: start', P.View.TopRow = 0);
+  Mouse(WM_LBUTTONUP, 0, 2);
+  Mouse(WM_MOUSEMOVE, 0, H);
+  Check('map: released', P.View.TopRow = 0);
+  { O botao solto fora da janela. }
+  Mouse(WM_LBUTTONDOWN, MK_LBUTTON, 2);
+  Top := P.View.TopRow;
+  Mouse(WM_MOUSEMOVE, 0, H);
+  Check('map: lost button', P.View.TopRow = Top);
+  Mouse(WM_LBUTTONUP, 0, H);
+  { O que aparece depois de saltos e' a linha certa. }
+  for I := 1 to 40 do
+  begin
+    Top := 1 + Int64(Random(MaxInt)) mod P.Model.EndLine(hdLeft);
+    if ParamStr(3) = '' then
+      Check('map: right line', (Top > 700000) or
+        (P.Model.ReadLines(hdLeft, Top, 1, 200)[0] = RawByteString('line ' + IntToStr(Top) + StringOfChar('0', 100))));
+  end;
+  P.ClearAll;
+end;
+
+{ Autocompletar dos caminhos. }
+procedure TestPaths;
+var
+  M: TfrmFastMerge;
+  H: THook;
+  S: THdSide;
+  E: uPathEdit.TEdit;
+  D: string;
+
+  procedure Press(AKey: Word; AChar: Char = #0);
+  begin
+    PostMessage(E.Handle, WM_KEYDOWN, AKey, 1);
+    PostMessage(E.Handle, WM_KEYUP, AKey, LPARAM($C0000001));
+    Pump(150);
+  end;
+
+  procedure TypeText(const AText: string);
+  var
+    C: Char;
+  begin
+    for C in AText do PostMessage(E.Handle, WM_CHAR, Ord(C), 1);
+    Pump(100);
+  end;
+
+  function WaitList: Boolean;
+  var
+    T: Cardinal;
+  begin
+    T := GetTickCount;
+    while not E.ListOpen and (GetTickCount - T < 5000) do Pump(50);
+    Result := E.ListOpen;
+  end;
+
+begin
+  D := Dir + 'auto\';
+  ForceDirectories(D + 'folder um');
+  PutFile(D + 'arquivo ação.txt', 'a'#10);
+  PutFile(D + 'folder um\second.txt', 'b'#10);
+  H := THook.Create;
+  M := TfrmFastMerge.CreateHosted(nil, F, '');
+  try
+    M.OnEscapeEmbedded := H.OnEscape;
+    Pump(100);
+    for S := hdLeft to hdRight do
+    begin
+      E := M.Panel.PathEdit(S) as uPathEdit.TEdit;
+      Check('path: skin name', E.ClassName = 'TEdit');
+      Check('path: on', Assigned(E.Auto));
+      E.SetFocus;
+      E.Text := D;
+      E.SelStart := Length(D);
+      Pump(200);
+      Check('path: text alone opens nothing', not E.ListOpen);
+      TypeText('arq');
+      Check('path: list', WaitList);
+      Press(VK_ESCAPE);
+      Check('path: Esc closes the list', not E.ListOpen and (H.Escapes = 0));
+      Check('path: typed text stays', E.Text = D + 'arq');
+      TypeText('u');
+      Check('path: list again', WaitList);
+      Press(VK_DOWN);
+      Check('path: whole path, accents', E.Text = D + 'arquivo ação.txt');
+      Press(VK_ESCAPE);
+      Pump(100);
+      { Pasta: Enter entra nela. }
+      E.Text := D + 'folder um';
+      Press(VK_RETURN);
+      Check('path: Enter goes into the folder', E.Text = D + 'folder um\');
+      TypeText('s');
+      Check('path: list in the folder', WaitList);
+      Press(VK_DOWN);
+      Check('path: file in the folder', E.Text = D + 'folder um\second.txt');
+      Press(VK_ESCAPE);
+      { Um so' Enter: escolhe na lista e compara. }
+      if S = hdRight then
+      begin
+        M.Panel.PathEdit(hdLeft).Text := D + 'arquivo ação.txt';
+        E.Text := D + 'folder um\';
+        E.SelStart := 999;
+        TypeText('s');
+        Check('path: list before Enter', WaitList);
+        Press(VK_DOWN);
+        Press(VK_RETURN);
+        Pump(500);
+        Check('path: Enter compares', M.Panel.Model.State = hsDone);
+        Check('path: list is gone', not E.ListOpen);
+        M.Panel.ClearAll;
+        M.Panel.PathEdit(hdLeft).Text := D + 'arquivo ação.txt';
+        E.Text := D + 'folder um\second.txt';
+        E.SetFocus;
+        Press(VK_RETURN);
+        Pump(500);
+        Check('path: Enter with the list closed', M.Panel.Model.State = hsDone);
+        E.SetFocus;
+      end;
+      { A janela refeita (skin, escala) continua com a lista. }
+      E.Perform(CM_RECREATEWND, 0, 0);
+      E.HandleNeeded;
+      Check('path: still on after the window is remade', Assigned(E.Auto));
+      H.Escapes := 0;
+    end;
+    Press(VK_ESCAPE);
+    Check('path: next Esc closes the tab', H.Escapes = 1);
+  finally
+    M.Free;
+    H.Free;
+  end;
+end;
+
 { AFrom..ATo: partes que rodam ao mesmo tempo, cada uma com o seu sorteio. }
 procedure TestReview(AFrom, ATo: Integer);
 var
@@ -2864,6 +3056,8 @@ begin
       if Part('clear') then TestClear;
       if Part('undo') then TestUndoSave;
       if Part('gutter') then TestGutter;
+      if Part('map') then TestMap;
+      if Part('paths') then TestPaths;
       for var Q := 0 to 4 do
         if Part('review' + IntToStr(Q + 1)) then TestReview(Q * 6 + 1, Q * 6 + 6);
       for var Q := 1 to 5 do

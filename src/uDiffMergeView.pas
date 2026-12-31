@@ -91,6 +91,10 @@ type
     FLineH, FCharW, FNumW: Integer;
     FSplit: Double;
     FSplitting, FSelecting: Boolean;
+    { Arraste no mapa: como a barra de rolagem, a tela acompanha o mouse. }
+    FMapDrag: Boolean;
+    FMapDragY: Integer;
+    FMapDragTop: Int64;
     FBusy: Boolean;
     FBmp: TBitmap;
     FOnChange, FOnEditLine: TNotifyEvent;
@@ -119,6 +123,8 @@ type
     procedure LoadCells;
     procedure FillText(var ACells: TArray<TDvCell>);
     procedure UpdateBars;
+    { Rola e desenha na hora, sem esperar o mouse parar. }
+    procedure ScrollTo(const ATop: Int64);
     procedure Changed;
     procedure DrawCellText(const C: TDvCell; S: THdSide; const R: TRect; ABack, AMark: TColor);
     function RowScale: Int64;
@@ -1536,10 +1542,20 @@ begin
         if Msg.ScrollCode = SB_THUMBPOSITION then T := FTop;
       end;
   end;
-  FTop := T;
-  UpdateBars;
-  Invalidate;
+  ScrollTo(T);
   Msg.Result := 0;
+end;
+
+procedure TDiffMergeView.ScrollTo(const ATop: Int64);
+var
+  Old: Int64;
+begin
+  Old := FTop;
+  FTop := ATop;
+  UpdateBars;
+  if FTop = Old then Exit;
+  Invalidate;
+  Update;
 end;
 
 procedure TDiffMergeView.WMHScroll(var Msg: TWMHScroll);
@@ -1571,9 +1587,7 @@ end;
 procedure TDiffMergeView.ScrollWheel(ADelta: Integer);
 begin
   EndEdit(True);
-  if ADelta < 0 then Inc(FTop, 3) else Dec(FTop, 3);
-  UpdateBars;
-  Invalidate;
+  if ADelta < 0 then ScrollTo(FTop + 3) else ScrollTo(FTop - 3);
 end;
 
 function TDiffMergeView.DoMouseWheel(Shift: TShiftState; WheelDelta: Integer;
@@ -1926,7 +1940,12 @@ begin
   if X < MapW then
   begin
     if Button = mbLeft then
+    begin
       GotoRow(Trunc(Y / Max(1, DetailRect.Top) * FTotal));
+      FMapDrag := True;
+      FMapDragY := Y;
+      FMapDragTop := FTop;
+    end;
     Exit;
   end;
   if (X >= PaneRect(hdLeft).Right - 2) and (X <= PaneRect(hdRight).Left + 2) then
@@ -1966,6 +1985,12 @@ var
   G: TDvGutter;
 begin
   inherited;
+  if FMapDrag and not (ssLeft in Shift) then FMapDrag := False;
+  if FMapDrag then
+  begin
+    ScrollTo(FMapDragTop + Trunc((Y - FMapDragY) / Max(1, DetailRect.Top) * FTotal));
+    Exit;
+  end;
   if FSplitting then
   begin
     FSplit := EnsureRange((X - MapW) / Max(1, ClientWidth - MapW), 0.1, 0.9);
@@ -1995,6 +2020,7 @@ procedure TDiffMergeView.MouseUp(Button: TMouseButton; Shift: TShiftState; X, Y:
 begin
   FSplitting := False;
   FSelecting := False;
+  FMapDrag := False;
   inherited;
 end;
 

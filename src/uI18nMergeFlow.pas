@@ -47,6 +47,8 @@ const
     'FMx.SaveNow');
 
 procedure AddMergeFlowTexts(const APut: TFFmtPut);
+var
+  Titles: array[TAppLanguage] of string;
 
   procedure Put(ALang: TAppLanguage; const ATexts: array of string);
   var
@@ -58,9 +60,16 @@ procedure AddMergeFlowTexts(const APut: TFFmtPut);
 
   procedure Help(ALang: TAppLanguage; const ATitle, ALine1, ALine2, ALine3, ALine4: string);
   begin
+    Titles[ALang] := ATitle;
     APut(ALang, 'FF_HELP.RecentFeaturesBlock20', ATitle + ' (v3.0.5.310)'#13#10 +
       StringOfChar('-', 63) + #13#10'  ' + ALine1 + #13#10'  ' + ALine2 + #13#10'  ' + ALine3 +
       #13#10'  ' + ALine4 + #13#10);
+  end;
+
+  procedure Help21(ALang: TAppLanguage; const ALine1, ALine2: string);
+  begin
+    APut(ALang, 'FF_HELP.RecentFeaturesBlock21', Titles[ALang] + ' (v3.0.5.314)'#13#10 +
+      StringOfChar('-', 63) + #13#10'  ' + ALine1 + #13#10'  ' + ALine2 + #13#10);
   end;
 
 begin
@@ -1084,6 +1093,96 @@ begin
     'Công cụ > Lưu phiên giữ lại kết quả so sánh và các quyết định chưa lưu, để tiếp tục sau mà không cần so sánh lại.',
     'Phím cách đánh dấu khác biệt là đã xem xét và đến khác biệt tiếp theo; có thể ẩn các mục đã xem xét.',
     'Một thông báo xuất hiện khi tệp thay đổi trên đĩa sau khi so sánh.');
+  Help21(alEnglish,
+    'FastMerge: drag the position map on the left to scroll, as fast as the main list, in files of any size.',
+    'The two file name boxes complete the full path while you type; the arrows choose and Enter compares.');
+  Help21(alPortuguese,
+    'FastMerge: arraste o mapa de posição à esquerda para rolar, tão rápido quanto a lista principal, em arquivos de qualquer tamanho.',
+    'Os dois campos de nome de arquivo completam o caminho inteiro enquanto você digita; as setas escolhem e Enter compara.');
+  Help21(alPortuguesePT,
+    'FastMerge: arraste o mapa de posição à esquerda para deslocar, tão rápido como a lista principal, em ficheiros de qualquer tamanho.',
+    'Os dois campos de nome de ficheiro completam o caminho inteiro enquanto escreve; as setas escolhem e Enter compara.');
+  Help21(alSpanish,
+    'FastMerge: arrastre el mapa de posición de la izquierda para desplazarse, tan rápido como la lista principal, en archivos de cualquier tamaño.',
+    'Los dos campos de nombre de archivo completan la ruta entera mientras escribe; las flechas eligen e Intro compara.');
+  Help21(alFrench,
+    'FastMerge : faites glisser la carte de position à gauche pour défiler, aussi vite que la liste principale, dans des fichiers de toute taille.',
+    'Les deux champs de nom de fichier complètent le chemin entier pendant la saisie ; les flèches choisissent et Entrée compare.');
+  Help21(alGerman,
+    'FastMerge: Ziehen Sie die Positionsübersicht links, um so schnell wie in der Hauptliste zu blättern, bei Dateien jeder Größe.',
+    'Die beiden Dateinamenfelder vervollständigen beim Tippen den ganzen Pfad; die Pfeiltasten wählen aus und die Eingabetaste vergleicht.');
+  Help21(alItalian,
+    'FastMerge: trascinare la mappa di posizione a sinistra per scorrere, veloce come l''elenco principale, in file di qualsiasi dimensione.',
+    'I due campi del nome file completano il percorso intero durante la digitazione; le frecce scelgono e Invio confronta.');
+  Help21(alPolish,
+    'FastMerge: przeciągnij mapę położenia po lewej, aby przewijać tak szybko jak główną listę, w plikach dowolnej wielkości.',
+    'Oba pola nazw plików uzupełniają pełną ścieżkę podczas pisania; strzałki wybierają, a Enter porównuje.');
+  Help21(alRomanian,
+    'FastMerge: trageți harta de poziție din stânga pentru a derula, la fel de rapid ca lista principală, în fișiere de orice dimensiune.',
+    'Cele două câmpuri pentru numele fișierelor completează calea întreagă în timp ce scrieți; săgețile aleg, iar Enter compară.');
+  Help21(alHungarian,
+    'FastMerge: húzza a bal oldali helyzettérképet a görgetéshez, olyan gyorsan, mint a fő listában, bármekkora fájlnál.',
+    'A két fájlnévmező gépelés közben kiegészíti a teljes elérési utat; a nyilakkal választhat, az Enter összehasonlít.');
+  Help21(alCzech,
+    'FastMerge: tažením mapy polohy vlevo posouváte stejně rychle jako v hlavním seznamu, v souborech jakékoli velikosti.',
+    'Obě pole s názvem souboru při psaní doplňují celou cestu; šipky vybírají a Enter porovná.');
+  Help21(alJapanese,
+    'FastMerge：左側の位置マップをドラッグすると、どんなサイズのファイルでもメインの一覧と同じ速さでスクロールします。',
+    '2 つのファイル名欄は入力中にフルパスを補完します。矢印キーで選び、Enter で比較します。');
+  Help21(alChineseSimplified,
+    'FastMerge：拖动左侧的位置图即可滚动，速度与主列表一样快，适用于任意大小的文件。',
+    '两个文件名输入框会在键入时补全完整路径；用方向键选择，按 Enter 比较。');
+  Help21(alChineseTraditional,
+    'FastMerge：拖曳左側的位置圖即可捲動，速度與主清單一樣快，適用於任意大小的檔案。',
+    '兩個檔案名稱欄位會在輸入時補全完整路徑；用方向鍵選擇，按 Enter 比較。');
+  Help21(alArabic,
+    'FastMerge: اسحب خريطة الموضع على اليسار للتمرير بسرعة القائمة الرئيسية نفسها، في ملفات بأي حجم.',
+    'يُكمل حقلا اسم الملف المسار الكامل أثناء الكتابة؛ تختار الأسهم ويبدأ Enter المقارنة.');
+  Help21(alHebrew,
+    'FastMerge: גררו את מפת המיקום שמשמאל כדי לגלול, מהר כמו ברשימה הראשית, בקבצים בכל גודל.',
+    'שני שדות שם הקובץ משלימים את הנתיב המלא בזמן ההקלדה; החצים בוחרים ו-Enter משווה.');
+  Help21(alHindi,
+    'FastMerge: बाईं ओर के स्थिति मानचित्र को खींचकर स्क्रॉल करें, मुख्य सूची जितनी तेज़ी से, किसी भी आकार की फ़ाइलों में।',
+    'फ़ाइल नाम के दोनों फ़ील्ड टाइप करते समय पूरा पथ भर देते हैं; तीर कुंजियाँ चुनती हैं और Enter तुलना करता है।');
+  Help21(alRussian,
+    'FastMerge: перетаскивайте карту положения слева, чтобы прокручивать так же быстро, как основной список, в файлах любого размера.',
+    'Оба поля имени файла дополняют полный путь при вводе; стрелки выбирают, а Enter сравнивает.');
+  Help21(alKorean,
+    'FastMerge: 왼쪽의 위치 지도를 끌면 어떤 크기의 파일에서도 기본 목록만큼 빠르게 스크롤됩니다.',
+    '두 파일 이름 입력란은 입력하는 동안 전체 경로를 자동 완성합니다. 화살표 키로 선택하고 Enter 키로 비교합니다.');
+  Help21(alDutch,
+    'FastMerge: sleep de positiekaart links om te scrollen, even snel als in de hoofdlijst, in bestanden van elke grootte.',
+    'De twee bestandsnaamvelden vullen tijdens het typen het volledige pad aan; de pijltoetsen kiezen en Enter vergelijkt.');
+  Help21(alTurkish,
+    'FastMerge: her boyuttaki dosyada ana liste kadar hızlı kaydırmak için soldaki konum haritasını sürükleyin.',
+    'İki dosya adı kutusu siz yazarken tam yolu tamamlar; oklar seçer, Enter karşılaştırır.');
+  Help21(alUkrainian,
+    'FastMerge: перетягуйте карту положення ліворуч, щоб прокручувати так само швидко, як основний список, у файлах будь-якого розміру.',
+    'Обидва поля імені файлу доповнюють повний шлях під час введення; стрілки вибирають, а Enter порівнює.');
+  Help21(alThai,
+    'FastMerge: ลากแผนที่ตำแหน่งทางซ้ายเพื่อเลื่อน เร็วเท่ากับรายการหลัก ในไฟล์ทุกขนาด',
+    'ช่องชื่อไฟล์ทั้งสองช่องเติมเส้นทางแบบเต็มขณะพิมพ์ ใช้ปุ่มลูกศรเลือกและกด Enter เพื่อเปรียบเทียบ');
+  Help21(alGreek,
+    'FastMerge: σύρετε τον χάρτη θέσης στα αριστερά για κύλιση, τόσο γρήγορα όσο στην κύρια λίστα, σε αρχεία κάθε μεγέθους.',
+    'Τα δύο πεδία ονόματος αρχείου συμπληρώνουν ολόκληρη τη διαδρομή καθώς πληκτρολογείτε· τα βέλη επιλέγουν και το Enter συγκρίνει.');
+  Help21(alNorwegian,
+    'FastMerge: dra posisjonskartet til venstre for å rulle like raskt som i hovedlisten, i filer av alle størrelser.',
+    'De to filnavnfeltene fullfører hele banen mens du skriver; piltastene velger og Enter sammenligner.');
+  Help21(alSwedish,
+    'FastMerge: dra positionskartan till vänster för att rulla lika snabbt som i huvudlistan, i filer av alla storlekar.',
+    'De två filnamnsfälten kompletterar hela sökvägen medan du skriver; piltangenterna väljer och Enter jämför.');
+  Help21(alDanish,
+    'FastMerge: træk i positionskortet til venstre for at rulle lige så hurtigt som i hovedlisten, i filer af alle størrelser.',
+    'De to filnavnefelter fuldfører hele stien, mens du skriver; piletasterne vælger, og Enter sammenligner.');
+  Help21(alIcelandic,
+    'FastMerge: dragðu staðsetningarkortið vinstra megin til að fletta jafn hratt og í aðallistanum, í skrám af hvaða stærð sem er.',
+    'Skráarheitareitirnir tveir ljúka við alla slóðina á meðan þú skrifar; örvarnar velja og Enter ber saman.');
+  Help21(alFinnish,
+    'FastMerge: vieritä vetämällä vasemmalla olevaa sijaintikarttaa, yhtä nopeasti kuin pääluettelossa, kaikenkokoisissa tiedostoissa.',
+    'Kaksi tiedostonimikenttää täydentävät koko polun kirjoittaessasi; nuolinäppäimet valitsevat ja Enter vertaa.');
+  Help21(alVietnamese,
+    'FastMerge: kéo bản đồ vị trí bên trái để cuộn, nhanh như danh sách chính, trong tệp có kích thước bất kỳ.',
+    'Hai ô tên tệp tự hoàn thành đường dẫn đầy đủ khi bạn gõ; các phím mũi tên để chọn và Enter để so sánh.');
   { Diziam 'arquivo correto', e nao 'da direita'. }
   APut(alArabic, 'Right file', 'الملف الأيمن');
   APut(alHebrew, 'Right file', 'קובץ ימני');

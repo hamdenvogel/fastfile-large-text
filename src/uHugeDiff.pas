@@ -177,6 +177,8 @@ type
     BytesRead: Int64;
     { Onde acabou a ultima leitura de linhas: a proxima continua dali, sem procurar. }
     SeqLine, SeqOfs: Int64;
+    { Quanto ler do disco por vez. }
+    Chunk: NativeInt;
     constructor Create(const APath: string; const ASize: Int64);
     destructor Destroy; override;
     { Ponteiro para AOfs com pelo menos Min(AWant, resto do arquivo) bytes. }
@@ -275,6 +277,7 @@ type
       out AStop: THdBlock): Boolean;
     function FindPoint(S: THdSide; const ALine: Int64; out APt: THdPoint): Boolean;
     function ViewReader(S: THdSide): THdReader;
+    function ReadLinesAt(S: THdSide; const AFirst: Int64; ACount, AMaxLen: Integer): TArray<RawByteString>;
     function LocateLine(S: THdSide; const ALine: Int64; out AOfs: Int64): Boolean;
     procedure ReplaceBlocks(AFirst, ACount: Integer; const ANew: THdBlocks);
     procedure PushUndo(U: THdUndo);
@@ -446,6 +449,8 @@ uses
 
 const
   cBuf = 8 * 1024 * 1024;
+  { Para a tela: um salto na barra le' so' o que vai mostrar, e nao 8 MB de cada arquivo. }
+  cViewBuf = 256 * 1024;
   cPointBytes = 1024 * 1024;
   cStartWindow = 8192;
   cWholeBytes = 64 * 1024 * 1024;      { o que falta de cada lado cabe nisto: uma janela so' }
@@ -857,6 +862,7 @@ begin
   FH := INVALID_HANDLE_VALUE;
   FH := OpenShared(APath);
   FSize := ASize;
+  Chunk := cBuf;
 end;
 
 destructor THdReader.Destroy;
@@ -890,7 +896,7 @@ begin
       Skip := 0;
       Keep := 0;
     end;
-    Cap := Max(AWant, NativeInt(cBuf));
+    Cap := Max(AWant, Chunk);
     if Length(FBuf) < Cap then
     begin
       Cap := Cap + Cap div 2;
@@ -907,7 +913,7 @@ begin
     while (FLen < AWant) do
     begin
       Pos := FBase + FLen;
-      Room := Min(Int64(Min(NativeInt(Length(FBuf)) - FLen, NativeInt(cBuf))), FSize - Pos);
+      Room := Min(Int64(Min(NativeInt(Length(FBuf)) - FLen, Chunk)), FSize - Pos);
       FillChar(Ov, SizeOf(Ov), 0);
       Ov.Offset := DWORD(Pos);
       Ov.OffsetHigh := DWORD(Pos shr 32);
@@ -3011,6 +3017,20 @@ begin
 end;
 
 function THugeDiff.ReadLines(S: THdSide; const AFirst: Int64; ACount,
+  AMaxLen: Integer): TArray<RawByteString>;
+begin
+  Result := nil;
+  if ACount <= 0 then Exit;
+  ViewReader(S).Chunk := cViewBuf;
+  try
+    Result := ReadLinesAt(S, AFirst, ACount, AMaxLen);
+  finally
+    { Procurar e gravar leem em sequencia: blocos grandes. }
+    ViewReader(S).Chunk := cBuf;
+  end;
+end;
+
+function THugeDiff.ReadLinesAt(S: THdSide; const AFirst: Int64; ACount,
   AMaxLen: Integer): TArray<RawByteString>;
 var
   Ofs: Int64;

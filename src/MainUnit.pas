@@ -74741,6 +74741,7 @@ begin
     HelpBody := StringReplace(HelpBody, MK_HELP_VERSION,
       'Version ' + APPLICATION_VERSION, [rfReplaceAll]);
     HelpBody := StringReplace(HelpBody, MK_HELP_RECENT,
+      TrText('FF_HELP.RecentFeaturesBlock21') + #13#10 +
       TrText('FF_HELP.RecentFeaturesBlock20') + #13#10 +
       TrText('FF_HELP.RecentFeaturesBlock19') + #13#10 +
       StringReplace(TrText('FF_HELP.RecentFeaturesBlock18'), '{Options}', TrText('Options'), []) + #13#10 +

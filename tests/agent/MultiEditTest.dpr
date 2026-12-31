@@ -299,13 +299,14 @@ end;
 
 procedure Texts;
 const
-  KEYS: array[0..50] of string = ('MultiEdit.Menu', 'MultiEdit.PrefMaxLines',
+  KEYS: array[0..51] of string = ('MultiEdit.Menu', 'MultiEdit.PrefMaxLines',
     'MultiEdit.PrefOtherActions', 'MultiEdit.OtherLimitsHint', 'MultiEdit.LineBlocked',
     'MultiEdit.TooBig', 'MultiEdit.UndoAsk', 'MultiEdit.RedoAsk',
     'FF_HELP.RecentFeaturesBlock16', 'FF_HELP.RecentFeaturesBlock17',
     'FF_HELP.RecentFeaturesBlock18', 'FMx.GoFirst', 'FMx.Deselect',
     'FF_HELP.RecentFeaturesBlock19', 'FMx.Prev', 'FMx.Next', 'FMx.CopyMore', 'FMx.CopyMoreHint',
     'FMx.NavHint', 'FMx.Modified', 'FMx.ModifiedHint: %s', 'FMx.PickDiff',
+    'FF_HELP.RecentFeaturesBlock21',
     'FF_HELP.RecentFeaturesBlock20', 'FMx.DropCopy', 'FMx.MarkSeen', 'FMx.Review', 'FMx.RevSel: %s %s',
     'FMx.RevInfo', 'FMx.RevNone', 'FMx.RevToggle', 'FMx.Col.Before',
     'FMx.Col.After', 'FMx.RevAdded', 'FMx.RevRemoved', 'FMx.SesSave',
