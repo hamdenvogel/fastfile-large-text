@@ -2,8 +2,6 @@
 
 > **Posicionamento:** o produto chama-se **FastFile Professional** (edição *Professional* / Profissional). Em materiais, site, instalador e janelas da aplicação use sempre o nome completo, para reforçar que é uma ferramenta profissional e não um simples visualizador.
 
-> **Guia Cursor (limpeza AppData):** `GuiaLimpezaCursorAppData.md` nesta pasta, ou `Documentos\GuiaLimpezaCursorAppData.md`. Use `Ctrl+P` e digite `GuiaLimpeza`. Evite abrir `CURSOR_APPDATA_LIMPEZA.md` por link do chat (erro "Unable to resolve resource").
-
 **Data:** 30 de dezembro de 2026  
 **Projeto:** FastFile (Delphi 7 / Delphi 10.4.2 Win64) — editor de arquivos de texto enormes (GB+)  
 **Versão atual:** **3.0.5.305** — FastMerge abre sem nada selecionado, com as mesmas diferenças do WinMerge; edição de várias linhas selecionadas de uma vez; programa inteiro em janelas pequenas (800x600); conversão de vários arquivos ou de uma pasta, com prévia e cópia `.bak`; codificação e fim de linha padrão para arquivos novos, conversão em segundo plano com aviso de perda; FastMerge completo; diff de dois arquivos com mesclagem para qualquer tamanho; receitas de macro Python, histórico das execuções de IA, Desenvolvedor IA, SQL com join, varreduras paralelas e proteção de arquivos gigantes; interface em **30 idiomas**.  

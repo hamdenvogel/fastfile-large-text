@@ -1,8 +1,3 @@
----
-description: Todo texto visível ao usuário no FastFile deve ser traduzido para os 28 idiomas
-alwaysApply: true
----
-
 # Sempre traduzir para os 30 idiomas
 
 Todo texto novo ou alterado que o usuário vê (captions, hints, mensagens, status, diálogos, itens de menu, ajuda, itens de "O que posso fazer?", legendas de propostas do agente) deve ser registrado nos 30 idiomas no mesmo trabalho, nunca só em inglês ou português.

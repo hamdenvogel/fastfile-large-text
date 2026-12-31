@@ -565,7 +565,7 @@ Próximo passo, nesta ordem, salvo eu pedir outro:
 5. Toda chamada Graph em thread, com overlay, Cancelar e try/except na origem. Falha de OneDrive não derruba nem trava o FastFile. Seguir as seções 10.2 a 10.7.
 6. Log de nuvem sem Authorization, code=, access_token, refresh_token, senha de proxy e sem conteúdo do arquivo.
 7. Diagnóstico continua só leitura. Agente continua gravando só após Aceitar. Envio à nuvem também pede confirmação.
-8. Todo texto novo de UI nos 30 idiomas, conforme .cursor/rules/i18n-14-idiomas.mdc.
+8. Todo texto novo de UI nos 30 idiomas, conforme Docs/REGRA_TRADUCAO_30_IDIOMAS.md.
 9. Não embutir o componente Astonsoft sem licença de redistribuição confirmada. Trial com {$DEFINE DEMO} exige o IDE. Avaliar WinInet/WinHTTP em vez de Indy + libeay32/ssleay32.
 10. Pedir o mínimo de permissão Graph: leitura para abrir; Files.ReadWrite só quando houver envio. SharePoint e Shared with me ficam para a fase 7.
 11. Compilar Win64. Rodar os testes de erro da seção 10.7 no recorte entregue.
