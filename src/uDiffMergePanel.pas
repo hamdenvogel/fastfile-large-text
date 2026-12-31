@@ -53,7 +53,7 @@ type
   THdSides = set of THdSide;
 
   TDiffJobKind = (djNone, djSave, djSaveCopy, djFind, djExport, djRule, djPatch, djBase, djKeyExport, djUndoSave, djRedoSave,
-    djLines, djSesSave, djSesOpen);
+    djLines, djSesSave, djSesOpen, djCopy);
 
   TDiffMergePanel = class(TPanel)
   private
@@ -124,6 +124,11 @@ type
     FBaseDone: Integer;
     FExpOpt: TDxOptions;
     FExpLines: Int64;
+    FCopyText: string;
+    FCopyLines: Integer;
+    FCopyCut: Boolean;
+    FOnCopied: TProc<string>;
+    FCopyMaxChars: Integer;
     FEditRow: TDvRow;
     FEditSide: THdSide;
     FReviewSave: Boolean;      { opcao: revisar antes de salvar }
@@ -223,6 +228,7 @@ type
     procedure FindNext(ADown: Boolean);
     procedure AskGoto;
     procedure CopyText;
+    procedure ReadCopy(J: TDiffJob; S: THdSide; const ARuns: TArray<THdPoint>; ATotal: Integer; AEol: Boolean);
     procedure SetFilter;
     procedure UpdateButtons;
     procedure UpdateStatus;
@@ -301,6 +307,9 @@ type
     property OnFile: TDiffFileEvent read FOnFile write FOnFile;
     property OnSaved: TGetStrProc read FOnSaved write FOnSaved;
     property Backup: Boolean read FBackup write FBackup;
+    { Testes: recebe o texto no lugar da area de transferencia. }
+    property OnCopied: TProc<string> read FOnCopied write FOnCopied;
+    property CopyMaxChars: Integer read FCopyMaxChars write FCopyMaxChars;
     property WaitAfterMs: Cardinal read FWaitAfterMs write FWaitAfterMs;
     property FindText: string read FFindText write FFindText;
     property OnWait: TDiffWaitEvent read FOnWait write FOnWait;
@@ -382,6 +391,8 @@ const
   cWaitAfterMs = 400;       { trabalhos curtos nao piscam o aviso de espera }
   cAskKeepBytes = Int64(1) shl 30;
   cMaxCopyLines = 100000;
+  cMaxCopyChars = 50 * 1024 * 1024;
+  cCopyWaitMs = 60;
   cMaxEditChars = 30000;
   cSessionExt = '.ffmerge';
   cModifiedBack = TColor($00005AB4);   { com letra branca, legivel em qualquer tema }
@@ -480,6 +491,7 @@ begin
   FVersPaths := TStringList.Create;
   FOpt := THdOptions.Default;
   FAskKeepBytes := cAskKeepBytes;
+  FCopyMaxChars := cMaxCopyChars;
   LoadPrefs;
   { O que uma sessao que terminou mal deixou no disco. }
   KeptCleanup;
@@ -2263,6 +2275,7 @@ begin
     djRule: if J.Error = nil then T := T + ' ' + Num(FRuleRows);
     djBase: if J.Error = nil then T := T + ' ' + Num(FBaseDone);
     djLines: if J.Error = nil then T := T + ' ' + Num(FExpLines);
+    djCopy: if J.Error = nil then T := T + ' ' + Num(FCopyLines);
     djPatch: if J.Error = nil then T := T + ' ' + Num(FPatch.Hunks) + ' (+' + Num(FPatch.Added) + ' -' +
       Num(FPatch.Removed) + ')';
     djSave, djUndoSave, djRedoSave:
@@ -2895,6 +2908,7 @@ function TDiffMergePanel.JobTitle(AKind: TDiffJobKind): string;
 begin
   case AKind of
     djFind: Result := TrText('Searching in file...');
+    djCopy: Result := TrText('Copy selection');
     djExport, djKeyExport, djLines: Result := TrText('Exporting lines to file...');
     djRule: Result := TrText('FMx.RuleMerge');
     djPatch: Result := TrText('FMx.Patch');
@@ -2932,7 +2946,7 @@ begin
     Pct := Min(100.0, FJob.Done * 100 / FJob.Total);
     Detail := FormatFloat('0.0', Pct) + '%';
     { Nestes o total nao e' em bytes. }
-    if not (FJobKind in [djRule, djKeyExport, djSesSave]) then
+    if not (FJobKind in [djRule, djKeyExport, djSesSave, djCopy]) then
       Detail := FormatFloat('0.0', Pct) + '%  '#$00B7'  ' + SizeText(FJob.Done) + ' / ' +
       SizeText(FJob.Total);
   end;
@@ -3301,6 +3315,12 @@ begin
             FSessionVer := FJobVer;
           end;
         djSesOpen: SessionLoaded;
+        djCopy:
+          begin
+            if Assigned(FOnCopied) then FOnCopied(FCopyText)
+            else ClipboardSetUnicodeText(FCopyText);
+            if FCopyCut then FNote := Format(TrText('DiffX.CopyLimit: %d'), [FCopyLines]);
+          end;
         djLines: FNote := Format(TrText('DiffX.Saved: %s'), [FNote]) + '   |   ' +
           Format(TrText('FMx.ExpLines: %s'), [Num(FExpLines)]);
         djFind:
@@ -3338,6 +3358,7 @@ begin
     if Assigned(J.Error) and not (J.Error is EHdCancelled) then
       ShowError(J.Error);
   finally
+    FCopyText := '';
     J.Free;
     ApplyLanguage;
   end;
@@ -3393,34 +3414,110 @@ begin
   FView.GotoRow(FView.RowOfLine(FView.Side, Min(N, FModel.EndLine(FView.Side))));
 end;
 
+{ So' os trechos de linhas sao escolhidos aqui; ler e juntar o texto fica com a thread. }
 procedure TDiffMergePanel.CopyText;
 var
-  B: TStringBuilder;
-  Row, Stop: Int64;
+  Row, Stop, L: Int64;
   R: TDvRow;
-  T: TArray<RawByteString>;
-  N, Max1: Integer;
+  N, Max1, K: Integer;
+  S: THdSide;
+  Runs: TArray<THdPoint>;    { Line: primeira linha; Ofs: quantas }
+  Eol: Boolean;
 begin
-  if not FView.HasSelection then Exit;
+  if not FView.HasSelection or Assigned(FJob) then Exit;
   Max1 := Min(cMaxCopyLines, PrefExportClipboardMaxLines);
+  S := FView.Side;
+  Row := FView.SelFirst;
+  Stop := FView.SelLast;
+  N := 0;
+  K := 0;
+  L := 0;
+  Eol := True;
+  while (Row <= Stop) and (N < Max1) do
+  begin
+    if not FView.Resolve(Row, R) then Break;
+    if R.Line[S] > 0 then
+    begin
+      if (K > 0) and (L + 1 = R.Line[S]) then
+        Inc(Runs[K - 1].Ofs)
+      else
+      begin
+        if K >= Length(Runs) then SetLength(Runs, Max(16, K * 2));
+        Runs[K].Line := R.Line[S];
+        Runs[K].Ofs := 1;
+        Inc(K);
+      end;
+      L := R.Line[S];
+      Eol := Row < Stop;
+      Inc(N);
+      Inc(Row);
+    end
+    else if R.Kind = dvBlock then
+      { O resto do bloco so' existe do outro lado: podem ser milhoes de linhas. }
+      Row := Row - R.BlockRow + FModel.Blocks[R.Block].Rows
+    else
+      Inc(Row);
+  end;
+  SetLength(Runs, K);
+  FCopyText := '';
+  FCopyLines := 0;
+  FCopyCut := Row <= Stop;
+  StartJob(djCopy,
+    procedure(J: TDiffJob)
+    begin
+      ReadCopy(J, S, Runs, N, Eol);
+    end);
+  { O caso comum acaba em poucos milissegundos: colar logo em seguida ja' funciona. }
+  if WaitForSingleObject(FJob.Handle, cCopyWaitMs) = WAIT_OBJECT_0 then FinishJob;
+end;
+
+procedure TDiffMergePanel.ReadCopy(J: TDiffJob; S: THdSide; const ARuns: TArray<THdPoint>; ATotal: Integer;
+  AEol: Boolean);
+const
+  cMaxLine = 1024 * 1024;
+  cPageBytes = 4 * 1024 * 1024;
+var
+  B: TStringBuilder;
+  T: TArray<RawByteString>;
+  I, K, Page: Integer;
+  L, Left, Bytes: Int64;
+begin
+  J.Total := ATotal;
+  Page := 16;
   B := TStringBuilder.Create;
   try
-    Row := FView.SelFirst;
-    Stop := FView.SelLast;
-    N := 0;
-    while (Row <= Stop) and (N < Max1) do
+    for I := 0 to High(ARuns) do
     begin
-      if FView.Resolve(Row, R) and (R.Line[FView.Side] > 0) then
+      L := ARuns[I].Line;
+      Left := ARuns[I].Ofs;
+      while Left > 0 do
       begin
-        T := FModel.ReadLines(FView.Side, R.Line[FView.Side], 1, 1024 * 1024);
-        if Length(T) > 0 then B.Append(FModel.DecodeText(FView.Side, T[0]));
-        if Row < Stop then B.Append(#13#10);
-        Inc(N);
+        if J.Cancel then raise EHdCancelled.Create('stopped');
+        T := FModel.ReadLines(S, L, Min(Left, Int64(Page)), cMaxLine);
+        if Length(T) = 0 then Break;
+        Bytes := 0;
+        for K := 0 to High(T) do
+        begin
+          { A area de transferencia fica na memoria. }
+          if (FCopyLines > 0) and (B.Length + Length(T[K]) > FCopyMaxChars) then
+          begin
+            FCopyCut := True;
+            FCopyText := B.ToString;
+            Exit;
+          end;
+          B.Append(FModel.DecodeText(S, T[K]));
+          Inc(FCopyLines);
+          Inc(Bytes, Length(T[K]));
+          if AEol or (FCopyLines < ATotal) then B.Append(#13#10);
+        end;
+        { Linhas longas: poucas por vez, para o Cancelar responder. }
+        Page := EnsureRange(cPageBytes div (Bytes div Length(T) + 1), 1, 1024);
+        Inc(L, Length(T));
+        Dec(Left, Length(T));
+        J.Done := FCopyLines;
       end;
-      Inc(Row);
     end;
-    ClipboardSetUnicodeText(B.ToString);
-    if Row <= Stop then FNote := Format(TrText('DiffX.CopyLimit: %d'), [N]);
+    FCopyText := B.ToString;
   finally
     B.Free;
   end;

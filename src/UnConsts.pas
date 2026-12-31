@@ -10,7 +10,7 @@ const
   APPLICATION_NAME = 'FastFile';
   APPLICATION_EDITION = 'Professional';
   APPLICATION_DISPLAY_NAME = APPLICATION_NAME + ' ' + APPLICATION_EDITION;
-  APPLICATION_VERSION = '3.0.5.315';
+  APPLICATION_VERSION = '3.0.5.316';
   APPLICATION_FULLNAME = 'Professional editor for huge text files';
   APPLICATION_DEVELOPER = 'Copyright (c) 2025 - 2026, Hamden Vogel.' + #13#10 + 'All rights reserved.';
   ASKIN_INI = 'ASkin.ini';
@@ -473,7 +473,14 @@ const
     '*******************************************************'#13#10 +
     ''#13#10 +
     '-------------------------------------------------------'#13#10 +
-    '  v3.0.5.315  (2026-12-31)  (current)'#13#10 +
+    '  v3.0.5.316  (2026-12-31)  (current)'#13#10 +
+    '-------------------------------------------------------'#13#10 +
+    '  FastMerge, copying the selected text:'#13#10 +
+    '    Runs in the background, with progress and Cancel, so the screen'#13#10 +
+    '      stays free with very long lines or huge selections.'#13#10 +
+    ''#13#10 +
+    '-------------------------------------------------------'#13#10 +
+    '  v3.0.5.315  (2026-12-31)'#13#10 +
     '-------------------------------------------------------'#13#10 +
     '  FastMerge, differences on the position map:'#13#10 +
     '    Every difference has a mark you can see and click, also when'#13#10 +

@@ -191,6 +191,7 @@ type
     { Bloco movido: vai para onde o mesmo texto esta' do outro lado. }
     function GotoMoved: Boolean;
     procedure SelectAll;
+    procedure SelectRows(const AFrom, ATo: Int64);
     { O contrario de selecionar: nenhuma linha nem diferenca atual, sem sair do lugar. }
     procedure ClearSelection;
     function SelFirst: Int64;
@@ -1719,6 +1720,14 @@ begin
   FPicked := False;
   FSelecting := False;
   FAnchor := FCaret;
+  Changed;
+end;
+
+procedure TDiffMergeView.SelectRows(const AFrom, ATo: Int64);
+begin
+  FPicked := FTotal > 0;
+  FAnchor := EnsureRange(AFrom, 0, Max(Int64(0), FTotal - 1));
+  FCaret := EnsureRange(ATo, 0, Max(Int64(0), FTotal - 1));
   Changed;
 end;
 

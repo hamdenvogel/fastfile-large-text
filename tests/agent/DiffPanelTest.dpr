@@ -8,7 +8,7 @@ program DiffPanelTest;
 uses
   Winapi.Windows, Winapi.Messages, System.SysUtils, System.Classes, System.IOUtils, System.Math,
   Vcl.Forms, Vcl.Buttons, Vcl.Controls, Vcl.Graphics, Vcl.Menus, Vcl.Imaging.pngimage,
-  uPathEdit, Winapi.CommCtrl, Vcl.StdCtrls, Vcl.ExtCtrls, Vcl.ComCtrls, uDiffRules, uDiffLegend, uKeyDiff, uKeyDiffPanel,
+  uPathEdit, uUserPrefs, Winapi.CommCtrl, Vcl.StdCtrls, Vcl.ExtCtrls, Vcl.ComCtrls, uDiffRules, uDiffLegend, uKeyDiff, uKeyDiffPanel,
   uPatchApply, uFastMergeDlgs, uFastMergeLog, uI18nFastMerge,
   uI18n, uBidiLayout, uHugeDiff, uDiffMergeView, uDiffMergePanel, uDiffVersions, uFastMergeUI, uDiffExport, uDiffWatch,
   sSpeedButton;
@@ -2129,6 +2129,169 @@ begin
   Check('marks: empty', P.View.MapRowAt(5) < 0);
 end;
 
+{ Copiar a selecao: em thread, com limite, sem percorrer o que so' existe do outro lado. }
+procedure TestCopy;
+const
+  cGhost = 5000000;
+  cBig = 30000;
+var
+  Got: string;
+  Calls: Integer;
+  L, R: RawByteString;
+  I, K: Integer;
+  T, W, X: Cardinal;
+  B: TStringBuilder;
+  Rows: TDvRow;
+  Want: string;
+  Row, A, Z: Int64;
+  Bytes: TBytes;
+  H: THook;
+
+  procedure Select(const AFrom, ATo: Int64);
+  begin
+    P.View.SelectRows(AFrom, ATo);
+  end;
+
+  function Told(ACount: Integer): Boolean;
+  var
+    J: Integer;
+  begin
+    Result := False;
+    for J := 0 to P.ComponentCount - 1 do
+      if P.Components[J] is TLabel then
+        Result := Result or (Pos(Format(TrText('DiffX.CopyLimit: %d'), [ACount]), TLabel(P.Components[J]).Caption) > 0);
+  end;
+
+  procedure Copy1;
+  var
+    N: Integer;
+  begin
+    N := Calls;
+    Key(Ord('C'), [ssCtrl]);
+    X := GetTickCount;
+    while (Calls = N) and P.View.Busy and (GetTickCount - X < 20000) do Pump(10);
+  end;
+
+begin
+  Calls := 0;
+  P.OnCopied :=
+    procedure(S: string)
+    begin
+      Got := S;
+      Inc(Calls);
+    end;
+  { Igual ao jeito simples, linha por linha, nos dois lados, com e sem linhas escondidas. }
+  for K := 1 to 30 do
+  begin
+    repeat until RandomPair(L, R) > 1;
+    P.ClearAll;
+    PutFile(Dir + 'c1.txt', L);
+    PutFile(Dir + 'c2.txt', R);
+    P.SetFiles(Dir + 'c1.txt', Dir + 'c2.txt');
+    CompareWait;
+    if K mod 3 = 0 then P.View.Context := 2 else P.View.Context := -1;
+    P.View.HideSeen := K mod 5 = 0;
+    if P.View.HideSeen then P.Model.MarkSeen(0, 0, True);
+    P.View.Sync;
+    A := Random(P.View.Total);
+    Z := A + Random(P.View.Total - A);
+    Select(A, Z);
+    P.View.Side := THdSide(K and 1);
+    Want := '';
+    Row := A;
+    while Row <= Z do
+    begin
+      if P.View.Resolve(Row, Rows) and (Rows.Line[P.View.Side] > 0) then
+      begin
+        Want := Want + string(P.Model.ReadLines(P.View.Side, Rows.Line[P.View.Side], 1, 1000)[0]);
+        if Row < Z then Want := Want + #13#10;
+      end;
+      Inc(Row);
+    end;
+    I := Calls;
+    Copy1;
+    Check('copy: same text ' + IntToStr(K), (Calls = I + 1) and (Got = Want));
+  end;
+  P.ClearAll;
+  { Milhoes de linhas so' na direita, selecionadas com o cursor na esquerda. }
+  SetLength(Bytes, cGhost * 2 + 8);
+  for I := 0 to cGhost - 1 do
+  begin
+    Bytes[2 + I * 2] := Ord('x');
+    Bytes[3 + I * 2] := 10;
+  end;
+  Bytes[0] := Ord('a'); Bytes[1] := 10;
+  I := cGhost * 2 + 2;
+  Bytes[I] := Ord('b'); Bytes[I + 1] := 10; Bytes[I + 2] := Ord('c'); Bytes[I + 3] := 10;
+  Bytes[I + 4] := Ord('d'); Bytes[I + 5] := 10;
+  PutFile(Dir + 'c1.txt', 'a'#10'b'#10'c'#10'd'#10);
+  TFile.WriteAllBytes(Dir + 'c2.txt', Bytes);
+  Bytes := nil;
+  P.SetFiles(Dir + 'c1.txt', Dir + 'c2.txt');
+  CompareWait;
+  P.View.SelectAll;
+  P.View.Side := hdLeft;
+  T := GetTickCount;
+  Copy1;
+  T := GetTickCount - T;
+  Check('copy: other side skipped', TrimRight(Got) = 'a'#13#10'b'#13#10'c'#13#10'd');
+  Check(Format('copy: other side is quick (%d ms)', [T]), T < 500);
+  TFile.WriteAllText(Dir + 'p.ini', '[UserPrefs]'#13#10'ExportClipboardMaxLines=20000'#13#10);
+  LoadUserPrefs(Dir + 'p.ini');
+  Check('copy: 20000 lines allowed', PrefExportClipboardMaxLines = 20000);
+  { Linhas demais: o limite, com aviso, e a tela livre. }
+  B := TStringBuilder.Create;
+  for I := 1 to cBig do B.Append(StringOfChar('k', 2000)).Append(I).Append(#10);
+  PutFile(Dir + 'c1.txt', RawByteString(B.ToString));
+  B.Append('end'#10);
+  PutFile(Dir + 'c2.txt', RawByteString(B.ToString));
+  B.Free;
+  P.SetFiles(Dir + 'c1.txt', Dir + 'c2.txt');
+  CompareWait;
+  P.View.SelectAll;
+  P.View.Side := hdLeft;
+  I := Calls;
+  W := 0;
+  T := GetTickCount;
+  Key(Ord('C'), [ssCtrl]);
+  W := GetTickCount - T;
+  while (Calls = I) and (GetTickCount - T < 30000) do
+  begin
+    X := GetTickCount;
+    Pump(5);
+    W := Max(W, GetTickCount - X);
+  end;
+  Writeln(Format('  big copy: %d ms, longest screen wait %d ms, %d chars', [GetTickCount - T, W, Length(Got)]));
+  Check('copy: limit', (Calls = I + 1) and (Length(Got) > 1000000));
+  Check('copy: limit is told', Told(20000));
+  Check('copy: screen is free', W < 400);
+  P.CopyMaxChars := 25000;
+  Copy1;
+  Check('copy: few characters', (Length(Got) <= 25100) and (Length(Got) > 22000) and
+    Told(12));
+  P.CopyMaxChars := 50 * 1024 * 1024;
+  { Cancelar: a area de transferencia fica como estava. }
+  H := THook.Create;
+  P.OnWait := H.OnWait;
+  P.WaitAfterMs := 0;
+  H.CancelAt := 1;
+  I := Calls;
+  Key(Ord('C'), [ssCtrl]);
+  WaitJob;
+  Check('copy: cancelled', Calls = I);
+  P.OnWait := nil;
+  P.WaitAfterMs := 400;
+  H.Free;
+  { Durante a comparacao tambem vale, e fechar no meio nao falha. }
+  P.View.SelectAll;
+  Key(Ord('C'), [ssCtrl]);
+  P.StopAll;
+  Check('copy: closed in the middle', not P.View.Busy);
+  P.OnCopied := nil;
+  ResetUserPrefsToDefaults;
+  P.ClearAll;
+end;
+
 { Autocompletar dos caminhos. }
 procedure TestPaths;
 var
@@ -3163,6 +3326,7 @@ begin
       if Part('undo') then TestUndoSave;
       if Part('gutter') then TestGutter;
       if Part('map') then TestMap;
+      if Part('copy') then TestCopy;
       if Part('marks') then TestMarks;
       if Part('paths') then TestPaths;
       for var Q := 0 to 4 do
