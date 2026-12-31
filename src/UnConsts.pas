@@ -10,7 +10,7 @@ const
   APPLICATION_NAME = 'FastFile';
   APPLICATION_EDITION = 'Professional';
   APPLICATION_DISPLAY_NAME = APPLICATION_NAME + ' ' + APPLICATION_EDITION;
-  APPLICATION_VERSION = '3.0.5.310';
+  APPLICATION_VERSION = '3.0.5.311';
   APPLICATION_FULLNAME = 'Professional editor for huge text files';
   APPLICATION_DEVELOPER = 'Copyright (c) 2025 - 2026, Hamden Vogel.' + #13#10 + 'All rights reserved.';
   ASKIN_INI = 'ASkin.ini';
@@ -473,7 +473,16 @@ const
     '*******************************************************'#13#10 +
     ''#13#10 +
     '-------------------------------------------------------'#13#10 +
-    '  v3.0.5.310  (2026-12-31)  (current)'#13#10 +
+    '  v3.0.5.311  (2026-12-31)  (current)'#13#10 +
+    '-------------------------------------------------------'#13#10 +
+    '  FastMerge, fixes:'#13#10 +
+    '    [Modified] and the disk change notice keep their colors with'#13#10 +
+    '      any skin.'#13#10 +
+    '    After opening a session, Space, F7 and F8 work at once.'#13#10 +
+    '    Review before saving: all boxes have the same size.'#13#10 +
+    ''#13#10 +
+    '-------------------------------------------------------'#13#10 +
+    '  v3.0.5.310  (2026-12-31)'#13#10 +
     '-------------------------------------------------------'#13#10 +
     '  FastMerge warns when a file changes on disk:'#13#10 +
     '    A notice appears after the comparison, with Compare again and'#13#10 +

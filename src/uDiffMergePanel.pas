@@ -34,6 +34,22 @@ type
     destructor Destroy; override;
   end;
 
+  { Texto com fundo proprio. O skin do programa troca as cores de TLabel e TPanel; estas ficam. }
+  TDiffTag = class(TGraphicControl)
+  private
+    procedure CMTextChanged(var Msg: TMessage); message CM_TEXTCHANGED;
+  protected
+    procedure Paint; override;
+  public
+    Wrap: Boolean;            { varias linhas a' esquerda; senao, uma so' no centro }
+    property Caption;
+    property Color;
+    property Font;
+  end;
+
+  { O skin escolhe os paineis pelo nome da classe. }
+  TDiffNotice = class(TPanel);
+
   THdSides = set of THdSide;
 
   TDiffJobKind = (djNone, djSave, djSaveCopy, djFind, djExport, djRule, djPatch, djBase, djKeyExport, djUndoSave, djRedoSave,
@@ -46,7 +62,7 @@ type
     FEdit: array[THdSide] of TEdit;
     FBrowse, FVers: array[THdSide] of TButton;
     FInfo: array[THdSide] of TLabel;
-    FMod: array[THdSide] of TLabel;   { [Modificado]: ha' alteracoes por salvar neste lado }
+    FMod: array[THdSide] of TDiffTag;   { [Modificado]: ha' alteracoes por salvar neste lado }
     FHover: string;            { o que faz o botao sob o mouse: na linha de estado }
     FPosLen: Integer;          { tamanho do maior texto do botao '2 / 15' }
     FCompact: Boolean;         { janela estreita: alguns botoes so' com o simbolo }
@@ -121,7 +137,7 @@ type
     FWatchPath: array[THdSide] of string;
     FWatchSize, FWatchTime: array[THdSide] of Int64;
     FDisk: TPanel;             { 'mudou no disco depois da comparacao' }
-    FDiskText: TLabel;
+    FDiskText: TDiffTag;
     FDiskAgain, FDiskSkip: TButton;
     FDiskIgnore: Boolean;
     procedure GutterClick(ABlock: Integer; AAction: TDvGutter);
@@ -421,6 +437,28 @@ begin
   end;
 end;
 
+{ TDiffTag }
+
+procedure TDiffTag.CMTextChanged(var Msg: TMessage);
+begin
+  inherited;
+  Invalidate;
+end;
+
+procedure TDiffTag.Paint;
+var
+  R: TRect;
+begin
+  R := ClientRect;
+  Canvas.Brush.Color := Color;
+  Canvas.FillRect(R);
+  Canvas.Font := Font;
+  Canvas.Brush.Style := bsClear;
+  if Wrap then DrawText(Canvas.Handle, PChar(Caption), -1, R, DT_WORDBREAK or DT_NOPREFIX)
+  else DrawText(Canvas.Handle, PChar(Caption), -1, R, DT_CENTER or DT_VCENTER or DT_SINGLELINE or
+    DT_NOPREFIX or DT_END_ELLIPSIS);
+end;
+
 { TDiffMergePanel }
 
 constructor TDiffMergePanel.Create(AOwner: TComponent);
@@ -465,18 +503,12 @@ begin
     FInfo[S].Parent := Self;
     FInfo[S].AutoSize := False;
     FInfo[S].Transparent := True;
-    FMod[S] := TLabel.Create(Self);
+    FMod[S] := TDiffTag.Create(Self);
     FMod[S].Parent := Self;
-    FMod[S].AutoSize := False;
     FMod[S].Visible := False;
-    FMod[S].Transparent := False;
     FMod[S].Color := cModifiedBack;
     FMod[S].Font.Color := clWhite;
     FMod[S].Font.Style := [fsBold];
-    FMod[S].Alignment := taCenter;
-    FMod[S].Layout := tlCenter;
-    FMod[S].EllipsisPosition := epEndEllipsis;
-    FMod[S].ShowAccelChar := False;
     FMod[S].ShowHint := True;
   end;
   AddBtn(cmCompare, '');
@@ -554,7 +586,7 @@ begin
   FRule.Kinds := [hkChanged, hkOnlyLeft, hkOnlyRight, hkMoved];
   FRuleTake := htLeft;
   FExpOpt := TDxOptions.Default;
-  FDisk := TPanel.Create(Self);
+  FDisk := TDiffNotice.Create(Self);
   FDisk.Parent := Self;
   FDisk.Visible := False;
   FDisk.BevelOuter := bvNone;
@@ -563,12 +595,11 @@ begin
   FDisk.Color := $00B4F0FF;
   FDisk.Font.Assign(FBtns[0].Font);
   FDisk.Font.Color := clBlack;
-  FDiskText := TLabel.Create(Self);
+  FDiskText := TDiffTag.Create(Self);
   FDiskText.Parent := FDisk;
-  FDiskText.AutoSize := False;
-  FDiskText.WordWrap := True;
-  FDiskText.ShowAccelChar := False;
-  FDiskText.Transparent := True;
+  FDiskText.Wrap := True;
+  FDiskText.Color := FDisk.Color;
+  FDiskText.Font.Assign(FDisk.Font);
   FDiskAgain := TButton.Create(Self);
   FDiskAgain.Parent := FDisk;
   FDiskAgain.OnClick := DiskAgain;
@@ -2058,6 +2089,8 @@ begin
     DiffPairAdd(FModel.Info(hdLeft).Path, FModel.Info(hdRight).Path);
     UpdateInfo;
     FNote := Format(TrText('FMx.SesOpened: %s'), [ExtractFileName(Name)]);
+    { Espaco, F7 e F8 ja' valem para as diferencas. }
+    if FView.CanFocus and Showing then FView.SetFocus;
   finally
     X.Free;
   end;

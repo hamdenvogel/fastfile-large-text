@@ -3,11 +3,18 @@
 **Data:** 31 de dezembro de 2026  
 **Projeto:** FastFile (Delphi 7 / Delphi 10.4.2 Win64)  
 **Pasta:** `FileReadThread-2\Src` (host D10: `delphi10_4_2\FastFile\src`)  
-**Versão publicada actual:** **`3.0.5.310`** — FastMerge com setas entre os painéis, revisão antes de salvar, sessões, diferenças revisadas e aviso de arquivo alterado no disco. As entregas **3.0.5.306** (FastMerge com botões com texto e marca [Modificado]), **3.0.5.305** (FastMerge abre sem nada selecionado), **3.0.5.304** (FastMerge com as mesmas diferenças do WinMerge), **3.0.5.303** (editar várias linhas selecionadas de uma vez), **3.0.5.302** (o programa inteiro em janelas pequenas, 800x600), **3.0.5.301** (converter codificação e fim de linha de vários arquivos ou de uma pasta), **3.0.5.300** (padrão de arquivos novos, conversão em segundo plano e avisos de perda), **3.0.5.292–299** (FastMerge, arquivos recentes, dividir e mesclar, Localizar e Filtro, barra personalizável), **3.0.5.291** (diff de dois arquivos), **3.0.5.281–290** (receitas de macro Python, IA, SQL com join, varreduras paralelas, proteção de arquivos gigantes), **3.0.5.275–280** (UTF-16, ribbon, Recent Files, seleção suave) e anteriores permanecem no histórico, sem repetição.
+**Versão publicada actual:** **`3.0.5.311`** — correções no FastMerge com skin. A entrega **3.0.5.310** trouxe o FastMerge com setas entre os painéis, revisão antes de salvar, sessões, diferenças revisadas e aviso de arquivo alterado no disco. As entregas **3.0.5.306** (FastMerge com botões com texto e marca [Modificado]), **3.0.5.305** (FastMerge abre sem nada selecionado), **3.0.5.304** (FastMerge com as mesmas diferenças do WinMerge), **3.0.5.303** (editar várias linhas selecionadas de uma vez), **3.0.5.302** (o programa inteiro em janelas pequenas, 800x600), **3.0.5.301** (converter codificação e fim de linha de vários arquivos ou de uma pasta), **3.0.5.300** (padrão de arquivos novos, conversão em segundo plano e avisos de perda), **3.0.5.292–299** (FastMerge, arquivos recentes, dividir e mesclar, Localizar e Filtro, barra personalizável), **3.0.5.291** (diff de dois arquivos), **3.0.5.281–290** (receitas de macro Python, IA, SQL com join, varreduras paralelas, proteção de arquivos gigantes), **3.0.5.275–280** (UTF-16, ribbon, Recent Files, seleção suave) e anteriores permanecem no histórico, sem repetição.
 
 ---
 
-## ★ FastFile 3.0.5.310 (atual) — FastMerge: setas, revisão, sessões, revisadas e aviso de disco (31/12/2026)
+## ★ FastFile 3.0.5.311 (atual) — FastMerge: correções vistas no programa com skin (31/12/2026)
+
+- **Cores:** a marca **[Modificado]** e a faixa de arquivo alterado no disco perdiam o fundo com o skin; agora se desenham sozinhas (`TDiffTag`, `TDiffNotice`).
+- **Sessão:** ao abrir, o foco vai para os painéis; Espaço, F7 e F8 valem na hora.
+- **Revisão antes de salvar:** as caixinhas marcada e desmarcada têm o mesmo tamanho.
+- **Verificação:** sessão e revisão testadas no executável com skin e, no motor, com dois arquivos de 2,4 GB.
+
+## ★ FastFile 3.0.5.310 — FastMerge: setas, revisão, sessões, revisadas e aviso de disco (31/12/2026)
 
 - **3.0.5.307 — Setas entre os painéis:** ◄ e ► ao lado de cada diferença copiam com um clique, sem selecionar antes e sem rolar a tela. Depois de copiada, um ✕ desfaz só aquela cópia.
 - **3.0.5.307 — Revisão antes de salvar:** lista virtual com lado, linha, tipo, antes e depois. O que for desmarcado não é gravado e continua pendente. Pode ser desligada em Opções. Se a gravação exigir comparar de novo, as decisões que ficaram voltam sozinhas.

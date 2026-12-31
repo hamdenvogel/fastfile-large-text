@@ -2079,12 +2079,14 @@ begin
     { Tudo guardado: limpar nao pergunta (uma pergunta aqui terminaria o teste). }
     Check('nothing to lose', P.ConfirmDiscard);
     P.ClearAll;
+    P.PathEdit(hdLeft).SetFocus;
     Check('cleared', P.Model.Count = 0);
     P.View.OnDropFile(hdLeft, Dir + 's.ffmerge');
     WaitJob;
     Check('same state ' + IntToStr(I), State = Old);
     Check('same screen ' + IntToStr(I), (P.View.HideSeen = Odd(I)) and (P.View.Caret = Row) and
       (P.View.Context = IfThen(I mod 3 = 0, 3, -1)));
+    Check('keys go to the panes', P.View.Focused);
     Check('paths back', SameText(P.PathEdit(hdLeft).Text, Dir + 's1.txt') and
       SameText(P.PathEdit(hdRight).Text, Dir + 's2.txt'));
     P.View.HideSeen := False;

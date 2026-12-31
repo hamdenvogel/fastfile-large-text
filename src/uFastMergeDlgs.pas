@@ -783,6 +783,8 @@ begin
     V := D.AddList([TrText('Line'), TrText('FMx.Col.Kind'), TrText('FMx.Col.Before'),
       TrText('FMx.Col.After')], 260);
     L.FList := V;
+    { As duas caixinhas na mesma fonte: senao, cada uma sai de um tamanho. }
+    if Screen.Fonts.IndexOf('Segoe UI Symbol') >= 0 then V.Font.Name := 'Segoe UI Symbol';
     V.OnData := L.Data;
     V.OnMouseDown := L.Click;
     V.OnKeyDown := L.Key;
