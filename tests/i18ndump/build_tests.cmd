@@ -149,6 +149,14 @@ dcc64 -B -Q -NS%NS% -U%S% -I%S% -R%S% -E. -NUdcu ..\agent\HintCardTest.dpr
 if errorlevel 1 exit /b 1
 HintCardTest.exe
 if errorlevel 1 exit /b 1
+dcc64 -B -Q -NS%NS% -U%S% -I%S% -R%S% -E. -NUdcu ..\agent\SettingsPathTest.dpr
+if errorlevel 1 exit /b 1
+rem Mexe nos arquivos ao lado do .exe: roda em uma pasta so dele.
+if exist "%TEMP%\fastfile_settings_test" rd /s /q "%TEMP%\fastfile_settings_test"
+mkdir "%TEMP%\fastfile_settings_test"
+move /y SettingsPathTest.exe "%TEMP%\fastfile_settings_test\" >nul
+"%TEMP%\fastfile_settings_test\SettingsPathTest.exe"
+if errorlevel 1 exit /b 1
 python ..\agent\test_script_engine.py
 if errorlevel 1 exit /b 1
 python -m unittest discover -s . -p test_extra_i18n.py

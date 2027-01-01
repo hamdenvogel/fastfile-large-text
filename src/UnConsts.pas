@@ -10,7 +10,7 @@ const
   APPLICATION_NAME = 'FastFile';
   APPLICATION_EDITION = 'Professional';
   APPLICATION_DISPLAY_NAME = APPLICATION_NAME + ' ' + APPLICATION_EDITION;
-  APPLICATION_VERSION = '3.0.5.326';
+  APPLICATION_VERSION = '3.0.5.327';
   APPLICATION_FULLNAME = 'Professional editor for huge text files';
   APPLICATION_DEVELOPER = 'Copyright (c) 2025 - 2026, Hamden Vogel.' + #13#10 + 'All rights reserved.';
   ASKIN_INI = 'ASkin.ini';
@@ -483,7 +483,13 @@ const
     '*******************************************************'#13#10 +
     ''#13#10 +
     '-------------------------------------------------------'#13#10 +
-    '  v3.0.5.326  (2027-01-01)  (current)'#13#10 +
+    '  v3.0.5.327  (2027-01-01)  (current)'#13#10 +
+    '-------------------------------------------------------'#13#10 +
+    '  Internal: scripts to compile one test and to run the FastMerge'#13#10 +
+    '    tests in parallel. Nothing changes on the screen.'#13#10 +
+    ''#13#10 +
+    '-------------------------------------------------------'#13#10 +
+    '  v3.0.5.326  (2027-01-01)'#13#10 +
     '-------------------------------------------------------'#13#10 +
     '  Internal: test for pasting a path in the FastMerge file boxes.'#13#10 +
     '    Nothing changes on the screen.'#13#10 +
