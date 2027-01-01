@@ -10,7 +10,7 @@ const
   APPLICATION_NAME = 'FastFile';
   APPLICATION_EDITION = 'Professional';
   APPLICATION_DISPLAY_NAME = APPLICATION_NAME + ' ' + APPLICATION_EDITION;
-  APPLICATION_VERSION = '3.0.5.322';
+  APPLICATION_VERSION = '3.0.5.323';
   APPLICATION_FULLNAME = 'Professional editor for huge text files';
   APPLICATION_DEVELOPER = 'Copyright (c) 2025 - 2026, Hamden Vogel.' + #13#10 + 'All rights reserved.';
   ASKIN_INI = 'ASkin.ini';
@@ -99,6 +99,8 @@ const
   { Preferences beside the executable. }
   DIFF_MERGE_PREFS_FILE = 'DiffMerge.ini';
   TOOL_TABS_PREFS_FILE = 'ToolTabs.ini';
+  { Files compared before in FastMerge, beside the executable. }
+  DIFF_PAIRS_FILE = 'DiffPairs.txt';
   FASTFILE_DELTA_EXT = '.delta';
   { Lines typed in the Merge lines tab, beside the executable. }
   FASTFILE_DELTAS_DIR = 'fastfile_deltas';
@@ -481,7 +483,14 @@ const
     '*******************************************************'#13#10 +
     ''#13#10 +
     '-------------------------------------------------------'#13#10 +
-    '  v3.0.5.322  (2027-01-01)  (current)'#13#10 +
+    '  v3.0.5.323  (2027-01-01)  (current)'#13#10 +
+    '-------------------------------------------------------'#13#10 +
+    '  FastMerge, list of files compared before:'#13#10 +
+    '    Kept beside the program, no longer in fastfile_temp. The'#13#10 +
+    '      existing list is moved when the program starts.'#13#10 +
+    ''#13#10 +
+    '-------------------------------------------------------'#13#10 +
+    '  v3.0.5.322  (2027-01-01)'#13#10 +
     '-------------------------------------------------------'#13#10 +
     '  Edit history and .delta files beside the program:'#13#10 +
     '    FastFileSessionHistory and fastfile_deltas, no longer in'#13#10 +

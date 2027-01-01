@@ -1,7 +1,7 @@
 unit uDiffVersions;
 
 { Arquivos que o usuario provavelmente quer comparar com o atual: os que ja' foram comparados
-  com ele (lista so' neste computador, em fastfile_temp) e as outras versoes na mesma pasta. }
+  com ele (lista so' neste computador, ao lado do programa) e as outras versoes na mesma pasta. }
 
 interface
 
@@ -23,14 +23,14 @@ implementation
 
 uses
   System.SysUtils, System.RegularExpressions, System.Generics.Collections,
-  System.Generics.Defaults, uFastFilePaths;
+  System.Generics.Defaults, UnConsts, uFastFilePaths;
 
 const
   cMaxPairs = 200;
 
 function PairsFile: string;
 begin
-  Result := IncludeTrailingPathDelimiter(EnsureFastFileTempDir) + 'DiffPairs.txt';
+  Result := FastFileSettingsPath(DIFF_PAIRS_FILE);
 end;
 
 procedure LoadPairs(AList: TStrings);
@@ -137,6 +137,8 @@ end;
 procedure DiffPairsClear;
 begin
   System.SysUtils.DeleteFile(PairsFile);
+  { A de uma versao antiga, se as duas existiam: sem isto, ela voltaria na proxima leitura. }
+  System.SysUtils.DeleteFile(FastFileTempDir + DIFF_PAIRS_FILE);
 end;
 
 function DiffVersionStem(const AFileName: string): string;

@@ -1,6 +1,6 @@
 program SettingsPathTest;
 
-{ Preferencias, sessoes salvas, historico e .delta ao lado do programa (FastFileSettingsPath): o arquivo que uma versao antiga deixou
+{ Preferencias, sessoes salvas, historico, .delta e arquivos comparados ao lado do programa (FastFileSettingsPath): o arquivo que uma versao antiga deixou
   em fastfile_temp e' trazido com o conteudo. Mexe nos arquivos ao lado do .exe: rodar em uma
   pasta so' dele. }
 
@@ -8,7 +8,7 @@ program SettingsPathTest;
 
 uses
   Winapi.Windows, System.SysUtils, System.Classes, System.IOUtils, Vcl.Forms,
-  UnConsts, uFastFilePaths, uFileSessionHistory, uDiffMergePanel, uToolTabUi, uFilePartsTabs;
+  UnConsts, uFastFilePaths, uFileSessionHistory, uDiffVersions, uDiffMergePanel, uToolTabUi, uFilePartsTabs;
 
 var
   Checks, Fails: Integer;
@@ -139,6 +139,44 @@ begin
     (TFile.ReadAllText(N + 'c.delta') = '2: y') and not FileExists(OldDir + 'c.delta'));
 end;
 
+procedure TestPairs;
+var
+  L: TStringList;
+  A, B, C, N, O: string;
+begin
+  A := NewDir + 'a.csv';
+  B := NewDir + #$65E5#$672C + '.csv';
+  C := NewDir + 'c.csv';
+  Put(A, '1');
+  Put(B, '1');
+  Put(C, '1');
+  N := NewDir + 'DiffPairs.txt';
+  O := OldDir + 'DiffPairs.txt';
+  L := TStringList.Create;
+  try
+    Put(O, A + #9 + B + #13#10);
+    DiffPairsOf(A, L);
+    Check('pairs: old list kept', (L.Count = 1) and SameText(L[0], B));
+    Check('pairs: moved', FileExists(N) and not FileExists(O));
+    DiffPairAdd(A, C);
+    DiffPairsOf(A, L);
+    Check('pairs: old and new', (L.Count = 2) and SameText(L[0], C) and SameText(L[1], B));
+    Check('pairs: not in the old folder', not FileExists(O));
+    { As duas existem: vale a nova, e limpar nao traz a antiga de volta. }
+    Put(O, B + #9 + C + #13#10);
+    DiffPairsOf(B, L);
+    Check('pairs, both: the new one', (L.Count = 1) and SameText(L[0], A));
+    DiffPairsClear;
+    DiffPairsOf(B, L);
+    Check('pairs: cleared for good', (L.Count = 0) and not FileExists(N) and not FileExists(O));
+    Put(O, A + #9 + B + #13#10);
+    FastFileMoveKeptFilesOutOfTemp;
+    Check('pairs: startup', FileExists(N) and not FileExists(O));
+  finally
+    L.Free;
+  end;
+end;
+
 procedure TestScreens;
 var
   F: TForm;
@@ -177,6 +215,7 @@ begin
     TestPath;
     TestSessions;
     TestHistory;
+    TestPairs;
     TestScreens;
   except
     on E: Exception do

@@ -1,9 +1,10 @@
 # FastFile Professional - Roadmap comercial
 
-**Versao atual: 3.0.5.322 (01/01/2027).**
+**Versao atual: 3.0.5.323 (01/01/2027).**
 
 O documento completo e mantido em
 [src/ROADMAP_COMERCIAL_FASTFILE.md](src/ROADMAP_COMERCIAL_FASTFILE.md).
+A entrega **3.0.5.323** guarda a lista de arquivos já comparados ao lado do programa, e não mais em `fastfile_temp`.
 A entrega **3.0.5.322** tira de `fastfile_temp` também o histórico de edições e os `.delta`, que passam a ficar ao lado do programa.
 A entrega **3.0.5.321** guarda as sessões salvas em `fastfile_sessions`, ao lado do programa; limpar `fastfile_temp` não as apaga mais.
 A entrega **3.0.5.320** guarda todas as preferências (`.ini`) ao lado do programa; limpar `fastfile_temp` não as apaga mais.

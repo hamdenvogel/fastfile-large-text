@@ -23,7 +23,7 @@ function EnsureFastFileAssistantOutDir: string;
 function FastFileAssistantOutPath(const AFileName: string): string;
 { Path to a file beside ParamStr(0) (working line index: temp.txt / temp_ckpt.txt). }
 function FastFileExeDirPath(const AFileName: string): string;
-{ Preferences file (.ini) beside the executable. One left in fastfile_temp by an older version is
+{ Preferences file (.ini, DiffPairs.txt) beside the executable. One left in fastfile_temp by an older version is
   moved here; if it cannot be moved, it stays in use where it is. }
 function FastFileSettingsPath(const AFileName: string): string;
 { Dense temp.txt if present, else sparse temp_ckpt.txt. Empty if neither exists. }
@@ -970,6 +970,7 @@ begin
   Result := 0;
   FastFileSettingsPath(DIFF_MERGE_PREFS_FILE);
   FastFileSettingsPath(TOOL_TABS_PREFS_FILE);
+  FastFileSettingsPath(DIFF_PAIRS_FILE);
   Names := TStringList.Create;
   try
     ListFiles(FastFileTempDir + '*' + FASTFILE_SESSION_EXT, Names);

@@ -81,6 +81,7 @@ FastFileSessionHistory/
 fastfile_assistant/
 fastfile_sessions/
 fastfile_deltas/
+DiffPairs.txt
 *.log
 
 # --- Python tooling caches --------------------------------------------------
