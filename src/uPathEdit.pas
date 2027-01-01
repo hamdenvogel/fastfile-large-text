@@ -10,7 +10,7 @@ uses
 
 const
   WM_PATH_ENTER = WM_APP + 731;
-  { Depois de digitar, por este tempo o Windows ainda pode estar procurando os nomes. }
+  { Tempo para o Windows comecar a procura depois de digitar, e para abrir a lista depois dela. }
   PATH_SEARCH_MS = 1000;
 
 type
@@ -21,10 +21,18 @@ type
     function ResetEnumerator: HRESULT; stdcall;
   end;
 
+  { A procura de nomes esta' em andamento, por mais que a rede demore? }
+  IPathSearch = interface(IUnknown)
+    ['{6B0E1B52-7C0B-4B0E-9B43-2C1B6D0E8F17}']
+    { ATick: a hora em que acabou a ultima etapa; 0 = nenhuma ainda. }
+    function Running(out ATick: UInt64): Boolean;
+  end;
+
   { O nome continua TEdit: o skin escolhe os controles pelo nome da classe. }
   TEdit = class(Vcl.StdCtrls.TEdit)
   private
     FAuto: IUnknown;
+    FSearch: IPathSearch;
     FListKey: Word;
     { Hora da ultima letra ainda sem lista; 0 = nenhuma. }
     FTypedAt: UInt64;
@@ -38,6 +46,9 @@ type
     procedure DestroyWnd; override;
     procedure KeyPress(var Key: Char); override;
   public
+    class var
+      { So' para os testes: abrir uma pasta demora isto, como em uma rede lenta. }
+      SlowMs: Integer;
     { A lista de sugestoes esta' aberta. }
     function ListOpen: Boolean;
     property Auto: IUnknown read FAuto;
@@ -75,20 +86,141 @@ type
     function GetOptions(out AFlags: DWORD): HRESULT; stdcall;
   end;
 
+type
+  { Entre o Windows e a lista de nomes: repassa tudo e anota quando ha' uma leitura em andamento.
+    O Windows chama de outra thread, e pode terminar depois de o campo fechar: nada aqui usa o
+    campo. }
+  TPathNames = class(TInterfacedObject, IEnumString, IACList2, IPathSearch)
+  private
+    FNames: IEnumString;
+    FList: IACList2;
+    FCalls: Integer;
+    FEnded: UInt64;
+    procedure Enter;
+    procedure Leave;
+  public
+    constructor Create(const ANames: IEnumString; const AList: IACList2);
+    { IEnumString }
+    function Next(celt: Longint; out elt; pceltFetched: PLongint): HRESULT; stdcall;
+    function Skip(celt: Longint): HRESULT; stdcall;
+    function Reset: HRESULT; stdcall;
+    function Clone(out enm: IEnumString): HRESULT; stdcall;
+    { IACList2 }
+    function Expand(AText: PWideChar): HRESULT; stdcall;
+    function SetOptions(AFlags: DWORD): HRESULT; stdcall;
+    function GetOptions(out AFlags: DWORD): HRESULT; stdcall;
+    { IUnknown }
+    function QueryInterface(const IID: TGUID; out Obj): HRESULT; stdcall;
+    { IPathSearch }
+    function Running(out ATick: UInt64): Boolean;
+  end;
+
+const
+  { Expand vem de IACList; o Windows pede por ele. }
+  IID_IACList: TGUID = '{77A130B0-94FD-11D0-A544-00C04FD7D062}';
+
+constructor TPathNames.Create(const ANames: IEnumString; const AList: IACList2);
+begin
+  inherited Create;
+  FNames := ANames;
+  FList := AList;
+end;
+
+function TPathNames.QueryInterface(const IID: TGUID; out Obj): HRESULT;
+begin
+  if IsEqualGUID(IID, IID_IACList) then
+    Result := inherited QueryInterface(IACList2, Obj)
+  else
+    Result := inherited QueryInterface(IID, Obj);
+end;
+
+procedure TPathNames.Enter;
+begin
+  AtomicIncrement(FCalls);
+end;
+
+procedure TPathNames.Leave;
+begin
+  AtomicExchange(FEnded, GetTickCount64);
+  AtomicDecrement(FCalls);
+end;
+
+function TPathNames.Running(out ATick: UInt64): Boolean;
+begin
+  Result := AtomicCmpExchange(FCalls, 0, 0) > 0;
+  ATick := AtomicCmpExchange(FEnded, 0, 0);
+end;
+
+function TPathNames.Next(celt: Longint; out elt; pceltFetched: PLongint): HRESULT;
+begin
+  Enter;
+  Result := FNames.Next(celt, elt, pceltFetched);
+  Leave;
+end;
+
+function TPathNames.Skip(celt: Longint): HRESULT;
+begin
+  Enter;
+  Result := FNames.Skip(celt);
+  Leave;
+end;
+
+function TPathNames.Reset: HRESULT;
+begin
+  Enter;
+  Result := FNames.Reset;
+  Leave;
+end;
+
+function TPathNames.Clone(out enm: IEnumString): HRESULT;
+begin
+  Result := FNames.Clone(enm);
+end;
+
+function TPathNames.Expand(AText: PWideChar): HRESULT;
+begin
+  Enter;
+  if TEdit.SlowMs > 0 then Sleep(TEdit.SlowMs);
+  Result := FList.Expand(AText);
+  Leave;
+end;
+
+function TPathNames.SetOptions(AFlags: DWORD): HRESULT;
+begin
+  Result := FList.SetOptions(AFlags);
+end;
+
+function TPathNames.GetOptions(out AFlags: DWORD): HRESULT;
+begin
+  Result := FList.GetOptions(AFlags);
+end;
+
 { A janela e' refeita quando o skin ou a escala mudam: ligar de novo a cada vez. }
 procedure TEdit.CreateWnd;
 var
   A: IAutoComplete2;
   L: IUnknown;
   L2: IACList2;
+  N: IEnumString;
 begin
   inherited;
   FAuto := nil;
+  FSearch := nil;
   if csDesigning in ComponentState then Exit;
   { Sem o componente do Windows, o campo continua como um campo comum. }
   if Failed(CoCreateInstance(CLSID_AutoComplete, nil, CLSCTX_INPROC_SERVER, IAutoComplete2, A)) then Exit;
   if Failed(CoCreateInstance(CLSID_ACListISF, nil, CLSCTX_INPROC_SERVER, IUnknown, L)) then Exit;
-  if Supports(L, IACList2, L2) then L2.SetOptions(ACLO_MYCOMPUTER or ACLO_FILESYSONLY);
+  if Supports(L, IACList2, L2) then
+  begin
+    L2.SetOptions(ACLO_MYCOMPUTER or ACLO_FILESYSONLY);
+    if Supports(L, IEnumString, N) then
+    begin
+      { O Windows solta a lista na thread dele. }
+      IsMultiThread := True;
+      FSearch := TPathNames.Create(N, L2);
+      L := FSearch;
+    end;
+  end;
   if Failed(A.Init(Handle, L, nil, nil)) then Exit;
   A.SetOptions(ACO_AUTOSUGGEST or ACO_UPDOWNKEYDROPSLIST);
   FAuto := A;
@@ -97,6 +229,7 @@ end;
 procedure TEdit.DestroyWnd;
 begin
   FAuto := nil;
+  FSearch := nil;
   inherited;
 end;
 
@@ -122,8 +255,13 @@ end;
 
 { A lista pode estar para abrir: Esc desiste dela, e nao fecha a aba. }
 function TEdit.Searching: Boolean;
+var
+  Ended: UInt64;
 begin
-  Result := Assigned(FAuto) and (FTypedAt <> 0) and (GetTickCount64 - FTypedAt < PATH_SEARCH_MS);
+  Result := Assigned(FAuto) and (FTypedAt <> 0);
+  if not Result or (GetTickCount64 - FTypedAt < PATH_SEARCH_MS) then Exit;
+  Result := Assigned(FSearch) and (FSearch.Running(Ended) or
+    ((Ended > FTypedAt) and (GetTickCount64 - Ended < PATH_SEARCH_MS)));
 end;
 
 procedure TEdit.WMEnterKey(var Msg: TMessage);
@@ -134,7 +272,8 @@ end;
 procedure TEdit.KeyPress(var Key: Char);
 begin
   if Key = #13 then Key := #0;
-  if (Key >= ' ') or (Key = #8) then FTypedAt := GetTickCount64;
+  { #8 apaga; #22 = Ctrl+V. }
+  if (Key >= ' ') or (Key = #8) or (Key = #22) then FTypedAt := GetTickCount64;
   inherited;
 end;
 

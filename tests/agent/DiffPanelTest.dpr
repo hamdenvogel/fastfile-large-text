@@ -2349,6 +2349,8 @@ var
   end;
 
   procedure Scenario;
+  var
+    Tick: Cardinal;
   begin
     M.Panel.ClearAll;
     H.Escapes := 0;
@@ -2391,10 +2393,57 @@ var
     Note('Esc before the list: no list later', not E.ListOpen);
     Press(VK_ESCAPE);
     Note('Esc before the list: the next one closes', H.Escapes = 1);
+    { Rede lenta: a procura ainda nao acabou, bem depois da ultima letra. Esc desiste dela, a lista
+      nao abre atrasada, e o seguinte fecha. Sem Esc, a lista abre quando os nomes chegam. }
+    uPathEdit.TEdit.SlowMs := 2500;
+    try
+      for var Esc := True downto False do
+      begin
+        E.Perform(CM_RECREATEWND, 0, 0);
+        E.HandleNeeded;
+        H.Escapes := 0;
+        TakeFocus;
+        E.Text := D;
+        E.SelStart := Length(D);
+        TypeText('a');
+        if Esc then
+        begin
+          Pump(PATH_SEARCH_MS + 500);
+          Note('slow: still searching', not E.ListOpen);
+          Press(VK_ESCAPE);
+          Note('slow: Esc keeps the tab', H.Escapes = 0);
+          Pump(2000);
+          Note('slow: no list later', not E.ListOpen);
+          Press(VK_ESCAPE);
+          Note('slow: the next one closes', H.Escapes = 1);
+        end
+        else
+        begin
+          Note('slow: the list opens in the end', WaitList);
+          Press(VK_ESCAPE);
+          Note('slow: Esc closes only the list', not E.ListOpen and (H.Escapes = 0));
+        end;
+      end;
+      { Fechar a janela no meio da procura nao espera a rede. }
+      E.Perform(CM_RECREATEWND, 0, 0);
+      E.HandleNeeded;
+      E.Text := D;
+      E.SelStart := Length(D);
+      TypeText('a');
+      Tick := GetTickCount;
+      E.Perform(CM_RECREATEWND, 0, 0);
+      E.HandleNeeded;
+      Note('slow: closing does not wait', GetTickCount - Tick < 1000);
+    finally
+      uPathEdit.TEdit.SlowMs := 0;
+    end;
     { Nada parecido na pasta: passado o tempo da procura, um so' Esc fecha. }
     H.Escapes := 0;
+    TakeFocus;
+    E.Text := D;
+    E.SelStart := Length(D);
     TypeText('zzz');
-    Pump(PATH_SEARCH_MS + 100);
+    Pump(2 * PATH_SEARCH_MS + 500);
     Press(VK_ESCAPE);
     Note('Esc without a list closes', H.Escapes = 1);
     { Um so' Enter: escolhe na lista e compara. }
