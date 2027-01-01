@@ -3,6 +3,8 @@
 #   ... -Parts paths,undo     so' estas partes
 #   ... -Parallel 2           menos partes por vez (padrao 4)
 #   ... -NoBuild              usa o .exe que ja' esta' em tests\i18ndump
+# Cada parte roda na sua pasta (%TEMP%\fastfile_tests), para nao dividir arquivos com as outras.
+# As janelas nao aparecem e nao tomam o foco: da' para usar o computador enquanto roda.
 # Termina com codigo 1 se alguma parte falhar. Cada execucao grava os registros em uma pasta nova.
 param(
   [string[]]$Parts,
@@ -12,6 +14,7 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
+. (Join-Path $PSScriptRoot 'hidden_process.ps1')
 $bin = Join-Path $root 'tests\i18ndump'
 $exe = Join-Path $bin 'DiffPanelTest.exe'
 
@@ -32,6 +35,8 @@ foreach ($m in [regex]::Matches($source, "if Part\('(\w+)'(\s*\+)?")) {
 $slow = 'paths', 'review1', 'review2', 'review3', 'review4', 'review5', 'place1', 'place2', 'place3', 'place4', 'place5', 'big'
 $known = @($known | Select-Object -Unique)
 $all = @($slow | Where-Object { $known -contains $_ }) + @($known | Where-Object { $slow -notcontains $_ })
+# Mede o tempo ate' o cancelamento: roda sozinha, no fim, sem outras ocupando o processador.
+$alone = @('cancel')
 if ($Parts) {
   # Com -File, "a,b" chega como um texto so'.
   $Parts = @($Parts | ForEach-Object { $_ -split ',' } | Where-Object { $_ })
@@ -39,6 +44,7 @@ if ($Parts) {
   if ($bad) { Write-Host "Parte desconhecida: $($bad -join ', '). Existem: $($all -join ', ')"; exit 2 }
   $all = @($Parts | Select-Object -Unique)
 }
+$all = @($all | Where-Object { $alone -notcontains $_ }) + @($all | Where-Object { $alone -contains $_ })
 
 $logs = Join-Path $env:TEMP ('fastfile_tests\diffpanel_' + (Get-Date -Format 'yyyyMMdd_HHmmss') + "_$PID")
 New-Item -ItemType Directory -Force $logs | Out-Null
@@ -50,12 +56,14 @@ $failed = @()
 try {
   while ($queue.Count -or $running.Count) {
     while ($queue.Count -and $running.Count -lt $Parallel) {
+      if ($running.Count -and ($alone -contains $queue.Peek())) { break }
       $part = $queue.Dequeue()
       $log = Join-Path $logs "$part.log"
-      $p = Start-Process $exe $part -WorkingDirectory $bin -NoNewWindow -PassThru `
-        -RedirectStandardOutput $log -RedirectStandardError "$log.err"
-      $null = $p.Handle  # sem isto, ExitCode fica vazio
-      $running += [pscustomobject]@{ Part = $part; Process = $p; Log = $log; Start = Get-Date }
+      $dir = Join-Path $logs "run_$part"
+      $own = New-TestFolder $dir $exe
+      # A que mede tempo fica com a prioridade normal.
+      $p = Start-HiddenProcess -Exe $own -Arguments $part -Dir $dir -Log $log -NormalPriority:($alone -contains $part)
+      $running += [pscustomobject]@{ Part = $part; Process = $p; Log = $log; Dir = $dir; Start = Get-Date }
     }
     Start-Sleep -Milliseconds 200
     $still = @()
@@ -66,6 +74,7 @@ try {
       if (-not $r.Process.HasExited) { $r.Process.Kill(); $why = "passou de $TimeoutSec s" }
       $r.Process.WaitForExit()
       $text = @(Get-Content $r.Log)
+      Remove-TestFolder $r.Dir
       $n = 0
       $end = $text | Select-String 'DiffPanelTest: (\d+) checks, (\d+) failures' | Select-Object -Last 1
       if ($end) { $n = [int]$end.Matches[0].Groups[1].Value; $checks += $n }
@@ -84,6 +93,7 @@ try {
 finally {
   # Ctrl+C: encerra so' o que foi aberto aqui.
   foreach ($r in $running) { if (-not $r.Process.HasExited) { $r.Process.Kill() } }
+  Get-ChildItem $logs -Directory -Filter 'run_*' | ForEach-Object { Remove-TestFolder $_.FullName -Final }
 }
 Write-Host ''
 Write-Host ("{0} partes, {1} verificacoes, {2} com falha, {3:mm\:ss}" -f $all.Count, $checks, $failed.Count, $watch.Elapsed)

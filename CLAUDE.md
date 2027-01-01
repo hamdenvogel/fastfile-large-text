@@ -15,17 +15,22 @@ Valem para toda tarefa, tanto funcionalidades novas quanto correções e ajustes
 9. **Eventos bloqueados durante o processamento.** Enquanto uma rotina executa, os demais eventos (`onClick`, scroll, etc.) não podem ser acionados, para não interferir nela. Isso não contraria a premissa 8: a janela continua respondendo e o cancelar continua funcionando.
 10. **Controle total de erros.** Todo erro é tratado. O usuário nunca vê erros internos (detalhes técnicos, código-fonte, dados sensíveis, etc.), apenas uma mensagem sucinta e padronizada.
 11. **Log completo.** Toda funcionalidade tem gerenciamento completo de log, acessível por uma opção "Ver log", sempre no padrão já existente no FastMerge (`TFmLog` em `src/uFastMergeLog.pas`; `LogClick` e `ViewLog` em `src/uDiffMergePanel.pas`).
+12. **Testes em segundo plano e sem telas.** O usuário continua usando o computador enquanto os testes rodam.
+    - Rode os testes de forma assíncrona, com `tools/run_tests.ps1` (todos, ou `-Tests Nome1,Nome2`) ou `tools/run_diffpanel_tests.ps1` (partes do FastMerge).
+    - As janelas abrem em uma área de trabalho invisível (`tools/hidden_process.ps1`): não aparecem, não tomam o foco e não usam o teclado nem o mouse do usuário. Testes novos e a conferência do próprio FastFile seguem o mesmo caminho.
+    - Só mostre uma janela na tela do usuário se não houver outro jeito, e avise antes.
+    - Não ocupe todo o processador: prioridade baixa e poucas execuções ao mesmo tempo, como nesses scripts.
 
 ## Ao terminar cada trabalho
 
 Faça estes passos sem esperar que sejam pedidos.
 
-12. **Version history.** Atualize `miVersionHistoryClick` (`src/MainUnit.pas`) com tudo o que foi implementado recentemente, fazendo um merge para não duplicar o que já está lá e diluindo os updates nas versões internas. Atualize `src/CHANGELOG_IMPLEMENTACOES.md` de acordo.
-13. **Versão e help.** Atualize `APPLICATION_VERSION` em `src/UnConsts.pas` e o help (F1) do sistema.
-14. **Documentos e projeto.** Atualize:
+13. **Version history.** Atualize `miVersionHistoryClick` (`src/MainUnit.pas`) com tudo o que foi implementado recentemente, fazendo um merge para não duplicar o que já está lá e diluindo os updates nas versões internas. Atualize `src/CHANGELOG_IMPLEMENTACOES.md` de acordo.
+14. **Versão e help.** Atualize `APPLICATION_VERSION` em `src/UnConsts.pas` e o help (F1) do sistema.
+15. **Documentos e projeto.** Atualize:
     - `README.md`
     - `ROADMAP_COMERCIAL_FASTFILE.md` (o da raiz)
     - `DOCUMENTACAO_MODELOS_IA.md` (o da raiz)
     - `src/DOC_ZS_ATALHOS.md`
     - `src/FastFile.dproj`: `VerInfo_MajorVer`, `VerInfo_MinorVer`, `VerInfo_Release`, `VerInfo_Build` e as versões em `VerInfo_Keys`, iguais a `APPLICATION_VERSION`.
-15. **Commit e push.** Sempre que terminar, faça commit e push, assinando tudo somente no nome do usuário (a identidade configurada no git), sem linha `Co-Authored-By` nem outra atribuição ao Claude.
+16. **Commit e push.** Sempre que terminar, faça commit e push, assinando tudo somente no nome do usuário (a identidade configurada no git), sem linha `Co-Authored-By` nem outra atribuição ao Claude.
