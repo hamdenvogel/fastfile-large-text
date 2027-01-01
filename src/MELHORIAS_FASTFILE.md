@@ -36,7 +36,7 @@ Editor/visualizador de **texto enorme** (testado acima de 14 GB): o arquivo **n�
 | Comparar / Mesclar + registro da sessão | `uCompareMergeUI`, `uLineDiffCore` |
 | Assistente IA + Chat SQL + RAG | ConsumerAI / ConsumerRAG (FastTextRAG em GB+) |
 | i18n 11 idiomas | `uI18n.pas` |
-| Sessão por arquivo | `.ffsession` em `fastfile_temp` |
+| Sessão por arquivo | `.ffsession` em `fastfile_sessions` |
 | Preferências globais | `ASkin.ini` (`IniName`) |
 
 O diferencial **não** é “abrir TXT”. É **abrir, filtrar, editar, automatizar e perguntar à IA em GB+** sem virar Notepad++.

@@ -3693,7 +3693,7 @@ end;
 class function TDiffMergePanel.PrefsPath: string;
 begin
   Result := PrefsFile;
-  if Result = '' then Result := FastFileSettingsPath('DiffMerge.ini');
+  if Result = '' then Result := FastFileSettingsPath(DIFF_MERGE_PREFS_FILE);
 end;
 
 procedure TDiffMergePanel.LoadPrefs;

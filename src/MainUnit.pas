@@ -21168,6 +21168,7 @@ begin
 
   StartupMark('FormCreate: ListView setup');
   { Remover ff_*.tmp orfaos de execucao anterior (crash / kill). }
+  FastFileMoveKeptFilesOutOfTemp;
   CleanupFastFileTempWorkFiles;
   AnonCleanupJournalDir;
   { Edicao no proprio ficheiro interrompida (crash / kill): repor o original. }
@@ -53416,12 +53417,12 @@ begin
 end;
 
 function TfrmMain.CurrentSessionFileName: string;
-{ Session files are stored under fastfile_temp.
+{ Session files are stored under fastfile_sessions.
   The source file's full path is encoded into the filename by replacing every
   character that is illegal in a Windows filename with '_', so that:
     C:\Hamden\Files\202210_doctoralia_br.csv
   becomes:
-    <ExeDir>\fastfile_temp\C__Hamden_Files_202210_doctoralia_br.csv.ffsession }
+    <ExeDir>\fastfile_sessions\C__Hamden_Files_202210_doctoralia_br.csv.ffsession }
 var
   BaseName, SafeName: string;
   I: Integer;

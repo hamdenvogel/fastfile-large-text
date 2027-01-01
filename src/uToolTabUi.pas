@@ -171,7 +171,7 @@ implementation
 
 uses
   System.Math, System.StrUtils, Vcl.Clipbrd, sCheckbox, sRadioButton, uBidiLayout, uFastFileScale,
-  uFastFilePaths, uDiskSpaceCheck, UnUtils, uEolPolicy, uFileFormatConvert;
+  UnConsts, uFastFilePaths, uDiskSpaceCheck, UnUtils, uEolPolicy, uFileFormatConvert;
 
 const
   CTitle = TColor($00283038);
@@ -777,7 +777,7 @@ end;
 
 function TToolTabForm.PrefsFile: string;
 begin
-  Result := FastFileSettingsPath('ToolTabs.ini');
+  Result := FastFileSettingsPath(TOOL_TABS_PREFS_FILE);
 end;
 
 procedure TToolTabForm.RememberOptions;

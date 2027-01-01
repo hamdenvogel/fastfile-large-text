@@ -1,6 +1,6 @@
 program SettingsPathTest;
 
-{ Preferencias ao lado do programa (FastFileSettingsPath): o arquivo que uma versao antiga deixou
+{ Preferencias e sessoes salvas ao lado do programa (FastFileSettingsPath): o arquivo que uma versao antiga deixou
   em fastfile_temp e' trazido com o conteudo. Mexe nos arquivos ao lado do .exe: rodar em uma
   pasta so' dele. }
 
@@ -8,7 +8,7 @@ program SettingsPathTest;
 
 uses
   Winapi.Windows, System.SysUtils, System.Classes, System.IOUtils, Vcl.Forms,
-  uFastFilePaths, uDiffMergePanel, uToolTabUi, uFilePartsTabs;
+  UnConsts, uFastFilePaths, uDiffMergePanel, uToolTabUi, uFilePartsTabs;
 
 var
   Checks, Fails: Integer;
@@ -48,6 +48,47 @@ begin
   Check('busy: moved later', FastFileSettingsPath('b.ini') = NewDir + 'b.ini');
 end;
 
+procedure TestSessions;
+var
+  I: Integer;
+  H: THandle;
+  Kept: string;
+
+  function S(const AName: string): string;
+  begin
+    Result := NewDir + 'fastfile_sessions\' + AName + '.ffsession';
+  end;
+
+begin
+  Check('session, none: new folder', FastFileSessionPath('x.txt') = S('x.txt'));
+  Check('session, none: not created', not FileExists(S('x.txt')));
+  { Nome com pontos, espacos e letras de outros alfabetos. }
+  for I := 1 to 300 do Put(OldDir + Format('C__a b.part%d.csv.ffsession', [I]), IntToStr(I));
+  Kept := 'C__' + #$65E5#$672C + '_' + #$05E9#$05DC + '_' + #$00E7 + '.txt';
+  Put(OldDir + Kept + '.ffsession', 'text');
+  { Sessao nos dois lugares: vale a nova, e a antiga nao se perde. }
+  Put(OldDir + 'both.ffsession', 'old');
+  Put(S('both'), 'new');
+  { Outros arquivos da pasta ficam. }
+  Put(OldDir + 'x.ffckpt', 'index');
+  Put(OldDir + 'busy.ffsession', 'busy');
+  Put(OldDir + 'ToolTabs.ini', 'tabs');
+  H := CreateFile(PChar(OldDir + 'busy.ffsession'), GENERIC_READ, FILE_SHARE_READ, nil, OPEN_EXISTING, 0, 0);
+  I := FastFileMoveKeptFilesOutOfTemp;
+  Check('startup: moved ' + IntToStr(I), I = 301);
+  Check('startup: busy stays', FastFileSessionPath('busy') = OldDir + 'busy.ffsession');
+  CloseHandle(H);
+  Check('startup: content', TFile.ReadAllText(S('C__a b.part300.csv')) = '300');
+  Check('startup: other alphabets', TFile.ReadAllText(S(Kept)) = 'text');
+  Check('startup: both', (TFile.ReadAllText(FastFileSessionPath('both')) = 'new') and
+    (TFile.ReadAllText(OldDir + 'both.ffsession') = 'old'));
+  Check('startup: index stays', FileExists(OldDir + 'x.ffckpt'));
+  Check('startup: preferences', TFile.ReadAllText(NewDir + 'ToolTabs.ini') = 'tabs');
+  Check('again: only the busy one', FastFileMoveKeptFilesOutOfTemp = 1);
+  Check('again: content', TFile.ReadAllText(S('busy')) = 'busy');
+  TFile.Delete(NewDir + 'ToolTabs.ini');
+end;
+
 procedure TestScreens;
 var
   F: TForm;
@@ -84,6 +125,7 @@ begin
   OldDir := EnsureFastFileTempDir;
   try
     TestPath;
+    TestSessions;
     TestScreens;
   except
     on E: Exception do

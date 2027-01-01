@@ -10,7 +10,7 @@ const
   APPLICATION_NAME = 'FastFile';
   APPLICATION_EDITION = 'Professional';
   APPLICATION_DISPLAY_NAME = APPLICATION_NAME + ' ' + APPLICATION_EDITION;
-  APPLICATION_VERSION = '3.0.5.320';
+  APPLICATION_VERSION = '3.0.5.321';
   APPLICATION_FULLNAME = 'Professional editor for huge text files';
   APPLICATION_DEVELOPER = 'Copyright (c) 2025 - 2026, Hamden Vogel.' + #13#10 + 'All rights reserved.';
   ASKIN_INI = 'ASkin.ini';
@@ -93,6 +93,11 @@ const
   FASTFILE_ASSISTANT_OUT_DIR = 'fastfile_assistant';
   FASTFILE_HISTORY_DIR = 'FastFileSessionHistory';
   FASTFILE_SESSION_EXT = '.ffsession';
+  { Saved sessions, beside the executable: cleaning fastfile_temp does not lose them. }
+  FASTFILE_SESSIONS_DIR = 'fastfile_sessions';
+  { Preferences beside the executable. }
+  DIFF_MERGE_PREFS_FILE = 'DiffMerge.ini';
+  TOOL_TABS_PREFS_FILE = 'ToolTabs.ini';
   FASTFILE_DELTA_EXT = '.delta';
   FASTFILE_MERGE_TEMP_FILE = 'temp_merge_files.txt';
   FASTFILE_TEMP_SCRATCH_PREFIX = 'ff_';
@@ -473,7 +478,14 @@ const
     '*******************************************************'#13#10 +
     ''#13#10 +
     '-------------------------------------------------------'#13#10 +
-    '  v3.0.5.320  (2027-01-01)  (current)'#13#10 +
+    '  v3.0.5.321  (2027-01-01)  (current)'#13#10 +
+    '-------------------------------------------------------'#13#10 +
+    '  Saved sessions in their own folder:'#13#10 +
+    '    fastfile_sessions, beside the program, and no longer in'#13#10 +
+    '      fastfile_temp. Existing ones are moved when the program starts.'#13#10 +
+    ''#13#10 +
+    '-------------------------------------------------------'#13#10 +
+    '  v3.0.5.320  (2027-01-01)'#13#10 +
     '-------------------------------------------------------'#13#10 +
     '  Preferences beside the program:'#13#10 +
     '    FastMerge and the Split, Merge and Convert tabs keep their'#13#10 +

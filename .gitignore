@@ -79,6 +79,7 @@ build_log.txt
 build_err.txt
 FastFileSessionHistory/
 fastfile_assistant/
+fastfile_sessions/
 *.log
 
 # --- Python tooling caches --------------------------------------------------

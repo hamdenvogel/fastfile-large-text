@@ -1,9 +1,10 @@
 # FastFile Professional - Roadmap comercial
 
-**Versao atual: 3.0.5.320 (01/01/2027).**
+**Versao atual: 3.0.5.321 (01/01/2027).**
 
 O documento completo e mantido em
 [src/ROADMAP_COMERCIAL_FASTFILE.md](src/ROADMAP_COMERCIAL_FASTFILE.md).
+A entrega **3.0.5.321** guarda as sessões salvas em `fastfile_sessions`, ao lado do programa; limpar `fastfile_temp` não as apaga mais.
 A entrega **3.0.5.320** guarda todas as preferências (`.ini`) ao lado do programa; limpar `fastfile_temp` não as apaga mais.
 A entrega **3.0.5.319** é interna: os testes do FastMerge não compartilham mais preferências entre execuções.
 A entrega **3.0.5.318** faz a tela do FastMerge voltar exatamente ao lugar de antes ao desfazer uma gravação perto do começo ou do fim do arquivo.
