@@ -28,12 +28,13 @@ type
     Shown, Hidden, Updates, LastPct: Integer;
     CancelAt: Integer;
     StopSeen: Boolean;
-    Escapes: Integer;
+    Escapes, Lost: Integer;
     OnRelease: TProc;
     procedure OnFile(const APath: string; AStage: Integer);
     procedure OnWait(AShow: Boolean; const ATitle, ADetail: string; APercent: Integer;
       var ACancel: Boolean);
     procedure OnEscape(Sender: TObject);
+    procedure OnDeactivate(Sender: TObject);
   end;
 
   THostKeys = class(TfrmFastMerge);
@@ -47,6 +48,11 @@ end;
 procedure THook.OnEscape(Sender: TObject);
 begin
   Inc(Escapes);
+end;
+
+procedure THook.OnDeactivate(Sender: TObject);
+begin
+  Inc(Lost);
 end;
 
 function HasButton(const ACaption: string): Boolean; forward;
@@ -2292,7 +2298,8 @@ begin
   P.ClearAll;
 end;
 
-{ Autocompletar dos caminhos. }
+{ Autocompletar dos caminhos. A lista do Windows so' abre no campo com foco, e fecha quando outro
+  programa vem para a frente: se isso acontecer no meio de um roteiro, ele recomeca. }
 procedure TestPaths;
 var
   M: TfrmFastMerge;
@@ -2300,18 +2307,33 @@ var
   S: THdSide;
   E: uPathEdit.TEdit;
   D: string;
+  Names: TStringList;
+  Tries, Lost: Integer;
 
-  procedure Press(AKey: Word; AChar: Char = #0);
+  procedure Note(const AName: string; AOk: Boolean);
+  begin
+    Names.AddObject(AName, TObject(Ord(AOk)));
+  end;
+
+  procedure TakeFocus;
+  begin
+    if GetFocus <> E.Handle then Winapi.Windows.SetFocus(E.Handle);
+  end;
+
+  procedure Press(AKey: Word);
   begin
     PostMessage(E.Handle, WM_KEYDOWN, AKey, 1);
     PostMessage(E.Handle, WM_KEYUP, AKey, LPARAM($C0000001));
     Pump(150);
+    { Depois de comparar, o foco vai para o texto: isso e' do programa. }
+    if GetFocus = 0 then Inc(H.Lost);
   end;
 
   procedure TypeText(const AText: string);
   var
     C: Char;
   begin
+    TakeFocus;
     for C in AText do PostMessage(E.Handle, WM_CHAR, Ord(C), 1);
     Pump(100);
   end;
@@ -2321,8 +2343,94 @@ var
     T: Cardinal;
   begin
     T := GetTickCount;
-    while not E.ListOpen and (GetTickCount - T < 5000) do Pump(50);
+    while not E.ListOpen and (GetFocus = E.Handle) and (GetTickCount - T < 5000) do Pump(50);
     Result := E.ListOpen;
+    if GetFocus <> E.Handle then Inc(H.Lost);
+  end;
+
+  procedure Scenario;
+  begin
+    M.Panel.ClearAll;
+    H.Escapes := 0;
+    E.SetFocus;
+    TakeFocus;
+    E.Text := D;
+    E.SelStart := Length(D);
+    Pump(200);
+    Note('text alone opens nothing', not E.ListOpen);
+    TypeText('arq');
+    Note('list', WaitList);
+    Press(VK_ESCAPE);
+    Note('Esc closes the list', not E.ListOpen and (H.Escapes = 0));
+    Note('typed text stays', E.Text = D + 'arq');
+    TypeText('u');
+    Note('list again', WaitList);
+    Press(VK_DOWN);
+    Note('whole path, accents', E.Text = D + 'arquivo ação.txt');
+    Press(VK_ESCAPE);
+    Pump(100);
+    { Pasta: Enter entra nela. }
+    E.Text := D + 'folder um';
+    Press(VK_RETURN);
+    Note('Enter goes into the folder', E.Text = D + 'folder um\');
+    TypeText('s');
+    Note('list in the folder', WaitList);
+    Press(VK_DOWN);
+    Note('file in the folder', E.Text = D + 'folder um\second.txt');
+    Press(VK_ESCAPE);
+    { Esc antes de a lista abrir: desiste dela, sem fechar a aba. }
+    H.Escapes := 0;
+    E.Text := D;
+    E.SelStart := Length(D);
+    Pump(50);
+    TakeFocus;
+    PostMessage(E.Handle, WM_CHAR, Ord('a'), 1);
+    Press(VK_ESCAPE);
+    Pump(300);
+    Note('Esc before the list: tab stays', H.Escapes = 0);
+    Note('Esc before the list: no list later', not E.ListOpen);
+    Press(VK_ESCAPE);
+    Note('Esc before the list: the next one closes', H.Escapes = 1);
+    { Nada parecido na pasta: passado o tempo da procura, um so' Esc fecha. }
+    H.Escapes := 0;
+    TypeText('zzz');
+    Pump(PATH_SEARCH_MS + 100);
+    Press(VK_ESCAPE);
+    Note('Esc without a list closes', H.Escapes = 1);
+    { Um so' Enter: escolhe na lista e compara. }
+    if S = hdRight then
+    begin
+      M.Panel.PathEdit(hdLeft).Text := D + 'arquivo ação.txt';
+      E.Text := D + 'folder um\';
+      E.SelStart := 999;
+      TypeText('s');
+      Note('list before Enter', WaitList);
+      Press(VK_DOWN);
+      { Sem o arquivo no campo, comparar abriria um aviso. }
+      if E.Text = D + 'folder um\second.txt' then
+      begin
+        Press(VK_RETURN);
+        Pump(500);
+      end;
+      Note('Enter compares', M.Panel.Model.State = hsDone);
+      Note('list is gone', not E.ListOpen);
+      M.Panel.ClearAll;
+      M.Panel.PathEdit(hdLeft).Text := D + 'arquivo ação.txt';
+      E.Text := D + 'folder um\second.txt';
+      E.SetFocus;
+      Press(VK_RETURN);
+      Pump(500);
+      Note('Enter with the list closed', M.Panel.Model.State = hsDone);
+      E.SetFocus;
+    end;
+    { A janela refeita (skin, escala) continua com a lista. }
+    E.Perform(CM_RECREATEWND, 0, 0);
+    E.HandleNeeded;
+    Note('still on after the window is remade', Assigned(E.Auto));
+    H.Escapes := 0;
+    Press(VK_ESCAPE);
+    Note(Format('next Esc closes the tab (%d, list %s, model %d)', [H.Escapes, BoolToStr(E.ListOpen, True),
+      Ord(M.Panel.Model.State)]), H.Escapes = 1);
   end;
 
 begin
@@ -2330,74 +2438,34 @@ begin
   ForceDirectories(D + 'folder um');
   PutFile(D + 'arquivo ação.txt', 'a'#10);
   PutFile(D + 'folder um\second.txt', 'b'#10);
+  Names := TStringList.Create;
   H := THook.Create;
   M := TfrmFastMerge.CreateHosted(nil, F, '');
   try
     M.OnEscapeEmbedded := H.OnEscape;
+    Application.OnDeactivate := H.OnDeactivate;
     Pump(100);
     for S := hdLeft to hdRight do
     begin
       E := M.Panel.PathEdit(S) as uPathEdit.TEdit;
       Check('path: skin name', E.ClassName = 'TEdit');
       Check('path: on', Assigned(E.Auto));
-      E.SetFocus;
-      E.Text := D;
-      E.SelStart := Length(D);
-      Pump(200);
-      Check('path: text alone opens nothing', not E.ListOpen);
-      TypeText('arq');
-      Check('path: list', WaitList);
-      Press(VK_ESCAPE);
-      Check('path: Esc closes the list', not E.ListOpen and (H.Escapes = 0));
-      Check('path: typed text stays', E.Text = D + 'arq');
-      TypeText('u');
-      Check('path: list again', WaitList);
-      Press(VK_DOWN);
-      Check('path: whole path, accents', E.Text = D + 'arquivo ação.txt');
-      Press(VK_ESCAPE);
-      Pump(100);
-      { Pasta: Enter entra nela. }
-      E.Text := D + 'folder um';
-      Press(VK_RETURN);
-      Check('path: Enter goes into the folder', E.Text = D + 'folder um\');
-      TypeText('s');
-      Check('path: list in the folder', WaitList);
-      Press(VK_DOWN);
-      Check('path: file in the folder', E.Text = D + 'folder um\second.txt');
-      Press(VK_ESCAPE);
-      { Um so' Enter: escolhe na lista e compara. }
-      if S = hdRight then
-      begin
-        M.Panel.PathEdit(hdLeft).Text := D + 'arquivo ação.txt';
-        E.Text := D + 'folder um\';
-        E.SelStart := 999;
-        TypeText('s');
-        Check('path: list before Enter', WaitList);
-        Press(VK_DOWN);
-        Press(VK_RETURN);
-        Pump(500);
-        Check('path: Enter compares', M.Panel.Model.State = hsDone);
-        Check('path: list is gone', not E.ListOpen);
-        M.Panel.ClearAll;
-        M.Panel.PathEdit(hdLeft).Text := D + 'arquivo ação.txt';
-        E.Text := D + 'folder um\second.txt';
-        E.SetFocus;
-        Press(VK_RETURN);
-        Pump(500);
-        Check('path: Enter with the list closed', M.Panel.Model.State = hsDone);
-        E.SetFocus;
-      end;
-      { A janela refeita (skin, escala) continua com a lista. }
-      E.Perform(CM_RECREATEWND, 0, 0);
-      E.HandleNeeded;
-      Check('path: still on after the window is remade', Assigned(E.Auto));
-      H.Escapes := 0;
+      Tries := 0;
+      repeat
+        Inc(Tries);
+        Names.Clear;
+        Lost := H.Lost;
+        Scenario;
+      until (Names.IndexOfObject(nil) < 0) or (H.Lost = Lost) or (Tries = 10);
+      for var I := 0 to Names.Count - 1 do
+        Check('path: ' + Names[I], Names.Objects[I] <> nil);
+      if Tries > 1 then Writeln(Format('  path: another program took the focus, %d tries', [Tries]));
     end;
-    Press(VK_ESCAPE);
-    Check('path: next Esc closes the tab', H.Escapes = 1);
   finally
+    Application.OnDeactivate := nil;
     M.Free;
     H.Free;
+    Names.Free;
   end;
 end;
 

@@ -10,7 +10,7 @@ const
   APPLICATION_NAME = 'FastFile';
   APPLICATION_EDITION = 'Professional';
   APPLICATION_DISPLAY_NAME = APPLICATION_NAME + ' ' + APPLICATION_EDITION;
-  APPLICATION_VERSION = '3.0.5.323';
+  APPLICATION_VERSION = '3.0.5.324';
   APPLICATION_FULLNAME = 'Professional editor for huge text files';
   APPLICATION_DEVELOPER = 'Copyright (c) 2025 - 2026, Hamden Vogel.' + #13#10 + 'All rights reserved.';
   ASKIN_INI = 'ASkin.ini';
@@ -483,7 +483,14 @@ const
     '*******************************************************'#13#10 +
     ''#13#10 +
     '-------------------------------------------------------'#13#10 +
-    '  v3.0.5.323  (2027-01-01)  (current)'#13#10 +
+    '  v3.0.5.324  (2027-01-01)  (current)'#13#10 +
+    '-------------------------------------------------------'#13#10 +
+    '  FastMerge, Esc in the file boxes:'#13#10 +
+    '    Right after typing a path, Esc gives up the suggestion list'#13#10 +
+    '      instead of closing the tab. The next one closes it.'#13#10 +
+    ''#13#10 +
+    '-------------------------------------------------------'#13#10 +
+    '  v3.0.5.323  (2027-01-01)'#13#10 +
     '-------------------------------------------------------'#13#10 +
     '  FastMerge, list of files compared before:'#13#10 +
     '    Kept beside the program, no longer in fastfile_temp. The'#13#10 +

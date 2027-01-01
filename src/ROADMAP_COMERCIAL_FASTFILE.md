@@ -4,15 +4,16 @@
 
 **Data:** 1 de janeiro de 2027  
 **Projeto:** FastFile (Delphi 7 / Delphi 10.4.2 Win64) — editor de arquivos de texto enormes (GB+)  
-**Versão atual:** **3.0.5.323** — cartão que explica botões e campos em todas as telas, e opções de exibição em Preferências; FastMerge com as diferenças marcadas no mapa, rolagem rápida pelo mapa e caminhos que se completam ao digitar; FastMerge com setas entre os painéis, revisão antes de salvar, sessões, diferenças revisadas e aviso de arquivo alterado no disco; botões com texto e marca [Modificado]; abre sem nada selecionado, com as mesmas diferenças do WinMerge; edição de várias linhas selecionadas de uma vez; programa inteiro em janelas pequenas (800x600); conversão de vários arquivos ou de uma pasta, com prévia e cópia `.bak`; codificação e fim de linha padrão para arquivos novos, conversão em segundo plano com aviso de perda; FastMerge completo; diff de dois arquivos com mesclagem para qualquer tamanho; receitas de macro Python, histórico das execuções de IA, Desenvolvedor IA, SQL com join, varreduras paralelas e proteção de arquivos gigantes; interface em **30 idiomas**.  
+**Versão atual:** **3.0.5.324** — cartão que explica botões e campos em todas as telas, e opções de exibição em Preferências; FastMerge com as diferenças marcadas no mapa, rolagem rápida pelo mapa e caminhos que se completam ao digitar; FastMerge com setas entre os painéis, revisão antes de salvar, sessões, diferenças revisadas e aviso de arquivo alterado no disco; botões com texto e marca [Modificado]; abre sem nada selecionado, com as mesmas diferenças do WinMerge; edição de várias linhas selecionadas de uma vez; programa inteiro em janelas pequenas (800x600); conversão de vários arquivos ou de uma pasta, com prévia e cópia `.bak`; codificação e fim de linha padrão para arquivos novos, conversão em segundo plano com aviso de perda; FastMerge completo; diff de dois arquivos com mesclagem para qualquer tamanho; receitas de macro Python, histórico das execuções de IA, Desenvolvedor IA, SQL com join, varreduras paralelas e proteção de arquivos gigantes; interface em **30 idiomas**.  
 **Objetivo deste documento:** consolidar sugestões técnicas, de UX e de negócio para tornar o FastFile um produto comercialmente competitivo.
 
 ---
 
-## ★ Actualização 3.0.5.323 (01/01/2027)
+## ★ Actualização 3.0.5.324 (01/01/2027)
 
 | Trilha interna | Entrega |
 |---|---|
+| **3.0.5.324** | FastMerge: Esc logo depois de digitar um caminho desiste da lista de sugestões, sem fechar a aba. |
 | **3.0.5.323** | Lista de arquivos já comparados ao lado do programa; a existente é movida ao abrir. |
 | **3.0.5.322** | Histórico de edições e `.delta` ao lado do programa; os existentes são movidos ao abrir. |
 | **3.0.5.321** | Sessões salvas em `fastfile_sessions`, ao lado do programa; as existentes são movidas ao abrir. |

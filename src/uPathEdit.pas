@@ -10,6 +10,8 @@ uses
 
 const
   WM_PATH_ENTER = WM_APP + 731;
+  { Depois de digitar, por este tempo o Windows ainda pode estar procurando os nomes. }
+  PATH_SEARCH_MS = 1000;
 
 type
   { IAutoCompleteDropDown }
@@ -24,7 +26,10 @@ type
   private
     FAuto: IUnknown;
     FListKey: Word;
+    { Hora da ultima letra ainda sem lista; 0 = nenhuma. }
+    FTypedAt: UInt64;
     FOnEnterKey: TNotifyEvent;
+    function Searching: Boolean;
     procedure CNKeyDown(var Msg: TWMKeyDown); message CN_KEYDOWN;
     procedure WMKeyDown(var Msg: TWMKeyDown); message WM_KEYDOWN;
     procedure WMEnterKey(var Msg: TMessage); message WM_PATH_ENTER;
@@ -105,13 +110,20 @@ begin
     Msg.Result := Ord(not ListOpen);
     PostMessage(Handle, WM_PATH_ENTER, 0, 0);
   end
-  else if (Msg.CharCode <> VK_TAB) and ListOpen then
+  else if (Msg.CharCode <> VK_TAB) and (ListOpen or ((Msg.CharCode = VK_ESCAPE) and Searching)) then
   begin
     FListKey := Msg.CharCode;
     Msg.Result := 0;
   end
   else
     inherited;
+  if (Msg.CharCode = VK_RETURN) or (Msg.CharCode = VK_ESCAPE) then FTypedAt := 0;
+end;
+
+{ A lista pode estar para abrir: Esc desiste dela, e nao fecha a aba. }
+function TEdit.Searching: Boolean;
+begin
+  Result := Assigned(FAuto) and (FTypedAt <> 0) and (GetTickCount64 - FTypedAt < PATH_SEARCH_MS);
 end;
 
 procedure TEdit.WMEnterKey(var Msg: TMessage);
@@ -122,6 +134,7 @@ end;
 procedure TEdit.KeyPress(var Key: Char);
 begin
   if Key = #13 then Key := #0;
+  if (Key >= ' ') or (Key = #8) then FTypedAt := GetTickCount64;
   inherited;
 end;
 
