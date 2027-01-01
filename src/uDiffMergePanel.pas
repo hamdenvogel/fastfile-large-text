@@ -246,7 +246,7 @@ type
     procedure Resize; override;
   public
     class var
-      { Arquivo das preferencias; vazio = DiffMerge.ini em fastfile_temp. Cada teste usa o seu. }
+      { Arquivo das preferencias; vazio = DiffMerge.ini ao lado do programa. Cada teste usa o seu. }
       PrefsFile: string;
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
@@ -3693,7 +3693,7 @@ end;
 class function TDiffMergePanel.PrefsPath: string;
 begin
   Result := PrefsFile;
-  if Result = '' then Result := FastFileTempPath('DiffMerge.ini');
+  if Result = '' then Result := FastFileSettingsPath('DiffMerge.ini');
 end;
 
 procedure TDiffMergePanel.LoadPrefs;
@@ -3737,7 +3737,6 @@ var
 begin
   { O filtro nao e' guardado: esquecido ligado, esconderia diferencas em outro arquivo. }
   try
-    EnsureFastFileTempDir;
     Ini := TMemIniFile.Create(PrefsPath, TEncoding.UTF8);
     try
       Ini.WriteInteger('Diff', 'White', Ord(FOpt.White));

@@ -23,6 +23,9 @@ function EnsureFastFileAssistantOutDir: string;
 function FastFileAssistantOutPath(const AFileName: string): string;
 { Path to a file beside ParamStr(0) (working line index: temp.txt / temp_ckpt.txt). }
 function FastFileExeDirPath(const AFileName: string): string;
+{ Preferences file (.ini) beside the executable. One left in fastfile_temp by an older version is
+  moved here; if it cannot be moved, it stays in use where it is. }
+function FastFileSettingsPath(const AFileName: string): string;
 { Dense temp.txt if present, else sparse temp_ckpt.txt. Empty if neither exists. }
 function ResolveWorkingLineIndexPath: string;
 { Unique scratch file in fastfile_temp: ff_<Tag>_<tick>_<tid>.tmp }
@@ -169,6 +172,18 @@ end;
 function FastFileExeDirPath(const AFileName: string): string;
 begin
   Result := IncludeTrailingPathDelimiter(ExtractFilePath(ParamStr(0))) + AFileName;
+end;
+
+function FastFileSettingsPath(const AFileName: string): string;
+var
+  Old: string;
+begin
+  Result := FastFileExeDirPath(AFileName);
+  if FileExists(Result) then Exit;
+  Old := FastFileTempDir + AFileName;
+  { Another instance may move it first: then the new file exists and is the right one. }
+  if FileExists(Old) and not RenameFile(Old, Result) and not FileExists(Result) then
+    Result := Old;
 end;
 
 function ResolveWorkingLineIndexPath: string;

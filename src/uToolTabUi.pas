@@ -777,7 +777,7 @@ end;
 
 function TToolTabForm.PrefsFile: string;
 begin
-  Result := FastFileTempPath('ToolTabs.ini');
+  Result := FastFileSettingsPath('ToolTabs.ini');
 end;
 
 procedure TToolTabForm.RememberOptions;
@@ -785,7 +785,6 @@ var
   Ini: TMemIniFile;
 begin
   try
-    EnsureFastFileTempDir;
     Ini := TMemIniFile.Create(PrefsFile, TEncoding.UTF8);
     try
       SavePrefs(Ini);

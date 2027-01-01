@@ -10,7 +10,7 @@ const
   APPLICATION_NAME = 'FastFile';
   APPLICATION_EDITION = 'Professional';
   APPLICATION_DISPLAY_NAME = APPLICATION_NAME + ' ' + APPLICATION_EDITION;
-  APPLICATION_VERSION = '3.0.5.319';
+  APPLICATION_VERSION = '3.0.5.320';
   APPLICATION_FULLNAME = 'Professional editor for huge text files';
   APPLICATION_DEVELOPER = 'Copyright (c) 2025 - 2026, Hamden Vogel.' + #13#10 + 'All rights reserved.';
   ASKIN_INI = 'ASkin.ini';
@@ -473,7 +473,15 @@ const
     '*******************************************************'#13#10 +
     ''#13#10 +
     '-------------------------------------------------------'#13#10 +
-    '  v3.0.5.319  (2027-01-01)  (current)'#13#10 +
+    '  v3.0.5.320  (2027-01-01)  (current)'#13#10 +
+    '-------------------------------------------------------'#13#10 +
+    '  Preferences beside the program:'#13#10 +
+    '    FastMerge and the Split, Merge and Convert tabs keep their'#13#10 +
+    '      choices in the program folder, like the other settings, and'#13#10 +
+    '      no longer in fastfile_temp. Existing choices are kept.'#13#10 +
+    ''#13#10 +
+    '-------------------------------------------------------'#13#10 +
+    '  v3.0.5.319  (2027-01-01)'#13#10 +
     '-------------------------------------------------------'#13#10 +
     '  Internal: each run of the FastMerge tests uses its own'#13#10 +
     '    preferences. Nothing changes on the screen.'#13#10 +
