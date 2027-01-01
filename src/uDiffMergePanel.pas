@@ -235,6 +235,7 @@ type
     procedure UpdateInfo;
     procedure ShowError(E: Exception);
     procedure NotifyMain(S: THdSide);
+    class function PrefsPath: string; static;
     procedure LoadPrefs;
     procedure SavePrefs;
     function Running: Boolean;
@@ -244,6 +245,9 @@ type
   protected
     procedure Resize; override;
   public
+    class var
+      { Arquivo das preferencias; vazio = DiffMerge.ini em fastfile_temp. Cada teste usa o seu. }
+      PrefsFile: string;
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
     procedure ApplyLanguage;
@@ -3686,6 +3690,12 @@ begin
   if Result then FView.ScrollWheel(ADelta);
 end;
 
+class function TDiffMergePanel.PrefsPath: string;
+begin
+  Result := PrefsFile;
+  if Result = '' then Result := FastFileTempPath('DiffMerge.ini');
+end;
+
 procedure TDiffMergePanel.LoadPrefs;
 var
   Ini: TMemIniFile;
@@ -3698,7 +3708,7 @@ begin
   FAskUndo := True;
   FKeepBig := 0;
   try
-    Ini := TMemIniFile.Create(FastFileTempPath('DiffMerge.ini'), TEncoding.UTF8);
+    Ini := TMemIniFile.Create(PrefsPath, TEncoding.UTF8);
     try
       FOpt.White := THdWhite(EnsureRange(Ini.ReadInteger('Diff', 'White', 0), 0, 2));
       FOpt.IgnoreCase := Ini.ReadBool('Diff', 'IgnoreCase', False);
@@ -3728,7 +3738,7 @@ begin
   { O filtro nao e' guardado: esquecido ligado, esconderia diferencas em outro arquivo. }
   try
     EnsureFastFileTempDir;
-    Ini := TMemIniFile.Create(FastFileTempPath('DiffMerge.ini'), TEncoding.UTF8);
+    Ini := TMemIniFile.Create(PrefsPath, TEncoding.UTF8);
     try
       Ini.WriteInteger('Diff', 'White', Ord(FOpt.White));
       Ini.WriteBool('Diff', 'IgnoreCase', FOpt.IgnoreCase);

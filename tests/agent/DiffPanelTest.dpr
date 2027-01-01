@@ -3330,8 +3330,13 @@ begin
   { Outra semente no segundo parametro: "DiffPanelTest place1 8". }
   RandSeed := 20261227 + StrToIntDef(ParamStr(2), 0);
   SetTimer(0, 0, 300, @WatchModal);
-  Dir := ExtractFilePath(ParamStr(0)) + 'dpt_files_' + ParamStr(1) + '\';
+  { Em "shots" e "map" o segundo parametro e' um caminho: so' a semente entra no nome. }
+  Dir := Format('%sdpt_files_%s_%d\', [ExtractFilePath(ParamStr(0)), ParamStr(1), StrToIntDef(ParamStr(2), 0)]);
+  { Uma execucao interrompida deixa a pasta: cada uma comeca do zero. }
+  if TDirectory.Exists(Dir) then TDirectory.Delete(Dir, True);
   ForceDirectories(Dir);
+  { Preferencias so' desta execucao: o teste desliga a revisao, e isso nao pode passar para outra. }
+  TDiffMergePanel.PrefsFile := Dir + 'DiffMerge.ini';
   SetCurrentLanguage(alPortuguese);
   F := TForm.CreateNew(nil);
   F.Position := poDesigned;

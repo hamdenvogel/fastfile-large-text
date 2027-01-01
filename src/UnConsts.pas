@@ -10,7 +10,7 @@ const
   APPLICATION_NAME = 'FastFile';
   APPLICATION_EDITION = 'Professional';
   APPLICATION_DISPLAY_NAME = APPLICATION_NAME + ' ' + APPLICATION_EDITION;
-  APPLICATION_VERSION = '3.0.5.318';
+  APPLICATION_VERSION = '3.0.5.319';
   APPLICATION_FULLNAME = 'Professional editor for huge text files';
   APPLICATION_DEVELOPER = 'Copyright (c) 2025 - 2026, Hamden Vogel.' + #13#10 + 'All rights reserved.';
   ASKIN_INI = 'ASkin.ini';
@@ -473,7 +473,13 @@ const
     '*******************************************************'#13#10 +
     ''#13#10 +
     '-------------------------------------------------------'#13#10 +
-    '  v3.0.5.318  (2027-01-01)  (current)'#13#10 +
+    '  v3.0.5.319  (2027-01-01)  (current)'#13#10 +
+    '-------------------------------------------------------'#13#10 +
+    '  Internal: each run of the FastMerge tests uses its own'#13#10 +
+    '    preferences. Nothing changes on the screen.'#13#10 +
+    ''#13#10 +
+    '-------------------------------------------------------'#13#10 +
+    '  v3.0.5.318  (2027-01-01)'#13#10 +
     '-------------------------------------------------------'#13#10 +
     '  FastMerge, undoing a save:'#13#10 +
     '    Near the start or the end of the file, the screen goes back to'#13#10 +
