@@ -1,9 +1,10 @@
 # FastFile Professional - Roadmap comercial
 
-**Versao atual: 3.0.5.325 (01/01/2027).**
+**Versao atual: 3.0.5.326 (01/01/2027).**
 
 O documento completo e mantido em
 [src/ROADMAP_COMERCIAL_FASTFILE.md](src/ROADMAP_COMERCIAL_FASTFILE.md).
+A entrega **3.0.5.326** é interna: teste de colar um caminho nos campos de arquivo do FastMerge.
 A entrega **3.0.5.325** faz o mesmo Esc valer por mais que a rede demore a responder.
 A entrega **3.0.5.324** corrige o Esc nos campos de arquivo do FastMerge: logo depois de digitar, ele desiste da lista de sugestões em vez de fechar a aba.
 A entrega **3.0.5.323** guarda a lista de arquivos já comparados ao lado do programa, e não mais em `fastfile_temp`.

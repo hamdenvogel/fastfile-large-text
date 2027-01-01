@@ -30,6 +30,12 @@ type
     StopSeen: Boolean;
     Escapes, Lost: Integer;
     OnRelease: TProc;
+    { Colar: o texto vem daqui, e a area de transferencia de quem usa o computador nao e' tocada. }
+    PasteEdit: TWinControl;
+    PasteText: string;
+    PasteOld: TWndMethod;
+    Pastes: Integer;
+    procedure PasteProc(var Msg: TMessage);
     procedure OnFile(const APath: string; AStage: Integer);
     procedure OnWait(AShow: Boolean; const ATitle, ADetail: string; APercent: Integer;
       var ACancel: Boolean);
@@ -48,6 +54,18 @@ end;
 procedure THook.OnEscape(Sender: TObject);
 begin
   Inc(Escapes);
+end;
+
+procedure THook.PasteProc(var Msg: TMessage);
+begin
+  if Msg.Msg = WM_PASTE then
+  begin
+    Inc(Pastes);
+    SendMessage(PasteEdit.Handle, EM_REPLACESEL, 1, LPARAM(PChar(PasteText)));
+    Msg.Result := 1;
+  end
+  else
+    PasteOld(Msg);
 end;
 
 procedure THook.OnDeactivate(Sender: TObject);
@@ -2299,7 +2317,8 @@ begin
 end;
 
 { Autocompletar dos caminhos. A lista do Windows so' abre no campo com foco, e fecha quando outro
-  programa vem para a frente: se isso acontecer no meio de um roteiro, ele recomeca. }
+  programa vem para a frente: se isso acontecer no meio de um roteiro, ou se alguem usar o teclado
+  ou o mouse, ele recomeca. }
 procedure TestPaths;
 var
   M: TfrmFastMerge;
@@ -2309,10 +2328,32 @@ var
   D: string;
   Names: TStringList;
   Tries, Lost: Integer;
+  Start: Cardinal;
+
+  { Ha' quanto tempo alguem usou o teclado ou o mouse deste computador. }
+  function InputAge: Cardinal;
+  var
+    L: TLastInputInfo;
+  begin
+    L.cbSize := SizeOf(L);
+    GetLastInputInfo(L);
+    Result := GetTickCount - L.dwTime;
+  end;
+
+  function KeysDown: string;
+  var
+    K: Integer;
+  begin
+    Result := '';
+    for K := 8 to 254 do
+      if GetKeyState(K) < 0 then Result := Result + IntToHex(K, 2) + ' ';
+  end;
 
   procedure Note(const AName: string; AOk: Boolean);
   begin
-    Names.AddObject(AName, TObject(Ord(AOk)));
+    if AOk then Names.AddObject(AName, TObject(1))
+    else Names.AddObject(Format('%s [%s] Esc %d, list %s, focus %s, lost %d, input %d ms ago, keys %s', [AName, StringReplace(E.Text, D, '', []), H.Escapes,
+      BoolToStr(E.ListOpen, True), BoolToStr(GetFocus = E.Handle, True), H.Lost, InputAge, KeysDown]), nil);
   end;
 
   procedure TakeFocus;
@@ -2437,6 +2478,44 @@ var
     finally
       uPathEdit.TEdit.SlowMs := 0;
     end;
+    { Ctrl+V conta como digitar: Esc antes da lista so' desiste dela; sem Esc, a lista abre. }
+    H.PasteEdit := E;
+    H.PasteText := D + 'arq';
+    H.PasteOld := E.WindowProc;
+    E.WindowProc := H.PasteProc;
+    uPathEdit.TEdit.SlowMs := 2500;
+    try
+      for var Esc := True downto False do
+      begin
+        E.Perform(CM_RECREATEWND, 0, 0);
+        E.HandleNeeded;
+        { Esquece a letra do caso anterior: aqui so' a colagem conta. }
+        Press(VK_ESCAPE);
+        H.Escapes := 0;
+        H.Pastes := 0;
+        E.Text := '';
+        TypeText(^V);
+        Note('paste: text', (H.Pastes = 1) and (E.Text = D + 'arq'));
+        if Esc then
+        begin
+          Press(VK_ESCAPE);
+          Note('paste: Esc keeps the tab', H.Escapes = 0);
+          Pump(3000);
+          Note('paste: no list later', not E.ListOpen);
+          Press(VK_ESCAPE);
+          Note('paste: the next one closes', H.Escapes = 1);
+        end
+        else
+        begin
+          Note('paste: the list opens', WaitList);
+          Press(VK_ESCAPE);
+          Note('paste: Esc closes only the list', not E.ListOpen and (H.Escapes = 0));
+        end;
+      end;
+    finally
+      uPathEdit.TEdit.SlowMs := 0;
+      E.WindowProc := H.PasteOld;
+    end;
     { Nada parecido na pasta: passado o tempo da procura, um so' Esc fecha. }
     H.Escapes := 0;
     TakeFocus;
@@ -2504,11 +2583,14 @@ begin
         Inc(Tries);
         Names.Clear;
         Lost := H.Lost;
+        Start := GetTickCount;
         Scenario;
-      until (Names.IndexOfObject(nil) < 0) or (H.Lost = Lost) or (Tries = 10);
+        { Shift ou uma letra de quem usa o computador, na janela do teste, tambem muda o resultado. }
+        if InputAge < GetTickCount - Start then Inc(H.Lost);
+      until (Names.IndexOfObject(nil) < 0) or (H.Lost = Lost) or (Tries = 5);
       for var I := 0 to Names.Count - 1 do
         Check('path: ' + Names[I], Names.Objects[I] <> nil);
-      if Tries > 1 then Writeln(Format('  path: another program took the focus, %d tries', [Tries]));
+      if Tries > 1 then Writeln(Format('  path: focus lost, or the computer in use: %d tries', [Tries]));
     end;
   finally
     Application.OnDeactivate := nil;
