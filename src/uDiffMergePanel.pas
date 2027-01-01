@@ -322,7 +322,7 @@ type
 
 implementation
 
-uses
+uses uAsyncWork, uFileFormatConvert, uAppLog, uAppErrors,
   Winapi.ShellAPI, System.Math, System.IniFiles, System.RegularExpressions, uI18n, UnConsts, uBidiLayout,
   uFastFileMsgDlg, uFastMergeDlgs, uFastMergeLog, uSaveUndo, uAnonymize, uDiffVersions, uFastFilePaths, uTextEncoding, uUserPrefs, UnUtils, uPathEdit;
 
@@ -728,6 +728,7 @@ begin
   try
     B.SkinData.SkinSection := 'TOOLBUTTON';
   except
+    on E: Exception do TAppLog.Silent('uDiffMergePanel.AddBtn', E);
   end;
   SetLength(FBtns, Length(FBtns) + 1);
   FBtns[High(FBtns)] := B;
@@ -2518,11 +2519,20 @@ var
   S: THdSide;
   T: TArray<RawByteString>;
   Plus: string;
+  Rule: THdMergeRule;
 begin
-  Screen.Cursor := crHourGlass;
+  Rule := ARule;
   FModel.MarksMaxMs := cMs;
   try
-    M := FModel.FindMarks(ARule, nil, nil, Rows);
+    RunUiWork(TrText('Searching...'),
+      procedure(const AProgress: TConvertProgress; const ACancel: TConvertCancel)
+      begin
+        M := FModel.FindMarks(Rule,
+          function: Boolean
+          begin
+            Result := ACancel();
+          end, nil, Rows);
+      end);
     if FModel.MarksCut then Plus := '+' else Plus := '';
     Result := Format(TrText('FMx.RuleFound: %s %s'), [Num(Rows) + Plus, Num(Length(M)) + Plus]);
     for I := 0 to Min(Length(M), cShow) - 1 do
@@ -2540,7 +2550,6 @@ begin
     end;
   finally
     FModel.MarksMaxMs := 0;
-    Screen.Cursor := crDefault;
   end;
 end;
 
@@ -3399,7 +3408,7 @@ begin
   else if E is EHdLineTooLong then
     FastFileMsgWarn(TrText('DiffX.LongLine'))
   else
-    FastFileMsgError(Format(TrText('Merge.WriteFailed: %s'), [E.Message]));
+    FastFileMsgError(Format(TrText('Merge.WriteFailed: %s'), [UserErrorText(E, 'FastMerge')]));
 end;
 
 { --- outros comandos ----------------------------------------------------------- }
@@ -3728,7 +3737,9 @@ begin
     end;
   except
     { Sem preferencias gravadas: ficam os padroes. }
+    on E: Exception do TAppLog.Silent('uDiffMergePanel.LoadPrefs', E);
   end;
+  if not FileExists(PrefsPath) then SavePrefs;
 end;
 
 procedure TDiffMergePanel.SavePrefs;
@@ -3757,6 +3768,7 @@ begin
       Ini.Free;
     end;
   except
+    on E: Exception do TAppLog.Silent('uDiffMergePanel.SavePrefs', E);
   end;
 end;
 

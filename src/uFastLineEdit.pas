@@ -148,7 +148,7 @@ function RecoverInterruptedFastEdits: Integer;
 
 implementation
 
-uses
+uses uAppLog,
   Math, System.Threading, UnConsts, UnBufferedTextWriter, uLineIndexScan, uFastFilePaths,
   UnUtils, ThreadFileLog, uLineLocator, uBlockTotals;
 
@@ -1003,6 +1003,7 @@ begin
   try
     WaitWrite;
   except
+    on E: Exception do TAppLog.Silent('uFastLineEdit.WaitWriteQuiet', E);
   end;
 end;
 

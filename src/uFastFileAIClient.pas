@@ -41,7 +41,7 @@ function UnescapeJsonUnicodeWide(const S: WideString): WideString;
 
 implementation
 
-uses
+uses uAppLog, uAppErrors,
   Windows, Winapi.WinInet, UnConsts, uUserPrefs, uI18n;
 
 const
@@ -102,6 +102,7 @@ begin
   try
     GFastFileAIProgress(Pct, Phase);
   except
+    on E: Exception do TAppLog.Silent('uFastFileAIClient.FastFileAIInetStatus', E);
   end;
 end;
 
@@ -563,6 +564,7 @@ var
     try
       AOnProgress(APct, APhase);
     except
+      on E: Exception do TAppLog.Silent('uFastFileAIClient.FastFileAIInvokePromptOnce', E);
     end;
   end;
 
@@ -736,9 +738,11 @@ var
   Attempt: Integer;
   InetErr: DWORD;
   Server: TFastFileAIServer;
+  Start: UInt64;
 begin
   Result := False;
   AAnswer := '';
+  Start := GetTickCount64;
   if not CurrentServer(Server, AErrMsg) then Exit;
   for Attempt := 1 to MAX_ATTEMPTS do
   begin
@@ -746,6 +750,14 @@ begin
     if Result or not InetErrorIsTransient(InetErr) or (Attempt = MAX_ATTEMPTS) then
       Break;
     Sleep(800 * Attempt);
+  end;
+  { O pedido e a resposta nunca vao para o log. }
+  if Result then
+    TAppLog.Add('AI', 'OK | ' + FormatFloat('0.00', (GetTickCount64 - Start) / 1000) + ' s')
+  else
+  begin
+    TAppLog.Add('AI', AErrMsg, allError);
+    AErrMsg := UserAiErrorText(AErrMsg);
   end;
   if not Result and Server.Custom then
     AErrMsg := AErrMsg + Format(' [%s:%d]', [Server.Host, Server.Port]);

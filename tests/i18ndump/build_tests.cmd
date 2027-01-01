@@ -145,6 +145,10 @@ dcc64 -B -Q -NS%NS% -U%S% -I%S% -R%S% -E. -NUdcu ..\agent\MruFileTest.dpr
 if errorlevel 1 exit /b 1
 MruFileTest.exe
 if errorlevel 1 exit /b 1
+dcc64 -B -Q -NS%NS% -U%S% -I%S% -R%S% -E. -NUdcu ..\agent\AppLogTest.dpr
+if errorlevel 1 exit /b 1
+AppLogTest.exe
+if errorlevel 1 exit /b 1
 dcc64 -B -Q -NS%NS% -U%S% -I%S% -R%S% -E. -NUdcu ..\agent\HintCardTest.dpr
 if errorlevel 1 exit /b 1
 HintCardTest.exe

@@ -61,7 +61,7 @@ var
 
 implementation
 
-uses
+uses uAppLog,
   UnConsts,
   uI18n, uBidiLayout;
 
@@ -306,6 +306,7 @@ begin
     ABtn.Blend := 0;
     ABtn.Reflected := False;
   except
+    on E: Exception do TAppLog.Silent('UnitPopupFileSearchGallery.StyleItem', E);
   end;
 end;
 

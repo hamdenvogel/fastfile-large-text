@@ -27,11 +27,16 @@ type
 
 var
   DataModule1: TDataModule1;
+  { Arquivos que faltavam e nao puderam ser criados; a janela principal avisa. }
+  SettingsNotRestored: string;
 
 implementation
 
 {$R *.DFM}
 {$R folders.res}
+
+uses
+  uAppLog, uAppErrors, uI18n;
 
 function SkinsFolderReady(const SkinsDir: string): Boolean;
 var
@@ -54,79 +59,46 @@ end;
 
 procedure TDataModule1.LoadInternalConfigs;
 var
-  IniName: string;
-  fullPath: string;
-  folderXMLFile: string;
-  fileXMLFile: string;
-  folderSkins: string;
-  fileSkin: string;
-  fileTexture: string;
-  fileLogo: string;
-  //fileConsumerAI: string;
-begin
-  folderXMLFile := ExtractFilePath(Application.ExeName) + XMLFOLDERS;
-  try
-    if not FileExists(folderXMLFile) then
-      UnUtils.extractResource('FOLDERS', folderXMLFile);
-  except
-    Abort;
-  end;
+  Dir, IniName: string;
 
-  fileXMLFile := ExtractFilePath(Application.ExeName) + XMLFILES;
-  try
-    if not FileExists(fileXMLFile) then
-      UnUtils.extractResource('FILES', fileXMLFile);
-  except
-    Abort;
-  end;
-
-  fileSkin := ExtractFilePath(Application.ExeName) + ASKIN_INI;
-  try
-    if not FileExists(fileSkin) then
-      UnUtils.extractResource('SKINSINI', fileSkin);
-  except
-    Abort;
-  end;
-
-  folderSkins := IncludeTrailingPathDelimiter(ExtractFilePath(Application.ExeName)) + FOLDERSKIN;
-  try
-    if not SkinsFolderReady(folderSkins) then
-      UnUtils.ExtractDirResource('SKINS', folderSkins);
-  except
-    Abort;
-  end;
-
-  fullPath := ExtractFilePath(Application.ExeName);
-  IniName := IncludeTrailingBackslash(fullPath) + ASKIN_INI;
-  if FileExists(IniName) then
+  { Um arquivo que falta volta com o conteudo padrao, que esta' no programa. Uma falha (pasta sem
+    permissao de gravacao, por exemplo) nao impede os outros nem a abertura. }
+  procedure Restore(const AResource, AFile: string);
   begin
-    sStoreUtils.WriteIniStr('FastFile', 'SkinDirectory', IncludeTrailingBackslash(fullPath) + FOLDERSKIN, IniName);  // Skin directory
+    if FileExists(Dir + AFile) then Exit;
+    try
+      UnUtils.extractResource(AResource, Dir + AFile);
+      TAppLog.Add('FastFile', AFile + ': ' + TrText('AppLog.HelpConfig'));
+    except
+      on E: Exception do
+      begin
+        UserErrorText(E, 'LoadInternalConfigs ' + AFile);
+        if SettingsNotRestored <> '' then SettingsNotRestored := SettingsNotRestored + ', ';
+        SettingsNotRestored := SettingsNotRestored + AFile;
+      end;
+    end;
   end;
 
-  fileTexture := ExtractFilePath(Application.ExeName) + TEXTURE;
+begin
+  Dir := ExtractFilePath(Application.ExeName);
+  IniName := Dir + ASKIN_INI;
+  Restore('FOLDERS', XMLFOLDERS);
+  Restore('FILES', XMLFILES);
+  Restore('SKINSINI', ASKIN_INI);
   try
-    if not FileExists(fileTexture) then
-      UnUtils.extractResource('TEXTURE', fileTexture);
+    if not SkinsFolderReady(Dir + FOLDERSKIN) then
+      UnUtils.ExtractDirResource('SKINS', Dir + FOLDERSKIN);
   except
-    Abort;
+    on E: Exception do TAppLog.Silent('LoadInternalConfigs skins', E);
   end;
-
-  fileLogo := ExtractFilePath(Application.ExeName) + LOGO;
   try
-    if not FileExists(fileLogo) then
-      UnUtils.extractResource('LOGO', fileLogo);
+    if FileExists(IniName) then
+      sStoreUtils.WriteIniStr('FastFile', 'SkinDirectory', Dir + FOLDERSKIN, IniName);  // Skin directory
   except
-    Abort;
+    on E: Exception do TAppLog.Silent('LoadInternalConfigs SkinDirectory', E);
   end;
-
-  (*fileConsumerAI := ExtractFilePath(Application.ExeName) + CONSUMERAI;
-  try
-    if not FileExists(fileConsumerAI) then
-      UnUtils.extractResource('CONSUMERAI', fileConsumerAI);
-  except
-    Abort;
-  end; *)
-
+  Restore('TEXTURE', TEXTURE);
+  Restore('LOGO', LOGO);
 end;
 
 end.

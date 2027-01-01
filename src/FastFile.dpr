@@ -64,6 +64,12 @@ uses
   uKeyDiff in 'uKeyDiff.pas',
   uSaveUndo in 'uSaveUndo.pas',
   uFastMergeLog in 'uFastMergeLog.pas',
+  uAppLog in 'uAppLog.pas',
+  uAppErrors in 'uAppErrors.pas',
+  uInputGuard in 'uInputGuard.pas',
+  uAsyncWork in 'uAsyncWork.pas',
+  uI18n in 'uI18n.pas',
+  uI18nAppLog in 'uI18nAppLog.pas',
   uKeyDiffPanel in 'uKeyDiffPanel.pas',
   uPatchApply in 'uPatchApply.pas',
   uFastMergeDlgs in 'uFastMergeDlgs.pas',
@@ -182,13 +188,12 @@ begin
 {$ENDIF}
   if Map = 0 then
   begin
-    sShowMessage(Format('Could not create single-instance lock (error %d).',
-      [GetLastError]));
+    sShowMessage(UserOsErrorText(GetLastError, 'Single-instance lock'));
     Halt;
   end
   else if GetLastError = ERROR_ALREADY_EXISTS then
   begin
-    sShowMessage('This application is already running');
+    sShowMessage(TrText('App.AlreadyRunning'));
     Halt;
   end; //End checking for one instance
 

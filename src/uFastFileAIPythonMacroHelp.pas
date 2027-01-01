@@ -25,7 +25,7 @@ function EnsurePythonStdImports(const Src: string): string;
 
 implementation
 
-uses
+uses uAppLog,
   SysUtils, Windows, Messages, Forms, Controls, Dialogs, ExtCtrls, Graphics,
   Menus, Clipbrd, Math, Types,
   UnConsts, uPosBMH, uFastFileAIClient, uFastFileAIScreenHelp, uI18n, uTextEncoding,
@@ -1428,6 +1428,7 @@ begin
     else
       FRecent.SaveToFile(Path, TEncoding.UTF8);
   except
+    on E: Exception do TAppLog.Silent('uFastFileAIPythonMacroHelp.SaveRecent', E);
   end;
 end;
 

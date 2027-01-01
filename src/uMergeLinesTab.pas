@@ -95,7 +95,7 @@ type
 
 implementation
 
-uses
+uses uAppErrors,
   System.Math, System.StrUtils, Vcl.Graphics, Vcl.Clipbrd, Winapi.CommCtrl, uI18n, uFastFileMsgDlg,
   UnConsts, uUserPrefs, uBidiLayout, uFastFileScale, uFileParts, uFilePartsTabs, uTextEncoding, UnUtils,
   uDiskSpaceCheck;
@@ -666,7 +666,7 @@ begin
     if N = 0 then FastFileMsgInfo(TrText('MergeLines.ImportHint'));
   except
     on E: Exception do
-      FastFileMsgInfo(E.Message);
+      FastFileMsgError(UserErrorText(E, 'MergeLines'));
   end;
 end;
 
@@ -706,7 +706,7 @@ begin
       L.SaveToFile(D.FileName, TEncoding.UTF8);
       Status(ExtractFileName(D.FileName));
     except
-      on E: Exception do FastFileMsgInfo(E.Message);
+      on E: Exception do FastFileMsgError(UserErrorText(E, 'MergeLines'));
     end;
   finally
     L.Free;

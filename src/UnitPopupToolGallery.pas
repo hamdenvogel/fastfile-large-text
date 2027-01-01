@@ -97,7 +97,7 @@ implementation
 
 {$R *.dfm}
 
-uses
+uses uAppLog,
   uI18n, uBidiLayout;
 
 const
@@ -356,6 +356,7 @@ begin
       H.SkinData.SkinSection := 'TRANSPARENT';
       H.SkinData.CustomColor := True;
     except
+      on E: Exception do TAppLog.Silent('UnitPopupToolGallery.EnsureItemHosts', E);
     end;
     H.Parent := pnlBody;
     if Idx >= 0 then
@@ -416,6 +417,7 @@ begin
     ABtn.Blend := 0;
     ABtn.Reflected := False;
   except
+    on E: Exception do TAppLog.Silent('UnitPopupToolGallery.StyleItemBtn', E);
   end;
 end;
 
@@ -842,6 +844,7 @@ begin
       pnlSearchRow.SkinData.SkinSection := 'TRANSPARENT';
       pnlSearchRow.SkinData.CustomColor := True;
     except
+      on E: Exception do TAppLog.Silent('UnitPopupToolGallery.StyleSearchBox', E);
     end;
   end;
 
@@ -865,6 +868,7 @@ begin
       btnSearchGlyph.Blend := 0;
       btnSearchGlyph.Reflected := False;
     except
+      on E: Exception do TAppLog.Silent('UnitPopupToolGallery.StyleSearchBox', E);
     end;
   end;
 
@@ -888,6 +892,7 @@ begin
       btnClearSearch.Blend := 0;
       btnClearSearch.Reflected := False;
     except
+      on E: Exception do TAppLog.Silent('UnitPopupToolGallery.StyleSearchBox', E);
     end;
   end;
 
@@ -903,6 +908,7 @@ begin
       edtGallerySearch.SkinData.SkinSection := 'TRANSPARENT';
       edtGallerySearch.BoundLabel.Active := False;
     except
+      on E: Exception do TAppLog.Silent('UnitPopupToolGallery.StyleSearchBox', E);
     end;
   end;
 
@@ -946,6 +952,7 @@ begin
       try
         pnlAccent.SkinData.CustomColor := True;
       except
+        on E: Exception do TAppLog.Silent('UnitPopupToolGallery.PrepareLayout', E);
       end;
       pnlAccent.Color := $00E8A060;
       pnlAccent.ParentBackground := False;
@@ -963,6 +970,7 @@ begin
         pnlGalleryHeader.SkinData.CustomColor := False;
         pnlGalleryHeader.SkinData.SkinSection := 'TRANSPARENT';
       except
+        on E: Exception do TAppLog.Silent('UnitPopupToolGallery.PrepareLayout', E);
       end;
     end;
 

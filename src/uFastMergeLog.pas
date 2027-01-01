@@ -19,7 +19,7 @@ type
 implementation
 
 uses
-  Winapi.Windows, System.SysUtils, System.Classes, uFastFilePaths;
+  Winapi.Windows, System.SysUtils, System.Classes, uFastFilePaths, uAppLog;
 
 const
   cFile = 'FastMerge.log';
@@ -44,6 +44,8 @@ var
 begin
   L := FormatDateTime('yyyy-mm-dd hh:nn:ss', Now) + '  ' +
     StringReplace(StringReplace(ALine, #13, ' ', [rfReplaceAll]), #10, ' ', [rfReplaceAll]);
+  { O log comum mostra o de todas as telas. }
+  TAppLog.Add('FastMerge', ALine);
   while GLines.Count >= cMaxLines do GLines.Delete(0);
   GLines.Add(L);
   if not ToFile then Exit;

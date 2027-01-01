@@ -51,7 +51,7 @@ procedure HideFastFileAppNotice;
 
 implementation
 
-uses
+uses uAppLog,
   UnConsts,
   uI18n, uBidiLayout;
 
@@ -111,6 +111,7 @@ begin
     APnl.SkinData.CustomColor := True;
     APnl.SkinData.SkinSection := 'TRANSPARENT';
   except
+    on E: Exception do TAppLog.Silent('uFastFileNotice.ForcePnl', E);
   end;
 end;
 
@@ -400,6 +401,7 @@ begin
   try
     GAppNotice.BtnX.SkinData.SkinSection := 'TOOLBUTTON';
   except
+    on E: Exception do TAppLog.Silent('uFastFileNotice.EnsureAppNotice', E);
   end;
 
   GAppNotice.LblTitle := TLabel.Create(AHost);
@@ -433,6 +435,10 @@ var
   BL: IInterface;
 begin
   if not Assigned(AHost) then Exit;
+  if AKind = fnkWarning then
+    TAppLog.Add('', ATitle + ': ' + ADetail, allWarn)
+  else
+    TAppLog.Add('', ATitle + ': ' + ADetail);
   BL := BidiLayoutScope([AHost]);
   EnsureAppNotice(AHost);
   if not Assigned(GAppNotice) or not Assigned(GAppNotice.Pnl) then Exit;

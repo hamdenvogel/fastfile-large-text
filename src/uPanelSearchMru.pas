@@ -33,6 +33,9 @@ function PanelSearchMruDecode(const AEncoded: string): string;
 
 implementation
 
+uses
+  uAppLog;
+
 function PanelSearchMruEncode(const APattern: string): string;
 begin
   Result := StringReplace(APattern, '\', '\\', [rfReplaceAll]);
@@ -93,6 +96,7 @@ begin
   try
     Save;
   except
+    on E: Exception do TAppLog.Silent('uPanelSearchMru.Destroy', E);
   end;
   FreeAndNil(FItems);
   inherited Destroy;

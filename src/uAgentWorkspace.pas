@@ -375,7 +375,7 @@ type
 
 implementation
 
-uses
+uses uAppLog, uAppErrors,
   UnConsts,
   Types, Dialogs, Math, ShellAPI, Generics.Collections, Clipbrd,
   StrUtils, uI18n, uAgentLoop, uFastFileMsgDlg, uLineDiffCore, uFastFilePaths, uSearchCommands,
@@ -503,11 +503,8 @@ begin
     Result := TrText('Agent.AskNoAnswer')
   else if AErr = 'no client' then
     Result := TrText('Assistant.Error.Network')
-  else if StartsText('HTTP ', AErr) or StartsText('Internet', AErr) or StartsText('HttpOpenRequest', AErr) or
-    StartsText('HttpSendRequest', AErr) or (PosBMH('gzip', AErr) > 0) or (PosBMH('UTF-8', AErr) > 0) then
-    Result := TrText('Assistant.Error.Network') + ' (' + AErr + ')'
   else
-    Result := AErr;
+    Result := UserAiErrorText(AErr);
 end;
 
 procedure PostNote(AWnd: HWND; AMsg: Cardinal; ANote: TAgentNote);
@@ -599,7 +596,7 @@ begin
     except
       on E: Exception do
         if Err = '' then
-          Err := E.Message;
+          Err := UserErrorText(E, 'AgentWorkspace');
     end;
     Note := TAgentNote.Create;
     Note.Text := Ans;
@@ -759,6 +756,7 @@ var
     try
       Result.SkinData.SkinSection := 'TOOLBUTTON';
     except
+      on E: Exception do TAppLog.Silent('uAgentWorkspace.BuildUi', E);
     end;
     Result.Height := Dpi(24);
     Result.Width := Dpi(60);
@@ -2505,7 +2503,7 @@ begin
         on E: Exception do
         begin
           { Not saved: keep the area as it is so nothing is lost. }
-          lblStatus.Caption := TrText('Agent.NewSaveFailed') + ' ' + E.Message;
+          lblStatus.Caption := TrText('Agent.NewSaveFailed') + ' ' + UserErrorText(E, 'AgentWorkspace');
           Exit;
         end;
       end;
@@ -2743,7 +2741,7 @@ begin
           Err := NoAnswer;
       except
         on E: Exception do
-          Err := E.Message;
+          Err := UserErrorText(E, 'AgentWorkspace');
       end;
       Note := TAgentNote.Create;
       Note.Text := string(Ans);
@@ -4489,7 +4487,7 @@ begin
   except
     on Ex: Exception do
     begin
-      N.Text := Chr(Ord('0') + PV_INFO) + #9 + Ex.Message;
+      N.Text := Chr(Ord('0') + PV_INFO) + #9 + UserErrorText(Ex, 'AgentWorkspace.Preview');
       N.Revised := IntToStr(Gen);
     end;
   end;
@@ -5661,7 +5659,7 @@ begin
           on Ex: Exception do
           begin
             Failed := True;
-            FailText := TrText('Could not apply the edit.') + ' ' + Ex.Message;
+            FailText := TrText('Could not apply the edit.') + ' ' + UserErrorText(Ex, 'AgentWorkspace.Apply');
           end;
         end;
       finally

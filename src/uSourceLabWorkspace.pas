@@ -180,7 +180,7 @@ type
 
 implementation
 
-uses
+uses uAppErrors,
   UnConsts, Types, ShellAPI, Clipbrd, IOUtils,
   uI18n, uFastFileAIClient, uFastFileAIScreenHelp, uSourceCodeHelpDlg,
   uFastFileMsgDlg, uFastFileAssistantHost, uBidiLayout, uFastFileScale;
@@ -237,7 +237,7 @@ begin
     on E: Exception do
     begin
       Note.Ok := False;
-      Note.Err := E.Message;
+      Note.Err := UserErrorText(E, 'SourceLab');
     end;
   end;
   if not PostMessage(FWnd, WM_APP + 91, 0, LPARAM(Note)) then
@@ -1778,7 +1778,7 @@ begin
     Result := True;
   except
     on E: Exception do
-      AErr := E.Message;
+      AErr := UserErrorText(E, 'SourceLab');
   end;
 end;
 
@@ -1806,7 +1806,7 @@ begin
     on E: Exception do
     begin
       SetBusy(False);
-      AppendLog(TrText('SrcLab.Log.AIFailed') + ' ' + E.Message);
+      AppendLog(TrText('SrcLab.Log.AIFailed') + ' ' + UserErrorText(E, 'SourceLab'));
       Exit;
     end;
   end;
@@ -1904,7 +1904,7 @@ begin
     on E: Exception do
     begin
       SetBusy(False);
-      AppendLog(TrText('SrcLab.Log.AIFailed') + ' ' + E.Message);
+      AppendLog(TrText('SrcLab.Log.AIFailed') + ' ' + UserErrorText(E, 'SourceLab'));
       Exit;
     end;
   end;

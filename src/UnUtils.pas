@@ -100,7 +100,7 @@ type
 
 implementation
 
-uses
+uses uAppErrors,
   uI18n, uFastFileMsgDlg;
 
 function DefaultDateFormat(const Value: string): string;
@@ -1814,7 +1814,7 @@ begin
     TryDeleteFileWithRetry(TempPath, 12, 80);
     Exit;
   end;
-  ErrMsg := Format(TrText('Could not finalize save (rename). Error %d: %s'), [LastErr, SysErrorMessage(LastErr)]);
+  ErrMsg := UserOsErrorText(LastErr, 'TryRenameTempOverTarget');
   TryDeleteFileWithRetry(TempPath, 8, 50);
 end;
 

@@ -29,7 +29,7 @@ function FastFileMsgYesNoCheck(const AMsg, ACaption, ACheckCaption: string;
 
 implementation
 
-uses
+uses uAppLog,
   Math, uI18n, uFastFileScale, UnConsts, uBidiLayout;
 
 const
@@ -704,6 +704,18 @@ begin
   Invalidate;
 end;
 
+{ O botao escolhido, para o log. }
+function ResultCaption(AResult: Integer): string;
+begin
+  case AResult of
+    mrYes: Result := TrText('Yes');
+    mrNo: Result := TrText('No');
+    mrCancel: Result := TrText('Cancel');
+  else
+    Result := 'OK';
+  end;
+end;
+
 function RunMsgDlg(const AMsg: string; AKind: TFfMsgKind;
   Buttons: TMsgDlgButtons; const ACaption: string;
   ADefaultBtn: TMsgDlgBtn; const ACheckCaption: string; var AChecked: Boolean): Integer;
@@ -730,6 +742,12 @@ begin
       Cap := TrText('Information');
     end;
 
+  case AKind of
+    fmkError: TAppLog.Add('', Cap + ': ' + Body, allError);
+    fmkWarning: TAppLog.Add('', Cap + ': ' + Body, allWarn);
+  else
+    TAppLog.Add('', Cap + ': ' + Body);
+  end;
   if Buttons = [] then
     Buttons := [mbOK];
   if ADefaultBtn in Buttons then
@@ -781,6 +799,8 @@ begin
           Frm.ActiveControl := TButton(Frm.FBtnRow.Controls[I]);
 
     Result := Frm.ShowModal;
+    if AKind = fmkConfirm then
+      TAppLog.Add('', Cap + ' -> ' + StringReplace(ResultCaption(Result), '&', '', []));
     if Assigned(Frm.FCheck) then
       AChecked := Frm.FCheck.Checked;
   finally

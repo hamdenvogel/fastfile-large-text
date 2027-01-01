@@ -655,13 +655,14 @@ type
   end;
 
 { Arquivos com historico de sessao, do mais recente para o mais antigo. }
+procedure CollectHistorySourcesUi(AList: TStrings);
 procedure CollectHistorySourceFiles(AList: TStrings);
 
 implementation
 
 {$R *.dfm}
 
-uses
+uses uAppLog, uAsyncWork, uFileFormatConvert, uAppErrors,
   Math, Types, ClipBrd, CommCtrl, sDateUtils,
   uI18n, uFileSessionHistory, uSmoothLoading, uLineEditor, UnConsts,
   StrUtils, uAnonymize, uDiskSpaceCheck, uTextEncoding, uFastFileMsgDlg, uUserPrefs,
@@ -3990,6 +3991,7 @@ begin
       Synchronize(SyncApply);
     end;
     except
+      on E: Exception do TAppLog.Silent('uCompareMergeUI.Execute', E);
     end;
   finally
     if FShowLoadingUI then
@@ -4264,6 +4266,7 @@ begin
       else
         SL.SaveToFile(HistMruHiddenFile, TEncoding.UTF8);
     except
+      on E: Exception do TAppLog.Silent('uCompareMergeUI.HistMruSaveHidden', E);
     end;
   finally
     SL.Free;
@@ -4404,6 +4407,28 @@ begin
     AList.Add(Entries[i].Path);
 end;
 
+{ O mesmo, sem parar a tela quando o historico tem muitos arquivos. Cancelado: lista vazia. }
+procedure CollectHistorySourcesUi(AList: TStrings);
+var
+  L: TStringList;
+begin
+  L := TStringList.Create;
+  try
+    try
+      RunUiWork(TrText('Searching...'),
+        procedure(const AProgress: TConvertProgress; const ACancel: TConvertCancel)
+        begin
+          CollectHistorySourceFiles(L);
+        end, False);
+    except
+      on E: Exception do L.Clear;
+    end;
+    AList.Assign(L);
+  finally
+    L.Free;
+  end;
+end;
+
 procedure TfrmCompareMerge.btnHistSourceMruClick(Sender: TObject);
 begin
   if FClosing then Exit;
@@ -4447,12 +4472,7 @@ begin
   if Assigned(FormPopupMruList) and FormPopupMruList.Visible then Exit;
   if not Assigned(FHistSourceItems) then
     FHistSourceItems := TStringList.Create;
-  Screen.Cursor := crHourGlass;
-  try
-    CollectHistorySourceFiles(FHistSourceItems);
-  finally
-    Screen.Cursor := crDefault;
-  end;
+  CollectHistorySourcesUi(FHistSourceItems);
   if FHistSourceItems.Count = 0 then
   begin
     FastFileMessageBox(PChar(TrText('Hist.SourceMruEmpty')), PChar(Caption),
@@ -5615,7 +5635,9 @@ end;
 procedure TfrmCompareMerge.RewriteJournal(const AConfirmMsg: string);
 var
   LogPath: string;
-  Removed: Integer;
+  Removed, N: Integer;
+  Ok: Boolean;
+  Code: DWORD;
 begin
   if FClosing or Assigned(FHistoryReloadThread) then Exit;
   if Trim(FDefaultLeft) = '' then Exit;
@@ -5629,18 +5651,24 @@ begin
   if FastFileMessageBox(PChar(AConfirmMsg), PChar(TrText('Hist.ClearTitle')),
        MB_YESNO or MB_ICONQUESTION or MB_DEFBUTTON2) <> IDYES then
     Exit;
-  Screen.Cursor := crHourGlass;
-  try
-    StopChgThreads;
-    if not FFHistoryRewrite(LogPath, HistKeepLine, Removed) then
+  StopChgThreads;
+  Ok := False;
+  Code := 0;
+  N := 0;
+  { Sem cancelar: HistKeepLine so' le' o que foi marcado, e a tela esta' bloqueada. }
+  RunUiWork(TrText('Hist.ClearTitle'),
+    procedure(const AProgress: TConvertProgress; const ACancel: TConvertCancel)
     begin
-      FastFileMessageBox(
-        PChar(Format(TrText('Hist.DeleteFailed: %s'), [SysErrorMessage(GetLastError)])),
-        PChar(Caption), MB_OK or MB_ICONERROR);
-      Exit;
-    end;
-  finally
-    Screen.Cursor := crDefault;
+      Ok := FFHistoryRewrite(LogPath, HistKeepLine, N);
+      if not Ok then Code := GetLastError;
+    end, False);
+  Removed := N;
+  if not Ok then
+  begin
+    FastFileMessageBox(
+      PChar(Format(TrText('Hist.DeleteFailed: %s'), [UserOsErrorText(Code, 'History')])),
+      PChar(Caption), MB_OK or MB_ICONERROR);
+    Exit;
   end;
   ChgClearSelection;
   if Assigned(FJrnSel) then
@@ -7014,7 +7042,7 @@ begin
       MessageDlg(TrText('Hist.Restore.Failed'), mtWarning, [mbOK], 0);
   except
     on E: Exception do
-      MessageDlg(Format(TrText('Hist.Restore.FailedDetail'), [E.Message]), mtError, [mbOK], 0);
+      MessageDlg(Format(TrText('Hist.Restore.FailedDetail'), [UserErrorText(E, 'HistRestore')]), mtError, [mbOK], 0);
   end;
 end;
 
@@ -9044,6 +9072,7 @@ begin
   try
     ABtn.SkinData.SkinSection := 'TOOLBUTTON';
   except
+    on E: Exception do TAppLog.Silent('uCompareMergeUI.StyleHistExportBtn', E);
   end;
 end;
 
@@ -11250,7 +11279,7 @@ begin
     if not DeleteFile(LogPath) then
     begin
       FastFileMessageBox(
-        PChar(Format(TrText('Hist.ClearFailed: %s'), [SysErrorMessage(GetLastError)])),
+        PChar(Format(TrText('Hist.ClearFailed: %s'), [UserOsErrorText(GetLastError, 'History')])),
         PChar(Caption), MB_OK or MB_ICONERROR);
       Exit;
     end;

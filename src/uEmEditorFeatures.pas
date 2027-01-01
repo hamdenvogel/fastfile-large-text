@@ -30,7 +30,7 @@ function RunDeleteDuplicateLinesDialog(AOwner: TComponent;
 
 implementation
 
-uses
+uses uAppErrors,
   Windows, Forms, Controls, StdCtrls, ExtCtrls, Dialogs, ComCtrls, Math,
   uI18n, uMMF, uSmoothLoading, UnBufferedTextWriter, UnUtils, uFastFilePaths, UnConsts,
   uTextEncoding, uDiskSpaceCheck, uEolPolicy, uFileFormatConvert, MainUnit;
@@ -1676,7 +1676,7 @@ begin
     Next := AParts[I];
     Temp := Result + '.mrg';
     if not MergeTwoSortedPartFiles(Result, Next, Temp) then
-      raise Exception.Create(TrText('EmEditor.MergeFailed'));
+      raise EUserError.Create(TrText('EmEditor.MergeFailed'));
     UnUtils.TryDeleteFileWithRetry(Result, 8, 60);
     UnUtils.TryDeleteFileWithRetry(Next, 8, 60);
     Result := Temp;
@@ -2080,7 +2080,7 @@ begin
       FSuccess := True;
     except
       on E: Exception do
-        FErrorMsg := E.Message;
+        FErrorMsg := UserErrorText(E, 'EmEditorStats');
     end;
   finally
     TfrmSmoothLoading.ResetCancel;

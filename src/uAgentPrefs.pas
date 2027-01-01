@@ -82,7 +82,7 @@ const
 
 implementation
 
-uses
+uses uAppLog,
   SysUtils, Math, IniFiles, Forms, UnConsts, uUserPrefs, uFastFileAssistantMap, uFastFilePaths;
 
 function AgentIniPath: string; forward;
@@ -211,6 +211,7 @@ begin
       Ini.Free;
     end;
   except
+    on E: Exception do TAppLog.Silent('uAgentPrefs.SaveAgentRecent', E);
   end;
 end;
 
@@ -239,6 +240,7 @@ begin
       Ini.Free;
     end;
   except
+    on E: Exception do TAppLog.Silent('uAgentPrefs.LoadAgentSession', E);
   end;
 end;
 
@@ -260,6 +262,7 @@ begin
       Ini.Free;
     end;
   except
+    on E: Exception do TAppLog.Silent('uAgentPrefs.SaveAgentSession', E);
   end;
 end;
 
@@ -312,6 +315,7 @@ begin
       Ini.Free;
     end;
   except
+    on E: Exception do TAppLog.Silent('uAgentPrefs.SaveAgentRootRecent', E);
   end;
 end;
 
@@ -382,6 +386,7 @@ begin
       Ini.Free;
     end;
   except
+    on E: Exception do TAppLog.Silent('uAgentPrefs.SaveAgentFolderRecent', E);
   end;
 end;
 

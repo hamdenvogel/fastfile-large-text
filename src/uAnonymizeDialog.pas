@@ -65,7 +65,7 @@ function AnonLastOptions: TAnonOptions;
 
 implementation
 
-uses
+uses uAppErrors,
   Menus, uI18n, uTextEncoding, uFastFileScale, uSmoothLoading, UnConsts, uUserPrefs,
   uBidiLayout;
 
@@ -1271,7 +1271,7 @@ begin
     begin
       FResult.Kind := FKind;
       FResult.Success := False;
-      FResult.ErrorMsg := E.Message;
+      FResult.ErrorMsg := UserErrorText(E, 'AnonymizeDialog');
     end;
   end;
 end;

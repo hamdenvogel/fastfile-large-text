@@ -92,6 +92,7 @@ type
     ShowControlHints: Boolean;
     WordWrap: Boolean;
     ShowAssistant: Boolean;
+    LogToFile: Boolean;
     { Off by default: HTTPS to the AI gateway must match the certificate host name. }
     AiIgnoreCertCnInvalid: Boolean;
     { Blank = FastFile AI gateway. Kept as typed, even if invalid: the AI client then
@@ -138,10 +139,12 @@ function PrefAskBeforeOpen: Boolean;
 function PrefShowLineHints: Boolean;
 function PrefShowControlHints: Boolean;
 function PrefWordWrap: Boolean;
+function PrefLogToFile: Boolean;
 function PrefShowAssistant: Boolean;
 { A checkbox of the Read tab changed: kept and saved right away. }
 procedure SetPrefWordWrap(const AIniPath: string; AValue: Boolean);
 { The caller saves this one. }
+procedure SetPrefLogToFile(AValue: Boolean);
 procedure SetPrefShowAssistant(AValue: Boolean);
 function PrefAiIgnoreCertCnInvalid: Boolean;
 { Safe to call from the AI worker threads. }
@@ -155,7 +158,7 @@ function ClampUserPrefInt(AValue, AMin, AMax, ADefault: Integer): Integer;
 
 implementation
 
-uses
+uses uAppLog,
   Windows, IniFiles, UnConsts;
 
 var
@@ -235,6 +238,7 @@ begin
   V.ShowControlHints := True;
   V.WordWrap := False;
   V.ShowAssistant := True;
+  V.LogToFile := False;
   V.AiIgnoreCertCnInvalid := False;
   V.AiServerUrl := '';
   V.AiServerModel := '';
@@ -343,10 +347,11 @@ end;
 procedure LoadUserPrefs(const AIniPath: string);
 var
   Ini: TIniFile;
+  NewFile: Boolean;
 begin
   EnsureLoaded;
   ApplyDefaults(GPrefs);
-  if (AIniPath = '') or (not FileExists(AIniPath)) then
+  if AIniPath = '' then
   begin
     ClampAll(GPrefs);
     PublishAiServer;
@@ -354,6 +359,7 @@ begin
   end;
   Ini := TIniFile.Create(AIniPath);
   try
+    NewFile := not Ini.SectionExists(INI_SECTION_USER_PREFS);
     GPrefs.FilterRecentMax := ReadPrefInt(Ini, 'FilterRecentMax',
       DEF_FILTER_RECENT_MAX, MIN_FILTER_RECENT_MAX, MAX_FILTER_RECENT_MAX);
     GPrefs.AssistantRecentMax := ReadPrefInt(Ini, 'AssistantRecentMax',
@@ -411,6 +417,7 @@ begin
     { Older versions only had AssistantShowOnStartup. }
     GPrefs.ShowAssistant := Ini.ReadBool(INI_SECTION_UI_PREFS, 'ShowAssistantPanel',
       Ini.ReadInteger(APPLICATION_NAME, 'AssistantShowOnStartup', 1) <> 0);
+    GPrefs.LogToFile := Ini.ReadBool(INI_SECTION_USER_PREFS, 'LogToFile', False);
     GPrefs.AiIgnoreCertCnInvalid := Ini.ReadBool(INI_SECTION_USER_PREFS,
       'AiIgnoreCertCnInvalid', False);
     GPrefs.AiServerUrl := Ini.ReadString(INI_SECTION_USER_PREFS, 'AiServerUrl', '');
@@ -423,8 +430,16 @@ begin
     Ini.Free;
   end;
   ClampAll(GPrefs);
+  TAppLog.ToFile := GPrefs.LogToFile;
   PublishAiServer;
   ApplyLocaleFromUserPrefs;
+  { Arquivo novo ou apagado: as preferencias voltam a existir nele, com os valores padrao. }
+  if NewFile then
+    try
+      SaveUserPrefs(AIniPath);
+    except
+      on E: Exception do TAppLog.Silent('LoadUserPrefs', E);
+    end;
 end;
 
 procedure SaveUserPrefs(const AIniPath: string);
@@ -433,6 +448,7 @@ var
 begin
   EnsureLoaded;
   ClampAll(GPrefs);
+  TAppLog.ToFile := GPrefs.LogToFile;
   if AIniPath = '' then Exit;
   Ini := TIniFile.Create(AIniPath);
   try
@@ -466,6 +482,7 @@ begin
     Ini.WriteBool(INI_SECTION_UI_PREFS, 'ShowControlHints', GPrefs.ShowControlHints);
     Ini.WriteBool(INI_SECTION_UI_PREFS, 'WordWrap', GPrefs.WordWrap);
     Ini.WriteBool(INI_SECTION_UI_PREFS, 'ShowAssistantPanel', GPrefs.ShowAssistant);
+    Ini.WriteBool(INI_SECTION_USER_PREFS, 'LogToFile', GPrefs.LogToFile);
     Ini.WriteBool(INI_SECTION_USER_PREFS, 'AiIgnoreCertCnInvalid',
       GPrefs.AiIgnoreCertCnInvalid);
     Ini.WriteString(INI_SECTION_USER_PREFS, 'AiServerUrl', GPrefs.AiServerUrl);
@@ -666,6 +683,19 @@ function PrefWordWrap: Boolean;
 begin
   EnsureLoaded;
   Result := GPrefs.WordWrap;
+end;
+
+function PrefLogToFile: Boolean;
+begin
+  EnsureLoaded;
+  Result := GPrefs.LogToFile;
+end;
+
+procedure SetPrefLogToFile(AValue: Boolean);
+begin
+  EnsureLoaded;
+  GPrefs.LogToFile := AValue;
+  TAppLog.ToFile := AValue;
 end;
 
 function PrefShowAssistant: Boolean;

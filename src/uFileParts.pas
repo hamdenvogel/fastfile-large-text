@@ -104,7 +104,7 @@ procedure WritePieces(const ADest, ASource: string; const APieces: TMergePieces;
 
 implementation
 
-uses
+uses uAppErrors,
   System.Math, uI18n, uEolPolicy, uFileFormatConvert, uFastLineSearch, uLineLocator,
   uFastFilePaths, UnUtils;
 
@@ -602,12 +602,12 @@ var
   procedure CheckCount(const ACount: Int64);
   begin
     if ACount > AOpt.MaxParts then
-      raise Exception.Create(Format(TrText('Split.TooManyParts'), [ACount, AOpt.MaxParts]));
+      raise EUserError.Create(Format(TrText('Split.TooManyParts'), [ACount, AOpt.MaxParts]));
   end;
 
   procedure TooSmall;
   begin
-    raise Exception.Create(TrText('Could not compute split boundaries: file too small for the requested number of parts.'));
+    raise EUserError.Create(TrText('Could not compute split boundaries: file too small for the requested number of parts.'));
   end;
 
   { Pelo indice em disco: nenhuma leitura do arquivo inteiro. }
@@ -657,7 +657,7 @@ begin
   Plan := System.Default(TPartPlan);
   L := TextLayoutOf(ASource);
   if L.Size <= Length(L.Bom) then
-    raise Exception.Create(TrText('Source file is empty.'));
+    raise EUserError.Create(TrText('Source file is empty.'));
   Plan.Size := L.Size;
   if (AOpt.Rule in [prEqualLines, prEqualSize]) and (AOpt.Parts < 2) then TooSmall;
   if (AOpt.Rule = prMaxLines) and (AOpt.MaxLines < 1) then TooSmall;
@@ -740,7 +740,7 @@ begin
         end;
       end;
       if Plan.Ends = nil then
-        raise Exception.Create(Format(
+        raise EUserError.Create(Format(
           TrText('Not enough lines in the file for this many parts (lines: %d, parts: %d).'),
           [Total, N]));
       Plan.Lines := Total;
@@ -869,16 +869,16 @@ var
   NeedBreak: Boolean;
 begin
   if AParts.Count = 0 then
-    raise Exception.Create(TrText('MergeFiles.Join.NoPartsFound'));
+    raise EUserError.Create(TrText('MergeFiles.Join.NoPartsFound'));
   Total := 0;
   Done := 0;
   SetLength(Lay, AParts.Count);
   for I := 0 to AParts.Count - 1 do
   begin
     if not FileExists(AParts[I]) then
-      raise Exception.Create(TrText('Source file not found.') + ' (' + AParts[I] + ')');
+      raise EUserError.Create(TrText('Source file not found.') + ' (' + AParts[I] + ')');
     if SameFileName(ExpandFileName(AParts[I]), ExpandFileName(ADest)) then
-      raise Exception.Create(TrText('Source and destination files must be different.'));
+      raise EUserError.Create(TrText('Source and destination files must be different.'));
     Lay[I] := TextLayoutOf(AParts[I]);
     if I > 0 then
     begin

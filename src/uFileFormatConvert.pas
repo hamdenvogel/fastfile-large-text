@@ -86,7 +86,7 @@ function FileFormatCharsetCaption(AGroup, AIndex: Integer): string;
 
 implementation
 
-uses
+uses uAppLog, uAppErrors,
   uTextEncoding, uI18n, uPosBMH, System.Threading, System.Math;
 
 const
@@ -707,6 +707,7 @@ begin
     end;
   except
     { Preso por outro programa: vale a deteccao comum. }
+    on E: Exception do TAppLog.Silent('uFileFormatConvert.SampleLineEnding', E);
   end;
   Result := St.LineEnding;
 end;
@@ -1330,13 +1331,13 @@ begin
     except
       on E: EAggregateException do
       begin
-        AError := E.ToString;
-        if E.Count > 0 then AError := E.InnerExceptions[0].Message;
+        AError := UserErrorText(E, 'FileFormatConvert');
+        if E.Count > 0 then AError := UserErrorText(E.InnerExceptions[0], 'FileFormatConvert');
         Result := False;
       end;
       on E: Exception do
       begin
-        AError := E.Message;
+        AError := UserErrorText(E, 'FileFormatConvert');
         Result := False;
       end;
     end;

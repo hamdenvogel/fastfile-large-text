@@ -15,7 +15,7 @@ function ShowLineExtractDialog(AOwner: TComponent; const ASource: string;
 
 implementation
 
-uses
+uses uAsyncWork, uFileFormatConvert, uAppLog, uAppErrors,
   UnConsts,
   Windows, Types, SysUtils, Math, Controls, Forms, StdCtrls, ExtCtrls, Graphics, Clipbrd,
   Character, RegularExpressions, Generics.Collections, uI18n, uFastFileScale,
@@ -435,6 +435,7 @@ type
     FResult: string;
     FUpdating: Boolean;
     FTimer: TTimer;
+    FBusyWork: Boolean;
     FAIThread: TExtractAIThread;
     FAICaption: string;
     lblSource, lblWhat, lblRegex, lblAI, lblAIInfo, lblSep, lblCols, lblDelim,
@@ -522,7 +523,7 @@ begin
     on E: Exception do
     begin
       FOk := False;
-      FError := E.Message;
+      FError := UserErrorText(E, 'LineExtractAI');
     end;
   end;
   Synchronize(Deliver);
@@ -688,6 +689,7 @@ begin
     else
       FAIRecent.SaveToFile(Path, TEncoding.UTF8);
   except
+    on E: Exception do TAppLog.Silent('uLineExtract.SaveAIRecent', E);
   end;
 end;
 
@@ -1237,18 +1239,52 @@ procedure TExtractForm.Recompute;
 var
   Count, ExCount: Integer;
   Err, ExErr, ExRes, Sample, Info: string;
-  Cur: TCursor;
   BL: IInterface;
+  K: TExtractKind;
+  Src, Cols, Sep, Rx, Res, Fail: string;
+  Delim, N: Integer;
+  KeepSp, Cs, G1, Uniq: Boolean;
 begin
+  if FBusyWork then Exit;
   BL := BidiLayoutScope([Self]);
   FTimer.Enabled := False;
-  Cur := Screen.Cursor;
-  if Length(FSource) > LIVE_MAX_CHARS then
-    Screen.Cursor := crHourGlass;
-  try
-    FResult := RunOn(FSource, Count, Err);
-  finally
-    Screen.Cursor := Cur;
+  if Length(FSource) <= LIVE_MAX_CHARS then
+    FResult := RunOn(FSource, Count, Err)
+  else
+  begin
+    { Texto grande: em outra thread, com os campos lidos antes. }
+    K := Kind;
+    Src := FSource;
+    Cols := edtCols.Text;
+    Sep := SepText;
+    Rx := edtRegex.Text;
+    Delim := cbDelim.ItemIndex;
+    KeepSp := chkKeepSpaces.Checked;
+    Cs := chkCase.Checked;
+    G1 := chkGroup1.Checked;
+    Uniq := chkUnique.Checked;
+    N := 0;
+    FBusyWork := True;
+    try
+      RunUiWork(TrText('Searching...'),
+        procedure(const AProgress: TConvertProgress; const ACancel: TConvertCancel)
+        begin
+          if K in FILTER_KINDS then
+          begin
+            Res := FilterText(Src, K, KeepSp);
+            if Res <> '' then N := 1;
+          end
+          else if K = ekColumns then
+            Res := ExtractColumns(Src, Cols, Delim, Sep, N, Fail)
+          else if Rx <> '' then
+            Res := ExtractMatches(Src, Rx, Cs, G1, Uniq, Sep, N, Fail);
+        end, False);
+    finally
+      FBusyWork := False;
+    end;
+    FResult := Res;
+    Count := N;
+    Err := Fail;
   end;
 
   Sample := KIND_SAMPLES[Kind];

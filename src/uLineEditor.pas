@@ -257,7 +257,7 @@ var
 
 implementation
 
-uses
+uses uAppErrors,
   UnConsts,
   Math, StrUtils, Character, RegularExpressions,
   uTextEncoding, uI18n, uFastFileMsgDlg, uFastFileAIClient, uFastFileScale,
@@ -321,7 +321,7 @@ begin
     on E: Exception do
     begin
       FOk := False;
-      FError := E.Message;
+      FError := UserErrorText(E, 'LineEditorAI');
     end;
   end;
   Synchronize(ApplyResult);

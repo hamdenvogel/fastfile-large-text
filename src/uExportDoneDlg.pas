@@ -27,7 +27,7 @@ procedure RemoveLastGeneratedFileListener(AEvent: TNotifyEvent);
 
 implementation
 
-uses
+uses uAppLog,
   Windows, Messages, SysUtils, Types, Graphics, Controls, Forms, StdCtrls, ExtCtrls, ShellAPI, Clipbrd,
   Math, IniFiles, uI18n, uFastFileScale, UnConsts, uFastFileAssistantHost, uFastFilePaths, uFastFileMsgDlg,
   uAgentPrefs, uBidiLayout;
@@ -817,6 +817,7 @@ begin
       Ini.Free;
     end;
   except
+    on E: Exception do TAppLog.Silent('uExportDoneDlg.RememberLast', E);
   end;
   for I := 0 to High(GListeners) do
     if Assigned(GListeners[I]) then

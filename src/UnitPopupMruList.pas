@@ -212,7 +212,7 @@ implementation
 
 {$R *.dfm}
 
-uses
+uses uAppLog,
   Math, uI18n, uMruFind, sSkinManager, uFastFileMsgDlg, uBidiLayout, uDiskSpaceCheck;
 
 const
@@ -953,6 +953,7 @@ begin
       pnlSearchRow.SkinData.SkinSection := 'TRANSPARENT';
       pnlSearchRow.SkinData.CustomColor := True;
     except
+      on E: Exception do TAppLog.Silent('UnitPopupMruList.StyleSearchBox', E);
     end;
   end;
 
@@ -976,6 +977,7 @@ begin
       btnSearchGlyph.Blend := 0;
       btnSearchGlyph.Reflected := False;
     except
+      on E: Exception do TAppLog.Silent('UnitPopupMruList.StyleSearchBox', E);
     end;
   end;
 
@@ -999,6 +1001,7 @@ begin
       btnClearSearch.Blend := 0;
       btnClearSearch.Reflected := False;
     except
+      on E: Exception do TAppLog.Silent('UnitPopupMruList.StyleSearchBox', E);
     end;
   end;
 
@@ -1027,6 +1030,7 @@ begin
       btnBrowse.Blend := 0;
       btnBrowse.Reflected := False;
     except
+      on E: Exception do TAppLog.Silent('UnitPopupMruList.StyleSearchBox', E);
     end;
   end;
 
@@ -1041,6 +1045,7 @@ begin
       edtSearch.SkinData.SkinSection := 'TRANSPARENT';
       edtSearch.BoundLabel.Active := False;
     except
+      on E: Exception do TAppLog.Silent('UnitPopupMruList.StyleSearchBox', E);
     end;
   end;
 
@@ -1190,6 +1195,7 @@ begin
     try
       pnlAccent.SkinData.CustomColor := True;
     except
+      on E: Exception do TAppLog.Silent('UnitPopupMruList.PrepareLayout', E);
     end;
     pnlAccent.Color := $00E8A060;
     pnlAccent.ParentBackground := False;
@@ -1208,6 +1214,7 @@ begin
     try
       pnlHeader.SkinData.SkinSection := 'TRANSPARENT';
     except
+      on E: Exception do TAppLog.Silent('UnitPopupMruList.PrepareLayout', E);
     end;
   end;
 

@@ -36,7 +36,7 @@ procedure FfFixMeasureFont(AFont: TFont; const S: string);
 
 implementation
 
-uses
+uses uAppLog,
   Math, StdCtrls, Buttons, ComCtrls, ExtCtrls, TypInfo, uI18n, uBidiLayout;
 
 type
@@ -262,6 +262,7 @@ begin
         FfFitCaptions(F, True);
       except
         { One form failing must not stop the others. }
+        on E: Exception do TAppLog.Silent('uFastFileScale.DisplayTimerTick', E);
       end;
     end;
   finally
@@ -488,6 +489,7 @@ begin
       FitControl(C, APPI);
     except
       { A third-party control refusing a width must not break the form. }
+      on E: Exception do TAppLog.Silent('uFastFileScale.FitTree', E);
     end;
     if C is TWinControl then
       FitTree(TWinControl(C), APPI);
@@ -539,6 +541,7 @@ begin
   try
     FitTree(AForm, PPI);
   except
+    on E: Exception do TAppLog.Silent('uFastFileScale.FfFitCaptions', E);
   end;
   FFFitSigs.Put(AForm, FormSig(AForm));
 end;

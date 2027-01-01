@@ -150,7 +150,7 @@ type
 
 implementation
 
-uses
+uses uAppLog, uAppErrors,
   Math, uTextEncoding;
 
 const
@@ -1035,6 +1035,7 @@ begin
       FlushLine;
   except
     { Leitura falhou (ficheiro em uso/removido): pagina fica com o que foi lido. }
+    on E: Exception do TAppLog.Silent('uHistPagedPreview.LoadPage', E);
   end;
   F.Free;
   while Page.Lines.Count < LinesInBlock do
@@ -1378,7 +1379,7 @@ begin
       begin
         FLock.Enter;
         try
-          FError := E.Message;
+          FError := UserErrorText(E, 'HistPagedPreview');
         finally
           FLock.Leave;
         end;

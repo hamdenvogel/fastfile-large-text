@@ -30,7 +30,7 @@ function SourceToolMissingText(AKind: TSourceToolKind): string;
 
 implementation
 
-uses
+uses uAppLog,
   Windows, SysUtils, Classes, Forms, IOUtils, StrUtils, uI18n, UnConsts,
   uPosBMH;
 
@@ -1090,6 +1090,7 @@ begin
     if (ADir <> '') and DirectoryExists(ADir) then
       TDirectory.Delete(ADir, True);
   except
+    on E: Exception do TAppLog.Silent('uSourceValidators.DropScratchDir', E);
   end;
 end;
 

@@ -33,7 +33,7 @@ procedure AgentLog(const AText: string);
 
 implementation
 
-uses
+uses uAppLog,
   SysUtils, StrUtils, uAgentProtocol, uAgentTools, uFastFileAIClient, uFastFilePaths, UnConsts,
   uAnonymize, uI18n, uUserPrefs, uAgentActions, uFastFileAssistantHost, uAgentMatchIntent, uAgentSql, uAgentSqlRow,
   uAgentTargets,
@@ -132,6 +132,7 @@ begin
       F.Free;
     end;
   except
+    on E: Exception do TAppLog.Silent('uAgentLoop.AgentLog', E);
   end;
 end;
 

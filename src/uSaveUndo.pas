@@ -37,7 +37,7 @@ procedure KeptCleanup;
 
 implementation
 
-uses
+uses uAppLog,
   UnConsts, uFastFilePaths;
 
 const
@@ -130,6 +130,7 @@ begin
           L.SaveToFile(F, TEncoding.UTF8);
         end;
       except
+        on E: Exception do TAppLog.Silent('uSaveUndo.UpdateList', E);
       end;
     finally
       L.Free;

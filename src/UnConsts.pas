@@ -10,7 +10,7 @@ const
   APPLICATION_NAME = 'FastFile';
   APPLICATION_EDITION = 'Professional';
   APPLICATION_DISPLAY_NAME = APPLICATION_NAME + ' ' + APPLICATION_EDITION;
-  APPLICATION_VERSION = '3.0.5.327';
+  APPLICATION_VERSION = '3.0.5.328';
   APPLICATION_FULLNAME = 'Professional editor for huge text files';
   APPLICATION_DEVELOPER = 'Copyright (c) 2025 - 2026, Hamden Vogel.' + #13#10 + 'All rights reserved.';
   ASKIN_INI = 'ASkin.ini';
@@ -483,7 +483,28 @@ const
     '*******************************************************'#13#10 +
     ''#13#10 +
     '-------------------------------------------------------'#13#10 +
-    '  v3.0.5.327  (2027-01-01)  (current)'#13#10 +
+    '  v3.0.5.328  (2027-01-01)  (current)'#13#10 +
+    '-------------------------------------------------------'#13#10 +
+    '  Error messages: short, in your language, with no technical'#13#10 +
+    '    details. The details go to the log.'#13#10 +
+    '  Log of every tab and window: Help > View log, or right-click a'#13#10 +
+    '    tab. Filter by tab, show only warnings and errors, copy, open'#13#10 +
+    '    the folder, clear. Option in Preferences to save it to a file.'#13#10 +
+    '  While a task runs, clicks, keys and scrolling wait. The window'#13#10 +
+    '    still moves and minimizes; Cancel or Esc stops the task.'#13#10 +
+    '  Fixed: in files over 128 MB, deleting, editing or merging lines'#13#10 +
+    '    could cut the beginning of one line at each 128 to 512 MB.'#13#10 +
+    '  Deleting selected lines is much faster in large files, and can'#13#10 +
+    '    be canceled; the file is not changed and the list stays.'#13#10 +
+    '  Exporting lines to the tab: progress and Cancel; each checked'#13#10 +
+    '    line is exported (the line after it was exported before).'#13#10 +
+    '  No more pauses when folders are listed in Select folder, when'#13#10 +
+    '    history events are deleted, or when a macro is stopped.'#13#10 +
+    '  Missing settings files are created again with default values,'#13#10 +
+    '    one by one; a failure in one no longer stops the others.'#13#10 +
+    ''#13#10 +
+    '-------------------------------------------------------'#13#10 +
+    '  v3.0.5.327  (2027-01-01)'#13#10 +
     '-------------------------------------------------------'#13#10 +
     '  Internal: scripts to compile one test and to run the FastMerge'#13#10 +
     '    tests in parallel. Nothing changes on the screen.'#13#10 +

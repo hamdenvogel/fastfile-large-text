@@ -50,7 +50,7 @@ function DiskOperationFailureMessage(const E: Exception): string;
 
 implementation
 
-uses
+uses uAppErrors,
   Windows, Controls, Forms, Dialogs, StdCtrls, ExtCtrls, UnUtils, uI18n,
   uFastFilePaths, UnConsts;
 
@@ -463,7 +463,7 @@ begin
   if IsDiskOrMemoryStreamError(E) then
     Result := TrText('DiskSpace.Error.OperationFailed')
   else
-    Result := E.Message;
+    Result := UserErrorText(E, 'DiskOperation');
 end;
 
 end.

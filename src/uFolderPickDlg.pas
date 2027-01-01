@@ -21,7 +21,7 @@ function PickFolders(AOwner: TComponent; AKind: TFolderPickKind; ADest: TStrings
 
 implementation
 
-uses
+uses uAsyncWork, uFileFormatConvert,
   Windows, Messages, SysUtils, Types, Graphics, Forms, StdCtrls, ExtCtrls, ShellAPI, CommCtrl,
   Math, uI18n, uFastFileScale, UnConsts, uAgentPrefs, UnitPopupMruList, uMruFind, uFastFileMsgDlg,
   uBidiLayout;
@@ -77,6 +77,7 @@ type
 
   TFolderPickForm = class(TForm)
   private
+    FListing: Boolean;
     FKind: TFolderPickKind;
     FUiFont: string;
     FReady: Boolean;
@@ -213,15 +214,16 @@ begin
     SHGFI_SYSICONINDEX or SHGFI_SMALLICON or SHGFI_USEFILEATTRIBUTES);
 end;
 
-function IconIndexOf(const APath: string): Integer;
+{ AFast: o icone comum de pasta, sem abrir cada uma (rede, ou centenas delas). }
+function IconIndexOf(const APath: string; AFast: Boolean = False): Integer;
 var
   FI: TSHFileInfo;
 begin
   Result := -1;
   FillChar(FI, SizeOf(FI), 0);
   if APath = '' then Exit;
-  if SHGetFileInfo(PChar(APath), FILE_ATTRIBUTE_DIRECTORY, FI, SizeOf(FI),
-    SHGFI_SYSICONINDEX or SHGFI_SMALLICON) <> 0 then
+  if not AFast and (SHGetFileInfo(PChar(APath), FILE_ATTRIBUTE_DIRECTORY, FI, SizeOf(FI),
+    SHGFI_SYSICONINDEX or SHGFI_SMALLICON) <> 0) then
     Result := FI.iIcon
   else if SHGetFileInfo(PChar(APath), FILE_ATTRIBUTE_DIRECTORY, FI, SizeOf(FI),
     SHGFI_SYSICONINDEX or SHGFI_SMALLICON or SHGFI_USEFILEATTRIBUTES) <> 0 then
@@ -1271,12 +1273,43 @@ begin
   Reload;
 end;
 
+{ 0 = ok, 1 = a pasta nao existe, 2 = nao abriu. Fora da thread da interface. }
+function ListFolders(const ADir: string; AHidden: Boolean; out AFound: TArray<string>;
+  const ACancel: TConvertCancel): Integer;
+var
+  SR: TSearchRec;
+  N: Integer;
+begin
+  AFound := nil;
+  N := 0;
+  if not DirectoryExists(ADir) then Exit(1);
+  if FindFirst(IncludeTrailingPathDelimiter(ADir) + '*', faAnyFile, SR) <> 0 then Exit(2);
+  try
+    repeat
+      if ACancel() then Abort;
+      if (SR.Attr and faDirectory) = 0 then Continue;
+      if (SR.Name = '.') or (SR.Name = '..') then Continue;
+      {$WARN SYMBOL_PLATFORM OFF}
+      if not AHidden and ((SR.Attr and faHidden) <> 0) then Continue;
+      {$WARN SYMBOL_PLATFORM ON}
+      if N = Length(AFound) then SetLength(AFound, Max(64, N * 2));
+      AFound[N] := SR.Name;
+      Inc(N);
+    until FindNext(SR) <> 0;
+  finally
+    FindClose(SR);
+  end;
+  SetLength(AFound, N);
+  Result := 0;
+end;
+
 procedure TFolderPickForm.Reload;
 var
   Names: TStringList;
-  SR: TSearchRec;
   Code, PrevCursor: Integer;
-  Full, Msg: string;
+  Dir, Msg: string;
+  Hidden, Fast: Boolean;
+  Found: TArray<string>;
   Row: TFolderRow;
   I: Integer;
   Buf: array[0..2047] of Char;
@@ -1294,11 +1327,12 @@ var
     Row := TFolderRow.Create;
     Row.Path := AFull;
     Row.Name := AName;
-    Row.Icon := IconIndexOf(AFull);
+    Row.Icon := IconIndexOf(AFull, Fast);
     Names.AddObject(AName, Row);
   end;
 begin
-  if FBrowser = nil then Exit;
+  if (FBrowser = nil) or FListing then Exit;
+  Fast := False;
   Msg := '';
   Names := TStringList.Create;
   PrevCursor := Screen.Cursor;
@@ -1322,26 +1356,33 @@ begin
         end;
       end;
     end
-    else if not DirectoryExists(FCurrent) then
-      Msg := TrText('FolderPick.NotFound')
     else
     begin
-      Code := FindFirst(IncludeTrailingPathDelimiter(FCurrent) + '*', faAnyFile, SR);
-      if Code <> 0 then
-        Msg := TrText('FolderPick.OpenFail')
-      else
+      { A rede pode demorar: a lista vem de outra thread, e a janela nao para. }
+      Dir := FCurrent;
+      Hidden := FChkHidden.Checked;
+      Found := nil;
+      Code := 0;
+      FListing := True;
       try
-        repeat
-          if (SR.Attr and faDirectory) = 0 then Continue;
-          if (SR.Name = '.') or (SR.Name = '..') then Continue;
-          {$WARN SYMBOL_PLATFORM OFF}
-          if not FChkHidden.Checked and ((SR.Attr and faHidden) <> 0) then Continue;
-          {$WARN SYMBOL_PLATFORM ON}
-          Full := IncludeTrailingPathDelimiter(FCurrent) + SR.Name;
-          AddDir(ExcludeTrailingPathDelimiter(Full), SR.Name);
-        until FindNext(SR) <> 0;
-      finally
-        FindClose(SR);
+        RunUiWork(TrText('Searching...'),
+          procedure(const AProgress: TConvertProgress; const ACancel: TConvertCancel)
+          begin
+            Code := ListFolders(Dir, Hidden, Found, ACancel);
+          end);
+      except
+        { Cancelado ou pasta inacessivel: fica o aviso no lugar da lista. }
+        on E: Exception do Code := 2;
+      end;
+      FListing := False;
+      case Code of
+        1: Msg := TrText('FolderPick.NotFound');
+        2: Msg := TrText('FolderPick.OpenFail');
+      else
+        Fast := (Length(Found) > 300) or Dir.StartsWith('\\') or
+          (GetDriveType(PChar(IncludeTrailingPathDelimiter(ExtractFileDrive(Dir)))) = DRIVE_REMOTE);
+        for I := 0 to High(Found) do
+          AddDir(IncludeTrailingPathDelimiter(Dir) + Found[I], Found[I]);
       end;
     end;
     Names.Sort;

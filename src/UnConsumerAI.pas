@@ -28,7 +28,7 @@ type
 
 implementation
 
-uses
+uses uAppErrors,
   uI18n, uFastFileMsgDlg;
 
 procedure ShowAppMessage(const Msg: string);
@@ -80,7 +80,7 @@ begin
     end;
   end
   else
-    ShowAppMessage('Error: ' + SysErrorMessage(GetLastError));
+    ShowAppMessage(TrText('Error: ') + UserOsErrorText(GetLastError, 'ConsumerAI'));
 end;
 
 function TConsumerAI.Process: Boolean;
@@ -93,7 +93,7 @@ begin
 
   if not FileExists(ExePath) then
   begin
-    ShowAppMessage('Executable not found: ' + ExePath);
+    ShowAppMessage(UserOsErrorText(ERROR_FILE_NOT_FOUND, ExePath));
     Exit;
   end;
   

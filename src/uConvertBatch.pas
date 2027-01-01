@@ -72,7 +72,7 @@ procedure FillEncodingChoices(ANames: TStrings; out AIds: TArray<string>);
 
 implementation
 
-uses
+uses uAppErrors, uI18n,
   System.Masks, System.Math, System.StrUtils, System.Threading,
   UnConsts, uTextEncoding, uFastFilePaths;
 
@@ -277,7 +277,7 @@ begin
     on E: Exception do
     begin
       AItem.State := csError;
-      AItem.Error := E.Message;
+      AItem.Error := UserErrorText(E, 'ConvertBatch');
     end;
   end;
 end;
@@ -368,7 +368,7 @@ begin
     if (Err <> ERROR_SHARING_VIOLATION) and (Err <> ERR_CANNOT_REMOVE_REPLACED) then Break;
     Sleep(100);
   end;
-  AError := SysErrorMessage(Err);
+  AError := UserOsErrorText(Err, 'ConvertBatch');
   Result := False;
 end;
 
@@ -498,7 +498,7 @@ begin
         if (not Stamp(Items[K].Path, S1, T1)) or (S0 <> S1) or (CompareFileTime(T0, T1) <> 0) then
         begin
           Items[K].State := csError;
-          Items[K].Error := SysErrorMessage(ERROR_FILE_INVALID);
+          Items[K].Error := TrText('Merge.FileChanged');
           Exit;
         end;
         Bak := '';
@@ -528,7 +528,7 @@ begin
       on E: Exception do
       begin
         Items[K].State := csError;
-        Items[K].Error := E.Message;
+        Items[K].Error := UserErrorText(E, 'ConvertBatch');
       end;
     end;
   finally

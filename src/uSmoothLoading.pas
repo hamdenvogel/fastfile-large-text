@@ -814,7 +814,7 @@ implementation
 
 {$R *.dfm}
 
-uses
+uses uAppLog, uAppErrors, uInputGuard,
   MainUnit, ThreadFileLog, uI18n, UnUtils, uFileSessionHistory, uFastFilePaths, uLineLocator,
   uFastFileNotice, uFastFileMsgDlg, uExportDialog, uExportDoneDlg,
   UnConsts, uFileOpenPolicy, uDiskSpaceCheck,
@@ -1506,7 +1506,7 @@ begin
       on E: Exception do
       begin
         FIndexFailed := True;
-        FIndexErrorMsg := E.Message;
+        FIndexErrorMsg := UserErrorText(E, 'FileOperation');
       end;
     end;
   finally
@@ -1723,7 +1723,7 @@ begin
     on E: Exception do
     begin
       FSuccess := False;
-      FErrorMsg := E.Message;
+      FErrorMsg := UserErrorText(E, 'FileOperation');
     end;
   end;
   if Assigned(IndexFile) then
@@ -2087,6 +2087,15 @@ begin
      Res.SuffixBytes, Res.RecoveryBytes, Res.Mbps]));
 end;
 
+{ A linha comeca no inicio da janela e nao cabe nela: a proxima leitura pede uma janela maior.
+  Uma linha grande demais interrompe a operacao, com o arquivo original intacto. }
+function LargerViewFor(AContiguous: Cardinal; const ARest: Int64): Cardinal;
+begin
+  if AContiguous >= Cardinal(1) shl 30 then
+    raise EReadError.Create('Line larger than 1 GB');
+  Result := Cardinal(Min(Max(Int64(AContiguous) * 2, Int64(64)), ARest));
+end;
+
 constructor TEditFileThread.Create(const AFileName: String; const Op: TOperationType; const LineNum: Int64; const Txt: String;
     const AutoHide: Boolean = True; const ShowUI: Boolean = True;
     const AFreeOnTerminate: Boolean = True; const AQuietFinish: Boolean = False;
@@ -2353,7 +2362,7 @@ var
   MMF: TMMFReader;
   DestWriter: TBufferedTextWriter;
   P, PLineStart, PBase: PAnsiChar;
-  Contiguous: Cardinal;
+  Contiguous, Need: Cardinal;
   AbsOffset: Int64;
   CurrentLine: Int64;
   LineLen, InsN, CkptI, TermLen, Consumed, Rel: Integer;
@@ -2471,11 +2480,12 @@ begin
     FCurrentPercent := 0;
     FLastProgressThousandths := -100;
     TargetHit := False;
+    Need := 1;
 
     while (AbsOffset < FTotalSize) and (not Terminated)
       and (not TfrmSmoothLoading.CancelRequested) do
     begin
-      P := PAnsiChar(MMF.PtrAt(AbsOffset, 1, Contiguous));
+      P := PAnsiChar(MMF.PtrAt(AbsOffset, Need, Contiguous));
       if (P = nil) or (Contiguous = 0) then Break;
       PBase := P;
       PLineStart := P;
@@ -2491,8 +2501,7 @@ begin
              AbsOffset + Rel, ScanKind, Byte(TermCh),
              AbsOffset + Contiguous < FTotalSize) then
           begin
-            Consumed := Integer(PLineStart - PBase);
-            if Consumed <= 0 then Consumed := 1;
+            Consumed := Rel;
             Break;
           end;
           Inc(Rel);
@@ -2557,6 +2566,15 @@ begin
 
       if Rel >= Integer(Contiguous) then
         Consumed := Integer(Contiguous);
+      { A linha continua na proxima janela. A que muda e' lida de novo, inteira; das outras, o
+        pedaco e' gravado ja'. }
+      if (AbsOffset + Contiguous < FTotalSize) and (PLineStart < PBase + Consumed) then
+        if (CurrentLine = FTargetLine) or ShouldOmitLineForDelete(CurrentLine) then
+          Consumed := Integer(PLineStart - PBase)
+        else if not InReplacedSpan(CurrentLine) then
+          DestWriter.WriteRaw(PLineStart, (PBase + Consumed) - PLineStart);
+      Need := 1;
+      if Consumed <= 0 then Need := LargerViewFor(Contiguous, FTotalSize - AbsOffset);
       AbsOffset := AbsOffset + Consumed;
 
       { Ultima linha sem LF final: processar o resto deste view no EOF. }
@@ -2770,7 +2788,7 @@ var
   MMF: TMMFReader;
   DestWriter: TBufferedTextWriter;
   P, PLineStart, PBase: PAnsiChar;
-  Contiguous: Cardinal;
+  Contiguous, Need: Cardinal;
   AbsOffset: Int64;
   CurrentLine: Int64;
   NewPercent: Integer;
@@ -2909,11 +2927,12 @@ begin
       if Bom <> '' then DestWriter.WriteRaw(Pointer(Bom), Length(Bom));
       FCurrentPercent := 0;
       dIndex := 0;
+      Need := 1;
 
       while (AbsOffset < FTotalSize) and (not Terminated)
         and (not TfrmSmoothLoading.CancelRequested) do
       begin
-        P := PAnsiChar(MMF.PtrAt(AbsOffset, 1, Contiguous));
+        P := PAnsiChar(MMF.PtrAt(AbsOffset, Need, Contiguous));
         if (P = nil) or (Contiguous = 0) then Break;
         PBase := P;
         PLineStart := P;
@@ -2929,8 +2948,7 @@ begin
                AbsOffset + i, ScanKind, Byte(TermCh),
                AbsOffset + Contiguous < FTotalSize) then
             begin
-              Consumed := Integer(PLineStart - PBase);
-              if Consumed <= 0 then Consumed := 1;
+              Consumed := i;
               Break;
             end;
             Inc(i);
@@ -2954,6 +2972,12 @@ begin
 
         if i >= Integer(Contiguous) then
           Consumed := Integer(Contiguous);
+        { A linha continua na proxima janela: grava ja' o pedaco, se ela nao for trocada. }
+        if (AbsOffset + Contiguous < FTotalSize) and (PLineStart < PBase + Consumed) and
+          not ((dIndex < DeltaCount) and (CurrentLine = DeltaArr[dIndex].LineNumber)) then
+          DestWriter.WriteRaw(PLineStart, (PBase + Consumed) - PLineStart);
+        Need := 1;
+        if Consumed <= 0 then Need := LargerViewFor(Contiguous, FTotalSize - AbsOffset);
         AbsOffset := AbsOffset + Consumed;
 
         { Last line without trailing LF: process remainder at EOF. }
@@ -3013,7 +3037,7 @@ begin
       FreeAndNil(MMF);
 
       if not TryRenameTempOverTarget(FTempFileName, Target, FErrorMsg) then
-        raise Exception.Create(FErrorMsg);
+        raise EUserError.Create(FErrorMsg);
 
       FSuccess := True;
       end;
@@ -3466,7 +3490,7 @@ begin
     except
       on E: Exception do
       begin
-        FErrMsg := E.Message;
+        FErrMsg := UserErrorText(E, 'FileOperation');
         LogAsync(FastFileRuntimeLogPath, '[ExportFileThread] ' + E.Message);
       end;
     end;
@@ -3625,7 +3649,7 @@ begin
       on E: Exception do
       begin
         FSuccess := False;
-        FErrMsg := E.Message;
+        FErrMsg := UserErrorText(E, 'FileOperation');
         LogAsync(FastFileRuntimeLogPath, '[TTailExportThread] ' + E.Message);
       end;
     end;
@@ -3964,6 +3988,14 @@ begin
   ShowLoading(nil, MessageText, AStayOnTop);
 end;
 
+{ Esc em uma janela que espera: o mesmo que o botao Cancelar. }
+procedure OverlayEscape;
+begin
+  if Assigned(frmSmoothLoading) and Assigned(frmSmoothLoading.btnCancel) and
+    frmSmoothLoading.btnCancel.Visible and frmSmoothLoading.btnCancel.Enabled then
+    frmSmoothLoading.btnCancelClick(frmSmoothLoading.btnCancel);
+end;
+
 class procedure TfrmSmoothLoading.ShowLoading(AOwner: TComponent; const MessageText: String; AStayOnTop: Boolean);
 var
   DisplayMsg: string;
@@ -3998,6 +4030,7 @@ begin
     DisplayMsg := TrText('Processing...')
   else
     DisplayMsg := TrText(DisplayMsg);
+  TAppLog.BeginOp(DisplayMsg);
   if Assigned(frmMain) then
     frmMain.SetOperationStatus(fssLoading, DisplayMsg);
   frmSmoothLoading.lblMessage.Caption := DisplayMsg;
@@ -4046,6 +4079,11 @@ begin
       // Ignora falhas cosmeticas para manter a operacao principal.
     end;
   end;
+
+  { Dai em diante, so' o Cancelar e as mensagens recebem cliques e teclas. }
+  InputGuardEscape := OverlayEscape;
+  if frmSmoothLoading.HandleAllocated then
+    InputGuardShow(frmSmoothLoading.Handle);
 
   { Reposiciona apos arredondamento/fullscreen � evita modal "desformatado". }
   frmSmoothLoading.AdjustLoadingMessageLayout(MessageText);
@@ -4587,6 +4625,7 @@ begin
       try
         frmMain.CancelBgSearch;
       except
+        on E: Exception do TAppLog.Silent('uSmoothLoading.btnCancelClick', E);
       end;
     end);
 end;
@@ -4742,6 +4781,11 @@ end;
 class procedure TfrmSmoothLoading.HideLoading;
 begin
   GScriptEngineProgressImmediate := False;
+  InputGuardHide;
+  if CancelRequested then
+    TAppLog.EndOp(TrText('FMx.Cancelled'))
+  else
+    TAppLog.EndOp('OK');
   if Assigned(frmMain) then
     if CancelRequested then
       frmMain.FinishOperationStatus(fssCancelled)
@@ -5037,7 +5081,7 @@ end;
 
 procedure CopyStreamRangeBytes(Src: TFileStream; Dest: TFileStream; Len: Int64);
 var
-  Buf: array[0..65535] of Byte;
+  Buf: array[0..262143] of Byte;
   Rem: Int64;
   n, r: Integer;
 begin
@@ -5049,60 +5093,72 @@ begin
     else
       n := Integer(Rem);
     r := Src.Read(Buf, n);
+    { Parar aqui em silencio gravaria um arquivo incompleto no lugar do original. }
     if r <= 0 then
-      Break;
+      raise EReadError.Create('Unexpected end of file');
     Dest.WriteBuffer(Buf, r);
     Dec(Rem, r);
   end;
 end;
 
+{ Copia para Dest as linhas de LineStart a LineEnd (de 0), menos as de LinesToDelete (de 1, em
+  ordem). Cada trecho entre duas excluidas vai de uma vez: o tempo e' o de copiar o arquivo. }
 procedure WriteSegmentKeepLines(Idx: TFileStream; Src: TFileStream;
   TotalLines: Int64; LineStart, LineEnd: Int64;
-  const LinesToDelete: array of Int64; const DestPath: string;
+  const LinesToDelete: array of Int64; Dest: TFileStream;
   out ALocalErr: string);
+const
+  cBlock = 8 * 1024 * 1024;
 var
-  OutF: TFileStream;
-  L0: Int64;
-  Line1: Int64;
-  Start1, Next1: Int64;
-  Len0: Int64;
-  Start0: Int64;
+  L0, RunEnd: Int64;
+  Start1, Next1, Len, N: Int64;
+  K, H, M: Integer;
 begin
   ALocalErr := '';
-  OutF := TFileStream.Create(DestPath, fmCreate);
-  try
-    L0 := LineStart;
-    while L0 <= LineEnd do
+  { A primeira excluida a partir de LineStart. }
+  K := 0;
+  H := Length(LinesToDelete);
+  while K < H do
+  begin
+    M := (K + H) shr 1;
+    if LinesToDelete[M] < LineStart + 1 then K := M + 1 else H := M;
+  end;
+  L0 := LineStart;
+  while L0 <= LineEnd do
+  begin
+    if (K < Length(LinesToDelete)) and (LinesToDelete[K] <= L0 + 1) then
     begin
-      Line1 := L0 + 1;
-      if LineInSortedInt64Array(LinesToDelete, Line1) then
-      begin
-        Inc(L0);
-        Continue;
-      end;
-      Start1 := ReadIndexLineStart1Based(Idx, L0);
-      if Start1 < 1 then
-      begin
-        ALocalErr := TrText('Segmented replace: invalid line index in temp.txt.');
-        Exit;
-      end;
-      if L0 + 1 < TotalLines then
-        Next1 := ReadIndexLineStart1Based(Idx, L0 + 1)
-      else
-        Next1 := Src.Size + 1;
-      Len0 := Next1 - Start1;
-      if Len0 <= 0 then
-      begin
-        ALocalErr := TrText('Segmented replace: invalid line index in temp.txt.');
-        Exit;
-      end;
-      Start0 := Start1 - 1;
-      Src.Position := Start0;
-      CopyStreamRangeBytes(Src, OutF, Len0);
-      Inc(L0);
+      if LinesToDelete[K] = L0 + 1 then Inc(L0);
+      Inc(K);
+      Continue;
     end;
-  finally
-    OutF.Free;
+    RunEnd := LineEnd;
+    if (K < Length(LinesToDelete)) and (LinesToDelete[K] - 2 < RunEnd) then
+      RunEnd := LinesToDelete[K] - 2;
+    Start1 := ReadIndexLineStart1Based(Idx, L0);
+    if RunEnd + 1 < TotalLines then
+      Next1 := ReadIndexLineStart1Based(Idx, RunEnd + 1)
+    else
+      Next1 := Src.Size + 1;
+    Len := Next1 - Start1;
+    if (Start1 < 1) or (Len <= 0) then
+    begin
+      ALocalErr := TrText('Segmented replace: invalid line index in temp.txt.');
+      Exit;
+    end;
+    Src.Position := Start1 - 1;
+    while Len > 0 do
+    begin
+      if TfrmSmoothLoading.CancelRequested then
+      begin
+        ALocalErr := TrText('FMx.Cancelled');
+        Exit;
+      end;
+      N := Min(Len, Int64(cBlock));
+      CopyStreamRangeBytes(Src, Dest, N);
+      Dec(Len, N);
+    end;
+    L0 := RunEnd + 1;
   end;
 end;
 
@@ -5131,7 +5187,7 @@ var
   CurrentPart: Int64;
   ProgressPct: Integer;
   LineStart, LineEnd: Int64;
-  SegOut, FTempMerge: string;
+  FTempMerge: string;
   FinalErr: string;
   LocalErr: string;
   Aborted: Boolean;
@@ -5178,24 +5234,24 @@ begin
         TfrmSmoothLoading.UpdateProgressWithDetail(0, TrText('Deleting selected lines...'));
         while LineStart < TotalLines do
         begin
+          { O arquivo original so' e' trocado no fim: parar aqui nao muda nada. }
+          if TfrmSmoothLoading.CancelRequested then
+          begin
+            AErrorMsg := TrText('FMx.Cancelled');
+            Aborted := True;
+            Break;
+          end;
           LineEnd := LineStart + LinesPerSegment - 1;
           if LineEnd >= TotalLines then
             LineEnd := TotalLines - 1;
 
-          SegOut := NewFastFileTemp('dseg_out');
-          UnUtils.TryDeleteFileWithRetry(SegOut, 12, 80);
-          try
-            WriteSegmentKeepLines(Idx, Src, TotalLines, LineStart, LineEnd,
-              LinesToDelete1Based, SegOut, LocalErr);
-            if LocalErr <> '' then
-            begin
-              AErrorMsg := LocalErr;
-              Aborted := True;
-              Break;
-            end;
-            AppendFileToStream(Merge, SegOut);
-          finally
-            UnUtils.TryDeleteFileWithRetry(SegOut, 12, 80);
+          WriteSegmentKeepLines(Idx, Src, TotalLines, LineStart, LineEnd,
+            LinesToDelete1Based, Merge, LocalErr);
+          if LocalErr <> '' then
+          begin
+            AErrorMsg := LocalErr;
+            Aborted := True;
+            Break;
           end;
 
           Inc(CurrentPart);
@@ -5236,7 +5292,7 @@ begin
   except
     on E: Exception do
     begin
-      AErrorMsg := E.Message;
+      AErrorMsg := UserErrorText(E, 'FileOperation');
       Result := True;
       FreeAndNil(Merge);
       FreeAndNil(Idx);
@@ -5263,7 +5319,7 @@ var
   DestWriter, CkptWriter: TBufferedTextWriter;
   TempFileName, CkptFileName, CkptTempName: string;
   P, PLineStart, PBase: PAnsiChar;
-  Contiguous: Cardinal;
+  Contiguous, Need: Cardinal;
   AbsOffset: Int64;
   TotalSize: Int64;
   CurrentLine, OutLineCount: Int64;
@@ -5330,6 +5386,7 @@ begin
       AbsOffset := Length(Bom);
       if Bom <> '' then DestWriter.WriteRaw(Pointer(Bom), Length(Bom));
       LastPct := 0;
+      Need := 1;
       TermCh := LineTermCharForFile(AFileName);
       SrcEnc := DetectTextFileEncoding(AFileName);
       ScanKind := EncodedLineScanKindOf(SrcEnc);
@@ -5337,7 +5394,10 @@ begin
 
       while AbsOffset < TotalSize do
       begin
-        P := PAnsiChar(MMF.PtrAt(AbsOffset, 1, Contiguous));
+        { O arquivo original so' e' trocado no fim: parar aqui nao muda nada. }
+        if TfrmSmoothLoading.CancelRequested then
+          raise EUserError.Create(TrText('FMx.Cancelled'));
+        P := PAnsiChar(MMF.PtrAt(AbsOffset, Need, Contiguous));
         if (P = nil) or (Contiguous = 0) then Break;
         PBase := P;
 
@@ -5367,8 +5427,7 @@ begin
              AbsOffset + i, ScanKind, Byte(TermCh),
              AbsOffset + Contiguous < TotalSize) then
           begin
-            Consumed := Integer(PLineStart - PBase);
-            if Consumed < 0 then Consumed := 0;
+            Consumed := i;
             Break;
           end;
           Inc(i);
@@ -5390,9 +5449,13 @@ begin
             if LineLen > 0 then
               Inc(CurrentLine);
           end;
-        end
-        else if Consumed <= 0 then
-          Consumed := 1; { avoid stall if Term sits alone at map start }
+        end;
+        { A linha continua na proxima janela: grava ja' o pedaco dela. }
+        if (AbsOffset + Contiguous < TotalSize) and (PLineStart < PBase + Consumed) and
+          not LineInSortedInt64Array(ALinesToDelete1Based, CurrentLine) then
+          DestWriter.WriteRaw(PLineStart, (PBase + Consumed) - PLineStart);
+        Need := 1;
+        if Consumed <= 0 then Need := LargerViewFor(Contiguous, TotalSize - AbsOffset);
         AbsOffset := AbsOffset + Consumed;
 
         { Report progress in a thread-safe way (worker or main thread).
@@ -5429,7 +5492,7 @@ begin
     except
       on E: Exception do
       begin
-        AErrorMsg := E.Message;
+        AErrorMsg := UserErrorText(E, 'FileOperation');
         FreeAndNil(CkptWriter);
         FreeAndNil(DestWriter);
         FreeAndNil(MMF);
@@ -5617,7 +5680,7 @@ begin
     except
     on E: Exception do
     begin
-      FErrorMsg := E.Message;
+      FErrorMsg := UserErrorText(E, 'FileOperation');
       FSuccess := False;
       FReplacedCountSync := FReplacedCount;
       ForceDeleteScratchPath(FTempFileName);
@@ -5897,7 +5960,7 @@ begin
     if not VolumeHasSpaceForAtomicRewrite(FFileName, FileSize) then
     begin
       FErrorMsg := TrText('Not enough free disk space to complete this operation safely.');
-      raise Exception.Create(FErrorMsg);
+      raise EUserError.Create(FErrorMsg);
     end;
     DestWriter := TBufferedTextWriter.Create(FTempFileName, 16 * 1024 * 1024);
 
@@ -6062,7 +6125,7 @@ begin
   except
     on E: Exception do
     begin
-      FErrorMsg := E.Message;
+      FErrorMsg := UserErrorText(E, 'FileOperation');
       LogAsync(FastFileRuntimeLogPath,
         '[ReplaceAllThread] ' + E.Message);
       FreeAndNil(MMF);
@@ -6405,12 +6468,12 @@ begin
   try
     try
       if FEntryCount < 1 then
-        raise Exception.Create(TrText('Please specify an output filename.'));
+        raise EUserError.Create(TrText('Please specify an output filename.'));
 
       MMF := TMMFReader.Create(FOriginalFileName);
       FileSize := MMF.FileSize;
       if FileSize <= 0 then
-        raise Exception.Create(TrText('Source file is empty.'));
+        raise EUserError.Create(TrText('Source file is empty.'));
 
       if LineBelongsToEntry(0, 0) then
         OpenEntryOut(0);
@@ -6438,7 +6501,7 @@ begin
     except
       on E: Exception do
       begin
-        FErrorMsg := E.Message;
+        FErrorMsg := UserErrorText(E, 'FileOperation');
         LogAsync(FastFileRuntimeLogPath, '[SplitFileThread] ' + E.Message);
         Synchronize(SyncError);
       end;
@@ -7043,7 +7106,7 @@ begin
         Stage(0, 'MergeFiles.Progress.ScanningLines');
         SrcFrom := LineStart(Src, FFromLine, Cancel);
         if (SrcFrom < 0) or (SrcFrom >= Src.Size) then
-          raise Exception.Create(Format(TrText('MergeFiles.Error.FromLineMissing'),
+          raise EUserError.Create(Format(TrText('MergeFiles.Error.FromLineMissing'),
             [FFromLine]));
         { ToLine+1 past EOF => end of file (last line may have no trailing LF). }
         SrcTo := LineStart(Src, FToLine + 1, Cancel);
@@ -7054,7 +7117,7 @@ begin
         Stage(0, 'MergeFiles.Progress.ScanningLines');
         FInsertOffset := LineStart(TextLayoutOf(FDestinationFileName), FInsertAfterLine + 1, Cancel);
         if FInsertOffset < 0 then
-          raise Exception.Create(TrText('Could not resolve insertion position. Read destination file again and retry.'));
+          raise EUserError.Create(TrText('Could not resolve insertion position. Read destination file again and retry.'));
       end;
       if FInsertOffset > DstSize then FInsertOffset := DstSize;
       Pieces := PlanMerge(FDestinationFileName, FSourceFileName, FInsertOffset, SrcFrom, SrcTo,
@@ -7094,7 +7157,7 @@ begin
         end;
         Stage(99, 'MergeFiles.Progress.Finalizing');
         if not UnUtils.TryRenameTempOverTarget(FTempFileName, Target, RenameErr) then
-          raise Exception.Create(RenameErr);
+          raise EUserError.Create(RenameErr);
       end;
       if FShowLoadingUI then
         TfrmSmoothLoading.PostProgressFromWorker(100);
@@ -7792,9 +7855,9 @@ begin
         if (FTotalLines = -2) or TfrmSmoothLoading.CancelRequested then
           SysUtils.Abort;
         if FTotalLines < 0 then
-          raise Exception.Create(TrText('Could not count lines in the source file.'));
+          raise EUserError.Create(TrText('Could not count lines in the source file.'));
         if FTotalLines < FPartCount then
-          raise Exception.Create(Format(
+          raise EUserError.Create(Format(
             TrText('Not enough lines in the file for this many parts (lines: %d, parts: %d).'),
             [FTotalLines, FPartCount]));
         if FShowLoadingUI then
@@ -7809,7 +7872,7 @@ begin
       MMF := TMMFReader.Create(FSourceFileName);
       FileSize := MMF.FileSize;
       if FileSize <= 0 then
-        raise Exception.Create(TrText('Source file is empty.'));
+        raise EUserError.Create(TrText('Source file is empty.'));
 
       FCurrentPercent := 0;
       AbsOffset := 0;
@@ -7844,7 +7907,7 @@ begin
       end;
 
       if FExportedCount <= 0 then
-        raise Exception.Create(TrText('SplitFileFraction.NoPartsExported'));
+        raise EUserError.Create(TrText('SplitFileFraction.NoPartsExported'));
 
       FSuccessOutputDir := IncludeTrailingPathDelimiter(ExtractFilePath(FSourceFileName));
       FreeAndNil(MMF);

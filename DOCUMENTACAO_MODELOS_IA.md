@@ -1,11 +1,12 @@
 # FastFile Professional - Documentacao dos modelos de IA
 
-**Versao host: 3.0.5.327 (01/01/2027).**
+**Versao host: 3.0.5.328 (01/01/2027).**
 
 O documento completo e mantido em
 [src/DOCUMENTACAO_MODELOS_IA.md](src/DOCUMENTACAO_MODELOS_IA.md),
 com papeis dos modelos, gateway/autenticacao, historico e os contratos
-glob/grep. Nao ha modelo novo nesta entrega.
+glob/grep. Nao ha modelo novo nesta entrega. Falhas do servico de IA aparecem com uma frase
+padronizada; o detalhe fica em Ajuda > Ver log, sem o texto do pedido nem da resposta.
 
 A ajuda IA do modal, do filtro e do editor de linha reutiliza o gateway
 existente: gera uma sugestao, mas nao executa o comando nem o padrao.

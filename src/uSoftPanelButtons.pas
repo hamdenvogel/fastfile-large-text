@@ -39,7 +39,7 @@ procedure HookListWheel(AList: TCustomListBox);
 
 implementation
 
-uses
+uses System.SysUtils, uAppLog,
   UnConsts,
   Windows, Messages, Math, Forms, uFastFileScale, uI18n, uBidiLayout;
 
@@ -109,6 +109,7 @@ begin
     ABtn.SkinData.CustomColor := False;
     ABtn.SkinData.ColorTone := AFace;
   except
+    on E: Exception do TAppLog.Silent('uSoftPanelButtons.ApplySoftFace', E);
   end;
 end;
 
@@ -124,6 +125,7 @@ begin
   try
     ABtn.ContentMargin := 10;
   except
+    on E: Exception do TAppLog.Silent('uSoftPanelButtons.StyleSoftPanelBtn', E);
   end;
   case ARole of
     spbrPrimary:
@@ -169,6 +171,7 @@ begin
     ABtn.SkinData.CustomColor := False;
     ABtn.SkinData.ColorTone := SoftBtnFaceQuiet;
   except
+    on E: Exception do TAppLog.Silent('uSoftPanelButtons.StyleSoftPanelFrameBtn', E);
   end;
 end;
 
@@ -203,6 +206,7 @@ begin
   try
     Result.SkinData.SkinSection := 'TOOLBUTTON';
   except
+    on E: Exception do TAppLog.Silent('uSoftPanelButtons.CreatePanelChevron', E);
   end;
   Result.OnClick := AOnClick;
   SyncPanelChevron(Result, False);
@@ -254,6 +258,7 @@ begin
       AMask.SkinData.CustomColor := True;
       AMask.SkinData.SkinSection := '';
     except
+      on E: Exception do TAppLog.Silent('uSoftPanelButtons.SyncCollapseMask', E);
     end;
   end;
   AMask.Color := AColor;

@@ -136,7 +136,7 @@ type
 
 implementation
 
-uses
+uses uAppErrors,
   UnConsts, UnUtils, uTextEncoding, uFileSessionHistory, uFastFilePaths, uFastLineEdit;
 
 const
@@ -1435,9 +1435,7 @@ begin
     on E: Exception do
     begin
       FSucceeded := False;
-      FErrorMsg := E.Message;
-      if FErrorMsg = '' then
-        FErrorMsg := E.ClassName;
+      FErrorMsg := UserErrorText(E, 'MergeApply');
     end;
   end;
   PostMessage(FWnd, FMsg, cMaMsgDone, LPARAM(Self));

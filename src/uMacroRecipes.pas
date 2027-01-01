@@ -82,7 +82,7 @@ function MacroRecipeCleanDesc(const AText: string): string;
 
 implementation
 
-uses
+uses uAppErrors,
   Windows, Classes, Hash, uAgentPrivacyScan;
 
 const
@@ -299,10 +299,10 @@ begin
       MOVEFILE_REPLACE_EXISTING or MOVEFILE_WRITE_THROUGH) then
       Exit(mrrOk);
     Code := GetLastError;
-    AErr := SysErrorMessage(Code);
+    AErr := UserOsErrorText(Code, 'MacroRecipes');
   except
     on E: Exception do
-      AErr := E.Message;
+      AErr := UserErrorText(E, 'MacroRecipes');
   end;
   Windows.DeleteFile(PChar(Tmp));
 end;
@@ -350,7 +350,7 @@ begin
     if (Code = ERROR_FILE_NOT_FOUND) or (Code = ERROR_PATH_NOT_FOUND) or
       (Code = ERROR_NO_MORE_FILES) then
       Exit(mrrOk);
-    AErr := SysErrorMessage(Code);
+    AErr := UserOsErrorText(Code, 'MacroRecipes');
     Exit(mrrNoAccess);
   end;
   try
@@ -625,7 +625,7 @@ begin
   Code := GetLastError;
   if (Code = ERROR_FILE_NOT_FOUND) or (Code = ERROR_PATH_NOT_FOUND) then
     Exit(mrrNotFound);
-  AErr := SysErrorMessage(Code);
+  AErr := UserOsErrorText(Code, 'MacroRecipes');
   Result := mrrNoAccess;
 end;
 

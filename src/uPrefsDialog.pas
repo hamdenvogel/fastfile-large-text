@@ -53,6 +53,7 @@ type
     FChkControlHints: TCheckBox;
     FChkWordWrap: TCheckBox;
     FChkAssistant: TCheckBox;
+    FChkLogToFile: TCheckBox;
     FChkLineHints: TCheckBox;
     FBtnShowWorkflowWizardNow: TButton;
     FShowWorkflowWizardNow: Boolean;
@@ -144,7 +145,7 @@ type
 
 implementation
 
-uses
+uses uAppLog,
   Graphics, Windows, Dialogs, Math, Menus, uI18n, UnConsts, uUserPrefs, uAppLocale,
   uFastFileAIClient, uAgentPrefs, uFastFileMsgDlg;
 
@@ -336,7 +337,7 @@ begin
 
   FGrpDisplay := TGroupBox.Create(Self);
   FGrpDisplay.Parent := FScroll;
-  FGrpDisplay.SetBounds(L, 594, W, 268);
+  FGrpDisplay.SetBounds(L, 594, W, 292);
 
   FLblUIScale := TLabel.Create(Self);
   FLblUIScale.Parent := FGrpDisplay;
@@ -369,9 +370,12 @@ begin
   FChkAssistant := TCheckBox.Create(Self);
   FChkAssistant.Parent := FGrpDisplay;
   FChkAssistant.SetBounds(12, 208, W - 24, 20);
+  FChkLogToFile := TCheckBox.Create(Self);
+  FChkLogToFile.Parent := FGrpDisplay;
+  FChkLogToFile.SetBounds(12, 232, W - 24, 20);
   FBtnShowWorkflowWizardNow := TButton.Create(Self);
   FBtnShowWorkflowWizardNow.Parent := FGrpDisplay;
-  FBtnShowWorkflowWizardNow.SetBounds(12, 234, 180, 26);
+  FBtnShowWorkflowWizardNow.SetBounds(12, 258, 180, 26);
   FBtnShowWorkflowWizardNow.OnClick := btnShowWorkflowWizardNowClick;
 
   FGrpAiCert := TGroupBox.Create(Self);
@@ -836,7 +840,7 @@ begin
   Y := FGrpHistory.Top + FGrpHistory.Height + GAP;
   FGrpLocale.SetBounds(L, Y, W, 128);
   Y := FGrpLocale.Top + FGrpLocale.Height + GAP;
-  FGrpDisplay.SetBounds(L, Y, W, 268);
+  FGrpDisplay.SetBounds(L, Y, W, 292);
   FChkShowWorkflowWizard.SetBounds(12, 64, W - 24, 20);
   FChkShowLogSeverity.SetBounds(12, 88, W - 24, 20);
   FChkShowJsonPreview.SetBounds(12, 112, W - 24, 20);
@@ -844,8 +848,9 @@ begin
   FChkControlHints.SetBounds(12, 160, W - 24, 20);
   FChkWordWrap.SetBounds(12, 184, W - 24, 20);
   FChkAssistant.SetBounds(12, 208, W - 24, 20);
+  FChkLogToFile.SetBounds(12, 232, W - 24, 20);
   FChkLineHints.SetBounds(12, 20, W - 24, 20);
-  FBtnShowWorkflowWizardNow.SetBounds(12, 234, Min(ShowNowW, W - 40), 28);
+  FBtnShowWorkflowWizardNow.SetBounds(12, 258, Min(ShowNowW, W - 40), 28);
   Y := FGrpDisplay.Top + FGrpDisplay.Height + GAP;
   FLblAiServerUrl.SetBounds(12, 24, W - 36, 16);
   FEdtAiServerUrl.SetBounds(12, 42, W - 36, 21);
@@ -939,6 +944,8 @@ begin
   FChkControlHints.Caption := TrText('Prefs.ShowControlHints');
   FChkWordWrap.Caption := TrText('Prefs.WordWrap');
   FChkAssistant.Caption := TrText('Prefs.ShowAssistant');
+  FChkLogToFile.Caption := TrText('FMx.Log') + ': ' + TrText('FMx.LogToFile') + ' (' +
+    ExtractFileName(TAppLog.FilePath) + ')';
   FChkLineHints.Caption := TrText('Prefs.ShowLineHints');
   FBtnShowWorkflowWizardNow.Caption := TrText('WorkflowWizard.ShowNow');
   FGrpAiCert.Caption := TrText('Prefs.Section.AiCert');
@@ -1103,6 +1110,7 @@ begin
   FChkControlHints.Checked := V.ShowControlHints;
   FChkWordWrap.Checked := V.WordWrap;
   FChkAssistant.Checked := V.ShowAssistant;
+  FChkLogToFile.Checked := V.LogToFile;
   FChkLineHints.Checked := V.ShowLineHints;
   FEdtAiServerUrl.Text := V.AiServerUrl;
   FEdtAiServerModel.Text := V.AiServerModel;
@@ -1264,6 +1272,7 @@ begin
   V.ShowControlHints := FChkControlHints.Checked;
   V.WordWrap := FChkWordWrap.Checked;
   V.ShowAssistant := FChkAssistant.Checked;
+  V.LogToFile := FChkLogToFile.Checked;
   V.ShowLineHints := FChkLineHints.Checked;
   V.AiIgnoreCertCnInvalid := FChkAiIgnoreCertCn.Checked;
   V.AiServerUrl := Trim(FEdtAiServerUrl.Text);

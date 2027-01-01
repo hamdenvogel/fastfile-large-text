@@ -28,6 +28,8 @@ function EditExport(AOwner: TComponent; const ACounts: TDxCounts; APending: Bool
   var AOpt: TDxOptions): Boolean;
 { As operacoes desta sessao. AToFile: gravar tambem em disco. }
 procedure ShowFmLog(AOwner: TComponent; var AToFile: Boolean);
+{ O log de todo o programa. AArea: a aba que abre escolhida; '' = todas. }
+procedure ShowAppLog(AOwner: TComponent; const AArea: string; var AToFile: Boolean);
 
 var
   { Testes: recebe a janela pronta no lugar de ShowModal; True = OK. }
@@ -35,8 +37,8 @@ var
 
 implementation
 
-uses
-  Winapi.Windows, Winapi.Messages, Winapi.CommCtrl, System.Types, System.Math,
+uses uAppLog,
+  Winapi.Windows, Winapi.Messages, Winapi.CommCtrl, Winapi.ShellAPI, System.Types, System.Math,
   System.RegularExpressions, Vcl.Graphics, Vcl.Controls, Vcl.Forms, Vcl.StdCtrls, Vcl.ExtCtrls, Vcl.ComCtrls,
   uI18n, UnConsts, uFastFileScale, uFastFileMsgDlg, uBidiLayout, uFastMergeLog, uDiffMergeView;
 
@@ -264,24 +266,27 @@ begin
   try
     M := FfPx(12);
     BH := Max(FfPx(28), Canvas.TextHeight('Wg') + FfPx(10));
-    { Botoes: em uma linha ou, sem espaco, o extra em cima. }
-    H := BH + 2 * FfPx(8);
-    X := ClientWidth - M - BtnW(FCancel);
-    FCancel.SetBounds(X, FfPx(8), BtnW(FCancel), BH);
-    Dec(X, FfPx(8) + BtnW(FOk));
-    FOk.SetBounds(X, FfPx(8), BtnW(FOk), BH);
+    { Botoes: os extras do lado oposto ao OK, em quantas linhas precisar. }
+    X := M;
+    H := FfPx(8);
     for I := 0 to FFoot.ControlCount - 1 do
       if FFoot.Controls[I].Tag = 1 then
       begin
-        W := BtnW(TButton(FFoot.Controls[I]));
-        if M + W + FfPx(8) > X then
+        W := Min(BtnW(TButton(FFoot.Controls[I])), ClientWidth - 2 * M);
+        if (X > M) and (X + W > ClientWidth - M) then
         begin
-          FOk.Top := FfPx(8) + BH + FfPx(6);
-          FCancel.Top := FOk.Top;
+          X := M;
           Inc(H, BH + FfPx(6));
         end;
-        FFoot.Controls[I].SetBounds(M, FfPx(8), Min(W, ClientWidth - 2 * M), BH);
+        FFoot.Controls[I].SetBounds(X, H, W, BH);
+        Inc(X, W + FfPx(8));
       end;
+    { OK e Cancelar na ultima linha ou, sem espaco, em mais uma. }
+    W := ClientWidth - M - BtnW(FCancel) - FfPx(8) - BtnW(FOk);
+    if (X > M) and (X > W) then Inc(H, BH + FfPx(6));
+    FOk.SetBounds(W, H, BtnW(FOk), BH);
+    FCancel.SetBounds(W + FOk.Width + FfPx(8), H, BtnW(FCancel), BH);
+    Inc(H, BH + FfPx(8));
     FFoot.Height := H;
     FBox.VertScrollBar.Position := 0;
     { Espaco da barra de rolagem sempre reservado: nada fica embaixo dela. }
@@ -947,6 +952,79 @@ begin
       end);
     if D.Run then AToFile := Chk.Checked;
   finally
+    D.Free;
+  end;
+end;
+
+procedure ShowAppLog(AOwner: TComponent; const AArea: string; var AToFile: Boolean);
+var
+  D: TFmDlg;
+  Memo: TMemo;
+  Chk, Bad: TCheckBox;
+  Area: TComboBox;
+  L: TStringList;
+  Items: TArray<string>;
+  I, Sel: Integer;
+  Fill: TProc;
+begin
+  D := TFmDlg.CreateDlg(AOwner, TrText('FMx.Log') + ' - FastFile', 'OK', 800, 560);
+  L := TStringList.Create;
+  try
+    D.AddLabel(TrText('FMx.LogInfo'));
+    L.Text := TAppLog.Areas;
+    { A aba pedida aparece mesmo sem registro: assim fica claro que nada aconteceu nela. }
+    if (AArea <> '') and (L.IndexOf(AArea) < 0) then L.Insert(0, AArea);
+    Items := [TrText('AppLog.AllAreas')];
+    for I := 0 to L.Count - 1 do Items := Items + [L[I]];
+    Sel := 0;
+    if AArea <> '' then Sel := L.IndexOf(AArea) + 1;
+    Area := D.AddCombo(TrText('AppLog.Area'), Items, Sel);
+    Bad := D.AddCheck(TrText('AppLog.Problems'), False);
+    Memo := D.AddMemo(300);
+    Memo.WordWrap := True;
+    { Caminhos e numeros se embaralham da direita para a esquerda. }
+    BidiKeepLtr(Memo);
+    Fill := procedure
+      var
+        S: string;
+      begin
+        S := '';
+        if Area.ItemIndex > 0 then S := Area.Items[Area.ItemIndex];
+        S := TAppLog.Text(S, Bad.Checked);
+        if S = '' then S := TrText('FMx.LogEmpty');
+        Memo.Text := S;
+        Memo.SelStart := Length(S);
+        Memo.Perform(EM_SCROLLCARET, 0, 0);
+      end;
+    Fill();
+    Area.OnChange := Handler(D, Fill);
+    Bad.OnClick := Handler(D, Fill);
+    Chk := D.AddCheck(TrText('FMx.LogToFile') + ' (' + ExtractFileName(TAppLog.FilePath) + ')', AToFile);
+    D.AddFootButton(TrText('FMx.LogCopy')).OnClick := Handler(D,
+      procedure
+      begin
+        Memo.SelectAll;
+        Memo.CopyToClipboard;
+      end);
+    D.AddFootButton(TrText('FMx.LogFolder')).OnClick := Handler(D,
+      procedure
+      begin
+        if FileExists(TAppLog.FilePath) then
+          ShellExecute(0, 'open', 'explorer.exe', PChar('/select,"' + TAppLog.FilePath + '"'), nil, SW_SHOWNORMAL)
+        else
+          ShellExecute(0, 'open', PChar(ExtractFileDir(TAppLog.FilePath)), nil, nil, SW_SHOWNORMAL);
+      end);
+    D.AddFootButton(TrText('FMx.LogClear')).OnClick := Handler(D,
+      procedure
+      begin
+        TAppLog.Clear;
+        Fill();
+      end);
+    if D.Run then AToFile := Chk.Checked;
+  finally
+    { Fill guarda a si mesmo nos botoes. }
+    Fill := nil;
+    L.Free;
     D.Free;
   end;
 end;

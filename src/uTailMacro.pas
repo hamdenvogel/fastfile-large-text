@@ -40,7 +40,7 @@ type
 
 implementation
 
-uses
+uses uAppErrors,
   MainUnit, uI18n, uSmoothLoading, uTextEncoding, uLineLocator;
 
 function TailMacroOwnerForm(AOwner: TObject): TfrmMain;
@@ -253,7 +253,7 @@ begin
     end;
   except
     on E: Exception do
-      FErrorText := E.Message;
+      FErrorText := UserErrorText(E, 'TailMacro');
   end;
   Synchronize(SyncEnd);
 end;

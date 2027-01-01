@@ -186,7 +186,7 @@ function AnonEstimateJournalBytes(AScopeBytes: Int64; AChangedRatio: Double): In
 
 implementation
 
-uses
+uses uAppLog, uAppErrors,
   Math, DateUtils, System.Threading, Generics.Collections, uTextEncoding, uFastFilePaths, uBlockTotals;
 
 const
@@ -2319,6 +2319,7 @@ begin
   try
     WaitCommit;
   except
+    on E: Exception do TAppLog.Silent('uAnonymize.WaitCommitQuiet', E);
   end;
 end;
 
@@ -2562,7 +2563,7 @@ begin
           WaitCommitQuiet;
           FResult.Cancelled := E is EAnonCancelled;
           if not FResult.Cancelled then
-            FResult.ErrorMsg := E.Message;
+            FResult.ErrorMsg := UserErrorText(E, 'Anonymize');
           if Assigned(FJ) then
           begin
             FPhase := 1;
@@ -2572,6 +2573,7 @@ begin
             try
               FJ.Flush;
             except
+              on E: Exception do TAppLog.Silent('uAnonymize.Apply', E);
             end;
             FResult.RolledBack := (FCommitted <= ANON_JOURNAL_HEADER) or
               SwapJournal(FJ.Stream, FFile, ANON_JOURNAL_HEADER, FCommitted);
@@ -2586,7 +2588,7 @@ begin
       begin
         FResult.Success := False;
         if FResult.ErrorMsg = '' then
-          FResult.ErrorMsg := E.Message;
+          FResult.ErrorMsg := UserErrorText(E, 'Anonymize');
       end;
     end;
   finally
@@ -2752,7 +2754,7 @@ begin
       except
         on E: Exception do
         begin
-          FResult.ErrorMsg := E.Message;
+          FResult.ErrorMsg := UserErrorText(E, 'Anonymize');
           if FSwapStop > ANON_JOURNAL_HEADER then
           try
             FResult.RolledBack := SwapJournal(JS, FFile, ANON_JOURNAL_HEADER, FSwapStop);
@@ -2767,7 +2769,7 @@ begin
     except
       on E: Exception do
         if FResult.ErrorMsg = '' then
-          FResult.ErrorMsg := E.Message;
+          FResult.ErrorMsg := UserErrorText(E, 'Anonymize');
     end;
   finally
     JS.Free;

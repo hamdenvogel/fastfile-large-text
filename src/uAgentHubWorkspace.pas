@@ -235,7 +235,7 @@ type
 
 implementation
 
-uses
+uses uAppLog, uAppErrors,
   UnConsts,
   Types, Math, uI18n, uFastFileMsgDlg, uFastFileAIClient,
   uFastFileAssistant, uAICapabilitiesDlg, UnitPopupMruList, uMruFind,
@@ -369,7 +369,7 @@ begin
     on E: Exception do
     begin
       N.Ok := False;
-      N.Err := E.Message;
+      N.Err := UserErrorText(E, 'AgentHub');
     end;
   end;
   if not PostMessage(FWnd, WM_APP + 72, 0, LPARAM(N)) then
@@ -597,6 +597,7 @@ var
     try
       Result.SkinData.SkinSection := 'TOOLBUTTON';
     except
+      on E: Exception do TAppLog.Silent('uAgentHubWorkspace.BuildUi', E);
     end;
     Result.Height := Dpi(26);
     Result.Width := Dpi(60);
@@ -1891,6 +1892,7 @@ begin
     if FileExists(Cand) then
       Exit(Cand);
   except
+    on E: Exception do TAppLog.Silent('uAgentHubWorkspace.ResolveFindingPath', E);
   end;
   Name := ExtractFileName(P);
   for I := 0 to FRoots.Count - 1 do

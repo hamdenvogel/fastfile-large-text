@@ -23,7 +23,7 @@ function ShowMruFileChat(AOwner: TComponent; var APath: string; ARun: TMruChatRu
 
 implementation
 
-uses
+uses uAppErrors,
   Winapi.Windows, Winapi.Messages, System.SysUtils, System.Math, System.StrUtils, Vcl.Controls,
   Vcl.StdCtrls, Vcl.ExtCtrls, Vcl.Graphics, Vcl.Menus, UnConsts, uI18n, uBidiLayout,
   uFastFileScale, uFastFileMsgDlg, uDiskSpaceCheck, uFastFileAIClient;
@@ -465,7 +465,7 @@ begin
         else if N.Error = '' then
           N.Error := '?';
       except
-        on E: Exception do N.Error := E.Message;
+        on E: Exception do N.Error := UserErrorText(E, 'MruFileChat');
       end;
       Link.Post(N);
     end).Start;

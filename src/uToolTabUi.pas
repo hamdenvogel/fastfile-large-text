@@ -169,7 +169,7 @@ procedure ShowToolPreview(AOwner: TComponent; const ATitle: string; const AWork:
 
 implementation
 
-uses
+uses uAppLog, uAppErrors,
   System.Math, System.StrUtils, Vcl.Clipbrd, sCheckbox, sRadioButton, uBidiLayout, uFastFileScale,
   UnConsts, uFastFilePaths, uDiskSpaceCheck, UnUtils, uEolPolicy, uFileFormatConvert;
 
@@ -763,7 +763,9 @@ begin
     end;
   except
     { Sem preferencias: ficam os padroes. }
+    on E: Exception do TAppLog.Silent('uToolTabUi.CreateTool', E);
   end;
+  if not FileExists(PrefsFile) then RememberOptions;
   FBusy := False;
   Relocalize;
 end;
@@ -794,6 +796,7 @@ begin
     end;
   except
     { Preferencia nao gravada nao impede a operacao. }
+    on E: Exception do TAppLog.Silent('uToolTabUi.RememberOptions', E);
   end;
 end;
 
@@ -896,7 +899,7 @@ begin
   except
     { Arquivo preso ou unidade fora do ar: o erro aparece ao confirmar. }
     on E: Exception do
-      SetFacts([], E.Message, ttWarn);
+      SetFacts([], UserErrorText(E, 'ToolTab'), ttWarn);
   end;
   { O resumo so' aparece depois de arrumado. }
   Relayout;
@@ -1401,7 +1404,7 @@ begin
   except
     on EAbort do;
     on E: Exception do
-      Text := E.Message;
+      Text := UserErrorText(E, 'ToolPreview');
   end;
 end;
 

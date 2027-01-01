@@ -61,7 +61,7 @@ function BuildAssistantTranslatePromptW(const AText, ALangName: string;
 
 implementation
 
-uses
+uses uAppLog, uAppErrors,
   SysUtils, Types, Math, Forms, Dialogs, StdCtrls, ExtCtrls, Graphics, Menus, Clipbrd, Buttons,
   acntUtils, sPanel, sSpeedButton, sSplitter, IniFiles, UnConsts, uPosBMH, uFastFileAIClient,
   uFastFileAssistantHost, uFastFileAssistantRAG, uFastFileAssistantCatalog, uFastFileAssistantMap,
@@ -978,6 +978,7 @@ begin
       CloseFile(F);
     end;
   except
+    on E: Exception do TAppLog.Silent('uFastFileAssistant.AssistantWriteLog', E);
   end;
 end;
 
@@ -5686,6 +5687,7 @@ begin
     APnl.SkinData.CustomColor := True;
     APnl.SkinData.SkinSection := 'TRANSPARENT';
   except
+    on E: Exception do TAppLog.Silent('uFastFileAssistant.ForceAssistantPanelColor', E);
   end;
   APnl.ParentBackground := False;
   APnl.ParentColor := False;
@@ -6926,6 +6928,7 @@ procedure TFastFileAssistantCtrl.EnsureFileNoticeBanner;
       APnl.SkinData.CustomColor := True;
       APnl.SkinData.SkinSection := 'TRANSPARENT';
     except
+      on E: Exception do TAppLog.Silent('uFastFileAssistant.EnsureFileNoticeBanner', E);
     end;
   end;
 
@@ -7180,6 +7183,7 @@ begin
     PnlOfferNext.SkinData.CustomColor := True;
     PnlOfferNext.Color := ColorToRGB(ASSISTANT_FILE_NOTICE_BG);
   except
+    on E: Exception do TAppLog.Silent('uFastFileAssistant.EnsureOfferNextBanner', E);
   end;
 
   { Summary first (top), then the WhatNext / MoreInfo / × row. }
@@ -7203,6 +7207,7 @@ begin
     PnlOfferHead.SkinData.CustomColor := True;
     PnlOfferHead.Color := ColorToRGB(ASSISTANT_FILE_NOTICE_BG);
   except
+    on E: Exception do TAppLog.Silent('uFastFileAssistant.EnsureOfferNextBanner', E);
   end;
   PnlOfferHead.OnResize := OfferHeadResize;
 
@@ -7246,6 +7251,7 @@ begin
     PnlOfferActions.SkinData.CustomColor := True;
     PnlOfferActions.Color := ColorToRGB(ASSISTANT_FILE_NOTICE_BG);
   except
+    on E: Exception do TAppLog.Silent('uFastFileAssistant.EnsureOfferNextBanner', E);
   end;
 
   LocalizeOfferNextBanner;
@@ -8359,6 +8365,7 @@ begin
   try
     BtnRecentFind.SkinData.SkinSection := 'TOOLBUTTON';
   except
+    on E: Exception do TAppLog.Silent('uFastFileAssistant.BuildFormLayout', E);
   end;
   BtnRecentFind.Hint := TrText('MRU.FindHint');
   BtnRecentFind.Visible := False;
@@ -8386,6 +8393,7 @@ begin
   try
     BtnRecentFindClear.SkinData.SkinSection := 'TOOLBUTTON';
   except
+    on E: Exception do TAppLog.Silent('uFastFileAssistant.BuildFormLayout', E);
   end;
   BtnRecentFindClear.OnClick := BtnRecentFindClearClick;
 
@@ -9077,6 +9085,7 @@ begin
   try
     ABtn.SkinData.SkinSection := 'TOOLBUTTON';
   except
+    on E: Exception do TAppLog.Silent('uFastFileAssistant.StyleQuestionToolBtn', E);
   end;
 end;
 
@@ -9818,6 +9827,7 @@ begin
     try
       MemoQuestion.SetFocus;
     except
+      on E: Exception do TAppLog.Silent('uFastFileAssistant.WMDeferFocus', E);
     end;
 end;
 
@@ -10477,7 +10487,7 @@ begin
     end;
     on E: Exception do
     begin
-      AErr := TrText('Assistant.Error.ComposeWriteFailed') + ' ' + E.Message;
+      AErr := TrText('Assistant.Error.ComposeWriteFailed') + ' ' + UserErrorText(E, 'AssistantCompose');
       Exit;
     end;
   end;
@@ -10495,7 +10505,7 @@ begin
     Result := True;
   except
     on E: Exception do
-      AErr := TrText('Assistant.Error.ComposeWriteFailed') + ' ' + E.Message;
+      AErr := TrText('Assistant.Error.ComposeWriteFailed') + ' ' + UserErrorText(E, 'AssistantCompose');
   end;
 end;
 
@@ -12387,6 +12397,7 @@ begin
       TsPanel(AHostPanel).SkinData.CustomColor := True;
       TsPanel(AHostPanel).SkinData.SkinSection := '';
     except
+      on E: Exception do TAppLog.Silent('uFastFileAssistant.CreateFastFileAssistantUI', E);
     end;
     TsPanel(AHostPanel).ParentBackground := False;
     TsPanel(AHostPanel).ParentColor := False;
@@ -12424,6 +12435,7 @@ begin
     try
       TsPanel(GAssistantHostPanel).SkinData.CustomColor := True;
     except
+      on E: Exception do TAppLog.Silent('uFastFileAssistant.ShowFastFileAssistantPanel', E);
     end;
     TsPanel(GAssistantHostPanel).Color := ASSISTANT_TOOLBAR_MID;
   end;

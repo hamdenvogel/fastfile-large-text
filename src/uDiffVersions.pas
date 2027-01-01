@@ -21,7 +21,7 @@ function DiffVersionStem(const AFileName: string): string;
 
 implementation
 
-uses
+uses uAppLog,
   System.SysUtils, System.RegularExpressions, System.Generics.Collections,
   System.Generics.Defaults, UnConsts, uFastFilePaths;
 
@@ -75,6 +75,7 @@ begin
       L.SaveToFile(PairsFile, TEncoding.UTF8);
     except
       { A lista e' so' conveniencia: sem acesso a' pasta, segue sem ela. }
+      on E: Exception do TAppLog.Silent('uDiffVersions.DiffPairAdd', E);
     end;
   finally
     L.Free;
@@ -128,6 +129,7 @@ begin
       L.SaveToFile(PairsFile, TEncoding.UTF8);
     except
       { Como em DiffPairAdd: a lista e' so' conveniencia. }
+      on E: Exception do TAppLog.Silent('uDiffVersions.DiffPairsRename', E);
     end;
   finally
     L.Free;

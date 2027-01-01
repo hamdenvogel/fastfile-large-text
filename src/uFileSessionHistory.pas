@@ -70,7 +70,7 @@ function FFHistoryExcerptMax: Integer;
 
 implementation
 
-uses
+uses uAppLog,
   uFastFilePaths, uUserPrefs, uTextEncoding, uBlockTotals;
 
 var
@@ -135,6 +135,16 @@ begin
     ForceDirectories(FFHistoryDir);
 end;
 
+{ No log comum, so' o tipo da alteracao e o arquivo: os demais campos trazem o texto das linhas. }
+procedure LogChange(const ALine, AFile: string);
+var
+  P: TArray<string>;
+begin
+  P := ALine.Split(['|']);
+  if Length(P) > 1 then
+    TAppLog.Add('', Trim(P[1]) + ' | ' + AFile);
+end;
+
 procedure FFAppendRawLine(const ADestJournal, ALine, ASourceDataFileEcho: string);
 var
   FS: TFileStream;
@@ -144,6 +154,7 @@ var
 begin
   { Every note here follows a change made by the program. }
   BlockTotalsDrop(ASourceDataFileEcho);
+  LogChange(ALine, ASourceDataFileEcho);
   FFHistoryEnsureDir;
   { UTF-8 no journal (Unicode Delphi): evita "?" fora da ACP ao gravar excertos. }
   Data := UTF8Encode(ALine) + AnsiString(#13#10);

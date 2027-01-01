@@ -111,7 +111,7 @@ function BidiControlIsRtl(AControl: TControl): Boolean;
 
 implementation
 
-uses
+uses uAppLog,
   Vcl.StdCtrls, Vcl.ComCtrls, Vcl.ExtCtrls, Vcl.Menus,
   sMessages, sStatusBar;
 
@@ -488,6 +488,7 @@ begin
       try
         BidiApplyForm(TCustomForm(C));
       except
+        on E: Exception do TAppLog.Silent('uBidiLayout.BidiCallWndHook', E);
       end;
     end;
   end;
@@ -552,6 +553,7 @@ begin
           BidiApplyForm(F);
       end;
     except
+      on E: Exception do TAppLog.Silent('uBidiLayout.BidiTimerProc', E);
     end;
   finally
     GInPass := False;
@@ -767,6 +769,7 @@ begin
     try
       BidiEndLayout(FList[I]);
     except
+      on E: Exception do TAppLog.Silent('uBidiLayout.Destroy', E);
     end;
   if FRedrawHwnd <> 0 then
     RedrawUnlock(FRedrawHwnd);

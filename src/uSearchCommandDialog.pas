@@ -20,7 +20,7 @@ function ShowSearchCommand(AOwner: TComponent; const AText: string; ARoots: TStr
 
 implementation
 
-uses
+uses uAppErrors,
   Windows, Messages, SysUtils, Forms, Controls, StdCtrls, ExtCtrls, Dialogs,
   Clipbrd, ComCtrls, IniFiles, uAgentTools, uI18n, uFastFileScale,
   uFastFileAIClient, uUserPrefs, uMruFind, UnitPopupMruList, uFastFilePaths,
@@ -260,7 +260,8 @@ begin
       end;
       Advice := ParseSearchCommandAdvice(Answer);
     except
-      on E: Exception do Error := E.Message;
+      on E: ESearchCommand do Error := E.Message;
+      on E: Exception do Error := UserErrorText(E, 'SearchCommand');
     end;
   finally
     InterlockedExchange(Done, 1);
@@ -310,7 +311,8 @@ begin
       Data := RunSearchCommand(Files, Command, @Cancel, BookmarkPath, Bookmarks, @Progress);
       Data.Partial := Data.Partial or not Complete or (Files.Count >= Prefs.MaxFiles);
     except
-      on E: Exception do Error := E.Message;
+      on E: ESearchCommand do Error := E.Message;
+      on E: Exception do Error := UserErrorText(E, 'SearchCommand');
     end;
   finally
     Files.Free;
@@ -858,7 +860,7 @@ begin
     begin
       HideLoad;
       Status.Caption := TrText('SearchCmd.Failed');
-      Memo.Text := E.Message;
+      Memo.Text := UserErrorText(E, 'SearchCommand');
       SetBusy(False);
     end;
   end;

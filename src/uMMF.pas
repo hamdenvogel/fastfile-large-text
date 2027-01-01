@@ -62,6 +62,10 @@ type
     function ReadBytes(const AbsOffset: Int64; var Dest; const Len: Cardinal): Cardinal;
   end;
 
+var
+  { Testes: janela pequena, para muitas linhas cairem na borda. 0 = o tamanho normal. }
+  MMFTestViewChunk: Cardinal = 0;
+
 implementation
 
 type
@@ -126,6 +130,7 @@ begin
     FViewChunkSize := 192 * 1024 * 1024
   else
     FViewChunkSize := 128 * 1024 * 1024;
+  if AViewChunkSize = 0 then AViewChunkSize := MMFTestViewChunk;
   if AViewChunkSize >= FGranularity then
     FViewChunkSize := AViewChunkSize;
 

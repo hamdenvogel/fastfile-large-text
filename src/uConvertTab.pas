@@ -6,13 +6,10 @@
 interface
 
 uses
-  System.SysUtils, System.Classes, System.IniFiles, Vcl.Controls, Vcl.StdCtrls, Vcl.ComCtrls,
+  System.SysUtils, System.Classes, System.IniFiles, uAsyncWork, Vcl.Controls, Vcl.StdCtrls, Vcl.ComCtrls,
   Vcl.Forms, sTooledit, sCheckbox, sRadioButton, uFileFormatConvert, uConvertBatch, uToolTabUi;
 
 type
-  TConvertWork = reference to procedure(const AProgress: TConvertProgress;
-    const ACancel: TConvertCancel);
-
   TConvertTab = class(TToolTabForm)
   private
     FItems: TConvertItems;
@@ -70,11 +67,11 @@ type
   end;
 
 { Roda AWork fora da thread da tela, com porcentagem e Cancelar. }
-procedure RunConvertWork(AControl: TWinControl; const ACaption: string; const AWork: TConvertWork);
+procedure RunConvertWork(AControl: TWinControl; const ACaption: string; const AWork: TUiWork);
 
 implementation
 
-uses
+uses uAppErrors,
   Winapi.Windows, Winapi.CommCtrl, System.Math, System.StrUtils, System.UITypes,
   System.Generics.Collections, Vcl.Graphics, Vcl.Dialogs, uI18n, uBidiLayout, uFastFileScale,
   uFastFileMsgDlg, uFastFileWatchdog, uSmoothLoading, uDiskSpaceCheck, uFileParts, uFilePartsTabs,
@@ -83,79 +80,10 @@ uses
 type
   TControlHack = class(TControl);
 
-  TWorkThread = class(TThread)
-  private
-    FWork: TConvertWork;
-  protected
-    procedure Execute; override;
-  public
-    Error: string;
-    constructor Create(const AWork: TConvertWork);
-  end;
-
-constructor TWorkThread.Create(const AWork: TConvertWork);
+{ A espera comum do programa (uAsyncWork): bloqueia os outros comandos e permite cancelar. }
+procedure RunConvertWork(AControl: TWinControl; const ACaption: string; const AWork: TUiWork);
 begin
-  FWork := AWork;
-  inherited Create(False);
-end;
-
-procedure TWorkThread.Execute;
-var
-  Last: Integer;
-begin
-  Last := -1;
-  try
-    FWork(
-      procedure(const ADone, ATotal: Int64)
-      var
-        P: Integer;
-      begin
-        P := Integer(Trunc(ADone / Max(Int64(1), ATotal) * 1000));
-        if P = Last then Exit;
-        Last := P;
-        TfrmSmoothLoading.PostProgressFineFromWorker(P);
-      end,
-      function: Boolean
-      begin
-        Result := TfrmSmoothLoading.CancelRequested;
-      end);
-  except
-    on E: Exception do Error := E.Message;
-  end;
-end;
-
-procedure RunConvertWork(AControl: TWinControl; const ACaption: string; const AWork: TConvertWork);
-var
-  Th: TWorkThread;
-  H: array[0..0] of THandle;
-  Top: TCustomForm;
-  Err: string;
-begin
-  Top := GetParentForm(AControl);
-  TfrmSmoothLoading.ResetCancel;
-  TfrmSmoothLoading.ShowLoading(ACaption, False);
-  TfrmSmoothLoading.SetCancelVisible(True);
-  if Top <> nil then EnableWindow(Top.Handle, False);
-  try
-    Th := TWorkThread.Create(AWork);
-    try
-      H[0] := Th.Handle;
-      while MsgWaitForMultipleObjects(1, H, False, 80, QS_ALLINPUT) <> WAIT_OBJECT_0 do
-      begin
-        FastFileWatchdogPulse;
-        Application.ProcessMessages;
-        CheckSynchronize;
-      end;
-      Err := Th.Error;
-    finally
-      Th.Free;
-    end;
-  finally
-    if Top <> nil then EnableWindow(Top.Handle, True);
-    TfrmSmoothLoading.HideLoading;
-    TfrmSmoothLoading.ResetCancel;
-  end;
-  if Err <> '' then raise Exception.Create(Err);
+  RunUiWork(ACaption, AWork, True, 0);
 end;
 
 { TConvertTab }
@@ -574,7 +502,7 @@ var
   P: string;
 
   { Fora da tela quando ha' pasta ou muitos arquivos. }
-  function Gather: TConvertWork;
+  function Gather: TUiWork;
   begin
     Result := procedure(const AProgress: TConvertProgress; const ACancel: TConvertCancel)
       var
@@ -804,7 +732,7 @@ begin
           W.Free;
         end;
       except
-        on E: Exception do FastFileMsgError(E.Message, Caption);
+        on E: Exception do FastFileMsgError(UserErrorText(E, 'ConvertTab.Report'), Caption);
       end;
     finally
       B.Free;

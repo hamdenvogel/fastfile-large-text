@@ -196,7 +196,7 @@ const
 
 implementation
 
-uses
+uses uAppLog,
   UnConsts,
   Math, uI18n, uUserPrefs, uMruFind, UnitPopupMruList, uBidiLayout;
 
@@ -260,6 +260,7 @@ begin
   try
     SaveRecent;
   except
+    on E: Exception do TAppLog.Silent('uFilterBar.Destroy', E);
   end;
   FreeAndNil(FRecent);
   inherited Destroy;
@@ -296,6 +297,7 @@ begin
     APnl.SkinData.CustomColor := True;
     APnl.SkinData.SkinSection := '';
   except
+    on E: Exception do TAppLog.Silent('uFilterBar.ForceColor', E);
   end;
   APnl.ParentBackground := False;
   APnl.ParentColor := False;
@@ -387,6 +389,7 @@ begin
   try
     FBtnRecentFind.SkinData.SkinSection := 'TOOLBUTTON';
   except
+    on E: Exception do TAppLog.Silent('uFilterBar.BuildFrame', E);
   end;
   FBtnRecentFind.Visible := False;
   FBtnRecentFind.OnClick := CmbRecentFindClick;
@@ -415,6 +418,7 @@ begin
   try
     FBtnRecentFindClear.SkinData.SkinSection := 'TOOLBUTTON';
   except
+    on E: Exception do TAppLog.Silent('uFilterBar.BuildFrame', E);
   end;
   FBtnRecentFindClear.OnClick := BtnRecentFindClearClick;
 
@@ -729,6 +733,7 @@ begin
     SkinData.CustomColor := True;
     SkinData.SkinSection := '';
   except
+    on E: Exception do TAppLog.Silent('uFilterBar.ApplySoftFrame', E);
   end;
   ParentBackground := False;
   ParentColor := False;
@@ -1681,6 +1686,7 @@ begin
     SkinData.CustomColor := True;
     SkinData.SkinSection := '';
   except
+    on E: Exception do TAppLog.Silent('uFilterBar.ApplySoftFrame', E);
   end;
   ParentBackground := False;
   ParentColor := False;

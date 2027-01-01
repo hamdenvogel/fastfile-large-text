@@ -7,7 +7,7 @@ program AiServerTest;
 
 uses
   System.SysUtils, System.Classes, System.JSON, IdHTTPServer, IdContext, IdCustomHTTPServer,
-  IdSocketHandle, IdGlobal, uUserPrefs, uFastFileAIClient;
+  IdSocketHandle, IdGlobal, uUserPrefs, uAppLog, uFastFileAIClient;
 
 type
   TMock = class
@@ -177,8 +177,9 @@ begin
 
   UseServer(BASE + '/missing', '');
   Check('404 fails', not FastFileAIInvokePrompt('oi', Ans, Err));
-  Check('404 explains', (Pos('404', Err) > 0) and (Pos('model not found', Err) > 0) and
-    (Pos('[127.0.0.1:18434]', Err) > 0));
+  { Na tela, a frase padronizada e o servidor; o motivo fica no log. }
+  Check('404 explains', (Pos('404', Err) = 0) and (Pos('[127.0.0.1:18434]', Err) > 0) and
+    (Pos('404', TAppLog.Text) > 0) and (Pos('model not found', TAppLog.Text) > 0));
 
   UseServer(BASE + '/redirect', '');
   Check('redirect refused', not FastFileAIInvokePrompt('oi', Ans, Err) and

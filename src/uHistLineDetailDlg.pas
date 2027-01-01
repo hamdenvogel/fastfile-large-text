@@ -38,7 +38,7 @@ procedure ShowHistLineDetailDialog(AOwner: TComponent; const ASourceFile: string
 
 implementation
 
-uses
+uses uAppErrors,
   UnConsts,
   Windows, Messages, SysUtils, Types, Controls, Forms, StdCtrls, ExtCtrls, ComCtrls,
   Graphics, Menus, Dialogs, Math, ClipBrd, uI18n, uFastFileScale, uFastFileMsgDlg, uExportDoneDlg,
@@ -1138,7 +1138,7 @@ begin
   except
     on E: Exception do
     begin
-      FastFileMessageBox(Format(TrText('HistDetail.ExportFailed'), [E.Message]), Caption,
+      FastFileMessageBox(Format(TrText('HistDetail.ExportFailed'), [UserErrorText(E, 'HistDetail.Export')]), Caption,
         MB_OK or MB_ICONERROR);
       Exit;
     end;

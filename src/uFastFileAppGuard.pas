@@ -16,7 +16,7 @@ procedure ReportFastFileException(const AContext: string; E: Exception;
 
 implementation
 
-uses
+uses uAppLog, uAppErrors,
   Windows, Forms, Classes, Controls, uFastFilePaths, uI18n;
 
 type
@@ -82,7 +82,7 @@ procedure ReportFastFileException(const AContext: string; E: Exception;
 var
   Msg, Ctx: string;
 begin
-  if GHandling then Exit;
+  if GHandling or (E is EAbort) then Exit;
   GHandling := True;
   try
     Ctx := Trim(AContext);
@@ -91,12 +91,17 @@ begin
     else
       Msg := 'Unknown error';
     LogFastFileException(Ctx, Msg);
+    { Na tela, so' a frase padronizada; classe, componente e mensagem original ficam no log. }
+    if E <> nil then
+      Msg := UserErrorText(E, Ctx)
+    else
+    begin
+      TAppLog.Add('', Ctx + ': ' + Msg, allError);
+      Msg := TrText('Err.Generic');
+    end;
     if AShowDialog then
     begin
-      if Ctx <> '' then
-        ShowGuardMessage('FastFile', Ctx + sLineBreak + sLineBreak + Msg)
-      else
-        ShowGuardMessage('FastFile', Msg);
+      ShowGuardMessage('FastFile', Msg);
     end;
   finally
     GHandling := False;

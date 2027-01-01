@@ -36,7 +36,7 @@ procedure PipelineRetranslateSummary(OldLang: TAppLanguage);
 
 implementation
 
-uses
+uses uAppLog,
   Windows, IniFiles, uFastFilePaths;
 
 type
@@ -507,6 +507,7 @@ begin
   try
     ForceDirectories(ExtractFilePath(GStorageFile));
   except
+    on E: Exception do TAppLog.Silent('uAssistantPipelineStore.PipelineSave', E);
   end;
   Ini := TIniFile.Create(GStorageFile);
   try

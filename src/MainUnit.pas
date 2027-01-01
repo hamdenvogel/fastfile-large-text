@@ -2286,6 +2286,9 @@ type
     procedure miTabCtxCloseLeftClick(Sender: TObject);
     procedure miTabCtxCloseRightClick(Sender: TObject);
     procedure miTabCtxCloseAllClick(Sender: TObject);
+    procedure miViewAppLogClick(Sender: TObject);
+    procedure miTabCtxViewLogClick(Sender: TObject);
+    procedure ViewAppLog(const AArea: string);
     procedure miTabCtxReopenClick(Sender: TObject);
     procedure miTabCtxReopenItemClick(Sender: TObject);
     procedure CloseReadFileTabAndAssistant(AAlreadyConfirmed: Boolean = False);
@@ -3934,7 +3937,7 @@ var
 
 implementation
 
-uses
+uses uAppLog, uInputGuard, uAsyncWork, uFastMergeDlgs, uAppErrors,
   sMaskData, sStyleSimply, sSkinProps, sMessages, sStoreUtils, sGraphUtils, sAlphaGraph, acPopupController,
   sVclUtils, acntUtils, sConst, acSelectSkin, sCommonData, sSkinMenus, sCalculator, UnitPopupScaling,
   UnitPopupToolGallery,
@@ -4093,43 +4096,30 @@ begin
     FOwner.ApplySplitPatternAISuggestResult(FOk, FAns, FErr);
 end;
 
+{ De onde veio o registro: a janela aberta por cima ou a aba em uso. }
+function MainLogArea: string;
+var
+  F: TCustomForm;
+begin
+  Result := '';
+  F := Screen.ActiveCustomForm;
+  if Assigned(F) and (F <> frmMain) and (F <> frmSmoothLoading) and (F.Parent = nil) then
+    Result := F.Caption
+  else if Assigned(frmMain) and Assigned(frmMain.pgMain) and frmMain.pgMain.Visible and
+    Assigned(frmMain.pgMain.ActivePage) then
+    Result := frmMain.pgMain.ActivePage.Caption;
+  Result := Trim(StripHotkey(Result));
+end;
+
 function RunBatchDeleteLinesWait(const AFileName: string; const ALines: TInt64DynArray;
   out AErrorMsg: string; out ANewLineCount: Int64): Boolean;
 var
   Th: TBatchDeleteLinesThread;
-  H: THandle;
-  Wr: DWORD;
-  Handles: array[0..0] of THandle;
 begin
-  Result := False;
-  AErrorMsg := '';
-  ANewLineCount := 0;
   Th := TBatchDeleteLinesThread.Create(AFileName, ALines);
   try
     Th.Resume;
-    H := 0;
-    while True do
-    begin
-      if H = 0 then
-        H := Th.Handle;
-      if H <> 0 then
-      begin
-        Handles[0] := H;
-        Wr := MsgWaitForMultipleObjects(1, Handles, False, 80, QS_ALLINPUT);
-        if Wr = WAIT_OBJECT_0 then
-          Break;
-        if Wr = WAIT_FAILED then
-        begin
-          Wr := WaitForSingleObject(H, 0);
-          if Wr = WAIT_OBJECT_0 then
-            Break;
-        end;
-      end;
-      Application.ProcessMessages;
-      while CheckSynchronize do;
-      if H = 0 then
-        Sleep(2);
-    end;
+    WaitThreadUi(Th, TrText('Delete selected lines from the file.'), True);
     Result := Th.Ok;
     AErrorMsg := Th.ErrorMsg;
     ANewLineCount := Th.NewLineCount;
@@ -4142,39 +4132,11 @@ function RunSegmentedDeleteLinesWait(const AFileName, AIdxPath: string;
   const ALines: TInt64DynArray; out ASegOk: Boolean; out AErrorMsg: string): Boolean;
 var
   Th: TSegmentedDeleteLinesThread;
-  H: THandle;
-  Wr: DWORD;
-  Handles: array[0..0] of THandle;
 begin
-  Result := False;
-  ASegOk := False;
-  AErrorMsg := '';
   Th := TSegmentedDeleteLinesThread.Create(AFileName, AIdxPath, ALines);
   try
     Th.Resume;
-    H := 0;
-    while True do
-    begin
-      if H = 0 then
-        H := Th.Handle;
-      if H <> 0 then
-      begin
-        Handles[0] := H;
-        Wr := MsgWaitForMultipleObjects(1, Handles, False, 80, QS_ALLINPUT);
-        if Wr = WAIT_OBJECT_0 then
-          Break;
-        if Wr = WAIT_FAILED then
-        begin
-          Wr := WaitForSingleObject(H, 0);
-          if Wr = WAIT_OBJECT_0 then
-            Break;
-        end;
-      end;
-      Application.ProcessMessages;
-      while CheckSynchronize do;
-      if H = 0 then
-        Sleep(2);
-    end;
+    WaitThreadUi(Th, TrText('Delete selected lines from the file.'), True);
     ASegOk := Th.SegOk;
     AErrorMsg := Th.ErrorMsg;
     Result := True;
@@ -4467,6 +4429,7 @@ begin
     try
       btnRecentMRU.SkinData.SkinSection := 'TOOLBUTTON';
     except
+      on E: Exception do TAppLog.Silent('MainUnit.ApplyFileNameBarButtonIcons', E);
     end;
     if Assigned(FMenuBitmapImages) and (FMenuBitmapImages.Count > 0) then
     begin
@@ -4485,6 +4448,7 @@ begin
     try
       btnRefreshView.SkinData.SkinSection := 'TOOLBUTTON';
     except
+      on E: Exception do TAppLog.Silent('MainUnit.ApplyFileNameBarButtonIcons', E);
     end;
     if Assigned(FMenuBitmapImages) and (FMenuBitmapImages.Count > 0) then
     begin
@@ -4503,6 +4467,7 @@ begin
     try
       btnReadFileF5.SkinData.SkinSection := 'TOOLBUTTON';
     except
+      on E: Exception do TAppLog.Silent('MainUnit.ApplyFileNameBarButtonIcons', E);
     end;
     { Mesmo desenho do botao Ler da barra principal (documento com play), em 16 px.
       Nunca a pasta de abrir arquivo (open.bmp / glifo do edtFileName). }
@@ -4551,6 +4516,7 @@ begin
     try
       btnEmptyInputFile.SkinData.SkinSection := 'TOOLBUTTON';
     except
+      on E: Exception do TAppLog.Silent('MainUnit.ApplyFileNameBarButtonIcons', E);
     end;
     if Assigned(FMenuBitmapImages) and (FMenuBitmapImages.Count > 0) then
     begin
@@ -4639,6 +4605,7 @@ begin
     try
       edtFileName.BoundLabel.Active := False;
     except
+      on E: Exception do TAppLog.Silent('MainUnit.ApplyFileNameBarButtonIcons', E);
     end;
   end;
   SyncReadFileF5Button;
@@ -5420,6 +5387,7 @@ begin
     try
       CloseFile(F);
     except
+      on E: Exception do TAppLog.Silent('MainUnit.TrySuggestSplitPatternFromFile', E);
     end;
   end;
 
@@ -5478,6 +5446,7 @@ begin
     try
       CloseFile(F);
     except
+      on E: Exception do TAppLog.Silent('MainUnit.TryReadFirstLineFromFile', E);
     end;
   end;
 end;
@@ -5600,12 +5569,13 @@ begin
     Result := True;
   except
     on E: Exception do
-      AErrorMsg := E.Message;
+      AErrorMsg := UserErrorText(E, 'RegexTest');
   end;
 
   try
     CloseFile(F);
   except
+    on E: Exception do TAppLog.Silent('MainUnit.CountPatternMatchesInFile', E);
   end;
 
   if AIsRegex and ComReady then
@@ -5700,6 +5670,7 @@ begin
       try
         CloseFile(F);
       except
+        on E: Exception do TAppLog.Silent('MainUnit.PreviewPatternMatchesInFile', E);
       end;
     end;
 
@@ -5724,7 +5695,7 @@ begin
     Result := True;
   except
     on E: Exception do
-      AErrorMsg := E.Message;
+      AErrorMsg := UserErrorText(E, 'RegexTest');
   end;
 
   if AIsRegex and ComReady then
@@ -10185,10 +10156,12 @@ begin
   try
     StopConsumerRAGProcess;
   except
+    on E: Exception do TAppLog.Silent('MainUnit.ConsumerRAGCloseClick', E);
   end;
   try
     PurgeConsumerRAGTempData;
   except
+    on E: Exception do TAppLog.Silent('MainUnit.ConsumerRAGCloseClick', E);
   end;
 end;
 
@@ -10244,11 +10217,13 @@ begin
   try
     StopConsumerRAGProcess;
   except
+    on E: Exception do TAppLog.Silent('MainUnit.ConsumerRAGCancelClick', E);
   end;
   { Abort may leave LanceDB/chunk temps; purge so the next load starts clean. }
   try
     PurgeConsumerRAGTempData;
   except
+    on E: Exception do TAppLog.Silent('MainUnit.ConsumerRAGCancelClick', E);
   end;
   AppendConsumerRAGTranscriptEx('STATUS', TrText('Temporary RAG index cleared'));
   SetConsumerRAGStatus(TrText('Cancelled'));
@@ -10674,11 +10649,13 @@ begin
     if DirectoryExists(WorkspaceDir) then
       UnUtils.DeleteDirectory(WorkspaceDir);
   except
+    on E: Exception do TAppLog.Silent('MainUnit.PurgeConsumerRAGTempData', E);
   end;
   try
     if DirectoryExists(DataDir) then
       UnUtils.DeleteDirectory(DataDir);
   except
+    on E: Exception do TAppLog.Silent('MainUnit.PurgeConsumerRAGTempData', E);
   end;
 end;
 
@@ -10708,6 +10685,7 @@ begin
       DeleteFile(ALocalPath);
       LogExecutableDownload('DELETE_INVALID | exe=' + AExeFileName + ' | file=' + ALocalPath);
     except
+      on E: Exception do TAppLog.Silent('MainUnit.DeleteInvalidDeployExe', E);
     end;
   end;
 end;
@@ -10754,7 +10732,9 @@ begin
   begin
     if ErrorMsg = '' then
       ErrorMsg := TrText('Unknown error.');
-    ShowAppMessage(Format(TrText('Could not download Python plugin %s. Error: %s'), [AExeFileName, ErrorMsg]));
+    TAppLog.Add('', AExeFileName + ': ' + ErrorMsg, allError);
+    ShowAppMessage(Format(TrText('Could not download Python plugin %s. Error: %s'),
+      [AExeFileName, TrText('Err.Network')]));
     ALocalPath := '';
     Exit;
   end;
@@ -11077,6 +11057,7 @@ begin
         DeleteFile(ALocalPath);
         LogExecutableDownload('CLEANUP_PARTIAL | exe=' + AExeFileName + ' | file=' + ALocalPath);
       except
+        on E: Exception do TAppLog.Silent('MainUnit.DownloadExecutableDirect', E);
       end;
     end;
   end;
@@ -12408,6 +12389,7 @@ begin
       FS.Free;
     end;
   except
+    on E: Exception do TAppLog.Silent('MainUnit.LogConsumerAIDebug', E);
   end;
 end;
 
@@ -12433,6 +12415,7 @@ begin
     end;
   except
     { Logging must never break the primary flow }
+    on E: Exception do TAppLog.Silent('MainUnit.LogExecutableDownload', E);
   end;
 end;
 
@@ -12591,6 +12574,30 @@ begin
   SetConsumerAIStatus(Tr('consumer_ai.waiting_python', 'Waiting for Python...'));
 end;
 
+{ Espera o processo terminar sozinho e, se nao terminar, o encerra. Fora do fechamento do programa
+  a espera fica em outra thread: a tela nao para. Fecha AProcess. }
+procedure EndProcessLater(var AProcess: THandle; AWaitMs: DWORD; ANow: Boolean);
+var
+  H: THandle;
+begin
+  H := AProcess;
+  AProcess := 0;
+  if H = 0 then Exit;
+  if ANow then
+  begin
+    if WaitForSingleObject(H, AWaitMs) = WAIT_TIMEOUT then TerminateProcess(H, 0);
+    WaitForSingleObject(H, 2000);
+    CloseHandle(H);
+    Exit;
+  end;
+  TThread.CreateAnonymousThread(
+    procedure
+    begin
+      if WaitForSingleObject(H, AWaitMs) = WAIT_TIMEOUT then TerminateProcess(H, 0);
+      CloseHandle(H);
+    end).Start;
+end;
+
 procedure TfrmMain.StopConsumerAIProcess;
 begin
   if not FConsumerAIProcessRunning and (not Assigned(FConsumerAIReaderThread)) then
@@ -12601,11 +12608,7 @@ begin
   if FConsumerAIProcessRunning then
     ConsumerAIWriteLine('exit');
 
-  if FConsumerAIProcessInfo.hProcess <> 0 then
-  begin
-    if WaitForSingleObject(FConsumerAIProcessInfo.hProcess, 1500) = WAIT_TIMEOUT then
-      TerminateProcess(FConsumerAIProcessInfo.hProcess, 0);
-  end;
+  EndProcessLater(FConsumerAIProcessInfo.hProcess, 1500, FApplicationClosing);
 
   if FConsumerAIStdInWrite <> 0 then
   begin
@@ -15464,6 +15467,7 @@ begin
         end;
       end;
     except
+      on E: Exception do TAppLog.Silent('MainUnit.RecordTailMacroResult', E);
     end;
   end;
   if not FTailMacroShowInPanel then Exit;
@@ -18215,7 +18219,7 @@ begin
       on E: Exception do
       begin
         AppendScriptEngineOutput('[ERROR] ' + E.Message);
-        ShowAppMessage(E.Message);
+        ShowAppMessage(UserErrorText(E, 'Save'));
         Exit;
       end;
     end;
@@ -18635,6 +18639,7 @@ begin
         if (not FileExists(BesideFastFile)) or DeleteFile(BesideFastFile) then
           Windows.CopyFile(PChar(LocalNewest), PChar(BesideFastFile), False);
       except
+        on E: Exception do TAppLog.Silent('MainUnit.ResolveScriptEnginePath', E);
       end;
       Result := BesideFastFile;
     end;
@@ -18845,10 +18850,12 @@ begin
     if Assigned(FCompareMergeHosted) then
       FreeAndNil(FCompareMergeHosted);
   except
+    on E: Exception do TAppLog.Silent('MainUnit.ShutdownApplicationWork', E);
   end;
   try
     FreeAndNil(FFastMergeHosted);
   except
+    on E: Exception do TAppLog.Silent('MainUnit.ShutdownApplicationWork', E);
   end;
   if Assigned(tmrTail) then
     tmrTail.Enabled := False;
@@ -18877,15 +18884,19 @@ begin
     UnUtils.DelTree(DataDir);
   except
     { Best-effort at exit; plugins may still hold locks briefly }
+    on E: Exception do TAppLog.Silent('MainUnit.RemovePythonDataWorkspaceFolder', E);
   end;
 end;
 
 procedure TfrmMain.StopScriptEngineProcess;
+var
+  Busy: Boolean;
 begin
   if not FScriptEngineProcessRunning and (not Assigned(FScriptEngineReaderThread)) and
      (not Assigned(FScriptEngineRunThread)) then
     Exit;
 
+  Busy := Assigned(FScriptEngineRunThread) or FTailMacroProcessing;
   ReleaseScriptEngineRunThread;
   if AppUiUpdatesAllowed then
     TfrmSmoothLoading.HideLoading;
@@ -18896,9 +18907,15 @@ begin
 
   if FScriptEngineProcessInfo.hProcess <> 0 then
   begin
-    if WaitForSingleObject(FScriptEngineProcessInfo.hProcess, 5000) = WAIT_TIMEOUT then
-      TerminateProcess(FScriptEngineProcessInfo.hProcess, 0);
-    WaitForSingleObject(FScriptEngineProcessInfo.hProcess, 2000);
+    if Busy and not FApplicationClosing then
+    begin
+      { No meio de uma execucao ele nao le o EXIT: encerrar ja' solta o arquivo. }
+      if WaitForSingleObject(FScriptEngineProcessInfo.hProcess, 200) = WAIT_TIMEOUT then
+        TerminateProcess(FScriptEngineProcessInfo.hProcess, 0);
+      WaitForSingleObject(FScriptEngineProcessInfo.hProcess, 500);
+    end
+    else
+      EndProcessLater(FScriptEngineProcessInfo.hProcess, 5000, FApplicationClosing);
   end;
 
   if FScriptEngineStdInWrite <> 0 then begin CloseHandle(FScriptEngineStdInWrite); FScriptEngineStdInWrite := 0; end;
@@ -20561,6 +20578,7 @@ begin
       TimingLog.SaveToFile(IncludeTrailingPathDelimiter(GetEnvironmentVariable('TEMP')) +
         'FastFile_LanguageSwitch.log', TEncoding.UTF8);
     except
+      on E: Exception do TAppLog.Silent('MainUnit.comboLanguageChange', E);
     end;
     TimingLog.Free;
   end;
@@ -20612,6 +20630,7 @@ begin
     GStartupLog.SaveToFile(IncludeTrailingPathDelimiter(GetEnvironmentVariable('TEMP')) +
       'FastFile_Startup.log', TEncoding.UTF8);
   except
+    on E: Exception do TAppLog.Silent('MainUnit.StartupFlush', E);
   end;
   FreeAndNil(GStartupLog);
   GStartupDone := True;
@@ -20748,6 +20767,12 @@ begin
     FRecentFilesLayoutPending := False;
     if Screen.Cursor <> crDefault then
       Screen.Cursor := crDefault;
+    if SettingsNotRestored <> '' then
+      TThread.ForceQueue(nil,
+        procedure
+        begin
+          ShowAppMessage(Format(TrText('Err.Config: %s'), [SettingsNotRestored]));
+        end);
     if FUIScaleSettlePending then
     begin
       FUIScaleSettlePending := False;
@@ -20757,6 +20782,7 @@ begin
         FormResize(Self);
         SyncHostedTabFormsVisibility;
       except
+        on E: Exception do TAppLog.Silent('MainUnit.FormShow', E);
       end;
     end;
     { One click-equivalent strip rebuild after sizes/skin are settled. }
@@ -20771,6 +20797,7 @@ begin
       if (not FRecentFilesVisualReady) and HandleAllocated then
         PostMessage(Handle, WM_USER + 445, 0, 0);
     except
+      on E: Exception do TAppLog.Silent('MainUnit.FormShow', E);
     end;
   end;
   PostMessage(Handle, WM_USER + 434, 0, 0);
@@ -20878,6 +20905,7 @@ begin
       if Trim(string(pgMain.TabsLineSkin)) = '' then
         pgMain.TabsLineSkin := 'PANEL';
     except
+      on E: Exception do TAppLog.Silent('MainUnit.FormCreate', E);
     end;
     pgMain.OnChange := pgMainPageChange;
     pgMain.OnMouseDown := pgMainTabMouseDown;
@@ -21091,6 +21119,7 @@ begin
     FKeepLineCacheOnResize := False;
     FSyncingAssistantChk := False;
     LoadUserPrefs(IniName);
+    AppLogAreaProc := MainLogArea;
     FShowAssistantPanel := PrefShowAssistant;
     LoadFileFormatPrefs;
     if Assigned(chkShowAssistant) then
@@ -24567,7 +24596,7 @@ begin
       except
         on E: Exception do
         begin
-          ShowAppMessage(TrText('Error validating line range: ') + E.Message);
+          ShowAppMessage(TrText('Error validating line range: ') + UserErrorText(E, 'InsertOrSplitFile'));
           Exit;
         end;
       end;
@@ -26031,7 +26060,7 @@ end;
 
 procedure TfrmMain.CollectHistorySources(AList: TStrings);
 begin
-  CollectHistorySourceFiles(AList);
+  CollectHistorySourcesUi(AList);
 end;
 
 function TfrmMain.ApplyHistoryRestoreEdit(const AOp: TOperationType; const ALine: Int64;
@@ -26773,6 +26802,7 @@ begin
     FSearchDock.SkinData.CustomColor := True;
     FSearchDock.SkinData.SkinSection := '';
   except
+    on E: Exception do TAppLog.Silent('MainUnit.EnsureSearchDock', E);
   end;
   FSearchDock.Color := SEARCH_DOCK_BACK;
   FSearchDock.Width := W;
@@ -26791,6 +26821,7 @@ begin
   try
     FSearchDockScroll.SkinData.CustomColor := True;
   except
+    on E: Exception do TAppLog.Silent('MainUnit.EnsureSearchDock', E);
   end;
   FSearchDockScroll.Color := SEARCH_DOCK_BACK;
   FSearchDockScroll.OnResize := SearchDockResize;
@@ -26805,6 +26836,7 @@ begin
     FSearchDockHost.SkinData.CustomColor := True;
     FSearchDockHost.SkinData.SkinSection := '';
   except
+    on E: Exception do TAppLog.Silent('MainUnit.EnsureSearchDock', E);
   end;
   FSearchDockHost.Color := SEARCH_DOCK_BACK;
   FSearchDockHost.Padding.Left := FfPx(SEARCH_DOCK_GUTTER);
@@ -26826,6 +26858,7 @@ begin
     FSearchDockCover.SkinData.CustomColor := True;
     FSearchDockCover.SkinData.SkinSection := '';
   except
+    on E: Exception do TAppLog.Silent('MainUnit.EnsureSearchDock', E);
   end;
   FSearchDockCover.Color := SEARCH_DOCK_BACK;
   FSearchDockCover.DoubleBuffered := True;
@@ -28177,6 +28210,7 @@ begin
     try
       FReadViewHeader.SkinData.SkinSection := 'TOOLBAR';
     except
+      on E: Exception do TAppLog.Silent('MainUnit.EnsureReadViewHost', E);
     end;
 
     FReadViewBtnFloat := TsButton.Create(Self);
@@ -28192,6 +28226,7 @@ begin
     try
       FReadViewBtnFloat.SkinData.SkinSection := 'TOOLBUTTON';
     except
+      on E: Exception do TAppLog.Silent('MainUnit.EnsureReadViewHost', E);
     end;
 
     FReadViewPopup := TPopupMenu.Create(Self);
@@ -30968,6 +31003,7 @@ begin
     MHelp := AddItem(MainMenu1.Items, TrText('&Help'), nil, 0, MenuIconIndex('help.bmp', 20));
     AddItem(MHelp, TrText('&Help / Shortcuts'), BtnHelpClick, ShortCut(VK_F1, []), MenuIconIndex('help.bmp', 20));
     AddSeparator(MHelp);
+    AddItem(MHelp, TrText('FMx.LogView') + '...', miViewAppLogClick, 0, MenuIconIndex('history.bmp', 18));
     AddItem(MHelp, TrText('&Version History'), miVersionHistoryClick, 0, MenuIconIndex('history.bmp', 18));
     AddSeparator(MHelp);
     AddItem(MHelp, TrText('&More info / Splash...'), About1Click, 0, MenuIconIndex('information.bmp', 18));
@@ -32523,6 +32559,7 @@ begin
       edtFileName.SetFocus;
   except
     { Focus can fail while AlphaControls is still rebuilding after PPI scale. }
+    on E: Exception do TAppLog.Silent('MainUnit.DoShowPanelReadFile', E);
   end;
 end;
 
@@ -32651,6 +32688,7 @@ begin
       ScheduleReadTabLayoutRefresh;
     except
       { Layout can fail while AlphaControls is still rebuilding after PPI scale. }
+      on E: Exception do TAppLog.Silent('MainUnit.ShowTab', E);
     end;
   end
   else if ((tabSheet = FAgentTab) and Assigned(FAgentHosted)) or
@@ -32919,6 +32957,7 @@ procedure TfrmMain.SyncMainToolbarTabChecks;
         ABtn.Blend := 20;
       ABtn.SkinData.BGChanged := True;
     except
+      on E: Exception do TAppLog.Silent('MainUnit.SyncMainToolbarTabChecks', E);
     end;
     if ABtn.Visible then
       ABtn.Invalidate;
@@ -33376,6 +33415,7 @@ begin
         else
           RestoreOneOpenTab(One);
       except
+        on E: Exception do TAppLog.Silent('MainUnit.RestoreOpenTabsFromIni', E);
       end;
     end;
 
@@ -33389,6 +33429,7 @@ begin
         FPendingTabBuild.Delete(FPendingTabBuild.IndexOf(ActiveId));
       RestoreOneOpenTab(ActiveId);
     except
+      on E: Exception do TAppLog.Silent('MainUnit.RestoreOpenTabsFromIni', E);
     end;
     StartupMark('  RestoreTabs: build active ' + ActiveId);
   finally
@@ -33920,6 +33961,7 @@ begin
     try
       RestoreOneOpenTab(Id);
     except
+      on E: Exception do TAppLog.Silent('MainUnit.pgMainPageChange', E);
     end;
   finally
     FastFileWatchdogEndHeavyOp;
@@ -34214,6 +34256,7 @@ begin
     try
       FTabMenuBtn.SkinData.SkinSection := 'TOOLBUTTON';
     except
+      on E: Exception do TAppLog.Silent('MainUnit.EnsureTabMenuButton', E);
     end;
     pgMain.OnResize := pgMainResizeTabs;
   end;
@@ -34297,6 +34340,7 @@ begin
       try
         FTabCloseAllBtn.SkinData.SkinSection := 'TOOLBUTTON';
       except
+        on E: Exception do TAppLog.Silent('MainUnit.LayoutTabMenuButton', E);
       end;
     end
     else if FTabCloseAllBtn.Parent <> Host then
@@ -34320,6 +34364,7 @@ begin
       if R.Top > FfPx(8) then
         StripH := R.Top;
     except
+      on E: Exception do TAppLog.Silent('MainUnit.LayoutTabMenuButton', E);
     end;
     BH := Max(FfPx(18), StripH - FfPx(4));
     BWMenu := BH + FfPx(8);
@@ -34410,6 +34455,7 @@ begin
     if Tab.HandleAllocated then
       SendMessage(Tab.Handle, WM_SETREDRAW, 0, 0);
   except
+    on E: Exception do TAppLog.Silent('MainUnit.BeginRecentFilesSilentLayout', E);
   end;
 end;
 
@@ -34426,6 +34472,7 @@ begin
         RDW_ERASE or RDW_INVALIDATE or RDW_ALLCHILDREN or RDW_UPDATENOW);
     end;
   except
+    on E: Exception do TAppLog.Silent('MainUnit.EndRecentFilesSilentLayout', E);
   end;
   FRecentFilesLayoutPending := False;
   RefreshMainTabStripSkin;
@@ -34485,6 +34532,7 @@ begin
     RedrawWindow(pgMain.Handle, nil, 0,
       RDW_INVALIDATE or RDW_ERASE or RDW_FRAME or RDW_ALLCHILDREN or RDW_UPDATENOW);
   except
+    on E: Exception do TAppLog.Silent('MainUnit.RefreshMainTabStripSkin', E);
   end;
 end;
 
@@ -34580,6 +34628,9 @@ begin
   AddTo(nil, TrText('TabCtx.CloseAll'), miTabCtxCloseAllClick, 0,
     MenuIconIndex('clear.bmp', 12), Vis > 0);
   AddSep;
+  AddTo(nil, TrText('FMx.LogView') + '...', miTabCtxViewLogClick, 0,
+    MenuIconIndex('history.bmp', 18), Assigned(APage));
+  AddSep;
 
   NextId := '';
   if Assigned(FClosedTabs) then
@@ -34670,6 +34721,28 @@ end;
 procedure TfrmMain.miTabCtxCloseRightClick(Sender: TObject);
 begin
   CloseMainTabsWhere(FTabCtxPage, TAB_CLOSE_RIGHT);
+end;
+
+procedure TfrmMain.ViewAppLog(const AArea: string);
+var
+  F: Boolean;
+begin
+  F := PrefLogToFile;
+  ShowAppLog(Self, AArea, F);
+  if F = PrefLogToFile then Exit;
+  SetPrefLogToFile(F);
+  SaveUserPrefs(IniName);
+end;
+
+procedure TfrmMain.miViewAppLogClick(Sender: TObject);
+begin
+  ViewAppLog('');
+end;
+
+procedure TfrmMain.miTabCtxViewLogClick(Sender: TObject);
+begin
+  if Assigned(FTabCtxPage) then ViewAppLog(Trim(StripHotkey(FTabCtxPage.Caption)))
+  else ViewAppLog('');
 end;
 
 procedure TfrmMain.miTabCtxCloseAllClick(Sender: TObject);
@@ -34842,6 +34915,7 @@ begin
     Result := P;
   except
     { Preso por outro programa: a aba abre sem caminho. }
+    on E: Exception do TAppLog.Silent('MainUnit.ReadablePathOfReadTab', E);
   end;
 end;
 
@@ -35214,7 +35288,7 @@ begin
   except
     on E: Exception do
     begin
-      ShowAppMessage(TrText('Could not open source file: ') + E.Message);
+      ShowAppMessage(TrText('Could not open source file: ') + UserErrorText(E, 'InsertOrSplitFile'));
       Exit;
     end;
   end;
@@ -35229,7 +35303,7 @@ begin
   except
     on E: Exception do
     begin
-      ShowAppMessage(TrText('Destination file is in use by another process: ') + E.Message);
+      ShowAppMessage(TrText('Destination file is in use by another process: ') + UserErrorText(E, 'InsertOrSplitFile'));
       Exit;
     end;
   end;
@@ -35421,7 +35495,7 @@ begin
       end);
   except
     on E: Exception do
-      FastFileMessageBox(PChar(TrText('FileFormat.Error.Failed') + #13#10 + E.Message),
+      FastFileMessageBox(PChar(UserErrorText(E, 'FileFormat')),
         PChar(APPLICATION_NAME), MB_OK or MB_ICONERROR);
   end;
   if Swapped then
@@ -35484,7 +35558,7 @@ begin
   except
     on E: Exception do
     begin
-      ShowAppMessage(TrText('Could not open source file: ') + E.Message);
+      ShowAppMessage(TrText('Could not open source file: ') + UserErrorText(E, 'InsertOrSplitFile'));
       Exit;
     end;
   end;
@@ -35876,7 +35950,7 @@ begin
   except
     on E: Exception do
     begin
-      ShowAppMessage(TrText('Could not open source file: ') + E.Message);
+      ShowAppMessage(TrText('Could not open source file: ') + UserErrorText(E, 'InsertOrSplitFile'));
       Exit;
     end;
   end;
@@ -38754,6 +38828,7 @@ begin
   try
     WaitForActiveIndexReadThread;
   except
+    on E: Exception do TAppLog.Silent('MainUnit.FormDestroy', E);
   end;
   StopOwnedBackgroundThread(FFilterThread);
   Inc(FFindSearchId);
@@ -38761,6 +38836,7 @@ begin
   try
     TfrmSmoothLoading.ResetCancel;
   except
+    on E: Exception do TAppLog.Silent('MainUnit.FormDestroy', E);
   end;
   StopOwnedBackgroundThread(FFindThread);
   if Assigned(FFilterBits) then begin FreeMem(FFilterBits); FFilterBits := nil; end;
@@ -40084,32 +40160,17 @@ begin
 end;
 
 procedure TfrmMain.exportToClipBoard;
+const
+  cMaxChars = 100 * 1024 * 1024;    { a caixa de texto guarda tudo na memoria }
 var
-  F: Tform;
-  MSG: Tlabel;
-  shape: TShape;
-  progressBar: TProgressBar;
-  nline : integer;
-  totalLinesExport: integer;
-  indx: integer;
-  iLine: int64;
-  strCurrentLine: string;
-  fileSize: Int64;
-  CheckVar: Boolean;
+  I, Total: Int64;
+  Line1: Int64;
+  Tick: UInt64;
+  B: TStringBuilder;
+  Stop, TooBig: Boolean;
 begin
-  memoExportedLines.Clear;
-
-  fileSize := UnUtils.GetFileSize(edtFileName.Text);
-  if (fileSize > 400000000) and (isAllChecked) then //more than 50MB
-    if MessageDlgCustom('The file contains more than 50MB. It may crash the application. Confirm?', mtConfirmation,
-      [mbYes,mbNo],
-      ['&Yes, Confirmed.',
-      '&No, Abort this operation.'],
-      CheckVar, False, nil)//nil = no custom font
-      = mrNo then Exit;
-
   if isAllChecked then
-    totalLinesExport := totalLines
+    Total := totalLines
   else
   begin
     if (not existsCheckedRows(FCheckedLines)) then
@@ -40117,92 +40178,58 @@ begin
       if not isChecked then ActionCheckBoxesListView.Execute;
       Exit;
     end;
-    totalLinesExport := FCheckedLines.Count - 1;
+    Total := FCheckedLines.Count;
   end;
-
-  if not EnsureExportWithinLimit(totalLinesExport, False) then
+  if not EnsureExportWithinLimit(Total, False) then
     Exit;
 
-  strCurrentLine := '';
-  nline := 1;
-
-  F:= TForm.Create(Self);
+  memoExportedLines.Clear;
+  Stop := False;
+  TooBig := False;
+  B := TStringBuilder.Create;
   try
+    TfrmSmoothLoading.ResetCancel;
+    TfrmSmoothLoading.ShowLoading(TrText('Exporting'), False);
+    TfrmSmoothLoading.SetCancelVisible(True);
     try
-      F.Position := poScreenCenter;
-      F.Width := round(Application.MainForm.Width/5);
-      F.Height := round(Application.MainForm.Height/4)-100;
-      F.FormStyle   := fsNormal;
-      F.BorderStyle := bsDialog;
-      shape := TShape.Create(Self);
-      shape.Parent := F;
-      shape.Align := alClient;
-      MSG:=  TLabel.Create(Self);
-      MSG.Parent := F;
-      MSG.Transparent := true;
-      MSG.AutoSize := false;
-      MSG.Width := F.Width;//100;
-      MSG.Top := MSG.Top + 5;
-      MSG.Alignment := Classes.taCenter;
-      MSG.Font.Style := [fsBold];
-      MSG.Font.Name := FONT_TAHOMA;
-      MSG.Font.Size := 10;
-      Msg.Caption := TrText('Exporting');
-
-      progressBar := TProgressBar.Create(Self);
-      progressBar.Align := alBottom;
-      progressBar.Top := MSG.Top + 14;
-      progressBar.Height := 30;
-      progressBar.parent := F;
-      F.Show;
-      progressBar.Position := 0;
-      progressBar.Max := totalLinesExport;
-      Application.ProcessMessages;
-      Cursor := crSQLWait;
-      if (isAllChecked) then
+      Tick := GetTickCount64;
+      I := 0;
+      while I < Total do
       begin
-        try
-          memoExportedLines.Lines.LoadFromFile(edtFileName.Text);
-        except on E: Exception do
-          UnUtils.MessageBox(TrText('Error'), E.Message);
+        { As linhas marcadas contam de 1; GetLineContent, de 0. }
+        if isAllChecked then Line1 := I + 1
+        else Line1 := FCheckedLines.Items[I];
+        if (Line1 > 0) and LineExists(Line1) then
+          B.Append(GetLineContent(Line1 - 1)).Append(#13#10);
+        Inc(I);
+        TooBig := B.Length > cMaxChars;
+        if TooBig then Break;
+        if GetTickCount64 - Tick >= 50 then
+        begin
+          TfrmSmoothLoading.UpdateProgress(Integer(I * 100 div Total));
+          Application.ProcessMessages;
+          Stop := TfrmSmoothLoading.CancelRequested;
+          if Stop or FApplicationClosing then Break;
+          Tick := GetTickCount64;
         end;
-      end
-      else
-      begin
-        memoExportedLines.Lines.BeginUpdate;
-        try
-          for indx := 0 to FCheckedLines.Count - 1 do
-          begin
-            iLine := FCheckedLines.items[indx];
-            if LineExists(iLine) then
-            begin
-              if (iLine > 0) then
-              begin
-                strCurrentLine := GetLineContent(iLine);
-                memoExportedLines.Lines.Add(strCurrentLine);
-                //if not AnsiEndsStr(#13#10, strCurrentLine) then
-                //  strCurrentLine := strCurrentLine + #13#10;
-                //strLine := strLine + strCurrentLine + #13#10;
-                progressBar.Position := nline;
-                Application.ProcessMessages;
-                Inc(nline);
-              end;
-            end;
-          end;
-        finally
-          memoExportedLines.Lines.EndUpdate;
-        end;  
-      end;  
-    except on E: Exception do
-      UnUtils.MessageBox(TrText('Error'), E.Message);
+      end;
+      if not (Stop or TooBig or FApplicationClosing) then
+        memoExportedLines.Lines.Text := B.ToString;
+    finally
+      TfrmSmoothLoading.HideLoading;
+      TfrmSmoothLoading.ResetCancel;
     end;
-    ShowTab(tabExportedLines);
-    UnUtils.MessageBox(TrText('Information'), TrText('Content exported to memo.'));
   finally
-    Cursor := crDefault;
-    F.Close;
-    FreeAndNil(F);
+    B.Free;
   end;
+  if Stop or FApplicationClosing then Exit;
+  if TooBig then
+  begin
+    UnUtils.MessageBox(TrText('Error'), TrText('Err.Memory'));
+    Exit;
+  end;
+  ShowTab(tabExportedLines);
+  UnUtils.MessageBox(TrText('Information'), TrText('Content exported to memo.'));
 end;
 
 procedure TfrmMain.ToolButton37Click(Sender: TObject);
@@ -41333,6 +41360,18 @@ var
   UseSegmented: Boolean;
   HeavyMutateStarted: Boolean;
 
+  { Nada mudou no arquivo: abre de novo e mostra as linhas. Com a alteracao ainda marcada como
+    ativa, OpenFileStreams nao abre. }
+  procedure ShowUnchanged;
+  begin
+    if HeavyMutateStarted then
+    begin
+      EndHeavyFileMutate;
+      HeavyMutateStarted := False;
+    end;
+    ApplyMetadataOnlyPostEdit(0);
+  end;
+
 begin
   if ListviewIsEmpty then Exit;
   LoadingShown := False;
@@ -41467,6 +41506,7 @@ begin
       begin
         BeginHeavyFileMutate;
         HeavyMutateStarted := True;
+        TfrmSmoothLoading.ResetCancel;
         TfrmSmoothLoading.ShowLoading(TrText('Delete selected lines from the file.'), False);
         LoadingShown := True;
         TfrmSmoothLoading.UpdateProgress(0);
@@ -41483,7 +41523,7 @@ begin
 
       if UseSegmented then
       begin
-        try CloseFileStreams; except on E: EOSError do raise Exception.Create('[ActionDelete] CloseFileStreams: ' + E.Message); end;
+        CloseFileStreams;
         RunSegmentedDeleteLinesWait(FileName, IdxPath, DelArr, SegOk, SegErr);
         if SegOk and (SegErr = '') then
         begin
@@ -41510,17 +41550,24 @@ begin
           ApplyPostBatchDeleteRefresh(FileName, totalLines - ToDelete.Count, True, False);
           Exit;
         end;
-        OpenFileStreams(FileName);
+        { Cancelado: o arquivo esta' como antes; o outro metodo nao pode recomecar. }
+        if TfrmSmoothLoading.CancelRequested then
+        begin
+          ShowUnchanged;
+          Exit;
+        end;
       end;
 
       { MMF delete (1..N linhas) em worker thread: nao bloquear UI com RunEditWait. }
-      try CloseFileStreams; except on E: EOSError do raise Exception.Create('[ActionDelete] CloseFileStreams: ' + E.Message); end;
+      CloseFileStreams;
       SegErr := '';
       NewLineCount := 0;
-      try
-        if not RunBatchDeleteLinesWait(FileName, DelArr, SegErr, NewLineCount) then
-          raise Exception.CreateFmt(TrText('Failed to delete lines: %s'), [SegErr]);
-      except on E: EOSError do raise Exception.Create('[ActionDelete] RunBatchDeleteLinesWait: ' + E.Message); end;
+      if not RunBatchDeleteLinesWait(FileName, DelArr, SegErr, NewLineCount) then
+      begin
+        ShowUnchanged;
+        if TfrmSmoothLoading.CancelRequested then Exit;
+        raise EUserError.CreateFmt(TrText('Failed to delete lines: %s'), [SegErr]);
+      end;
 
       if UseSmoothProgress then
         TfrmSmoothLoading.UpdateProgress(100);
@@ -41549,6 +41596,7 @@ begin
   finally
     if LoadingShown then
       TfrmSmoothLoading.HideLoading;
+    TfrmSmoothLoading.ResetCancel;
     if HeavyMutateStarted then
       EndHeavyFileMutate;
     ToDelete.Free;
@@ -43779,6 +43827,7 @@ begin
     pgMain.SkinData.BGChanged := True;
     pgMain.SkinData.Invalidate;
   except
+    on E: Exception do TAppLog.Silent('MainUnit.FixMainTabCaptionsAfterClose', E);
   end;
   RefreshMainTabStripSkin;
 end;
@@ -46118,7 +46167,20 @@ begin
     try
       lista := TStringList.Create;
       try
-        lista.LoadFromFile(ExtractFilePath(Application.ExeName) + EXTENSIONFILES);
+        arquivo := ExtractFilePath(Application.ExeName) + EXTENSIONFILES;
+        { Faltando, volta com as extensoes que ja' estao na lista. }
+        if not FileExists(arquivo) then
+        begin
+          First;
+          while not Eof do
+          begin
+            lista.Add(FieldByName('File').AsString);
+            Next;
+          end;
+          lista.SaveToFile(arquivo);
+        end
+        else
+          lista.LoadFromFile(arquivo);
         for linha := 0 to lista.Count - 1 do
         begin
           conteudoLinha := lista.Strings[linha];
@@ -46774,6 +46836,7 @@ begin
     try
       FTopQuickActions.SkinData.SkinSection := 'TRANSPARENT';
     except
+      on E: Exception do TAppLog.Silent('MainUnit.RefreshTopFileQuickActionCaptions', E);
     end;
   end;
   CanOps := (not Assigned(btnExport)) or btnExport.Enabled;
@@ -46987,6 +47050,7 @@ begin
   try
     mmTimer.ItemIndex := Count - 1;
   except
+    on E: Exception do TAppLog.Silent('MainUnit.ScrollTimerLogToLatest', E);
   end;
   Visible := mmTimer.ClientHeight div Max(1, mmTimer.ItemHeight);
   if Visible < 1 then
@@ -47007,6 +47071,7 @@ var
 begin
   LogLine := Trim(ALine);
   if LogLine = '' then Exit;
+  TAppLog.Add('', LogLine);
   N := Length(FTimerLogEntries);
   SetLength(FTimerLogEntries, N + 1);
   FTimerLogEntries[N].Kind := 0;
@@ -47382,6 +47447,7 @@ procedure TfrmMain.ApplyStatusBarComboFrame;
       C.SkinData.SkinSection := 'COMBOBOX';
       C.SkinData.CustomFont := True;
     except
+      on E: Exception do TAppLog.Silent('MainUnit.ApplyStatusBarComboFrame', E);
     end;
   end;
 begin
@@ -48874,11 +48940,11 @@ begin
   if not AppUiUpdatesAllowed then Exit;
   if Assigned(ListView1) and (ListView1.Handle <> 0) and IsWindow(ListView1.Handle) then
   begin
-    try ListView1.Items.Count := 0; except end;
-    try ListView1.Invalidate; except end;
+    try ListView1.Items.Count := 0; except on E: Exception do TAppLog.Silent('MainUnit.CloseFileStreams', E); end;
+    try ListView1.Invalidate; except on E: Exception do TAppLog.Silent('MainUnit.CloseFileStreams', E); end;
   end;
   if AppUiUpdatesAllowed then
-    try ApplySessionReadOnlyUi; except end;
+    try ApplySessionReadOnlyUi; except on E: Exception do TAppLog.Silent('MainUnit.CloseFileStreams', E); end;
 end;
 
 function TfrmMain.ProgressiveIndexReadyForUi: Boolean;
@@ -49340,12 +49406,17 @@ var
 begin
   { Delphi 7: TThread nao tem Finished; aguarda Unregister no Destroy da indexacao. }
   TfrmSmoothLoading.RequestCancel;
-  for I := 1 to 600 do
-  begin
-    if not Assigned(FIndexReadThread) then Exit;
-    FIndexReadThread.Terminate;
-    Application.ProcessMessages;
-    Sleep(50);
+  InputGuardEnter;
+  try
+    for I := 1 to 600 do
+    begin
+      if not Assigned(FIndexReadThread) then Exit;
+      FIndexReadThread.Terminate;
+      Application.ProcessMessages;
+      Sleep(50);
+    end;
+  finally
+    InputGuardLeave;
   end;
   if Assigned(FIndexReadThread) then
   begin
@@ -49354,6 +49425,7 @@ begin
       Thr.Terminate;
       Thr.WaitFor;
     except
+      on E: Exception do TAppLog.Silent('MainUnit.WaitForActiveIndexReadThread', E);
     end;
   end;
 end;
@@ -49391,6 +49463,7 @@ begin
   try
     Thr.Terminate;
   except
+    on E: Exception do TAppLog.Silent('MainUnit.StopOwnedBackgroundThread', E);
   end;
   { ProcessMessages during form destroy re-enters Cancel/HideLoading → AV. }
   PumpUI := (GetCurrentThreadId = MainThreadID) and
@@ -49421,6 +49494,7 @@ begin
       try
         Thr.WaitFor;
       except
+        on E: Exception do TAppLog.Silent('MainUnit.StopOwnedBackgroundThread', E);
       end;
     end;
   finally
@@ -49431,6 +49505,7 @@ begin
     try
       Thr.Free;
     except
+      on E: Exception do TAppLog.Silent('MainUnit.StopOwnedBackgroundThread', E);
     end;
 end;
 
@@ -49446,21 +49521,25 @@ begin
   try
     TfrmSmoothLoading.RequestCancel;
   except
+    on E: Exception do TAppLog.Silent('MainUnit.CancelBackgroundWorkFromWatchdog', E);
   end;
   try
     if Assigned(FFindThread) then
       FFindThread.Terminate;
   except
+    on E: Exception do TAppLog.Silent('MainUnit.CancelBackgroundWorkFromWatchdog', E);
   end;
   try
     if Assigned(FFilterThread) then
       FFilterThread.Terminate;
   except
+    on E: Exception do TAppLog.Silent('MainUnit.CancelBackgroundWorkFromWatchdog', E);
   end;
   try
     if Assigned(FIndexReadThread) then
       FIndexReadThread.Terminate;
   except
+    on E: Exception do TAppLog.Silent('MainUnit.CancelBackgroundWorkFromWatchdog', E);
   end;
 end;
 
@@ -49470,6 +49549,7 @@ begin
     if Assigned(frmMain) then
       frmMain.CancelBackgroundWorkFromWatchdog;
   except
+    on E: Exception do TAppLog.Silent('MainUnit.FastFileMainWatchdogCancelWorkers', E);
   end;
 end;
 
@@ -54165,9 +54245,10 @@ begin
       CloseFileStreams;
       if not RunBatchDeleteLinesWait(Path, DelArr, ErrMsg, NewLineCount) then
       begin
-        if Trim(ErrMsg) <> '' then
+        ApplyMetadataOnlyPostEdit(0);
+        if (Trim(ErrMsg) <> '') and not TfrmSmoothLoading.CancelRequested then
           FastFileMessageBox(PChar(ErrMsg), APPLICATION_NAME, MB_OK or MB_ICONWARNING);
-        OpenFileStreams(Path);
+        TfrmSmoothLoading.ResetCancel;
         Exit;
       end;
       RecordDeleteUndos(ToDelete, SavedTexts);
@@ -55766,11 +55847,13 @@ begin
     try
       FFindThread.Terminate;
     except
+      on E: Exception do TAppLog.Silent('MainUnit.CancelBgSearch', E);
     end;
     if Assigned(FFilterThread) then
     try
       FFilterThread.Terminate;
     except
+      on E: Exception do TAppLog.Silent('MainUnit.CancelBgSearch', E);
     end;
     Exit;
   end;
@@ -55790,6 +55873,7 @@ begin
         try
           FFindThread.Terminate;
         except
+          on E: Exception do TAppLog.Silent('MainUnit.CancelBgSearch', E);
         end;
         FFindThread := nil;
         Any := True;
@@ -55817,6 +55901,7 @@ begin
         try
           FFilterThread.Terminate;
         except
+          on E: Exception do TAppLog.Silent('MainUnit.CancelBgSearch', E);
         end;
       end
       else
@@ -56095,6 +56180,7 @@ begin
   OldDefaultPPI := DefaultUIScalePPI;
   if not TfrmUserPrefs.Execute(ShowWorkflowWizardNow) then Exit;
   SaveUserPrefs(IniName);
+  TAppLog.Add('', TrText('Prefs.Caption') + ' | OK');
   ApplyLocaleFromUserPrefs;
   ApplyUiHintsEnabled;
   if Assigned(chkWordWrap) and not FCsvMode and (chkWordWrap.Checked <> PrefWordWrap) then
@@ -56452,7 +56538,7 @@ begin
     end;
   except
     on E: Exception do
-      FErrorMsg := E.Message;
+      FErrorMsg := UserErrorText(E, ClassName);
   end;
   if Assigned(Src) then Src.Free;
   Synchronize(NotifyOwner);
@@ -56706,7 +56792,7 @@ begin
     end;
     except
       on E: Exception do
-        FErrorMsg := E.Message;
+        FErrorMsg := UserErrorText(E, ClassName);
     end;
   finally
     if Assigned(Idx) then Idx.Free;
@@ -57005,7 +57091,7 @@ begin
       end;
     except
       on E: Exception do
-        FErrorMsg := E.Message;
+        FErrorMsg := UserErrorText(E, ClassName);
     end;
   finally
     if Assigned(Idx) then Idx.Free;
@@ -57357,7 +57443,7 @@ begin
     try
       Matcher := TRegexLineMatcher.Create(FNeedleText, FEncoding, FCaseSensitive, Byte(TermCh));
     except
-      raise Exception.Create(
+      raise EUserError.Create(
         TrText('VBScript.RegExp is not available (invalid pattern or missing component).'));
     end
     else
@@ -57382,7 +57468,7 @@ begin
   except
     on E: Exception do
     begin
-      FAbortMsg := E.Message;
+      FAbortMsg := UserErrorText(E, ClassName);
       Synchronize(SyncFilterFailed);
     end;
   end;
@@ -57817,7 +57903,7 @@ begin
       FSyncFilteredIdx := Idx;
       Synchronize(SyncReadOneLine);
       if FErrorMessage <> '' then
-        raise EInOutError.Create(FErrorMessage);
+        raise EUserError.Create(FErrorMessage);
       if FSyncLineMatched then
       begin
         DestWriter.WriteLine(FSyncLineAnsi);
@@ -57868,7 +57954,7 @@ begin
   except
     on E: Exception do
     begin
-      FErrorMessage := E.Message;
+      FErrorMessage := UserErrorText(E, ClassName);
       FSuccess := False;
       Synchronize(SyncHideLoading);
     end;
@@ -59352,7 +59438,7 @@ begin
     InvalidateLineCache;
     if AppUiUpdatesAllowed and Assigned(ListView1) then
     begin
-      try ListView1.Refresh; except end;
+      try ListView1.Refresh; except on E: Exception do TAppLog.Silent('MainUnit.CommitZeroScanDiscoveredLineCount', E); end;
     end;
   end;
 end;
@@ -59390,6 +59476,7 @@ begin
   try
     ApplySessionReadOnlyUi;
   except
+    on E: Exception do TAppLog.Silent('MainUnit.CancelZeroScanBackgroundWork', E);
   end;
 end;
 
@@ -59561,7 +59648,7 @@ begin
   UpdateInfoPanels;
   if AppUiUpdatesAllowed and Assigned(ListView1) and ListView1.HandleAllocated then
   begin
-    try ListView1.Refresh; except end;
+    try ListView1.Refresh; except on E: Exception do TAppLog.Silent('MainUnit.CommitZeroScanExactLineCount', E); end;
   end;
   if isChecked then
     showChecked;
@@ -59927,7 +60014,7 @@ begin
     on E: EOSError do
     begin
       FFileReloadInProgress := False;
-      raise Exception.Create('[BeginOnDemandLineIndex] TReadFileThread.Create: ' + E.Message);
+      raise;
     end;
   end;
   UpdateStatusBar(TrText('Building line index...'), iaRight);
@@ -61899,17 +61986,10 @@ begin
     TfrmSmoothLoading.ResetCancel;
     TfrmSmoothLoading.ShowLoading(TrText('FileFormat.Converting'), False);
     TfrmSmoothLoading.SetCancelVisible(True);
-    EnableWindow(Handle, False);
     try
       Th := TFormatConvertThread.Create(SrcPath, TempPath, SrcEnc, ADstEnc, AEol);
       try
-        H[0] := Th.Handle;
-        while MsgWaitForMultipleObjects(1, H, False, 80, QS_ALLINPUT) <> WAIT_OBJECT_0 do
-        begin
-          FastFileWatchdogPulse;
-          Application.ProcessMessages;
-          CheckSynchronize;
-        end;
+        WaitThreadUi(Th, TrText('FileFormat.Converting'), True);
         Ok := Th.Ok;
         Err := Th.Error;
         Stats := Th.Stats;
@@ -61917,7 +61997,6 @@ begin
         Th.Free;
       end;
     finally
-      EnableWindow(Handle, True);
       TfrmSmoothLoading.HideLoading;
       TfrmSmoothLoading.ResetCancel;
     end;
@@ -62176,7 +62255,7 @@ begin
     DeclareFileEncoding(APath, AEnc);
   except
     on E: Exception do
-      AError := E.Message;
+      AError := UserErrorText(E, 'NewFile');
   end;
 end;
 
@@ -64364,6 +64443,7 @@ begin
       try
         UnUtils.extractResource('LOGO', Path);
       except
+        on E: Exception do TAppLog.Silent('MainUnit.LoadIdleLogoBitmap', E);
       end;
     end;
     TryLoadFrom(Path);
@@ -64475,6 +64555,7 @@ begin
     end;
   except
     { Read-only install folder: just keep processing on every start. }
+    on E: Exception do TAppLog.Silent('MainUnit.SaveIdleLogoCache', E);
   end;
 end;
 
@@ -65949,7 +66030,7 @@ begin
     except
       on E: Exception do
       begin
-        ShowAppMessage(E.Message);
+        ShowAppMessage(UserErrorText(E, 'Save'));
         Exit;
       end;
     end;
@@ -66276,6 +66357,7 @@ begin
   try
     ABtn.SkinData.SkinSection := 'TOOLBUTTON';
   except
+    on E: Exception do TAppLog.Silent('MainUnit.StyleListViewLineToolBtn', E);
   end;
 end;
 
@@ -66522,6 +66604,7 @@ begin
       LayoutRecentFilesColumns(lvRecentFiles);
     LayoutRecentFilesBottomBar;
   except
+    on E: Exception do TAppLog.Silent('MainUnit.WMPopulateRecentFilesDeferred', E);
   end;
 end;
 
@@ -68339,7 +68422,7 @@ begin
       UpdateStatusBar(TrText('Exporting lines to file...'), iaRight);
     except
       on E: Exception do
-        FastFileMessageBox(PChar(TrText('Error') + #13#10 + E.Message),
+        FastFileMessageBox(PChar(UserErrorText(E, 'ExportLines')),
           PChar(TrText('Assistant.Status.ExportMatching')), MB_OK or MB_ICONERROR);
     end;
     Exit;
@@ -68368,7 +68451,7 @@ begin
       UpdateStatusBar(TrText('Exporting lines to file...'), iaRight);
     except
       on E: Exception do
-        FastFileMessageBox(PChar(TrText('Error') + #13#10 + E.Message),
+        FastFileMessageBox(PChar(UserErrorText(E, 'ExportLines')),
           PChar(TrText('Assistant.Status.ExportMatching')), MB_OK or MB_ICONERROR);
     end;
   finally
@@ -69125,7 +69208,7 @@ begin
       UpdateStatusBar(TrText('Exporting lines to file...'), iaRight);
     except
       on E: Exception do
-        FastFileMessageBox(PChar(TrText('Error') + #13#10 + E.Message),
+        FastFileMessageBox(PChar(UserErrorText(E, 'ExportLines')),
           PChar(TrText('Assistant.Status.ExportMatching')), MB_OK or MB_ICONERROR);
     end;
     Exit;
@@ -70652,7 +70735,7 @@ begin
     UpdateStatusBar(TrText('Exporting lines to file...'), iaRight);
   except
     on E: Exception do
-      FastFileMessageBox(PChar(TrText('Error') + #13#10 + E.Message),
+      FastFileMessageBox(PChar(UserErrorText(E, 'ExportLines')),
         PChar(TrText('Assistant.Status.ExportMatching')), MB_OK or MB_ICONERROR);
   end;
 end;
@@ -72053,6 +72136,7 @@ var
       if APnl.Color <> AColor then
         APnl.Color := AColor;
     except
+      on E: Exception do TAppLog.Silent('MainUnit.EnsureRecentFilesChrome', E);
     end;
   end;
 
@@ -72090,6 +72174,7 @@ var
       ALabel.Font.Height := -MulDiv(12, Screen.PixelsPerInch, 96);
       ALabel.Font.Color := $00333333;
     except
+      on E: Exception do TAppLog.Silent('MainUnit.EnsureRecentFilesChrome', E);
     end;
     if AWithSessionTip then
     begin
@@ -72124,6 +72209,7 @@ var
         if FRecentSessionTip.Hint = '' then
           FRecentSessionTip.Hint := TrText('RecentFiles.SessionHint');
       except
+        on E: Exception do TAppLog.Silent('MainUnit.EnsureRecentFilesChrome', E);
       end;
     end;
   end;
@@ -72182,6 +72268,7 @@ var
       if ALV.Align <> alClient then
         ALV.Align := alClient;
     except
+      on E: Exception do TAppLog.Silent('MainUnit.EnsureRecentFilesChrome', E);
     end;
   end;
 begin
@@ -72213,6 +72300,7 @@ begin
     if (pnlRecentFolders.Align = alRight) and (pnlRecentFolders.Width <> WantFoldersW) then
       pnlRecentFolders.Width := WantFoldersW;
   except
+    on E: Exception do TAppLog.Silent('MainUnit.EnsureRecentFilesChrome', E);
   end;
   SoftPanel(Panel1, $00F0F0F0);
   WantSplitW := FfPx(5);
@@ -72221,6 +72309,7 @@ begin
     if Splitter2.Width <> WantSplitW then
       Splitter2.Width := WantSplitW;
   except
+    on E: Exception do TAppLog.Silent('MainUnit.EnsureRecentFilesChrome', E);
   end;
 
   { Clear list Align before stacking head/pager so VCL never has two alBottom kids. }
@@ -72228,11 +72317,13 @@ begin
   try
     lvRecentFiles.Align := alNone;
   except
+    on E: Exception do TAppLog.Silent('MainUnit.EnsureRecentFilesChrome', E);
   end;
   if Assigned(lvRecentFolders) then
   try
     lvRecentFolders.Align := alNone;
   except
+    on E: Exception do TAppLog.Silent('MainUnit.EnsureRecentFilesChrome', E);
   end;
 
   LblFiles := lblRecentFiles;
@@ -72249,6 +72340,7 @@ begin
     FRecentFilesChromeReady := True;
   except
     { Chrome is cosmetic; never abort tab init on skin/align glitches. }
+    on E: Exception do TAppLog.Silent('MainUnit.EnsureRecentFilesChrome', E);
   end;
 end;
 
@@ -72315,6 +72407,7 @@ begin
     if Pnl.Color <> $00F0F0F0 then
       Pnl.Color := $00F0F0F0;
   except
+    on E: Exception do TAppLog.Silent('MainUnit.LayoutRecentFilesBottomBar', E);
   end;
   Gap := FfPx(10);
   Y := FfPx(14);
@@ -72635,6 +72728,7 @@ begin
       PnlHead.ParentColor := False;
       PnlHead.Color := $00F1F1F1;
     except
+      on E: Exception do TAppLog.Silent('MainUnit.ApplyRecentFilesTabVisualStyle', E);
     end;
     TitleTop := FfPx(12);
     TitleFontH := FfPx(26);
@@ -73757,6 +73851,7 @@ var
 begin
   if not Assigned(FRecentFiles) then Exit;
   if Trim(AFileName) = '' then Exit;
+  TAppLog.Add('', TrText('Open') + ' | ' + AFileName + ' | ' + UnUtils.FormatNumber(UnUtils.GetFileSize(AFileName)));
 
   if not Assigned(FRecentFilesLastOpened) then
     FRecentFilesLastOpened := TStringList.Create;
@@ -74177,7 +74272,7 @@ begin
   end;
   if not MoveFile(PChar(AOld), PChar(ANew)) then
   begin
-    AError := Format(TrText('MRU.OpFailed'), [SysErrorMessage(GetLastError)]);
+    AError := Format(TrText('MRU.OpFailed'), [UserOsErrorText(GetLastError, 'RenameFile')]);
     Exit;
   end;
   Result := True;
@@ -74676,6 +74771,9 @@ begin
     HelpBody := StringReplace(HelpBody, MK_HELP_VERSION,
       'Version ' + APPLICATION_VERSION, [rfReplaceAll]);
     HelpBody := StringReplace(HelpBody, MK_HELP_RECENT,
+      TrText('FMx.LogView') + ' (v3.0.5.328)'#13#10 + StringOfChar('-', 63) + #13#10'  ' +
+      Format(TrText('AppLog.HelpLog: %s'), [StripHotkey(TrText('&Help')) + ' > ' + TrText('FMx.LogView')]) +
+      #13#10'  ' + TrText('AppLog.HelpWait') + #13#10'  ' + TrText('AppLog.HelpConfig') + #13#10#13#10 +
       StringReplace(StringReplace(TrText('FF_HELP.RecentFeaturesBlock22'),
         '{Options}', TrText('Options'), []), '{Prefs}', TrText('Prefs.Caption'), []) + #13#10 +
       TrText('FF_HELP.RecentFeaturesBlock21') + #13#10 +
@@ -75868,8 +75966,8 @@ begin
   except
     FileSize1 := 0;
   end;
-  try ActionClear.Execute; except end;
-  try CloseFileStreams; except end;
+  try ActionClear.Execute; except on E: Exception do TAppLog.Silent('MainUnit.HandleReadIndexFailure', E); end;
+  try CloseFileStreams; except on E: Exception do TAppLog.Silent('MainUnit.HandleReadIndexFailure', E); end;
   StopScriptEngineProcess;
   CleanupFastFileLineIndexFiles;
   RememberInstantOpenTimer(True);

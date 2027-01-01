@@ -184,7 +184,7 @@ const
 
 implementation
 
-uses
+uses uAppLog,
   UnConsts,
   uI18n, uBidiLayout, uMruFind, UnitPopupMruList, uUserPrefs;
 
@@ -234,6 +234,7 @@ begin
     SkinData.CustomColor := True;
     SkinData.SkinSection := '';
   except
+    on E: Exception do TAppLog.Silent('uBookmarkBar.Create', E);
   end;
   Color := CSurface;
 end;
@@ -277,6 +278,7 @@ begin
     APnl.SkinData.CustomColor := True;
     APnl.SkinData.SkinSection := '';
   except
+    on E: Exception do TAppLog.Silent('uBookmarkBar.ForceColor', E);
   end;
   APnl.ParentBackground := False;
   APnl.ParentColor := False;
@@ -1291,6 +1293,7 @@ begin
     SkinData.CustomColor := True;
     SkinData.SkinSection := '';
   except
+    on E: Exception do TAppLog.Silent('uBookmarkBar.Create', E);
   end;
 end;
 

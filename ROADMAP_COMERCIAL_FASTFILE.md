@@ -1,9 +1,10 @@
 # FastFile Professional - Roadmap comercial
 
-**Versao atual: 3.0.5.327 (01/01/2027).**
+**Versao atual: 3.0.5.328 (01/01/2027).**
 
 O documento completo e mantido em
 [src/ROADMAP_COMERCIAL_FASTFILE.md](src/ROADMAP_COMERCIAL_FASTFILE.md).
+A entrega **3.0.5.328** traz mensagens de erro curtas e traduzidas, log de todas as abas e janelas (Ajuda > Ver log), comandos bloqueados durante cada tarefa, com Cancelar, e arquivos de configuração recriados quando faltam. Também corrige a perda do começo de uma linha ao excluir, editar ou mesclar em arquivos acima de 128 MB, e acelera a exclusão de linhas.
 A entrega **3.0.5.327** é interna: scripts para compilar um teste e para rodar os testes do FastMerge em paralelo.
 A entrega **3.0.5.326** é interna: teste de colar um caminho nos campos de arquivo do FastMerge.
 A entrega **3.0.5.325** faz o mesmo Esc valer por mais que a rede demore a responder.
