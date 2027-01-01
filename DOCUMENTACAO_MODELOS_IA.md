@@ -1,6 +1,6 @@
 # FastFile Professional - Documentacao dos modelos de IA
 
-**Versao host: 3.0.5.321 (01/01/2027).**
+**Versao host: 3.0.5.322 (01/01/2027).**
 
 O documento completo e mantido em
 [src/DOCUMENTACAO_MODELOS_IA.md](src/DOCUMENTACAO_MODELOS_IA.md),

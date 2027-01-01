@@ -34784,7 +34784,7 @@ begin
   HostToolTab(frm, tabMergeLines, MergeLinesTabConfirm);
   frm.OnCancelTab := MergeLinesTabCancel;
 
-  DeltaFile := FastFileTempPath(ChangeFileExt(ExtractFileName(edtFileName.Text), FASTFILE_DELTA_EXT));
+  DeltaFile := FastFileDeltaPath(edtFileName.Text);
   if FileExists(DeltaFile) then
   begin
     AList := TStringList.Create;
@@ -34938,7 +34938,7 @@ begin
   AList := TStringList.Create;
   try
     frm.SaveTo(AList);
-    DeltaFile := FastFileTempPath(ChangeFileExt(ExtractFileName(edtFileName.Text), FASTFILE_DELTA_EXT));
+    DeltaFile := FastFileDeltaPath(edtFileName.Text);
     AList.SaveToFile(DeltaFile, TEncoding.UTF8);
 
     if not EnsureOpenFileNotStaleForMutate then Exit;

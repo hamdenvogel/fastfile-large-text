@@ -80,6 +80,7 @@ build_err.txt
 FastFileSessionHistory/
 fastfile_assistant/
 fastfile_sessions/
+fastfile_deltas/
 *.log
 
 # --- Python tooling caches --------------------------------------------------

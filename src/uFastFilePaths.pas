@@ -34,12 +34,16 @@ function FastFileScratchTempPath(const ATag: string): string;
 function FastFileScratchTempPathNearFile(const ATag, AReferenceFile: string): string;
 { Same pattern with a fixed prefix (ff_zsblk_, ff_zsfilt_, etc.). }
 function FastFileScratchTempPathWithPrefix(const APrefix: string): string;
+{ Edit history beside the executable. A folder that is still in fastfile_temp is moved first; if it
+  cannot be moved, it stays in use where it is, whole, until the next start. }
 function EnsureFastFileSessionHistoryDir: string;
+{ .delta of a data file, in fastfile_deltas beside the executable; same rule as the sessions. }
+function FastFileDeltaPath(const ADataFilePath: string): string;
 { Saved session in fastfile_sessions, beside the executable. One that is still in fastfile_temp is
   moved first; if it cannot be moved, it stays in use where it is. }
 function FastFileSessionPath(const ASafeSessionBaseName: string): string;
-{ At startup: brings every session and preferences file that an older version left in
-  fastfile_temp. Result: how many sessions were moved. }
+{ At startup: brings the sessions, edit history, .delta and preferences files that an older version
+  left in fastfile_temp. Result: how many sessions and .delta were moved. }
 function FastFileMoveKeptFilesOutOfTemp: Integer;
 { Encode a full source path into a Windows-safe base name (same rule as .ffsession).
   C:\Hamden\PI121106.txt -> C__Hamden_PI121106.txt }
@@ -82,7 +86,7 @@ function FastFileCountLines(const APath: string): Int64;
 function FastFileKnownLineCount(const APath: string): Int64;
 function FastFileRuntimeLogPath: string;
 { Remove work copies (ff_*.tmp, merge scratch) from fastfile_temp. Keeps
-  .ffckpt, .ffmeta, .delta, logs, and FastFileSessionHistory. Safe at app exit or startup (orphans). }
+  .ffckpt, .ffmeta and logs. Safe at app exit or startup (orphans). }
 function CleanupFastFileTempWorkFiles: Integer;
 { Remove line index files beside the executable (temp.txt, temp_ckpt.txt).
   Call only after CloseFileStreams / handles released. }
@@ -255,9 +259,27 @@ begin
   end;
 end;
 
+var
+  { Folder in use by this process: open screens keep paths of it, so it does not change. }
+  GHistoryDir: string;
+
 function EnsureFastFileSessionHistoryDir: string;
+var
+  Old: string;
 begin
-  Result := EnsureFastFileTempSubDir(FASTFILE_HISTORY_DIR);
+  Result := GHistoryDir;
+  if (Result <> '') and DirectoryExists(Result) then Exit;
+  Result := FastFileExeDirPath(FASTFILE_HISTORY_DIR) + PathDelim;
+  Old := FastFileTempDir + FASTFILE_HISTORY_DIR;
+  if not DirectoryExists(Result) and DirectoryExists(Old) then
+  begin
+    { Another instance may move it first: then the new folder exists and is the right one. }
+    if not RenameFile(Old, ExcludeTrailingPathDelimiter(Result)) and not DirectoryExists(Result) then
+      Result := Old + PathDelim;
+  end
+  else
+    ForceDirectories(Result);
+  GHistoryDir := Result;
 end;
 
 function FastFileSafeNameFromPath(const ASourcePath: string): string;
@@ -913,30 +935,65 @@ begin
     Dir + ASafeSessionBaseName + FASTFILE_SESSION_EXT);
 end;
 
-function FastFileMoveKeptFilesOutOfTemp: Integer;
+function FastFileDeltaPath(const ADataFilePath: string): string;
+var
+  Dir, Name: string;
+begin
+  Dir := FastFileExeDirPath(FASTFILE_DELTAS_DIR) + PathDelim;
+  ForceDirectories(Dir);
+  Name := ChangeFileExt(ExtractFileName(ADataFilePath), FASTFILE_DELTA_EXT);
+  Result := MovedPath(FastFileTempDir + Name, Dir + Name);
+end;
+
+{ Files of a folder, without the path: renaming while listing could skip some. }
+procedure ListFiles(const AMask: string; ANames: TStrings);
 var
   SR: TSearchRec;
+begin
+  ANames.Clear;
+  if SysUtils.FindFirst(AMask, faAnyFile, SR) <> 0 then Exit;
+  try
+    repeat
+      if (SR.Attr and faDirectory) = 0 then ANames.Add(SR.Name);
+    until SysUtils.FindNext(SR) <> 0;
+  finally
+    SysUtils.FindClose(SR);
+  end;
+end;
+
+function FastFileMoveKeptFilesOutOfTemp: Integer;
+var
   Names: TStringList;
   I: Integer;
+  Old, New: string;
 begin
   Result := 0;
   FastFileSettingsPath(DIFF_MERGE_PREFS_FILE);
   FastFileSettingsPath(TOOL_TABS_PREFS_FILE);
   Names := TStringList.Create;
   try
-    if SysUtils.FindFirst(FastFileTempDir + '*' + FASTFILE_SESSION_EXT, faAnyFile, SR) = 0 then
-    try
-      repeat
-        if (SR.Attr and faDirectory) = 0 then
-          Names.Add(ChangeFileExt(SR.Name, ''));
-      until SysUtils.FindNext(SR) <> 0;
-    finally
-      SysUtils.FindClose(SR);
-    end;
+    ListFiles(FastFileTempDir + '*' + FASTFILE_SESSION_EXT, Names);
     for I := 0 to Names.Count - 1 do
     begin
-      FastFileSessionPath(Names[I]);
-      if not FileExists(FastFileTempDir + Names[I] + FASTFILE_SESSION_EXT) then Inc(Result);
+      FastFileSessionPath(ChangeFileExt(Names[I], ''));
+      if not FileExists(FastFileTempDir + Names[I]) then Inc(Result);
+    end;
+    ListFiles(FastFileTempDir + '*' + FASTFILE_DELTA_EXT, Names);
+    for I := 0 to Names.Count - 1 do
+    begin
+      FastFileDeltaPath(Names[I]);
+      if not FileExists(FastFileTempDir + Names[I]) then Inc(Result);
+    end;
+    { Both folders exist when an older version ran again: only what the new one does not have. }
+    GHistoryDir := '';
+    New := EnsureFastFileSessionHistoryDir;
+    Old := FastFileTempDir + FASTFILE_HISTORY_DIR + PathDelim;
+    if not SameText(New, Old) and DirectoryExists(Old) then
+    begin
+      ListFiles(Old + '*', Names);
+      for I := 0 to Names.Count - 1 do
+        MovedPath(Old + Names[I], New + Names[I]);
+      RemoveDir(Old);  { only when nothing is left in it }
     end;
   finally
     Names.Free;

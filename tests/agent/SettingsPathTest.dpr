@@ -1,6 +1,6 @@
 program SettingsPathTest;
 
-{ Preferencias e sessoes salvas ao lado do programa (FastFileSettingsPath): o arquivo que uma versao antiga deixou
+{ Preferencias, sessoes salvas, historico e .delta ao lado do programa (FastFileSettingsPath): o arquivo que uma versao antiga deixou
   em fastfile_temp e' trazido com o conteudo. Mexe nos arquivos ao lado do .exe: rodar em uma
   pasta so' dele. }
 
@@ -8,7 +8,7 @@ program SettingsPathTest;
 
 uses
   Winapi.Windows, System.SysUtils, System.Classes, System.IOUtils, Vcl.Forms,
-  UnConsts, uFastFilePaths, uDiffMergePanel, uToolTabUi, uFilePartsTabs;
+  UnConsts, uFastFilePaths, uFileSessionHistory, uDiffMergePanel, uToolTabUi, uFilePartsTabs;
 
 var
   Checks, Fails: Integer;
@@ -89,6 +89,56 @@ begin
   TFile.Delete(NewDir + 'ToolTabs.ini');
 end;
 
+procedure TestHistory;
+var
+  H: THandle;
+  O, N, J, D: string;
+begin
+  D := NewDir + 'b.txt';
+  Put(D, 'data');
+  O := OldDir + 'FastFileSessionHistory\';
+  N := NewDir + 'FastFileSessionHistory\';
+  J := ExtractFileName(FFHistoryJournalPath(D));
+  Check('history, none: new folder', FFHistoryJournalPath(D) = N + J);
+  Check('history, none: old not created', not DirectoryExists(O));
+  TDirectory.Delete(N, True);
+  ForceDirectories(O);
+  Put(O + J, 'old journal');
+  Put(O + 'mru_hidden.txt', 'hidden');
+  { Um arquivo preso: a pasta inteira continua valendo onde esta', sem dividir o historico. }
+  H := CreateFile(PChar(O + J), GENERIC_READ, FILE_SHARE_READ, nil, OPEN_EXISTING, 0, 0);
+  FastFileMoveKeptFilesOutOfTemp;
+  Check('history, busy: stays whole', (FFHistoryJournalPath(D) = O + J) and
+    FileExists(O + 'mru_hidden.txt') and not DirectoryExists(N));
+  CloseHandle(H);
+  Check('history, busy: same folder until the next start', FFHistoryJournalPath(D) = O + J);
+  FastFileMoveKeptFilesOutOfTemp;
+  FFHistoryAppendLineOp(D, 'UPD', 1, 'x', 'y');
+  Check('history: moved', FileExists(N + J) and FileExists(N + 'mru_hidden.txt') and not DirectoryExists(O));
+  Check('history: old events first', Pos('old journal', TFile.ReadAllText(N + J)) = 1);
+  Check('history: new event after', Pos('UPD', TFile.ReadAllText(N + J)) > 0);
+  { Uma versao antiga rodou de novo: o que so' existe la' vem, o repetido fica onde esta'. }
+  ForceDirectories(O);
+  Put(O + 'ffhist_1_other.log', 'other');
+  Put(O + 'mru_hidden.txt', 'again');
+  FastFileMoveKeptFilesOutOfTemp;
+  Check('history, both: missing one came', TFile.ReadAllText(N + 'ffhist_1_other.log') = 'other');
+  Check('history, both: nothing lost', (TFile.ReadAllText(N + 'mru_hidden.txt') = 'hidden') and
+    (TFile.ReadAllText(O + 'mru_hidden.txt') = 'again'));
+  TFile.Delete(O + 'mru_hidden.txt');
+  FastFileMoveKeptFilesOutOfTemp;
+  Check('history: empty old folder removed', not DirectoryExists(O));
+
+  N := NewDir + 'fastfile_deltas\';
+  Check('delta, none', FastFileDeltaPath('C:\a\b.part1.csv') = N + 'b.part1.delta');
+  Put(OldDir + 'b.part1.delta', '1: x');
+  Put(OldDir + 'c.delta', '2: y');
+  Check('delta: moved by use', FastFileDeltaPath('C:\a\b.part1.csv') = N + 'b.part1.delta');
+  Check('delta: startup', FastFileMoveKeptFilesOutOfTemp = 1);
+  Check('delta: content', (TFile.ReadAllText(N + 'b.part1.delta') = '1: x') and
+    (TFile.ReadAllText(N + 'c.delta') = '2: y') and not FileExists(OldDir + 'c.delta'));
+end;
+
 procedure TestScreens;
 var
   F: TForm;
@@ -126,6 +176,7 @@ begin
   try
     TestPath;
     TestSessions;
+    TestHistory;
     TestScreens;
   except
     on E: Exception do

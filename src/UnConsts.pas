@@ -10,7 +10,7 @@ const
   APPLICATION_NAME = 'FastFile';
   APPLICATION_EDITION = 'Professional';
   APPLICATION_DISPLAY_NAME = APPLICATION_NAME + ' ' + APPLICATION_EDITION;
-  APPLICATION_VERSION = '3.0.5.321';
+  APPLICATION_VERSION = '3.0.5.322';
   APPLICATION_FULLNAME = 'Professional editor for huge text files';
   APPLICATION_DEVELOPER = 'Copyright (c) 2025 - 2026, Hamden Vogel.' + #13#10 + 'All rights reserved.';
   ASKIN_INI = 'ASkin.ini';
@@ -91,6 +91,7 @@ const
   FASTFILE_TEMP_DIR = 'fastfile_temp';
   { Assistant compose outputs (generated docs/source) — not internal scratch. }
   FASTFILE_ASSISTANT_OUT_DIR = 'fastfile_assistant';
+  { Edit history, beside the executable. }
   FASTFILE_HISTORY_DIR = 'FastFileSessionHistory';
   FASTFILE_SESSION_EXT = '.ffsession';
   { Saved sessions, beside the executable: cleaning fastfile_temp does not lose them. }
@@ -99,6 +100,8 @@ const
   DIFF_MERGE_PREFS_FILE = 'DiffMerge.ini';
   TOOL_TABS_PREFS_FILE = 'ToolTabs.ini';
   FASTFILE_DELTA_EXT = '.delta';
+  { Lines typed in the Merge lines tab, beside the executable. }
+  FASTFILE_DELTAS_DIR = 'fastfile_deltas';
   FASTFILE_MERGE_TEMP_FILE = 'temp_merge_files.txt';
   FASTFILE_TEMP_SCRATCH_PREFIX = 'ff_';
   FASTFILE_TEMP_SCRATCH_EXT = '.tmp';
@@ -478,7 +481,14 @@ const
     '*******************************************************'#13#10 +
     ''#13#10 +
     '-------------------------------------------------------'#13#10 +
-    '  v3.0.5.321  (2027-01-01)  (current)'#13#10 +
+    '  v3.0.5.322  (2027-01-01)  (current)'#13#10 +
+    '-------------------------------------------------------'#13#10 +
+    '  Edit history and .delta files beside the program:'#13#10 +
+    '    FastFileSessionHistory and fastfile_deltas, no longer in'#13#10 +
+    '      fastfile_temp. Existing files are moved when the program starts.'#13#10 +
+    ''#13#10 +
+    '-------------------------------------------------------'#13#10 +
+    '  v3.0.5.321  (2027-01-01)'#13#10 +
     '-------------------------------------------------------'#13#10 +
     '  Saved sessions in their own folder:'#13#10 +
     '    fastfile_sessions, beside the program, and no longer in'#13#10 +

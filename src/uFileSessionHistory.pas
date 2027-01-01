@@ -3,7 +3,7 @@
 {
   Append-only session journal per data file (FastFile line edits).
   Format: one UTF-8-ish line per event (Delphi 7 AnsiString); fields separated by |.
-  Directory: <exe>\\fastfile_temp\\FastFileSessionHistory\\
+  Directory: <exe>\\FastFileSessionHistory\\
 }
 
 interface
