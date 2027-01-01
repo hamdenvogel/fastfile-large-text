@@ -10,7 +10,7 @@ const
   APPLICATION_NAME = 'FastFile';
   APPLICATION_EDITION = 'Professional';
   APPLICATION_DISPLAY_NAME = APPLICATION_NAME + ' ' + APPLICATION_EDITION;
-  APPLICATION_VERSION = '3.0.5.317';
+  APPLICATION_VERSION = '3.0.5.318';
   APPLICATION_FULLNAME = 'Professional editor for huge text files';
   APPLICATION_DEVELOPER = 'Copyright (c) 2025 - 2026, Hamden Vogel.' + #13#10 + 'All rights reserved.';
   ASKIN_INI = 'ASkin.ini';
@@ -473,7 +473,14 @@ const
     '*******************************************************'#13#10 +
     ''#13#10 +
     '-------------------------------------------------------'#13#10 +
-    '  v3.0.5.317  (2027-01-01)  (current)'#13#10 +
+    '  v3.0.5.318  (2027-01-01)  (current)'#13#10 +
+    '-------------------------------------------------------'#13#10 +
+    '  FastMerge, undoing a save:'#13#10 +
+    '    Near the start or the end of the file, the screen goes back to'#13#10 +
+    '      exactly where it was.'#13#10 +
+    ''#13#10 +
+    '-------------------------------------------------------'#13#10 +
+    '  v3.0.5.317  (2027-01-01)'#13#10 +
     '-------------------------------------------------------'#13#10 +
     '  Cards that explain the controls:'#13#10 +
     '    Stop the mouse on a button or field of any screen to see its'#13#10 +

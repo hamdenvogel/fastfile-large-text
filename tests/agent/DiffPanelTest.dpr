@@ -2518,6 +2518,70 @@ begin
   end;
 end;
 
+{ A gravacao tira linhas acima do cursor e a tela bate no comeco do arquivo: desfazer volta a
+  altura de antes, a nao ser que o usuario tenha andado. }
+procedure TestTop;
+var
+  I: Integer;
+  A, B: RawByteString;
+
+  procedure Step(AKey: Char; const AName: string; const ACaret, ATop: Int64);
+  var
+    C: Cardinal;
+  begin
+    if AKey <> #0 then Key(Ord(AKey), [ssCtrl]);
+    WaitJob;
+    C := GetTickCount;
+    repeat Pump(20) until (P.Model.State <> hsRunning) or (GetTickCount - C > 20000);
+    Pump(150);
+    Check(Format('top, %s: line %d, first %d', [AName, P.View.Caret, P.View.TopRow]),
+      (P.View.Caret = ACaret) and (P.View.TopRow = ATop));
+  end;
+
+begin
+  P.ReviewSave := False;
+  P.AskUndo := False;
+  P.UndoSaves := True;
+  F.Height := 420;
+  A := '';
+  B := '';
+  for I := 1 to 200 do
+  begin
+    A := A + RawByteString('text ' + IntToStr(I) + #10);
+    if (I < 3) or (I > 7) then B := B + RawByteString('text ' + IntToStr(I) + #10);
+  end;
+  PutFile(Dir + 'p1.txt', A);
+  PutFile(Dir + 'p2.txt', B);
+  P.SetFiles(Dir + 'p1.txt', Dir + 'p2.txt');
+  CompareWait;
+  P.View.Context := -1;
+  P.View.GotoRow(0);
+  P.View.GotoRow(8);
+  P.Model.TakeBlocks(0, 0, htRight);
+  P.View.Sync;
+  Step(#0, 'start', 8, 0);
+  for I := 1 to 3 do
+  begin
+    Step('S', 'saved', 3, 0);
+    Step('Z', 'undone', 8, 0);
+    Step('Y', 'redone', 3, 0);
+    Step('Z', 'undone again', 8, 0);
+  end;
+  { Cinco linhas abaixo da primeira da tela; gravado, so' cabem tres. }
+  P.View.ScrollWheel(-120);
+  Step(#0, 'scrolled', 8, 3);
+  Step('S', 'saved scrolled', 3, 0);
+  Step('Z', 'undone scrolled', 8, 3);
+  Step('Y', 'redone scrolled', 3, 0);
+  { O usuario andou depois de gravar: vale onde ele esta'. }
+  P.View.GotoRow(4);
+  Step('Z', 'undone after moving', 9, 5);
+  P.Model.TakeBlocks(0, P.Model.Count - 1, htNone);
+  P.ClearAll;
+  P.AskUndo := True;
+  F.Height := 700;
+end;
+
 { Depois de gravar, desfazer e refazer a gravacao, o cursor segue a mesma linha, na mesma altura. }
 procedure TestPlace(APart: Integer);
 var
@@ -3263,7 +3327,8 @@ end;
 begin
   ReportMemoryLeaksOnShutdown := False;
   Application.Initialize;
-  RandSeed := 20261227;
+  { Outra semente no segundo parametro: "DiffPanelTest place1 8". }
+  RandSeed := 20261227 + StrToIntDef(ParamStr(2), 0);
   SetTimer(0, 0, 300, @WatchModal);
   Dir := ExtractFilePath(ParamStr(0)) + 'dpt_files_' + ParamStr(1) + '\';
   ForceDirectories(Dir);
@@ -3331,6 +3396,7 @@ begin
       if Part('paths') then TestPaths;
       for var Q := 0 to 4 do
         if Part('review' + IntToStr(Q + 1)) then TestReview(Q * 6 + 1, Q * 6 + 6);
+      if Part('top') then TestTop;
       for var Q := 1 to 5 do
         if Part('place' + IntToStr(Q)) then TestPlace(Q);
       if Part('session') then TestSession;

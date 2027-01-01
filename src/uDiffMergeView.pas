@@ -74,6 +74,9 @@ type
     { KeepPlace: cursor, ancora e topo da tela. }
     FHeld: array[0..2] of Int64;
     FHeldPicked: Boolean;
+    { Altura do cursor na tela. O comeco e o fim do arquivo podem nao deixar usa-la (FWantH); ela
+      vale de novo na proxima gravacao ou desfazer, se ninguem andou ate' la'. }
+    FHeldH, FWantH, FWantCaret, FWantTop: Int64;
     { Como BackToPlace deixou a tela: se nada mudou, o lugar guardado ainda e' o exato, mesmo
       que a linha tenha ficado escondida entre as iguais. }
     FBack: array[0..2] of Int64;
@@ -1954,6 +1957,10 @@ begin
   FHeld[1] := FAnchor;
   FHeld[2] := FTop;
   FHeldPicked := FPicked;
+  if (FBackVersion = FModel.Version) and (FCaret = FWantCaret) and (FTop = FWantTop) then
+    FHeldH := FWantH
+  else
+    FHeldH := FCaret - FTop;
   FModel.Lock;
   try
     for I := 0 to High(FHeld) do
@@ -1968,7 +1975,7 @@ procedure TDiffMergeView.BackToPlace(ACompared: Boolean);
 var
   Now: array[0..2] of Int64;
   I: Integer;
-  Last: Int64;
+  Last, H: Int64;
 begin
   if ACompared then
   begin
@@ -1991,13 +1998,18 @@ begin
   Last := Max(Int64(0), FTotal - 1);
   FCaret := EnsureRange(RowOfSpot(FModel.Spots[0]) + Now[0] - FHeld[0], 0, Last);
   FAnchor := EnsureRange(RowOfSpot(FModel.Spots[1]) + Now[1] - FHeld[1], 0, Last);
-  if (Now[0] >= Now[2]) and (Now[0] < Now[2] + VisibleRows) then
-    FTop := FCaret - (Now[0] - Now[2])
+  H := Now[0] - Now[2];
+  if (Now[0] = FHeld[0]) and (Now[2] = FHeld[2]) then H := FHeldH;
+  if (H >= 0) and (H < VisibleRows) then
+    FTop := FCaret - H
   else
     FTop := RowOfSpot(FModel.Spots[2]) + Now[2] - FHeld[2];
   FCellsOk := False;
   FDetailRow := -1;
   UpdateBars;
+  FWantH := H;
+  FWantCaret := FCaret;
+  FWantTop := FTop;
   FBackVersion := FModel.Version;
   { Quem andou durante a gravacao, ou rolou junto com o cursor, nao esta' mais no lugar guardado. }
   FBack[0] := IfThen(Now[0] = FHeld[0], FCaret, -1);
