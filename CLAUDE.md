@@ -20,6 +20,8 @@ Valem para toda tarefa, tanto funcionalidades novas quanto correções e ajustes
     - **Conteúdo:** compare o arquivo gravado inteiro com o esperado, byte a byte, e não só o tamanho ou a quantidade de linhas. Inclua as codificações e quebras de linha suportadas.
     - **Demais premissas:** confira também, quando se aplicar, tempo de resposta, cancelamento (o arquivo original fica intacto), erros, log, os 30 idiomas e as resoluções de tela.
     - **Confiáveis:** o teste de uma correção tem de falhar sem ela. Falha ocasional é investigada até a causa, e não apenas repetida até passar. Diga sempre o que não foi testado.
+    - **Rápidos e eficientes:** cada teste termina no menor tempo possível, sem perder qualidade: sem esperas fixas, sem repetir preparação cara e com arquivos enormes esparsos ou janelas reduzidas em vez de gravar dezenas de GB. Meça o tempo e corrija o que estiver lento.
+    - **Sem executáveis sobrando:** o executável de um teste, com os arquivos da compilação dele, é apagado assim que o teste passa sem erros. Enquanto o teste falha ou está sendo ajustado, o executável fica. Os scripts já fazem isso (`-KeepExe` mantém).
     - Rode os testes de forma assíncrona, com `tools/run_tests.ps1` (todos, ou `-Tests Nome1,Nome2`) ou `tools/run_diffpanel_tests.ps1` (partes do FastMerge).
     - As janelas abrem em uma área de trabalho invisível (`tools/hidden_process.ps1`): não aparecem, não tomam o foco e não usam o teclado nem o mouse do usuário. Testes novos e a conferência do próprio FastFile seguem o mesmo caminho.
     - Só mostre uma janela na tela do usuário se não houver outro jeito, e avise antes.

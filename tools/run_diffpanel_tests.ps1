@@ -5,12 +5,14 @@
 #   ... -NoBuild              usa o .exe que ja' esta' em tests\i18ndump
 # Cada parte roda na sua pasta (%TEMP%\fastfile_tests), para nao dividir arquivos com as outras.
 # As janelas nao aparecem e nao tomam o foco: da' para usar o computador enquanto roda.
+# Se tudo passar, o .exe e' apagado; com falha, ou com -KeepExe, ele fica.
 # Termina com codigo 1 se alguma parte falhar. Cada execucao grava os registros em uma pasta nova.
 param(
   [string[]]$Parts,
   [ValidateRange(1, 16)][int]$Parallel = 4,
   [int]$TimeoutSec = 300,
-  [switch]$NoBuild
+  [switch]$NoBuild,
+  [switch]$KeepExe
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
@@ -98,4 +100,5 @@ finally {
 Write-Host ''
 Write-Host ("{0} partes, {1} verificacoes, {2} com falha, {3:mm\:ss}" -f $all.Count, $checks, $failed.Count, $watch.Elapsed)
 Write-Host "Registros: $logs"
+if (-not $failed -and -not $KeepExe) { Remove-TestExe $bin 'DiffPanelTest' }
 if ($failed) { Write-Host "Com falha: $($failed -join ', ')"; exit 1 }

@@ -92,3 +92,14 @@ function Remove-TestFolder([string]$Path, [switch]$Final) {
   }
   Write-Host "Ficou: $Path"
 }
+
+# Apaga o .exe de um teste que passou e a pasta da compilacao dele (ver build_test.cmd).
+function Remove-TestExe([string]$Bin, [string]$Test) {
+  foreach ($f in (Join-Path $Bin "$Test.exe"), (Join-Path $env:TEMP "fastfile_tests\dcu\$Test")) {
+    foreach ($i in 1..20) {
+      if (-not (Test-Path $f)) { break }
+      try { Remove-Item $f -Recurse -Force -ErrorAction Stop } catch { Start-Sleep -Milliseconds 250 }
+    }
+    if (Test-Path $f) { Write-Host "Ficou: $f" }
+  }
+}

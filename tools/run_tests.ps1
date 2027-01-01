@@ -3,13 +3,15 @@
 #   ... -Tests MruFileTest,AppLogTest    so' estes        ... -NoBuild   usa os .exe que ja' existem
 #   ... -Repeat 3                        repete cada um, para achar falhas ocasionais
 # A lista vem de tests\i18ndump\build_tests.cmd. "Todos" termina com as partes do DiffPanelTest.
+# O .exe de quem passou em todas as vezes e' apagado; com falha, ou com -KeepExe, ele fica.
 # Cada teste roda na sua pasta (%TEMP%\fastfile_tests). Termina com codigo 1 se algum falhar.
 param(
   [string[]]$Tests,
   [ValidateRange(1, 16)][int]$Parallel = 3,
   [ValidateRange(1, 50)][int]$Repeat = 1,
   [int]$TimeoutSec = 900,
-  [switch]$NoBuild
+  [switch]$NoBuild,
+  [switch]$KeepExe
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
@@ -93,12 +95,15 @@ finally {
   foreach ($r in @($running) + @($builds)) { if ($r -and -not $r.Process.HasExited) { $r.Process.Kill() } }
   Get-ChildItem $logs -Directory | ForEach-Object { Remove-TestFolder $_.FullName -Final }
 }
+if (-not $KeepExe) {
+  foreach ($t in $Tests) { if (-not ($failed | Where-Object { ($_ -replace '\.\d+$') -eq $t })) { Remove-TestExe $bin $t } }
+}
 Write-Host ''
 Write-Host ("{0} execucoes, {1} com falha, {2:mm\:ss}" -f ($Tests.Count * $Repeat), $failed.Count, $watch.Elapsed)
 Write-Host "Registros: $logs"
 if ($panel) {
   foreach ($n in 1..$Repeat) {
-    $a = @{ Parallel = $Parallel }
+    $a = @{ Parallel = $Parallel; KeepExe = $KeepExe -or $n -lt $Repeat }
     if ($NoBuild -or $n -gt 1) { $a.NoBuild = $true }
     & (Join-Path $PSScriptRoot 'run_diffpanel_tests.ps1') @a
     if ($LASTEXITCODE) { $failed += "DiffPanelTest.$n" }
