@@ -18,7 +18,7 @@ Para o guia detalhado dos EXEs Python (ConsumerAI / ConsumerRAG / parâmetros CL
 
 O editor **FastFile.exe** não executa estes modelos Python directamente; serve como **host** para integrações (`ConsumerAI.exe` / `ConsumerRAG.exe` / `ScriptEngine.exe`) e para o **Assistente IA** (`uFastFileAssistant*.pas`, `uFastFileAIClient.pas`).
 
-**Versão publicada do EXE:** **`UnConsts.APPLICATION_VERSION`** **`3.0.5.328`** (01/01/2027).
+**Versão publicada do EXE:** **`UnConsts.APPLICATION_VERSION`** **`3.0.5.329`** (01/01/2027).
 
 Trilhos recentes no host Delphi (IA / i18n / arranque):
 

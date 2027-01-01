@@ -54016,7 +54016,7 @@ begin
         raise EArgumentOutOfRangeException.Create('The edited line does not exist');
       if End0 - Start0 > MAX_LINE_LEN_DISPLAY then
       begin
-        FastFileMessageBox(PChar(TrText('This line is too long to edit safely in this editor.')),
+        FastFileMessageBox(PChar(TrText('Edit.LineTooLong')),
           APPLICATION_NAME, MB_OK or MB_ICONINFORMATION);
         Exit;
       end;
@@ -57726,13 +57726,13 @@ begin
   FSyncLineMatched := False;
   if not Assigned(FOwner) then
   begin
-    FErrorMessage := TrText('The selected lines could not be read for export.');
+    FErrorMessage := TrText('Err.ReadWrite');
     Exit;
   end;
   RealIdx := FilteredIdxToReal(FSyncFilteredIdx);
   if RealIdx < 0 then
   begin
-    FErrorMessage := TrText('The selected lines could not be read for export.');
+    FErrorMessage := TrText('Err.ReadWrite');
     Exit;
   end;
   S := FOwner.GetLineContent(RealIdx);
@@ -60092,7 +60092,7 @@ begin
     Line0 := Line0BasedForFileByte1Based(AFilePos0Based + 1);
     if Line0 < 0 then
     begin
-      UpdateStatusBar(TrText('This position is still being indexed.'), iaRight);
+      UpdateStatusBar(TrText('Updating line index...'), iaRight);
       Exit;
     end;
   end
@@ -60517,7 +60517,7 @@ begin
           EncodingNeedsWideCompare(SearchEncoding, FFindText)) then
       begin
         FastFileMessageBox(
-          PChar(TrText('This search is not available with the progressive index yet.')),
+          PChar(TrText('Find.NeedCase')),
           PChar(TrText('Search')), MB_OK or MB_ICONINFORMATION);
         Exit;
       end;

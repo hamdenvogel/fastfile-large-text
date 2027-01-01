@@ -2920,7 +2920,7 @@ end;
 function TDiffMergePanel.JobTitle(AKind: TDiffJobKind): string;
 begin
   case AKind of
-    djFind: Result := TrText('Searching in file...');
+    djFind: Result := TrText('BgLoad.Finding');
     djCopy: Result := TrText('Copy selection');
     djExport, djKeyExport, djLines: Result := TrText('Exporting lines to file...');
     djRule: Result := TrText('FMx.RuleMerge');

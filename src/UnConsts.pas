@@ -10,7 +10,7 @@ const
   APPLICATION_NAME = 'FastFile';
   APPLICATION_EDITION = 'Professional';
   APPLICATION_DISPLAY_NAME = APPLICATION_NAME + ' ' + APPLICATION_EDITION;
-  APPLICATION_VERSION = '3.0.5.328';
+  APPLICATION_VERSION = '3.0.5.329';
   APPLICATION_FULLNAME = 'Professional editor for huge text files';
   APPLICATION_DEVELOPER = 'Copyright (c) 2025 - 2026, Hamden Vogel.' + #13#10 + 'All rights reserved.';
   ASKIN_INI = 'ASkin.ini';
@@ -483,7 +483,14 @@ const
     '*******************************************************'#13#10 +
     ''#13#10 +
     '-------------------------------------------------------'#13#10 +
-    '  v3.0.5.328  (2027-01-01)  (current)'#13#10 +
+    '  v3.0.5.329  (2027-01-01)  (current)'#13#10 +
+    '-------------------------------------------------------'#13#10 +
+    '  Messages that appeared in English in every language are now'#13#10 +
+    '    translated: searching in FastMerge, a line too long to edit,'#13#10 +
+    '    a search that needs Match case, and a position not indexed yet.'#13#10 +
+    ''#13#10 +
+    '-------------------------------------------------------'#13#10 +
+    '  v3.0.5.328  (2027-01-01)'#13#10 +
     '-------------------------------------------------------'#13#10 +
     '  Error messages: short, in your language, with no technical'#13#10 +
     '    details. The details go to the log.'#13#10 +

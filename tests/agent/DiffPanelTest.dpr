@@ -147,11 +147,25 @@ end;
 procedure PutFile(const APath: string; const S: RawByteString);
 var
   B: TBytes;
+  T: Cardinal;
 begin
   P.Model.CloseViews;
   SetLength(B, Length(S));
   if S <> '' then Move(S[1], B[0], Length(S));
-  TFile.WriteAllBytes(APath, B);
+  { Antivirus e indexador abrem por um instante o arquivo que acabou de mudar. Um arquivo que o
+    proprio FastMerge deixasse aberto continuaria preso depois deste prazo, e o teste falharia. }
+  T := GetTickCount;
+  while True do
+    try
+      TFile.WriteAllBytes(APath, B);
+      Break;
+    except
+      on E: Exception do
+      begin
+        if GetTickCount - T > 2000 then raise;
+        Sleep(50);
+      end;
+    end;
 end;
 
 function GetFile(const APath: string): RawByteString;
@@ -1630,6 +1644,12 @@ var
   T: Cardinal;
   Ru: THdMergeRule;
 
+  function LogCount: Integer;
+  begin
+    Result := (Length(TFmLog.Text) - Length(StringReplace(TFmLog.Text, TrText('FMx.Cancelled'), '',
+      [rfReplaceAll]))) div Length(TrText('FMx.Cancelled'));
+  end;
+
   procedure Started(const AName: string);
   begin
     Pump(60);
@@ -1641,10 +1661,15 @@ var
   begin
     { Only the engine: the screen follows on its next tick. }
     while (P.KeyBusy or P.View.Busy or (P.Model.State = hsRunning)) and (GetTickCount - T < 10000) do Pump(10);
+    Writeln(Format('  %s: %d ms', [AName, GetTickCount - T]));
     Pump(200);
     Check(Format('%s stopped soon (%d ms)', [AName, GetTickCount - T]), GetTickCount - T < 1500);
     Check(AName + ' button gone', not P.CancelButton.Visible);
     Check(AName + ' tab stays', H.Escapes = 0);
+    Inc(N);
+    Check(Format('%s in the log (%d of %d): %s', [AName, LogCount, N, TFmLog.Text]), LogCount = N);
+    Check(AName + ' in the log in Portuguese', Pos('Searching', TFmLog.Text) = 0);
+    N := LogCount;
   end;
 
   procedure Esc;
@@ -1680,6 +1705,7 @@ begin
     P.WaitAfterMs := 0;
     P.PathEdit(hdRight).Text := Dir + 'c2.txt';
     TFmLog.Clear;
+    N := 0;
     P.Compare;
     Started('compare');
     Esc;
@@ -1722,16 +1748,17 @@ begin
     P.CancelButton.Click;
     Ended('base');
     P.FindText := 'nowhere at all';
-    Key(VK_F3, []);
-    Started('find');
+    { Sem Key, que atende a tela antes de voltar: a busca le 280 MB em uns 60 ms, e terminaria
+      antes do Esc. }
+    K := VK_F3;
+    P.View.OnCommandKey(P.View, K, []);
+    Check('find running', P.CancelButton.Visible);
+    T := GetTickCount;
     Esc;
     Ended('find');
     Esc;
     Check('idle Esc closes', H.Escapes = 1);
-    N := 0;
-    for I := 1 to Length(TFmLog.Text) - 9 do
-      if Copy(TFmLog.Text, I, Length(TrText('FMx.Cancelled'))) = TrText('FMx.Cancelled') then Inc(N);
-    Check(Format('log has the cancelled ones (%d)', [N]), N = 7);
+    Check(Format('log has the cancelled ones (%d)', [LogCount]), LogCount = 7);
   finally
     P := Old;
     M.Free;
@@ -2992,7 +3019,8 @@ begin
     Check('same state ' + IntToStr(I), State = Old);
     Check('same screen ' + IntToStr(I), (P.View.HideSeen = Odd(I)) and (P.View.Caret = Row) and
       (P.View.Context = IfThen(I mod 3 = 0, 3, -1)));
-    Check('keys go to the panes', P.View.Focused);
+    { O controle ativo da janela, e nao o foco do Windows: outro programa pode estar na frente. }
+    Check('keys go to the panes', F.ActiveControl = P.View);
     Check('paths back', SameText(P.PathEdit(hdLeft).Text, Dir + 's1.txt') and
       SameText(P.PathEdit(hdRight).Text, Dir + 's2.txt'));
     P.View.HideSeen := False;

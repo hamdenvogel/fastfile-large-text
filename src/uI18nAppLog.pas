@@ -15,7 +15,7 @@ uses
   uI18n;
 
 const
-  cKeys: array[0..16] of string = (
+  cKeys: array[0..19] of string = (
     'Err.Generic',
     'Err.NotFound',
     'Err.Denied',
@@ -32,7 +32,10 @@ const
     'AppLog.HelpLog: %s',
     'AppLog.HelpWait',
     'AppLog.HelpConfig',
-    'App.AlreadyRunning');
+    'App.AlreadyRunning',
+    'Edit.LineTooLong',
+    'Find.NeedCase',
+    'test');
 
 procedure AddAppLogTexts(const APut: TFFmtPut);
 
@@ -63,7 +66,10 @@ begin
     'While a task is running, the other commands wait. The window can still be moved and minimized, and Cancel or E' +
       'sc stops the task.',
     'If a settings file is missing, it is created again with the default values.',
-    'FastFile is already running.']);
+    'FastFile is already running.',
+    'This line is too long to edit here.',
+    'In this file, search works only with Match case turned on. Turn it on and try again.',
+    'test']);
   Put(alPortuguese, [
     'Não foi possível concluir a operação.',
     'O arquivo ou a pasta não foi encontrado.',
@@ -84,7 +90,10 @@ begin
     'Enquanto uma tarefa está em andamento, os outros comandos esperam. A janela ainda pode ser movida e minimizad' +
       'a, e Cancelar ou Esc interrompe a tarefa.',
     'Se um arquivo de configuração não existir, ele é criado de novo com os valores padrão.',
-    'O FastFile já está em execução.']);
+    'O FastFile já está em execução.',
+    'Esta linha é longa demais para ser editada aqui.',
+    'Neste arquivo, a busca só funciona com a opção de diferenciar maiúsculas ligada. Ligue-a e tente de novo.',
+    'teste']);
   Put(alSpanish, [
     'No se pudo completar la operación.',
     'No se encontró el archivo o la carpeta.',
@@ -105,7 +114,10 @@ begin
     'Mientras se ejecuta una tarea, los demás comandos esperan. La ventana se puede mover y minimizar, y Cancelar ' +
       'o Esc detiene la tarea.',
     'Si falta un archivo de configuración, se crea de nuevo con los valores predeterminados.',
-    'FastFile ya se está ejecutando.']);
+    'FastFile ya se está ejecutando.',
+    'Esta línea es demasiado larga para editarla aquí.',
+    'En este archivo, la búsqueda solo funciona distinguiendo mayúsculas y minúsculas. Active esa opción e inténtelo de nuevo.',
+    'prueba']);
   Put(alFrench, [
     'L''opération n''a pas pu être terminée.',
     'Le fichier ou le dossier est introuvable.',
@@ -126,7 +138,10 @@ begin
     'Pendant une tâche, les autres commandes attendent. La fenêtre peut être déplacée et réduite, et Annuler ' +
       'ou Échap arrête la tâche.',
     'Si un fichier de configuration manque, il est recréé avec les valeurs par défaut.',
-    'FastFile est déjà en cours d''exécution.']);
+    'FastFile est déjà en cours d''exécution.',
+    'Cette ligne est trop longue pour être modifiée ici.',
+    'Dans ce fichier, la recherche ne fonctionne qu’en respectant la casse. Activez cette option et réessayez.',
+    'essai']);
   Put(alGerman, [
     'Der Vorgang konnte nicht abgeschlossen werden.',
     'Die Datei oder der Ordner wurde nicht gefunden.',
@@ -146,7 +161,10 @@ begin
     'Während eine Aufgabe läuft, warten die anderen Befehle. Das Fenster lässt sich verschieben und minimieren, ' +
       'und Abbrechen oder Esc beendet die Aufgabe.',
     'Fehlt eine Einstellungsdatei, wird sie mit den Standardwerten neu erstellt.',
-    'FastFile wird bereits ausgeführt.']);
+    'FastFile wird bereits ausgeführt.',
+    'Diese Zeile ist zu lang, um sie hier zu bearbeiten.',
+    'In dieser Datei funktioniert die Suche nur mit Beachtung der Groß-/Kleinschreibung. Aktivieren Sie diese Option und versuchen Sie es erneut.',
+    'Prüfung']);
   Put(alItalian, [
     'Non è stato possibile completare l''operazione.',
     'Il file o la cartella non è stato trovato.',
@@ -167,7 +185,10 @@ begin
     'Mentre un''attività è in corso, gli altri comandi attendono. La finestra può essere spostata e ridotta a ico' +
       'na, e Annulla o Esc ferma l''attività.',
     'Se manca un file di configurazione, viene ricreato con i valori predefiniti.',
-    'FastFile è già in esecuzione.']);
+    'FastFile è già in esecuzione.',
+    'Questa riga è troppo lunga per essere modificata qui.',
+    'In questo file la ricerca funziona solo distinguendo maiuscole e minuscole. Attivare questa opzione e riprovare.',
+    'prova']);
   Put(alPolish, [
     'Nie udało się ukończyć operacji.',
     'Nie znaleziono pliku lub folderu.',
@@ -188,7 +209,10 @@ begin
     'Gdy trwa zadanie, inne polecenia czekają. Okno nadal można przesuwać i minimalizować, a Anuluj lub Esc prz' +
       'erywa zadanie.',
     'Jeśli brakuje pliku ustawień, jest on tworzony ponownie z wartościami domyślnymi.',
-    'FastFile jest już uruchomiony.']);
+    'FastFile jest już uruchomiony.',
+    'Ten wiersz jest zbyt długi, aby go tutaj edytować.',
+    'W tym pliku wyszukiwanie działa tylko z uwzględnianiem wielkości liter. Włącz tę opcję i spróbuj ponownie.',
+    'sprawdzenie']);
   Put(alPortuguesePT, [
     'Não foi possível concluir a operação.',
     'O ficheiro ou a pasta não foi encontrado.',
@@ -209,7 +233,10 @@ begin
     'Enquanto uma tarefa está em curso, os outros comandos aguardam. A janela pode ser movida e minimizada, e Canc' +
       'elar ou Esc interrompe a tarefa.',
     'Se faltar um ficheiro de configuração, é criado de novo com os valores predefinidos.',
-    'O FastFile já está em execução.']);
+    'O FastFile já está em execução.',
+    'Esta linha é demasiado longa para ser editada aqui.',
+    'Neste ficheiro, a pesquisa só funciona com a opção de distinguir maiúsculas ativada. Ative-a e tente novamente.',
+    'teste']);
   Put(alRomanian, [
     'Operația nu a putut fi finalizată.',
     'Fișierul sau folderul nu a fost găsit.',
@@ -229,7 +256,10 @@ begin
     'Cât timp rulează o sarcină, celelalte comenzi așteaptă. Fereastra poate fi mutată și minimizată, iar A' +
       'nulare sau Esc oprește sarcina.',
     'Dacă lipsește un fișier de setări, acesta este creat din nou cu valorile implicite.',
-    'FastFile rulează deja.']);
+    'FastFile rulează deja.',
+    'Această linie este prea lungă pentru a fi editată aici.',
+    'În acest fișier, căutarea funcționează numai cu diferențierea majusculelor. Activați această opțiune și încercați din nou.',
+    'testare']);
   Put(alHungarian, [
     'A műveletet nem sikerült befejezni.',
     'A fájl vagy mappa nem található.',
@@ -250,7 +280,10 @@ begin
     'Amíg egy feladat fut, a többi parancs várakozik. Az ablak továbbra is mozgatható és kis méretre állít' +
       'ható, a Mégse vagy az Esc leállítja a feladatot.',
     'Ha hiányzik egy beállításfájl, a program újra létrehozza az alapértelmezett értékekkel.',
-    'A FastFile már fut.']);
+    'A FastFile már fut.',
+    'Ez a sor túl hosszú ahhoz, hogy itt szerkeszthető legyen.',
+    'Ebben a fájlban a keresés csak a kis- és nagybetűk megkülönböztetésével működik. Kapcsolja be ezt a beállítást, és próbálja újra.',
+    'próba']);
   Put(alCzech, [
     'Operaci se nepodařilo dokončit.',
     'Soubor nebo složka nebyla nalezena.',
@@ -271,7 +304,10 @@ begin
     'Když běží úloha, ostatní příkazy čekají. Okno lze dál přesouvat a minimalizovat a Zrušit nebo Esc' +
       ' úlohu zastaví.',
     'Pokud soubor nastavení chybí, vytvoří se znovu s výchozími hodnotami.',
-    'FastFile už běží.']);
+    'FastFile už běží.',
+    'Tento řádek je příliš dlouhý na to, aby se zde dal upravit.',
+    'V tomto souboru hledání funguje jen s rozlišováním velkých a malých písmen. Zapněte tuto možnost a zkuste to znovu.',
+    'zkouška']);
   Put(alJapanese, [
     '操作を完了できませんでした。',
     'ファイルまたはフォルダーが見つかりません。',
@@ -294,7 +330,10 @@ begin
     '処理の実行中は、ほかのコマンドは待機します。ウィンドウの移動と最小化はで' +
       'き、キャンセルまたは Esc で処理を中止できます。',
     '設定ファイルがない場合は、既定値で作成し直されます。',
-    'FastFile は既に実行中です。']);
+    'FastFile は既に実行中です。',
+    'この行は長すぎるため、ここでは編集できません。',
+    'このファイルでは、大文字と小文字を区別する場合のみ検索できます。この設定をオンにして、もう一度お試しください。',
+    'テスト']);
   Put(alChineseSimplified, [
     '无法完成该操作。',
     '找不到文件或文件夹。',
@@ -314,7 +353,10 @@ begin
     '任务运行时，其他命令会等待。窗口仍可移动和最小化，按“取消”或 Esc 可停止任' +
       '务。',
     '如果缺少设置文件，程序会用默认值重新创建。',
-    'FastFile 已在运行。']);
+    'FastFile 已在运行。',
+    '此行过长，无法在此处编辑。',
+    '在此文件中，只有启用区分大小写时才能搜索。请启用该选项后重试。',
+    '测试']);
   Put(alChineseTraditional, [
     '無法完成此操作。',
     '找不到檔案或資料夾。',
@@ -334,7 +376,10 @@ begin
     '工作執行時，其他命令會等候。視窗仍可移動和最小化，按「取消」或 Esc 可停止工' +
       '作。',
     '如果缺少設定檔，程式會以預設值重新建立。',
-    'FastFile 已在執行。']);
+    'FastFile 已在執行。',
+    '此行過長，無法在此處編輯。',
+    '在此檔案中，只有啟用區分大小寫時才能搜尋。請啟用該選項後再試一次。',
+    '測試']);
   Put(alArabic, [
     'تعذر إكمال العملية.',
     'لم يتم العثور على الملف أو المجلد.',
@@ -357,7 +402,10 @@ begin
       'تصغيرها، ويوقف زر الإلغاء أو Esc المهمة.',
     'إذا كان ملف إعدادات مفقودًا، فسيُنشأ من جديد بالقيم الافترا' +
       'ضية.',
-    'FastFile قيد التشغيل بالفعل.']);
+    'FastFile قيد التشغيل بالفعل.',
+    'هذا السطر أطول من أن يُحرَّر هنا.',
+    'في هذا الملف، لا يعمل البحث إلا مع مطابقة حالة الأحرف. فعّل هذا الخيار وحاول مرة أخرى.',
+    'اختبار']);
   Put(alHebrew, [
     'לא ניתן היה להשלים את הפעולה.',
     'הקובץ או התיקייה לא נמצאו.',
@@ -378,7 +426,10 @@ begin
     'בזמן שמשימה פועלת, שאר הפקודות ממתינות. עדיין אפשר להזיז ולמ' +
       'זער את החלון, וביטול או Esc עוצרים את המשימה.',
     'אם חסר קובץ הגדרות, הוא נוצר מחדש עם ערכי ברירת המחדל.',
-    'FastFile כבר פועל.']);
+    'FastFile כבר פועל.',
+    'השורה הזו ארוכה מדי לעריכה כאן.',
+    'בקובץ זה החיפוש פועל רק עם הבחנה בין אותיות גדולות לקטנות. יש להפעיל אפשרות זו ולנסות שוב.',
+    'בדיקה']);
   Put(alHindi, [
     'कार्रवाई पूरी नहीं हो सकी।',
     'फ़ाइल या फ़ोल्डर नहीं मिला।',
@@ -408,7 +459,10 @@ begin
       'ोक देता है।',
     'यदि कोई सेटिंग फ़ाइल नहीं है, तो वह डिफ़ॉल' +
       '्ट मानों के साथ फिर से बनाई जाती है।',
-    'FastFile पहले से चल रहा है।']);
+    'FastFile पहले से चल रहा है।',
+    'यह पंक्ति यहाँ संपादित करने के लिए बहुत लंबी है।',
+    'इस फ़ाइल में खोज केवल बड़े-छोटे अक्षरों का मिलान चालू होने पर काम करती है। इसे चालू करें और फिर से प्रयास करें।',
+    'परीक्षण']);
   Put(alRussian, [
     'Не удалось завершить операцию.',
     'Файл или папка не найдены.',
@@ -433,7 +487,10 @@ begin
       'ет задачу.',
     'Если файл настроек отсутствует, он создаётся заново со знач' +
       'ениями по умолчанию.',
-    'FastFile уже запущен.']);
+    'FastFile уже запущен.',
+    'Эта строка слишком длинная для редактирования здесь.',
+    'В этом файле поиск работает только с учётом регистра. Включите этот параметр и повторите попытку.',
+    'проверка']);
   Put(alKorean, [
     '작업을 완료할 수 없습니다.',
     '파일 또는 폴더를 찾을 수 없습니다.',
@@ -454,7 +511,10 @@ begin
     '작업이 실행되는 동안 다른 명령은 대기합니다. 창은 이동하거나 최소화할 수 있으' +
       '며, 취소 또는 Esc로 작업을 중지합니다.',
     '설정 파일이 없으면 기본값으로 다시 만들어집니다.',
-    'FastFile이(가) 이미 실행 중입니다.']);
+    'FastFile이(가) 이미 실행 중입니다.',
+    '이 줄은 너무 길어서 여기에서 편집할 수 없습니다.',
+    '이 파일에서는 대소문자 구분을 켠 경우에만 검색할 수 있습니다. 이 옵션을 켜고 다시 시도하세요.',
+    '테스트']);
   Put(alDutch, [
     'De bewerking kon niet worden voltooid.',
     'Het bestand of de map is niet gevonden.',
@@ -475,7 +535,10 @@ begin
     'Terwijl een taak loopt, wachten de andere opdrachten. Het venster kan nog worden verplaatst en geminimaliseerd' +
       ', en Annuleren of Esc stopt de taak.',
     'Als een instellingenbestand ontbreekt, wordt het opnieuw gemaakt met de standaardwaarden.',
-    'FastFile is al actief.']);
+    'FastFile is al actief.',
+    'Deze regel is te lang om hier te bewerken.',
+    'In dit bestand werkt zoeken alleen als hoofdlettergevoelig zoeken is ingeschakeld. Schakel dit in en probeer het opnieuw.',
+    'toets']);
   Put(alTurkish, [
     'İşlem tamamlanamadı.',
     'Dosya veya klasör bulunamadı.',
@@ -495,7 +558,10 @@ begin
     'Bir görev çalışırken diğer komutlar bekler. Pencere yine de taşınabilir ve simge durumuna küçültül' +
       'ebilir; İptal veya Esc görevi durdurur.',
     'Bir ayar dosyası eksikse varsayılan değerlerle yeniden oluşturulur.',
-    'FastFile zaten çalışıyor.']);
+    'FastFile zaten çalışıyor.',
+    'Bu satır burada düzenlenemeyecek kadar uzun.',
+    'Bu dosyada arama yalnızca büyük/küçük harf eşleştirme açıkken çalışır. Bu seçeneği açıp yeniden deneyin.',
+    'sınama']);
   Put(alUkrainian, [
     'Не вдалося завершити операцію.',
     'Файл або папку не знайдено.',
@@ -520,7 +586,10 @@ begin
       'яє завдання.',
     'Якщо файл налаштувань відсутній, його буде створено знову з ' +
       'типовими значеннями.',
-    'FastFile вже запущено.']);
+    'FastFile вже запущено.',
+    'Цей рядок задовгий для редагування тут.',
+    'У цьому файлі пошук працює лише з урахуванням регістру. Увімкніть цей параметр і повторіть спробу.',
+    'перевірка']);
   Put(alThai, [
     'ไม่สามารถดำเนินการให้เสร็จสมบูรณ์ได้',
     'ไม่พบไฟล์หรือโฟลเดอร์',
@@ -548,7 +617,10 @@ begin
       'เลิกหรือ Esc จะหยุดงาน',
     'หากไม่มีไฟล์การตั้งค่า โปรแกรมจะสร้าง' +
       'ขึ้นใหม่ด้วยค่าเริ่มต้น',
-    'FastFile กำลังทำงานอยู่แล้ว']);
+    'FastFile กำลังทำงานอยู่แล้ว',
+    'บรรทัดนี้ยาวเกินกว่าจะแก้ไขที่นี่ได้',
+    'ในไฟล์นี้ การค้นหาจะทำงานเฉพาะเมื่อเปิดตัวเลือกแยกตัวพิมพ์ใหญ่-เล็ก โปรดเปิดตัวเลือกนี้แล้วลองอีกครั้ง',
+    'ทดสอบ']);
   Put(alGreek, [
     'Δεν ήταν δυνατή η ολοκλήρωση της ενέργειας.',
     'Το αρχείο ή ο φάκελος δεν βρέθηκε.',
@@ -575,7 +647,10 @@ begin
       'η Ακύρωση ή το Esc διακόπτει την εργασία.',
     'Αν λείπει ένα αρχείο ρυθμίσεων, δημιουργείται ξανά με τις πρ' +
       'οεπιλεγμένες τιμές.',
-    'Το FastFile εκτελείται ήδη.']);
+    'Το FastFile εκτελείται ήδη.',
+    'Αυτή η γραμμή είναι πολύ μεγάλη για επεξεργασία εδώ.',
+    'Σε αυτό το αρχείο η αναζήτηση λειτουργεί μόνο με διάκριση πεζών-κεφαλαίων. Ενεργοποιήστε αυτή την επιλογή και δοκιμάστε ξανά.',
+    'δοκιμή']);
   Put(alNorwegian, [
     'Operasjonen kunne ikke fullføres.',
     'Filen eller mappen ble ikke funnet.',
@@ -595,7 +670,10 @@ begin
     'Mens en oppgave kjører, venter de andre kommandoene. Vinduet kan fortsatt flyttes og minimeres, og Avbryt ell' +
       'er Esc stopper oppgaven.',
     'Hvis en innstillingsfil mangler, opprettes den på nytt med standardverdiene.',
-    'FastFile kjører allerede.']);
+    'FastFile kjører allerede.',
+    'Denne linjen er for lang til å redigeres her.',
+    'I denne filen fungerer søk bare når det skilles mellom store og små bokstaver. Slå på dette valget og prøv igjen.',
+    'prøve']);
   Put(alSwedish, [
     'Åtgärden kunde inte slutföras.',
     'Filen eller mappen hittades inte.',
@@ -615,7 +693,10 @@ begin
     'Medan en uppgift körs väntar de andra kommandona. Fönstret kan fortfarande flyttas och minimeras, och Avbry' +
       't eller Esc stoppar uppgiften.',
     'Om en inställningsfil saknas skapas den på nytt med standardvärdena.',
-    'FastFile körs redan.']);
+    'FastFile körs redan.',
+    'Raden är för lång för att redigeras här.',
+    'I den här filen fungerar sökning bara med skiftlägeskänslighet. Aktivera alternativet och försök igen.',
+    'prov']);
   Put(alDanish, [
     'Handlingen kunne ikke fuldføres.',
     'Filen eller mappen blev ikke fundet.',
@@ -635,7 +716,10 @@ begin
     'Mens en opgave kører, venter de andre kommandoer. Vinduet kan stadig flyttes og minimeres, og Annuller eller ' +
       'Esc stopper opgaven.',
     'Hvis en indstillingsfil mangler, oprettes den igen med standardværdierne.',
-    'FastFile kører allerede.']);
+    'FastFile kører allerede.',
+    'Denne linje er for lang til at blive redigeret her.',
+    'I denne fil virker søgning kun, når der skelnes mellem store og små bogstaver. Slå indstillingen til, og prøv igen.',
+    'prøve']);
   Put(alIcelandic, [
     'Ekki tókst að ljúka aðgerðinni.',
     'Skráin eða mappan fannst ekki.',
@@ -655,7 +739,10 @@ begin
     'Á meðan verk er í gangi bíða aðrar skipanir. Áfram er hægt að færa og lágmarka gluggann og Hætta v' +
       'ið eða Esc stöðvar verkið.',
     'Ef stillingaskrá vantar er hún búin til aftur með sjálfgefnum gildum.',
-    'FastFile er þegar í gangi.']);
+    'FastFile er þegar í gangi.',
+    'Þessi lína er of löng til að breyta henni hér.',
+    'Í þessari skrá virkar leit aðeins þegar greint er á milli há- og lágstafa. Kveiktu á þeim valkosti og reyndu aftur.',
+    'prófun']);
   Put(alFinnish, [
     'Toimintoa ei voitu suorittaa loppuun.',
     'Tiedostoa tai kansiota ei löytynyt.',
@@ -675,7 +762,10 @@ begin
     'Kun tehtävä on käynnissä, muut komennot odottavat. Ikkunaa voi silti siirtää ja pienentää, ja Peruuta ' +
       'tai Esc pysäyttää tehtävän.',
     'Jos asetustiedosto puuttuu, se luodaan uudelleen oletusarvoilla.',
-    'FastFile on jo käynnissä.']);
+    'FastFile on jo käynnissä.',
+    'Tämä rivi on liian pitkä muokattavaksi tässä.',
+    'Tässä tiedostossa haku toimii vain, kun isot ja pienet kirjaimet erotellaan. Ota asetus käyttöön ja yritä uudelleen.',
+    'testi']);
   Put(alVietnamese, [
     'Không thể hoàn tất thao tác.',
     'Không tìm thấy tệp hoặc thư mục.',
@@ -696,7 +786,10 @@ begin
     'Khi một tác vụ đang chạy, các lệnh khác sẽ chờ. Vẫn có thể di chuyển và thu nhỏ cử' +
       'a sổ, và Hủy hoặc Esc sẽ dừng tác vụ.',
     'Nếu thiếu tệp cài đặt, tệp sẽ được tạo lại với các giá trị mặc định.',
-    'FastFile đang chạy.']);
+    'FastFile đang chạy.',
+    'Dòng này quá dài để chỉnh sửa tại đây.',
+    'Trong tệp này, tính năng tìm kiếm chỉ hoạt động khi bật phân biệt chữ hoa chữ thường. Hãy bật tùy chọn này rồi thử lại.',
+    'kiểm tra']);
 end;
 
 end.
