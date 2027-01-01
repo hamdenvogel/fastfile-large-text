@@ -803,7 +803,7 @@ begin
     Application.ShowHint := True;
     MoveTo(0, 2);
     Pump(2600);
-    Check(not TipShown, 'cartao com as dicas ligadas');
+    Check(TipShown, 'sem cartao com as dicas ligadas');
     Application.ShowHint := False;
     MruIconTipsAllowed := False;
     MoveTo(0, 3);

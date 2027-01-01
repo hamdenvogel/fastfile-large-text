@@ -10,7 +10,7 @@ const
   APPLICATION_NAME = 'FastFile';
   APPLICATION_EDITION = 'Professional';
   APPLICATION_DISPLAY_NAME = APPLICATION_NAME + ' ' + APPLICATION_EDITION;
-  APPLICATION_VERSION = '3.0.5.316';
+  APPLICATION_VERSION = '3.0.5.317';
   APPLICATION_FULLNAME = 'Professional editor for huge text files';
   APPLICATION_DEVELOPER = 'Copyright (c) 2025 - 2026, Hamden Vogel.' + #13#10 + 'All rights reserved.';
   ASKIN_INI = 'ASkin.ini';
@@ -473,7 +473,20 @@ const
     '*******************************************************'#13#10 +
     ''#13#10 +
     '-------------------------------------------------------'#13#10 +
-    '  v3.0.5.316  (2026-12-31)  (current)'#13#10 +
+    '  v3.0.5.317  (2027-01-01)  (current)'#13#10 +
+    '-------------------------------------------------------'#13#10 +
+    '  Cards that explain the controls:'#13#10 +
+    '    Stop the mouse on a button or field of any screen to see its'#13#10 +
+    '      name, what it does and its shortcut.'#13#10 +
+    '    "Line Hints" moved from the screen to Options > Preferences: one'#13#10 +
+    '      option for the whole line under the mouse, one for the cards.'#13#10 +
+    '    Word wrap and AI Assistant stay on the screen and are also in'#13#10 +
+    '      Preferences. Word wrap is now remembered.'#13#10 +
+    '    Arabic and Hebrew: hints open, and the window is no longer'#13#10 +
+    '      repainted several times a second.'#13#10 +
+    ''#13#10 +
+    '-------------------------------------------------------'#13#10 +
+    '  v3.0.5.316  (2026-12-31)'#13#10 +
     '-------------------------------------------------------'#13#10 +
     '  FastMerge, copying the selected text:'#13#10 +
     '    Runs in the background, with progress and Cancel, so the screen'#13#10 +

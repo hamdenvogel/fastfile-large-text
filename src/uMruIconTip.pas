@@ -1,12 +1,17 @@
 unit uMruIconTip;
 
-{ Small card that explains one icon of the recent list: picture, name, what it does and the
-  file it applies to. It never takes the focus and the mouse goes through it. }
+{ Small card that explains one icon or control: picture, name, what it does and the file it
+  applies to. The recent list and the line preview show it directly; uHintCard shows it for the
+  other controls. It never takes the focus and the mouse goes through it. }
 
 interface
 
 uses
   Windows, Messages, SysUtils, Classes, Graphics, Controls, Forms, Types;
+
+const
+  TIP_TILE_BACK = $00FFEEDF;
+  TIP_TILE = 34;
 
 type
   TMruIconTipInfo = record
@@ -17,6 +22,10 @@ type
     Glyph: WideChar;
     GlyphFont: string;
     GlyphColor: TColor;
+    { Drawn in place of Glyph when set; not owned. Its background is TIP_TILE_BACK. }
+    Picture: TBitmap;
+    { Text width before wrapping, at 96 ppi; 0 = the usual card. }
+    MaxTextWidth: Integer;
   end;
 
   TMruIconTip = class(THintWindow)
@@ -53,13 +62,11 @@ uses
 const
   TIP_PAD = 12;
   TIP_ACCENT_W = 4;
-  TIP_TILE = 34;
   TIP_GAP = 12;
   TIP_TEXT_MIN = 150;
   TIP_TEXT_MAX = 270;
   { Same colors as the recent list. }
   TIP_BACK = $00FFFCFA;
-  TIP_TILE_BACK = $00FFEEDF;
   TIP_BORDER = $00D0B898;
   TIP_LINE = $00EBDDCE;
   TIP_TEXT = $00201810;
@@ -119,14 +126,16 @@ end;
 
 procedure TMruIconTip.Arrange(AMaxWidth: Integer; out AWidth, AHeight: Integer);
 var
-  Fixed, TextW, X, Y: Integer;
+  Fixed, TextW, MaxW, X, Y: Integer;
 
   function Measure(const S: string; AWidthLimit: Integer): TSize;
   var
     R: TRect;
   begin
     R := Rect(0, 0, AWidthLimit, 0);
-    DrawText(Canvas.Handle, PChar(S), Length(S), R, TextFlags or DT_CALCRECT or DT_WORDBREAK);
+    { DT_EDITCONTROL also breaks a long path or line without spaces. }
+    DrawText(Canvas.Handle, PChar(S), Length(S), R,
+      TextFlags or DT_CALCRECT or DT_WORDBREAK or DT_EDITCONTROL);
     Result.cx := R.Right - R.Left;
     Result.cy := R.Bottom - R.Top;
   end;
@@ -143,7 +152,9 @@ begin
   TextW := Measure(FInfo.Title, MaxInt div 4).cx;
   SetTextFont(12, False, TIP_MUTED);
   TextW := Max(TextW, Measure(FInfo.Body, MaxInt div 4).cx);
-  TextW := EnsureRange(TextW + Px(2), Px(TIP_TEXT_MIN), Px(TIP_TEXT_MAX));
+  MaxW := TIP_TEXT_MAX;
+  if FInfo.MaxTextWidth > 0 then MaxW := Max(FInfo.MaxTextWidth, TIP_TEXT_MIN);
+  TextW := EnsureRange(TextW + Px(2), Px(TIP_TEXT_MIN), Px(MaxW));
   TextW := Max(Px(60), Min(TextW, AMaxWidth - Fixed));
   AWidth := Fixed + TextW;
 
@@ -152,11 +163,14 @@ begin
   X := FTileR.Right + Px(TIP_GAP);
   Y := Px(TIP_PAD) - Px(2);
   SetTextFont(13, True, TIP_TEXT);
-  FTitleR := Place(FInfo.Title);
+  FTitleR := Rect(X, Y, X, Y);
+  if FInfo.Title <> '' then
+    FTitleR := Place(FInfo.Title);
   FBodyR := Rect(X, Y, X, Y);
   if FInfo.Body <> '' then
   begin
-    Inc(Y, Px(3));
+    if FInfo.Title <> '' then
+      Inc(Y, Px(3));
     SetTextFont(12, False, TIP_MUTED);
     FBodyR := Place(FInfo.Body);
   end;
@@ -200,6 +214,7 @@ begin
     Work := Screen.WorkAreaRect;
   HandleNeeded;
   Arrange(Work.Right - Work.Left - Px(8), W, H);
+  H := Min(H, Work.Bottom - Work.Top);
 
   { Under the icon and clear of the pointer; above it when there is no room. }
   Below := AAnchor.Bottom + Px(6);
@@ -256,22 +271,30 @@ begin
   Canvas.Brush.Color := TIP_TILE_BACK;
   Canvas.Pen.Color := TIP_LINE;
   Canvas.RoundRect(FTileR.Left, FTileR.Top, FTileR.Right, FTileR.Bottom, Px(10), Px(10));
+  if Assigned(FInfo.Picture) then
+    Canvas.Draw(FTileR.Left + (FTileR.Width - FInfo.Picture.Width) div 2,
+      FTileR.Top + (FTileR.Height - FInfo.Picture.Height) div 2, FInfo.Picture);
   Canvas.Brush.Style := bsClear;
-  Canvas.Font.Name := FInfo.GlyphFont;
-  Canvas.Font.Charset := DEFAULT_CHARSET;
-  Canvas.Font.Style := [];
-  Canvas.Font.Height := -Px(18);
-  Canvas.Font.Color := FInfo.GlyphColor;
-  S := FInfo.Glyph;
-  R := FTileR;
-  DrawText(Canvas.Handle, PChar(S), 1, R, DT_SINGLELINE or DT_CENTER or DT_VCENTER or DT_NOPREFIX);
+  if not Assigned(FInfo.Picture) then
+  begin
+    Canvas.Font.Name := FInfo.GlyphFont;
+    Canvas.Font.Charset := DEFAULT_CHARSET;
+    Canvas.Font.Style := [];
+    Canvas.Font.Height := -Px(18);
+    Canvas.Font.Color := FInfo.GlyphColor;
+    S := FInfo.Glyph;
+    R := FTileR;
+    DrawText(Canvas.Handle, PChar(S), 1, R, DT_SINGLELINE or DT_CENTER or DT_VCENTER or DT_NOPREFIX);
+  end;
 
   SetTextFont(13, True, TIP_TEXT);
   R := FTitleR;
-  DrawText(Canvas.Handle, PChar(FInfo.Title), Length(FInfo.Title), R, TextFlags or DT_WORDBREAK);
+  DrawText(Canvas.Handle, PChar(FInfo.Title), Length(FInfo.Title), R,
+    TextFlags or DT_WORDBREAK or DT_EDITCONTROL);
   SetTextFont(12, False, TIP_MUTED);
   R := FBodyR;
-  DrawText(Canvas.Handle, PChar(FInfo.Body), Length(FInfo.Body), R, TextFlags or DT_WORDBREAK);
+  DrawText(Canvas.Handle, PChar(FInfo.Body), Length(FInfo.Body), R,
+    TextFlags or DT_WORDBREAK or DT_EDITCONTROL);
   if FInfo.Subject <> '' then
   begin
     Y := FSubjectR.Top - Px(7);

@@ -50,6 +50,10 @@ type
     FChkShowLogSeverity: TCheckBox;
     FChkShowJsonPreview: TCheckBox;
     FChkAskBeforeOpen: TCheckBox;
+    FChkControlHints: TCheckBox;
+    FChkWordWrap: TCheckBox;
+    FChkAssistant: TCheckBox;
+    FChkLineHints: TCheckBox;
     FBtnShowWorkflowWizardNow: TButton;
     FShowWorkflowWizardNow: Boolean;
     FGrpAiCert: TGroupBox;
@@ -274,6 +278,13 @@ begin
   FLblHintLinesHint.SetBounds(12, 126, 420, 13);
   FLblHintLinesHint.Font.Color := clGrayText;
 
+  for I := 0 to FGrpHints.ControlCount - 1 do
+    FGrpHints.Controls[I].Top := FGrpHints.Controls[I].Top + 26;
+  FGrpHints.Height := FGrpHints.Height + 26;
+  FChkLineHints := TCheckBox.Create(Self);
+  FChkLineHints.Parent := FGrpHints;
+  FChkLineHints.SetBounds(12, 20, W - 24, 20);
+
   FGrpHistory := TGroupBox.Create(Self);
   FGrpHistory.Parent := FScroll;
   FGrpHistory.SetBounds(L, 380, W, 66);
@@ -325,7 +336,7 @@ begin
 
   FGrpDisplay := TGroupBox.Create(Self);
   FGrpDisplay.Parent := FScroll;
-  FGrpDisplay.SetBounds(L, 594, W, 196);
+  FGrpDisplay.SetBounds(L, 594, W, 268);
 
   FLblUIScale := TLabel.Create(Self);
   FLblUIScale.Parent := FGrpDisplay;
@@ -349,9 +360,18 @@ begin
   FChkAskBeforeOpen := TCheckBox.Create(Self);
   FChkAskBeforeOpen.Parent := FGrpDisplay;
   FChkAskBeforeOpen.SetBounds(12, 136, W - 24, 20);
+  FChkControlHints := TCheckBox.Create(Self);
+  FChkControlHints.Parent := FGrpDisplay;
+  FChkControlHints.SetBounds(12, 160, W - 24, 20);
+  FChkWordWrap := TCheckBox.Create(Self);
+  FChkWordWrap.Parent := FGrpDisplay;
+  FChkWordWrap.SetBounds(12, 184, W - 24, 20);
+  FChkAssistant := TCheckBox.Create(Self);
+  FChkAssistant.Parent := FGrpDisplay;
+  FChkAssistant.SetBounds(12, 208, W - 24, 20);
   FBtnShowWorkflowWizardNow := TButton.Create(Self);
   FBtnShowWorkflowWizardNow.Parent := FGrpDisplay;
-  FBtnShowWorkflowWizardNow.SetBounds(12, 162, 180, 26);
+  FBtnShowWorkflowWizardNow.SetBounds(12, 234, 180, 26);
   FBtnShowWorkflowWizardNow.OnClick := btnShowWorkflowWizardNowClick;
 
   FGrpAiCert := TGroupBox.Create(Self);
@@ -816,12 +836,16 @@ begin
   Y := FGrpHistory.Top + FGrpHistory.Height + GAP;
   FGrpLocale.SetBounds(L, Y, W, 128);
   Y := FGrpLocale.Top + FGrpLocale.Height + GAP;
-  FGrpDisplay.SetBounds(L, Y, W, 196);
+  FGrpDisplay.SetBounds(L, Y, W, 268);
   FChkShowWorkflowWizard.SetBounds(12, 64, W - 24, 20);
   FChkShowLogSeverity.SetBounds(12, 88, W - 24, 20);
   FChkShowJsonPreview.SetBounds(12, 112, W - 24, 20);
   FChkAskBeforeOpen.SetBounds(12, 136, W - 24, 20);
-  FBtnShowWorkflowWizardNow.SetBounds(12, 162, Min(ShowNowW, W - 40), 28);
+  FChkControlHints.SetBounds(12, 160, W - 24, 20);
+  FChkWordWrap.SetBounds(12, 184, W - 24, 20);
+  FChkAssistant.SetBounds(12, 208, W - 24, 20);
+  FChkLineHints.SetBounds(12, 20, W - 24, 20);
+  FBtnShowWorkflowWizardNow.SetBounds(12, 234, Min(ShowNowW, W - 40), 28);
   Y := FGrpDisplay.Top + FGrpDisplay.Height + GAP;
   FLblAiServerUrl.SetBounds(12, 24, W - 36, 16);
   FEdtAiServerUrl.SetBounds(12, 42, W - 36, 21);
@@ -912,6 +936,10 @@ begin
   FChkShowLogSeverity.Caption := Tr('Log.SeverityHighlight', 'Highlight log severity');
   FChkShowJsonPreview.Caption := Tr('Log.JsonPreview', 'JSON preview (read-only)');
   FChkAskBeforeOpen.Caption := TrText('Prefs.AskBeforeOpen');
+  FChkControlHints.Caption := TrText('Prefs.ShowControlHints');
+  FChkWordWrap.Caption := TrText('Prefs.WordWrap');
+  FChkAssistant.Caption := TrText('Prefs.ShowAssistant');
+  FChkLineHints.Caption := TrText('Prefs.ShowLineHints');
   FBtnShowWorkflowWizardNow.Caption := TrText('WorkflowWizard.ShowNow');
   FGrpAiCert.Caption := TrText('Prefs.Section.AiCert');
   FLblAiServerUrl.Caption := TrText('Prefs.AiServerUrl');
@@ -1032,7 +1060,7 @@ begin
       FS.ThousandSeparator := ',';
   SampleNum := FormatFloat('#,##0', 165062, FS);
   FLblLocalePreview.Caption := Format(TrText('Prefs.Locale.Preview'),
-    [FormatDateTime(P.ShortDateFormat, Date, FS) + '  ·  ' + SampleNum]);
+    [FormatDateTime(P.ShortDateFormat, Date, FS) + '  '#$00B7'  ' + SampleNum]);
 end;
 
 procedure TfrmUserPrefs.LocaleControlsChanged(Sender: TObject);
@@ -1072,6 +1100,10 @@ begin
   FChkShowLogSeverity.Checked := V.ShowLogSeverity;
   FChkShowJsonPreview.Checked := V.ShowJsonPreview;
   FChkAskBeforeOpen.Checked := V.AskBeforeOpen;
+  FChkControlHints.Checked := V.ShowControlHints;
+  FChkWordWrap.Checked := V.WordWrap;
+  FChkAssistant.Checked := V.ShowAssistant;
+  FChkLineHints.Checked := V.ShowLineHints;
   FEdtAiServerUrl.Text := V.AiServerUrl;
   FEdtAiServerModel.Text := V.AiServerModel;
   FChkAiIgnoreCertCn.Checked := V.AiIgnoreCertCnInvalid;
@@ -1229,6 +1261,10 @@ begin
   V.ShowLogSeverity := FChkShowLogSeverity.Checked;
   V.ShowJsonPreview := FChkShowJsonPreview.Checked;
   V.AskBeforeOpen := FChkAskBeforeOpen.Checked;
+  V.ShowControlHints := FChkControlHints.Checked;
+  V.WordWrap := FChkWordWrap.Checked;
+  V.ShowAssistant := FChkAssistant.Checked;
+  V.ShowLineHints := FChkLineHints.Checked;
   V.AiIgnoreCertCnInvalid := FChkAiIgnoreCertCn.Checked;
   V.AiServerUrl := Trim(FEdtAiServerUrl.Text);
   V.AiServerModel := Trim(FEdtAiServerModel.Text);

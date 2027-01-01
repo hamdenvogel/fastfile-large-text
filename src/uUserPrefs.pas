@@ -10,6 +10,7 @@ uses
 
 const
   INI_SECTION_USER_PREFS = 'UserPrefs';
+  INI_SECTION_UI_PREFS = 'UIPrefs';
 
   MIN_FILTER_RECENT_MAX = 5;
   MAX_FILTER_RECENT_MAX = 100;
@@ -84,6 +85,13 @@ type
     ShowJsonPreview: Boolean;
     { Off = a chosen file opens right away. }
     AskBeforeOpen: Boolean;
+    { The next four are in [UIPrefs]; the last two follow the checkboxes of the Read tab. }
+    { The whole line in a card when the mouse stops on it. }
+    ShowLineHints: Boolean;
+    { A card that explains each button and field. }
+    ShowControlHints: Boolean;
+    WordWrap: Boolean;
+    ShowAssistant: Boolean;
     { Off by default: HTTPS to the AI gateway must match the certificate host name. }
     AiIgnoreCertCnInvalid: Boolean;
     { Blank = FastFile AI gateway. Kept as typed, even if invalid: the AI client then
@@ -127,6 +135,14 @@ function PrefShowWorkflowWizard: Boolean;
 function PrefShowLogSeverity: Boolean;
 function PrefShowJsonPreview: Boolean;
 function PrefAskBeforeOpen: Boolean;
+function PrefShowLineHints: Boolean;
+function PrefShowControlHints: Boolean;
+function PrefWordWrap: Boolean;
+function PrefShowAssistant: Boolean;
+{ A checkbox of the Read tab changed: kept and saved right away. }
+procedure SetPrefWordWrap(const AIniPath: string; AValue: Boolean);
+{ The caller saves this one. }
+procedure SetPrefShowAssistant(AValue: Boolean);
 function PrefAiIgnoreCertCnInvalid: Boolean;
 { Safe to call from the AI worker threads. }
 procedure PrefAiServer(out AUrl, AModel: string);
@@ -215,6 +231,10 @@ begin
   V.ShowLogSeverity := True;
   V.ShowJsonPreview := True;
   V.AskBeforeOpen := True;
+  V.ShowLineHints := False;
+  V.ShowControlHints := True;
+  V.WordWrap := False;
+  V.ShowAssistant := True;
   V.AiIgnoreCertCnInvalid := False;
   V.AiServerUrl := '';
   V.AiServerModel := '';
@@ -385,6 +405,12 @@ begin
       'ShowJsonPreview', True);
     GPrefs.AskBeforeOpen := Ini.ReadBool(INI_SECTION_USER_PREFS,
       'AskBeforeOpen', True);
+    GPrefs.ShowLineHints := Ini.ReadBool(INI_SECTION_UI_PREFS, 'ShowLineHoverHints', False);
+    GPrefs.ShowControlHints := Ini.ReadBool(INI_SECTION_UI_PREFS, 'ShowControlHints', True);
+    GPrefs.WordWrap := Ini.ReadBool(INI_SECTION_UI_PREFS, 'WordWrap', False);
+    { Older versions only had AssistantShowOnStartup. }
+    GPrefs.ShowAssistant := Ini.ReadBool(INI_SECTION_UI_PREFS, 'ShowAssistantPanel',
+      Ini.ReadInteger(APPLICATION_NAME, 'AssistantShowOnStartup', 1) <> 0);
     GPrefs.AiIgnoreCertCnInvalid := Ini.ReadBool(INI_SECTION_USER_PREFS,
       'AiIgnoreCertCnInvalid', False);
     GPrefs.AiServerUrl := Ini.ReadString(INI_SECTION_USER_PREFS, 'AiServerUrl', '');
@@ -436,6 +462,10 @@ begin
     Ini.WriteBool(INI_SECTION_USER_PREFS, 'ShowLogSeverity', GPrefs.ShowLogSeverity);
     Ini.WriteBool(INI_SECTION_USER_PREFS, 'ShowJsonPreview', GPrefs.ShowJsonPreview);
     Ini.WriteBool(INI_SECTION_USER_PREFS, 'AskBeforeOpen', GPrefs.AskBeforeOpen);
+    Ini.WriteBool(INI_SECTION_UI_PREFS, 'ShowLineHoverHints', GPrefs.ShowLineHints);
+    Ini.WriteBool(INI_SECTION_UI_PREFS, 'ShowControlHints', GPrefs.ShowControlHints);
+    Ini.WriteBool(INI_SECTION_UI_PREFS, 'WordWrap', GPrefs.WordWrap);
+    Ini.WriteBool(INI_SECTION_UI_PREFS, 'ShowAssistantPanel', GPrefs.ShowAssistant);
     Ini.WriteBool(INI_SECTION_USER_PREFS, 'AiIgnoreCertCnInvalid',
       GPrefs.AiIgnoreCertCnInvalid);
     Ini.WriteString(INI_SECTION_USER_PREFS, 'AiServerUrl', GPrefs.AiServerUrl);
@@ -618,6 +648,52 @@ function PrefAskBeforeOpen: Boolean;
 begin
   EnsureLoaded;
   Result := GPrefs.AskBeforeOpen;
+end;
+
+function PrefShowLineHints: Boolean;
+begin
+  EnsureLoaded;
+  Result := GPrefs.ShowLineHints;
+end;
+
+function PrefShowControlHints: Boolean;
+begin
+  EnsureLoaded;
+  Result := GPrefs.ShowControlHints;
+end;
+
+function PrefWordWrap: Boolean;
+begin
+  EnsureLoaded;
+  Result := GPrefs.WordWrap;
+end;
+
+function PrefShowAssistant: Boolean;
+begin
+  EnsureLoaded;
+  Result := GPrefs.ShowAssistant;
+end;
+
+procedure SetPrefWordWrap(const AIniPath: string; AValue: Boolean);
+var
+  Ini: TIniFile;
+begin
+  EnsureLoaded;
+  if GPrefs.WordWrap = AValue then Exit;
+  GPrefs.WordWrap := AValue;
+  if AIniPath = '' then Exit;
+  Ini := TIniFile.Create(AIniPath);
+  try
+    Ini.WriteBool(INI_SECTION_UI_PREFS, 'WordWrap', AValue);
+  finally
+    Ini.Free;
+  end;
+end;
+
+procedure SetPrefShowAssistant(AValue: Boolean);
+begin
+  EnsureLoaded;
+  GPrefs.ShowAssistant := AValue;
 end;
 
 function PrefAiIgnoreCertCnInvalid: Boolean;

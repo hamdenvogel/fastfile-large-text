@@ -217,6 +217,7 @@ begin
   LNumber.Caption := TrText('Line Number:');
   LText.Caption := TrText('MergeLines.ColNew');
   FLoad.Caption := TrText('MergeLines.LoadCurrent');
+  FLoad.Hint := TrText('Tip.LoadLine');
   FAdd.Caption := TrText('Add/Update');
   LHint.Caption := Format(TrText('DeltaEditor.Hint'), [PrefMergeMaxLines]) +
     ' (' + Format(TrText('Limit.DefaultValue'), [DEF_MERGE_MAX_LINES]) + ')';

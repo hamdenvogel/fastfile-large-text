@@ -46,6 +46,8 @@ uses
   uMruFileOps in 'uMruFileOps.pas',
   uMruFileChat in 'uMruFileChat.pas',
   uMruIconTip in 'uMruIconTip.pas',
+  uHintCard in 'uHintCard.pas',
+  uI18nHintCards in 'uI18nHintCards.pas',
   uLineDiffCore in 'uLineDiffCore.pas',
   uHistPagedPreview in 'uHistPagedPreview.pas',
   uHistChangedIndex in 'uHistChangedIndex.pas',

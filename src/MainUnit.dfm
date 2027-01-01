@@ -41,7 +41,6 @@ object frmMain: TfrmMain
     Top = 536
     Width = 1038
     Height = 25
-    Hint = 'TsStatusBar'
     Panels = <
       item
         Style = psOwnerDraw
@@ -4124,27 +4123,8 @@ object frmMain: TfrmMain
                   TabOrder = 0
                   OnClick = chkWordWrapClick
                 end
-                object chkShowLineHints: TsCheckBox
-                  Left = 150
-                  Top = 4
-                  Width = 109
-                  Height = 17
-                  Hint = 'Show hover hints on lines and on all controls'
-                  Caption = 'Line Hints (ON)'
-                  Anchors = [akLeft, akTop, akRight]
-                  Font.Charset = DEFAULT_CHARSET
-                  Font.Color = clWindowText
-                  Font.Height = -11
-                  Font.Name = 'Tahoma'
-                  Font.Style = [fsBold]
-                  ParentFont = False
-                  ParentShowHint = False
-                  ShowHint = True
-                  TabOrder = 1
-                  OnClick = chkShowLineHintsClick
-                end
                 object chkShowAssistant: TsCheckBox
-                  Left = 270
+                  Left = 150
                   Top = 4
                   Width = 123
                   Height = 17
@@ -4158,7 +4138,7 @@ object frmMain: TfrmMain
                   ParentFont = False
                   ParentShowHint = False
                   ShowHint = True
-                  TabOrder = 2
+                  TabOrder = 1
                   OnClick = chkShowAssistantClick
                 end
               end
@@ -14989,7 +14969,6 @@ object frmMain: TfrmMain
     HTMLMode = True
     SkinSection = 'HINT'
     UseSkinData = True
-    OnShowHint = sAlphaHints1ShowHint
     Left = 457
     Top = 188
   end

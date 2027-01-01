@@ -1,13 +1,27 @@
 ﻿# FastFile — Relatório de Implementações
 
-**Data:** 31 de dezembro de 2026  
+**Data:** 1 de janeiro de 2027  
 **Projeto:** FastFile (Delphi 7 / Delphi 10.4.2 Win64)  
 **Pasta:** `FileReadThread-2\Src` (host D10: `delphi10_4_2\FastFile\src`)  
-**Versão publicada actual:** **`3.0.5.316`** — no FastMerge, copiar o texto selecionado não trava mais a tela (316), o mapa de posição marca cada diferença e o clique vai à linha exata (315), os campos de arquivo completam o caminho ao digitar (314) e o mapa de posição rola arrastando (313). A entrega **3.0.5.312** fez o cursor continuar na mesma diferença depois de salvar. A entrega **3.0.5.311** corrigiu o FastMerge com skin. A entrega **3.0.5.310** trouxe o FastMerge com setas entre os painéis, revisão antes de salvar, sessões, diferenças revisadas e aviso de arquivo alterado no disco. As entregas **3.0.5.306** (FastMerge com botões com texto e marca [Modificado]), **3.0.5.305** (FastMerge abre sem nada selecionado), **3.0.5.304** (FastMerge com as mesmas diferenças do WinMerge), **3.0.5.303** (editar várias linhas selecionadas de uma vez), **3.0.5.302** (o programa inteiro em janelas pequenas, 800x600), **3.0.5.301** (converter codificação e fim de linha de vários arquivos ou de uma pasta), **3.0.5.300** (padrão de arquivos novos, conversão em segundo plano e avisos de perda), **3.0.5.292–299** (FastMerge, arquivos recentes, dividir e mesclar, Localizar e Filtro, barra personalizável), **3.0.5.291** (diff de dois arquivos), **3.0.5.281–290** (receitas de macro Python, IA, SQL com join, varreduras paralelas, proteção de arquivos gigantes), **3.0.5.275–280** (UTF-16, ribbon, Recent Files, seleção suave) e anteriores permanecem no histórico, sem repetição.
+**Versão publicada actual:** **`3.0.5.317`** — botões e campos de todas as telas explicados em um cartão, e opções de exibição em Preferências. As entregas **3.0.5.313–316**: no FastMerge, copiar o texto selecionado não trava mais a tela (316), o mapa de posição marca cada diferença e o clique vai à linha exata (315), os campos de arquivo completam o caminho ao digitar (314) e o mapa de posição rola arrastando (313). A entrega **3.0.5.312** fez o cursor continuar na mesma diferença depois de salvar. A entrega **3.0.5.311** corrigiu o FastMerge com skin. A entrega **3.0.5.310** trouxe o FastMerge com setas entre os painéis, revisão antes de salvar, sessões, diferenças revisadas e aviso de arquivo alterado no disco. As entregas **3.0.5.306** (FastMerge com botões com texto e marca [Modificado]), **3.0.5.305** (FastMerge abre sem nada selecionado), **3.0.5.304** (FastMerge com as mesmas diferenças do WinMerge), **3.0.5.303** (editar várias linhas selecionadas de uma vez), **3.0.5.302** (o programa inteiro em janelas pequenas, 800x600), **3.0.5.301** (converter codificação e fim de linha de vários arquivos ou de uma pasta), **3.0.5.300** (padrão de arquivos novos, conversão em segundo plano e avisos de perda), **3.0.5.292–299** (FastMerge, arquivos recentes, dividir e mesclar, Localizar e Filtro, barra personalizável), **3.0.5.291** (diff de dois arquivos), **3.0.5.281–290** (receitas de macro Python, IA, SQL com join, varreduras paralelas, proteção de arquivos gigantes), **3.0.5.275–280** (UTF-16, ribbon, Recent Files, seleção suave) e anteriores permanecem no histórico, sem repetição.
 
 ---
 
-## ★ FastFile 3.0.5.316 (atual) — FastMerge: copiar a seleção em segundo plano (31/12/2026)
+## ★ FastFile 3.0.5.317 (atual) — cartão que explica os controles e opções em Preferências (01/01/2027)
+
+- **Cartão em todas as telas:** parar o mouse em um botão ou campo abre o mesmo cartão da lista de recentes: ícone do próprio botão, nome, o que faz e atalho. Não abre quando só repetiria o que o botão já mostra, nem em controles sem explicação.
+- **Textos novos:** botões da barra principal (antes a dica só dizia o atalho), skin, escala, Desenvolvedor IA e "Carregar o conteúdo atual" em Unir linhas.
+- **"Dicas das linhas" saiu da tela** e virou duas opções em **Opções > Preferências**: a linha inteira quando o mouse para sobre ela (padrão desligado, mantém a escolha de antes) e a explicação dos botões e campos (padrão ligado). Antes, uma só caixa controlava as duas coisas.
+- **Linha inteira:** também usa o cartão e fecha quando a lista rola ou o mouse sai da linha.
+- **Quebra de linha e Assistente IA:** continuam na tela e também em Preferências. A quebra de linha agora é lembrada entre aberturas e vale para todo arquivo; **Carregar sessão** ainda traz a da sessão salva.
+- **Corrigido em árabe e hebraico:** as dicas dos controles nunca abriam, porque a janela era travada e repintada inteira a cada 400 ms; agora só quando há algo novo a espelhar (`NeedsPass`, `uBidiLayout.pas`).
+- **Corrigido:** as dicas de busca, início e fim da aba Ler ficavam em inglês; e o exemplo de data de Preferências mostrava "Â·".
+- **Menu de dicas:** desativar as dicas continua desligando os cartões dos controles.
+- **30 idiomas**, direita para esquerda incluído; F1 `FF_HELP.RecentFeaturesBlock22`.
+- **Técnico:** `uHintCard.pas` (novo, chamado por `Application.OnShowHint`), `uMruIconTip.pas`, `uI18nHintCards.pas`, `uUserPrefs.pas` (`[UIPrefs]`: `ShowControlHints`, `ShowLineHoverHints`, `WordWrap`, `ShowAssistantPanel`).
+- **Testes:** `HintCardTest` (novo) e `MruFileTest`.
+
+## ★ FastFile 3.0.5.316 — FastMerge: copiar a seleção em segundo plano (31/12/2026)
 
 - **Copiar (Ctrl+C):** ler e juntar o texto roda em thread, com porcentagem e **Cancelar**; cancelar mantém o que já estava na área de transferência. Antes, tudo rodava na tela.
 - **Linhas que só existem do outro lado:** o bloco é pulado de uma vez, em vez de linha por linha.

@@ -340,6 +340,28 @@ begin
       ApplyContainer(TWinControl(C.Controls[I]), ARtl);
 end;
 
+{ ApplyContainer would change something. Same conditions, without touching anything. }
+function NeedsPass(C: TWinControl; ARtl: Boolean): Boolean;
+var
+  I: Integer;
+  M, CM: TBidiMark;
+begin
+  Result := False;
+  if (C = nil) or (csDestroying in C.ComponentState) then Exit;
+  M := FindMark(C, False);
+  if (M <> nil) and M.Fixed then Exit;
+  if ((M <> nil) and M.Inner) <> ARtl then Exit(True);
+  if (M = nil) or (M.Scope = 0) or (not ARtl) then
+    for I := 0 to C.ControlCount - 1 do
+    begin
+      CM := FindMark(C.Controls[I], False);
+      if ((CM <> nil) and CM.Geo) <> ARtl then Exit(True);
+    end;
+  for I := 0 to C.ControlCount - 1 do
+    if (C.Controls[I] is TWinControl) and NeedsPass(TWinControl(C.Controls[I]), ARtl) then
+      Exit(True);
+end;
+
 { --- text direction -------------------------------------------------------- }
 
 procedure ApplyKeepLtr(C: TControl);
@@ -617,6 +639,14 @@ begin
   if SelfMirroringForm(AForm) then Exit;
   { Left-to-right and never mirrored: nothing to do (and no marks to create). }
   if (not Rtl) and (FindMark(AForm, False) = nil) then Exit;
+  { Nothing new (almost every pass of the timer): locking the painting would hide the window for
+    a moment, Windows would send the mouse again and no hint would ever get to its time. }
+  if not NeedsPass(AForm, Rtl) then
+  begin
+    if Rtl then
+      ReapplyKeepLtr(AForm);
+    Exit;
+  end;
   H := 0;
   if AForm.HandleAllocated then
   begin

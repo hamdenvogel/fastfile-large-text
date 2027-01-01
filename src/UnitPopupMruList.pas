@@ -1524,34 +1524,7 @@ begin
       if NewHint = '' then
         NewHint := MruClearAllCaption;
     end
-    else if AAction = MRU_ACT_PROPS then
-    begin
-      NewHint := Trim(TrText('MRU.FilePropertiesHint'));
-      if NewHint = '' then
-        NewHint := Trim(TrText('MRU.FileProperties'));
-    end
-    else if AAction = MRU_ACT_FOLDER then
-      NewHint := TrText('ExportDone.OpenFolder')
-    else if AAction = MRU_ACT_PIN then
-    begin
-      if IsPinned(lstItems.Items[AIndex]) then
-        NewHint := TrText('MRU.Unpin')
-      else
-        NewHint := TrText('MRU.Pin');
-    end
-    else if AAction = MRU_ACT_AI then
-      NewHint := StripHotkey(TrText('MergeFiles.TalkToAI'))
-    else if AAction = MRU_ACT_MORE then
-      NewHint := TrText('MRU.MoreActions')
-    else if AAction = MRU_ACT_REMOVE then
-    begin
-      if LooksLikeFilePath(lstItems.Items[AIndex]) then
-        NewHint := Trim(TrText('MRU.RemoveFromListHint'))
-      else
-        NewHint := Trim(TrText('MRU.RemoveItemHint'));
-      if NewHint = '' then
-        NewHint := Trim(TrText('MRU.RemoveFromList'));
-    end
+    { The icons have their own card: IconTipInfo. }
     else if (AAction = MRU_ACT_NONE) and (ItemTag(AIndex) >= 0) and IsFileList then
       { The row may cut a long path. }
       NewHint := Trim(lstItems.Items[AIndex] + sLineBreak +
@@ -1609,8 +1582,7 @@ function TFormPopupMruList.IconTipInfo(AAction: Integer; const AText: string): T
 var
   Glyph: Integer;
 begin
-  Result.Title := '';
-  Result.Body := '';
+  Result := Default(TMruIconTipInfo);
   Result.Subject := AText;
   if LooksLikeFilePath(AText) and (ExtractFileName(AText) <> '') then
     Result.Subject := ExtractFileName(AText);
@@ -1675,8 +1647,7 @@ begin
   Result.GlyphColor := imgSearchGlyphs.Items[Glyph].Color;
 end;
 
-{ The pointer reached another icon, or left them. With the normal hints on
-  (Application.ShowHint) those do the job and the card stays out. }
+{ The pointer reached another icon, or left them. }
 procedure TFormPopupMruList.ArmIconTip;
 var
   Act: Integer;
@@ -1684,7 +1655,7 @@ var
   R: TRect;
 begin
   CancelIconTip;
-  if Application.ShowHint or not MruIconTipsAllowed then Exit;
+  if not MruIconTipsAllowed then Exit;
   if not IconUnderMouse(Act, S, R) then Exit;
   FIconTipFor := IntToStr(Act) + '|' + S;
   if (FIconTipGone <> 0) and (GetTickCount - FIconTipGone < ICON_TIP_NEXT_WINDOW) then
@@ -1712,7 +1683,7 @@ var
   S: string;
   R: TRect;
 begin
-  if Application.ShowHint or not MruIconTipsAllowed or not IconUnderMouse(Act, S, R) or
+  if not MruIconTipsAllowed or not IconUnderMouse(Act, S, R) or
      (FIconTipFor <> IntToStr(Act) + '|' + S) then
   begin
     CancelIconTip;

@@ -2064,10 +2064,16 @@ begin
     grpPrompt.Caption := TrText('SrcLab.Sec.Prompt');
   if Assigned(btnGenerate) then
     btnGenerate.Caption := TrText('SrcLab.Btn.Generate');
+  if Assigned(btnGenerate) then
+    btnGenerate.Hint := TrText('Tip.LabGenerate');
   if Assigned(btnValidate) then
     btnValidate.Caption := TrText('SrcLab.Btn.Validate');
+  if Assigned(btnValidate) then
+    btnValidate.Hint := TrText('Tip.LabValidate');
   if Assigned(btnFix) then
     btnFix.Caption := TrText('SrcLab.Btn.Fix');
+  if Assigned(btnFix) then
+    btnFix.Hint := TrText('Tip.LabFix');
   if Assigned(btnHelp) then
     btnHelp.Caption := TrText('SrcLab.Btn.Help');
   if Assigned(btnClearPrompt) then
@@ -2075,14 +2081,20 @@ begin
   UpdateEditorCaption;
   if Assigned(btnSave) then
     btnSave.Caption := TrText('SrcLab.Btn.Save');
+  if Assigned(btnSave) then
+    btnSave.Hint := TrText('Tip.LabSave');
   if Assigned(btnExport) then
     btnExport.Caption := TrText('SrcLab.Btn.Export');
+  if Assigned(btnExport) then
+    btnExport.Hint := TrText('Tip.LabExport');
   if Assigned(btnOpenFolder) then
     btnOpenFolder.Caption := TrText('SrcLab.Btn.OpenFolder');
   if Assigned(btnCopy) then
     btnCopy.Caption := TrText('SrcLab.Btn.Copy');
   if Assigned(btnIndent) then
     btnIndent.Caption := TrText('SrcLab.Btn.Indent');
+  if Assigned(btnIndent) then
+    btnIndent.Hint := TrText('Tip.LabIndent');
   if Assigned(grpLog) then
     grpLog.Caption := TrText('SrcLab.Sec.Log');
   if Assigned(lblStatus) and not FBusy then

@@ -30,7 +30,7 @@ Editor/visualizador de **texto enorme** (testado acima de 14 GB): o arquivo **n�
 | Encoding / BOM / UTF-8 | `uTextEncoding.pas`, combo na barra Ler |
 | Undo/Redo assíncrono (~100 níveis) | `TUndoRecord` + `TEditFileThread` |
 | Bookmarks, zoom, word wrap visual | aba Ler |
-| Hints de linha (opt-in, INI) | `chkShowLineHints` / `[UIPrefs] ShowLineHoverHints` |
+| Hints de linha (opt-in, INI) | Opções > Preferências / `[UIPrefs] ShowLineHoverHints` |
 | Tail + macro Python | `transform(line, ctx)`, IA do Tail |
 | Script Engine GB+ | `ScriptEngine.exe`, OUTFILE |
 | Comparar / Mesclar + registro da sessão | `uCompareMergeUI`, `uLineDiffCore` |
@@ -128,7 +128,7 @@ Não um “ChatGPT genérico”. Sim:
 
 ## Quick wins (compatíveis com o código atual)
 
-1. Documentar no F1 o checkbox **Dicas das linhas** (já i18n 11 idiomas).
+1. ~~Documentar no F1 o checkbox **Dicas das linhas**~~ — feito na v3.0.5.317: virou opção de Preferências, no F1 em 30 idiomas.
 2. Gravar **Word Wrap** também em `ASkin.ini` / `[UIPrefs]` (hoje o wrap vai no `.ffsession` por arquivo; o hint já é global).
 3. Um item de menu **Ajuda → O que há de novo** apontando para o bloco da versão atual.
 4. Checklist de 10 cliques pós-build (Ler, filtro, Tail IA colar, hints on/off, fechar).

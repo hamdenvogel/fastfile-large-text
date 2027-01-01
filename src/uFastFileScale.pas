@@ -181,6 +181,9 @@ begin
       TButton(AForm.Controls[I]).Caption := TrText('Cancel');
 end;
 
+type
+  THintForm = class(TCustomForm);
+
 procedure TFfFormLayoutManager.ActiveFormChanged(Sender: TObject);
 var
   ActiveForm: TCustomForm;
@@ -190,6 +193,8 @@ begin
   if FAdjusting then Exit;
   ActiveForm := Screen.ActiveForm;
   if not Assigned(ActiveForm) or not ActiveForm.Visible then Exit;
+  { A dialog only needs to fill in Hint; Application.ShowHint still turns all of them off. }
+  THintForm(ActiveForm).ShowHint := True;
   { Embedded forms (Agent / Diagnóstico / Compare host) are TForm with Parent <> nil.
     Fitting them to the work area SetBounds's them to ~full-screen size and grows the
     main window over the Windows taskbar. Only top-level windows are fitted. }

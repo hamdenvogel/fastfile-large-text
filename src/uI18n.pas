@@ -79,7 +79,7 @@ implementation
 uses
   TypInfo, Windows, IniFiles, Controls, Generics.Collections, uFastFileMsgDlg,
   uI18nRtl, uI18nExtra, uI18nFastMerge, uI18nFileFormat, uI18nConvert,
-  uI18nSmallScreen, uI18nMultiEdit, uI18nMergeAlign, uI18nMergeFlow;
+  uI18nSmallScreen, uI18nMultiEdit, uI18nMergeAlign, uI18nMergeFlow, uI18nHintCards;
 
 type
   TAppLanguageSet = set of TAppLanguage;
@@ -65852,6 +65852,11 @@ begin
       PutNV(TextTableForLanguage(ALang), AKey, AText);
     end);
   AddMergeFlowTexts(
+    procedure(ALang: TAppLanguage; const AKey, AText: string)
+    begin
+      PutNV(TextTableForLanguage(ALang), AKey, AText);
+    end);
+  AddHintCardTexts(
     procedure(ALang: TAppLanguage; const AKey, AText: string)
     begin
       PutNV(TextTableForLanguage(ALang), AKey, AText);

@@ -25,7 +25,7 @@ uses
   SyncObjs, UnitInt64List, IniFiles,
   UntFields, FindFile, MruHelper, UnConsts, uFileOpenPolicy, uUserPrefs, uPrefsDialog, UnConsumerDialog, uSmoothLoading, uFastLineEdit, uMergeLinesTab, uLineEditor, uExportDialog,
   uTailExportDialog,
-  uFindReplace, sListView, RichEdit, uFastFilePaths, uFileFormatConvert, uEolPolicy,
+  uMruIconTip, uHintCard, uFindReplace, sListView, RichEdit, uFastFilePaths, uFileFormatConvert, uEolPolicy,
   uFastFileAssistantHost, uFilterBar, uFindOccurrencesBar, uBookmarkBar, uFastFileNotice, uFastFileMsgDlg, uFastFileFloatHost, uFastFileAppGuard, uFastFileWatchdog, System.ImageList, System.Actions,
   uAnonymize, uAnonymizeDialog, uBidiLayout, uFileParts, uToolTabUi, uFilePartsTabs, uConvertBatch, uConvertTab, uNewFileDlg, uMruFileOps, System.Generics.Collections;
 
@@ -698,7 +698,6 @@ type
     tmrTail: TTimer;
     pnlReadToolbarOptions: TsPanel;
     chkWordWrap: TsCheckBox;
-    chkShowLineHints: TsCheckBox;
     chkShowAssistant: TsCheckBox;
     comboViewEncoding: TsComboBox;
     comboZoom: TsComboBox;
@@ -775,7 +774,6 @@ type
     procedure FormClose(Sender: TObject; var Action: TCloseAction);
     procedure sStatusBar1DrawPanel(StatusBar: TStatusBar; Panel: TStatusPanel; const Rect: TRect);
     procedure sSkinManager1GetPopupItemData(Item: TMenuItem; State: TOwnerDrawState; ItemData: TacMenuItemData);
-    procedure sAlphaHints1ShowHint(var HintStr: string; var CanShow: Boolean; var HintInfo: THintInfo; var Frame: TFrame);
     procedure ListView1InfoTip(Sender: TObject; Item: TListItem; var InfoTip: string);
     procedure sSkinManager1GetMenuExtraLineData(FirstItem: TMenuItem; var SkinSection, Caption: string; var Glyph: TBitmap; var LineVisible: Boolean);
     procedure sMagnifier1GetSourceCoords(var ATopLeft: TPoint);
@@ -808,7 +806,6 @@ type
     procedure mnShowHintsClick(Sender: TObject);
     procedure btnReturnReadClick(Sender: TObject);
     procedure chkWordWrapClick(Sender: TObject);
-    procedure chkShowLineHintsClick(Sender: TObject);
     procedure chkShowAssistantClick(Sender: TObject);
     procedure ReadTbZoomInClick(Sender: TObject);
     procedure ReadTbZoomOutClick(Sender: TObject);
@@ -1154,8 +1151,10 @@ type
     FPendingLineHintY: Integer;
     FLineHintVisible: Boolean;
     FOldAppDeactivate: TNotifyEvent;
-    { Checkbox "Dicas das linhas (ON)" — master switch for line hover hints AND all control hints. }
-    FShowLineHoverHints: Boolean;
+    { The card with the whole line, its line number and when it opened. }
+    FLineCard: TMruIconTip;
+    FLineCardLine: Int64;
+    FLineCardTick: Cardinal;
     { Checkbox "AI Assistant (ON)" — show/hide side panel and gate auto-offer after file open. }
     FShowAssistantPanel: Boolean;
     FSyncingAssistantChk: Boolean;
@@ -2712,7 +2711,7 @@ type
     procedure miCsvToggleHeaderRowClick(Sender: TObject);
     function CurrentSessionFileName: string;
     procedure SaveCurrentSession;
-    procedure LoadCurrentSession;
+    procedure LoadCurrentSession(AUserAsked: Boolean = False);
     procedure miSaveSessionClick(Sender: TObject);
     procedure miLoadSessionClick(Sender: TObject);
     procedure ShowRecentFilesTabIfNeeded;
@@ -3521,6 +3520,7 @@ type
     function BuildSimpleComponentHint(const AControl: TControl): string;
     function BuildLineContentHoverHint(const Line1Based: Int64; const Content: string): string;
     procedure ClearFileLineHoverHint;
+    function LineCardStillValid: Boolean;
     procedure StopLineHintDelayTimer;
     procedure LineHintDelayTimerTick(Sender: TObject);
     procedure AppDeactivateHideLineHint(Sender: TObject);
@@ -4274,8 +4274,7 @@ var
   BL: IInterface;
   NextLeft: Integer;
 begin
-  BL := BidiLayoutScope([BidiParentOf(chkWordWrap), BidiParentOf(chkShowLineHints),
-    BidiParentOf(chkShowAssistant)]);
+  BL := BidiLayoutScope([BidiParentOf(chkWordWrap), BidiParentOf(chkShowAssistant)]);
   NextLeft := 6;
   if Assigned(chkWordWrap) then
   begin
@@ -4285,16 +4284,6 @@ begin
     begin
       chkWordWrap.Left := NextLeft;
       NextLeft := chkWordWrap.Left + chkWordWrap.Width + cChkGap;
-    end;
-  end;
-  if Assigned(chkShowLineHints) then
-  begin
-    chkShowLineHints.Anchors := [akLeft, akTop];
-    chkShowLineHints.Width := FFMeasureTextWidth(chkShowLineHints.Font, chkShowLineHints.Caption) + cChkExtra;
-    if chkShowLineHints.Visible then
-    begin
-      chkShowLineHints.Left := NextLeft;
-      NextLeft := chkShowLineHints.Left + chkShowLineHints.Width + cChkGap;
     end;
   end;
   if Assigned(chkShowAssistant) then
@@ -4319,14 +4308,12 @@ var
     C: TsCheckBox;
   begin
     Result := 0;
-    for J := 0 to 2 do
+    for J := 0 to 1 do
     begin
-      case J of
-        0: C := chkWordWrap;
-        1: C := chkShowLineHints;
+      if J = 0 then
+        C := chkWordWrap
       else
         C := chkShowAssistant;
-      end;
       if not Assigned(C) or not C.Visible then Continue;
       if ACenter then
         C.Top := Max(0, (pnlReadToolbarOptions.ClientHeight - C.Height) div 2);
@@ -4337,7 +4324,6 @@ var
   procedure ChecksTop;
   begin
     if Assigned(chkWordWrap) then chkWordWrap.Top := FfPx(4);
-    if Assigned(chkShowLineHints) then chkShowLineHints.Top := FfPx(4);
     if Assigned(chkShowAssistant) then chkShowAssistant.Top := FfPx(4);
   end;
 
@@ -5184,22 +5170,10 @@ begin
   miCompareMergeHistoryClick(Sender);
 end;
 
-procedure TfrmMain.chkShowLineHintsClick(Sender: TObject);
-begin
-  FShowLineHoverHints := Assigned(chkShowLineHints) and chkShowLineHints.Checked;
-  ApplyUiHintsEnabled;
-  { Persiste imediatamente no mesmo ini que salva TailMacro / Language etc. }
-  with TIniFile.Create(IniName) do
-  try
-    WriteBool('UIPrefs', 'ShowLineHoverHints', FShowLineHoverHints);
-  finally
-    Free;
-  end;
-end;
-
 procedure TfrmMain.SyncAssistantToolbarCheckbox(AVisible: Boolean; APersist: Boolean);
 begin
   FShowAssistantPanel := AVisible;
+  SetPrefShowAssistant(AVisible);
   if FSyncingAssistantChk then Exit;
   FSyncingAssistantChk := True;
   try
@@ -5252,6 +5226,9 @@ begin
   end;
   { Word wrap VISUAL: nao reindexa o arquivo (FastWordWrapAtivo permanece False). }
   FFastVisualWordWrap := chkWordWrap.Checked;
+  { The user's choice; a CSV file or a session only changes the view. }
+  if FormShowed and not FCsvMode and not FSessionRestoring then
+    SetPrefWordWrap(IniName, chkWordWrap.Checked);
   FastWordWrapAtivo := False;
   if TopHit >= 0 then
   begin
@@ -8635,19 +8612,28 @@ begin
   if Assigned(btnShowTabFindFile) then
   begin
     btnShowTabFindFile.Caption := Tr('toolbar.find_files', 'Find Files');
-    btnShowTabFindFile.Hint := TrText('Shortcut: ') + 'Ctrl+Shift+F';
+    btnShowTabFindFile.Hint := TrText('Tip.FindFiles') + ' (Ctrl+Shift+F)';
   end;
+  comboZoom.Hint := TrText('Toolbar hint: Zoom in (Ctrl+Plus)') + #13#10 +
+    TrText('Toolbar hint: Zoom out (Ctrl+Minus)');
+  btnSearch.Hint := TrText('Search (Enter in search box)');
+  btnUp.Hint := TrText('Go to top (Ctrl+Home)');
+  btnDown.Hint := TrText('Go to bottom (Ctrl+End)');
+  edtSearch.Hint := TrText('Enter a word to search in the file');
   if Assigned(btnSplash) then
     btnSplash.Caption := Tr('titlebar.about', 'About');
   if Assigned(sSpeedButton9) then
   begin
     sSpeedButton9.Caption := Tr('toolbar.select_skin', 'Select'#13#10'skin');
-    sSpeedButton9.Hint := TrText('Shortcut: ') + 'Ctrl+Alt+K';
+    sSpeedButton9.Hint := TrText('Tip.Skin') + ' (Ctrl+Alt+K)';
   end;
   if Assigned(sSpeedButton10) then
     sSpeedButton10.Caption := Tr('toolbar.change_bidimode', 'Change'#13#10'BidiMode');
   if Assigned(btnClose) then
+  begin
     btnClose.Caption := Tr('toolbar.close', 'Close');
+    btnClose.Hint := TrText('Tip.CloseApp') + ' (Alt+F4)';
+  end;
   if Assigned(btnMainToolsGallery) then
   begin
     btnMainToolsGallery.Caption := TrText('More tools');
@@ -8660,10 +8646,6 @@ begin
     mnSelectSkin.ShortCut := ShortCut(Ord('K'), [ssCtrl, ssAlt]);
   if Assigned(chkWordWrap) then
     chkWordWrap.Caption := Tr('toolbar.word_wrap_on', 'Word Wrap (ON)');
-  if Assigned(chkShowLineHints) then
-    chkShowLineHints.Caption := Tr('toolbar.line_hints_on', 'Line Hints (ON)');
-  if Assigned(chkShowLineHints) then
-    chkShowLineHints.Hint := TrText('Toolbar hint: Line hover hints (ListView and Select mode)');
   if Assigned(chkShowAssistant) then
   begin
     chkShowAssistant.Caption := TrText('Toolbar.AIAssistant');
@@ -8710,7 +8692,9 @@ begin
   if Assigned(C1) then C1.Caption := Tr('popup.calculator',     'Calculator');
   { Status bar controls }
   if Assigned(SpeedBtnPPI)    then SpeedBtnPPI.Caption               := TrText('Change scaling');
+  if Assigned(SpeedBtnPPI)    then SpeedBtnPPI.Hint                  := TrText('Tip.Scale');
   if Assigned(sSkinSelector1) then sSkinSelector1.BoundLabel.Caption := TrText('Skin name:');
+  if Assigned(sSkinSelector1) then sSkinSelector1.Hint               := TrText('Tip.Skin');
   LayoutPPIPanel;
   { --- ListView1 column headers ------------------------------------------- }
   if Assigned(ListView1) and (ListView1.Columns.Count >= 2) then
@@ -20675,6 +20659,10 @@ begin
     StartupMark('FormShow: resize + combos');
     if Assigned(chkWordWrap) then
     begin
+      LoadUserPrefs(IniName);
+      chkWordWrap.OnClick := nil;
+      chkWordWrap.Checked := PrefWordWrap;
+      chkWordWrap.OnClick := chkWordWrapClick;
       FFastVisualWordWrap := chkWordWrap.Checked;
       FastWordWrapAtivo := False;
       UpdateListViewWordWrapUi;
@@ -20837,6 +20825,8 @@ begin
   { sAlphaHints1 already took this event when it was loaded. }
   FPrevShowHint := Application.OnShowHint;
   Application.OnShowHint := AppShowHint;
+  Application.HintPause := 600;
+  Application.HintShortPause := 200;
   PopupScalingSpeedBtnPPI := SpeedBtnPPI;
   PopupScalingAppAnimated := Animated;
   PopupScalingCaptionChanged := SkinScaleChanged;
@@ -21099,24 +21089,10 @@ begin
     FHoldListOffset := 0;
     FLvNavSelectLast := False;
     FKeepLineCacheOnResize := False;
-    { Carregar preferencia de hint das linhas; default = False (desmarcado). }
-    FShowLineHoverHints := False;
-    FShowAssistantPanel := True;
     FSyncingAssistantChk := False;
-    with TIniFile.Create(IniName) do
-    try
-      FShowLineHoverHints := ReadBool('UIPrefs', 'ShowLineHoverHints', False);
-      { Prefer UIPrefs; fall back to legacy AssistantShowOnStartup (default on). }
-      if ValueExists('UIPrefs', 'ShowAssistantPanel') then
-        FShowAssistantPanel := ReadBool('UIPrefs', 'ShowAssistantPanel', True)
-      else
-        FShowAssistantPanel := ShouldShowAssistantOnStartup(IniName);
-    finally
-      Free;
-    end;
+    LoadUserPrefs(IniName);
+    FShowAssistantPanel := PrefShowAssistant;
     LoadFileFormatPrefs;
-    if Assigned(chkShowLineHints) then
-      chkShowLineHints.Checked := FShowLineHoverHints;
     if Assigned(chkShowAssistant) then
     begin
       FSyncingAssistantChk := True;
@@ -21129,8 +21105,6 @@ begin
     { Keep legacy AssistantShowOnStartup aligned with the toolbar preference. }
     SaveAssistantShowOnStartup(IniName, FShowAssistantPanel);
     ApplyUiHintsEnabled;
-    if Assigned(sAlphaHints1) then
-      sAlphaHints1.MaxWidth := LINE_HINT_MAX_WIDTH;
     if ListView1.HandleAllocated then
       ApplyListViewNativeStyles;
     
@@ -21482,13 +21456,18 @@ end;
 procedure TfrmMain.SetupToolbarKeyboardHints;
   { Caption em duas linhas (texto + atalho); hint acrescenta o atalho se ja houver descricao.
     TsSpeedButton tem Caption; TControl base nao. }
-  procedure SetBtn(ABtn: TsSpeedButton; const ABaseCaption, AShortcut: string);
+  procedure SetBtn(ABtn: TsSpeedButton; const ABaseCaption, AShortcut: string; const ATip: string = '');
   var
     Tail, Base: string;
     Need, GlyphW: Integer;
   begin
     if not Assigned(ABtn) then Exit;
-    Tail := TrText('Shortcut: ') + AShortcut;
+    if ATip <> '' then
+      Tail := TrText(ATip)
+    else
+      Tail := BuildSimpleComponentHint(ABtn);
+    if AShortcut <> '' then
+      Tail := Trim(Tail + ' (' + AShortcut + ')');
     Base := TrText(ABaseCaption);
     ABtn.ShowHint := True;
     { Main ribbon toggles: title + shortcut inside a compact square (width set in FitMainRibbons). }
@@ -21523,26 +21502,26 @@ procedure TfrmMain.SetupToolbarKeyboardHints;
     end;
   end;
 begin
-  SetBtn(btnMainRecentFiles, 'Toolbar.RecentFiles', 'Alt+R');
-  SetBtn(btnShowTabReadFile, 'Read', 'Ctrl+1');
-  SetBtn(btnMainSplitEqualParts, 'Equal parts', 'Ctrl+Shift+P');
-  SetBtn(btnMainMergeFiles, 'Merge files', 'Ctrl+Shift+J');
-  SetBtn(btnMainSplitFiles, 'Split Files', 'Ctrl+Shift+K');
-  SetBtn(btnMainMergeLines, 'Merge lines', 'Ctrl+Shift+M');
-  SetBtn(btnMainCompareMerge, 'Session history', 'Ctrl+Shift+H');
-  SetBtn(btnMainFastMerge, FASTMERGE_NAME, FASTMERGE_SHORTCUT);
+  SetBtn(btnMainRecentFiles, 'Toolbar.RecentFiles', 'Alt+R', 'Tip.RecentFiles');
+  SetBtn(btnShowTabReadFile, 'Read', 'Ctrl+1', 'Tip.Read');
+  SetBtn(btnMainSplitEqualParts, 'Equal parts', 'Ctrl+Shift+P', 'Tip.EqualParts');
+  SetBtn(btnMainMergeFiles, 'Merge files', 'Ctrl+Shift+J', 'Tip.MergeFiles');
+  SetBtn(btnMainSplitFiles, 'Split Files', 'Ctrl+Shift+K', 'Tip.SplitFiles');
+  SetBtn(btnMainMergeLines, 'Merge lines', 'Ctrl+Shift+M', 'Tip.MergeLines');
+  SetBtn(btnMainCompareMerge, 'Session history', 'Ctrl+Shift+H', 'Tip.SessionHistory');
+  SetBtn(btnMainFastMerge, FASTMERGE_NAME, FASTMERGE_SHORTCUT, 'FastMerge.Desc');
   if Assigned(btnMainFastMerge) then
     btnMainFastMerge.Hint := FastMergeHint;
-  SetBtn(btnMainAskFiles, 'AI agent', 'Ctrl+Alt+G');
-  SetBtn(btnMainAgentHub, 'Hub.Toolbar', 'Ctrl+Alt+U');
-  SetBtn(btnMainPythonMacro, 'Toolbar.PythonMacro', 'Ctrl+Alt+E');
+  SetBtn(btnMainAskFiles, 'AI agent', 'Ctrl+Alt+G', 'Tip.AIAgent');
+  SetBtn(btnMainAgentHub, 'Hub.Toolbar', 'Ctrl+Alt+U', 'Tip.AIDiagnosis');
+  SetBtn(btnMainPythonMacro, 'Toolbar.PythonMacro', 'Ctrl+Alt+E', 'Toolbar.PythonMacroHint');
   if Assigned(btnMainPythonMacro) then
     btnMainPythonMacro.Hint := TrText('Toolbar.PythonMacroHint');
-  SetBtn(btnMainSourceLab, 'Toolbar.SourceLab', 'Ctrl+Alt+B');
+  SetBtn(btnMainSourceLab, 'Toolbar.SourceLab', 'Ctrl+Alt+B', 'Toolbar.SourceLabHint');
   if Assigned(btnMainSourceLab) then
     btnMainSourceLab.Hint := TrText('Toolbar.SourceLabHint');
-  SetBtn(btnMainSplitByPattern, 'Pattern/Regex', 'Ctrl+Alt+P');
-  SetBtn(btnMainExtractParts, 'Extract parts', 'Ctrl+Shift+Q');
+  SetBtn(btnMainSplitByPattern, 'Pattern/Regex', 'Ctrl+Alt+P', 'Tip.Pattern');
+  SetBtn(btnMainExtractParts, 'Extract parts', 'Ctrl+Shift+Q', 'Tip.ExtractParts');
   SetBtn(btnRead, 'Read', 'F5');
   SetBtn(btnSplitFiles, 'Split Files', 'Ctrl+Shift+K');
   SetBtn(btnMergeMultipleLines, 'Merge lines', 'Ctrl+Shift+M');
@@ -31916,27 +31895,8 @@ begin
   else if PosBMH('btnclear', N) = 1 then
     Result := TrText('Clear the current input or results.')
   else if ((PosBMH('filename', N) > 0) or (PosBMH('file', N) > 0)) and (AControl is TCustomEdit) then
-    Result := TrText('Type or choose the file path.')
-  else if AControl is TCustomEdit then
-    Result := TrText('Type a value here.')
-  else if AControl is TCustomComboBox then
-    Result := TrText('Choose an option from the list.')
-  else if AControl is TCheckBox then
-    Result := TrText('Check to enable this option.')
-  else if AControl is TCustomListView then
-    Result := TrText('List of lines and results.')
-  else if AControl is TCustomListBox then
-    Result := TrText('List of items.')
-  else if AControl is TCustomGrid then
-    Result := TrText('Table with results.')
-  else if AControl is TTabSheet then
-    Result := TrText('Tab content.')
-  else if AControl is TLabel then
-    Result := TrText('Information label.')
-  else if AControl is TButtonControl then
-    Result := TrText('Click to execute this action.')
-  else if AControl is TPanel then
-    Result := TrText('Information panel.');
+    Result := TrText('Type or choose the file path.');
+  { Nothing for the others: "Type a value here." helps nobody. }
 end;
 
 function TfrmMain.BuildLineContentHoverHint(const Line1Based: Int64; const Content: string): string;
@@ -32033,11 +31993,32 @@ begin
   FLineHintVisible := False;
   if Assigned(ListView1) then
     ListView1.Hint := '';
-  if Assigned(FCheckListBox) then
-    FCheckListBox.Hint := '';
+  if Assigned(FLineCard) then
+    FLineCard.HideTip;
   if Assigned(sAlphaHints1) then
     sAlphaHints1.HideHint;
   Application.CancelHint;
+end;
+
+{ The mouse is still on the line shown: a scroll, a key or another window also closes the card. }
+function TfrmMain.LineCardStillValid: Boolean;
+var
+  Ctl: TWinControl;
+  Pt: TPoint;
+  Line: Int64;
+begin
+  Result := False;
+  if not CanShowFileLineHoverHint or (GetTickCount - FLineCardTick > 20000) then Exit;
+  if FLineHintIsCheckList then Ctl := FCheckListBox else Ctl := ListView1;
+  if not Assigned(Ctl) or not Ctl.HandleAllocated or not GetCursorPos(Pt) or
+     (WindowFromPoint(Pt) <> Ctl.Handle) then Exit;
+  Pt := Ctl.ScreenToClient(Pt);
+  if not PtInRect(Ctl.ClientRect, Pt) then Exit;
+  if FLineHintIsCheckList then
+    Line := FileLineIndexFromCheckListRow(GetCheckListRowIndexAt(Pt.Y))
+  else
+    Line := FileLineIndexFromListRow(GetRowIndexAt(Pt.X, Pt.Y));
+  Result := Line = FLineCardLine;
 end;
 
 procedure TfrmMain.AppDeactivateHideLineHint(Sender: TObject);
@@ -32056,6 +32037,12 @@ var
   IsCheck: Boolean;
   MX, MY: Integer;
 begin
+  if FLineHintVisible then
+  begin
+    if not LineCardStillValid then
+      ClearFileLineHoverHint;
+    Exit;
+  end;
   if Assigned(FLineHintDelayTimer) then
     FLineHintDelayTimer.Enabled := False;
   if not Application.Active then
@@ -32076,11 +32063,9 @@ end;
 
 function TfrmMain.CanShowUiHints: Boolean;
 begin
-  { chkShowLineHints ("Dicas das linhas") is the master switch for ALL hover
-    hints — ListView lines and every control (assistant, filter, toolbar…). }
-  Result := FShowLineHoverHints;
-  if Result and Assigned(ActionHintsDisable) and ActionHintsDisable.Checked then
-    Result := False;
+  { Hints of the controls; the line preview has its own preference. }
+  Result := PrefShowControlHints and
+    not (Assigned(ActionHintsDisable) and ActionHintsDisable.Checked);
 end;
 
 procedure TfrmMain.ApplyUiHintsEnabled;
@@ -32090,25 +32075,17 @@ begin
   Want := CanShowUiHints;
   Application.ShowHint := Want;
   ShowHint := Want;
-  { With only the line hints off, the recent list explains its icons with its own card. }
-  MruIconTipsAllowed := not (Assigned(ActionHintsDisable) and ActionHintsDisable.Checked);
+  MruIconTipsAllowed := Want;
+  { Every hint is a card now (uHintCard). }
   if Assigned(sAlphaHints1) then
   begin
-    if not Want then
-    begin
-      sAlphaHints1.HideHint;
-      sAlphaHints1.Active := False;
-    end
-    else if Assigned(ActionHintsStd) then
-      sAlphaHints1.Active := not ActionHintsStd.Checked
-    else
-      sAlphaHints1.Active := True;
+    sAlphaHints1.HideHint;
+    sAlphaHints1.Active := False;
   end;
   if not Want then
-  begin
-    ClearFileLineHoverHint;
     Application.CancelHint;
-  end;
+  if not PrefShowLineHints then
+    ClearFileLineHoverHint;
 end;
 
 function TfrmMain.CanShowFileLineHoverHint: Boolean;
@@ -32119,7 +32096,7 @@ begin
   Result := False;
   if not Application.Active then Exit;
   if IsIconic(Application.Handle) or IsIconic(Handle) then Exit;
-  if not FShowLineHoverHints then Exit;
+  if not PrefShowLineHints then Exit;
   if not Assigned(pgMain) or (not pgMain.Visible) then Exit;
   if not IsReadFileTabActive then Exit;
   if Assigned(tabReadFile) and (not tabReadFile.TabVisible) then Exit;
@@ -32169,7 +32146,6 @@ procedure TfrmMain.UpdateFileLineHoverHint(AControl: TControl; const RowIdx: Int
 var
   FileLineIdx: Int64;
   Content: string;
-  UseAlpha: Boolean;
   Col0Right: Integer;
 begin
   if not IsCheckList then
@@ -32219,18 +32195,6 @@ begin
     end;
   end;
 
-  UseAlpha := Assigned(sAlphaHints1) and sAlphaHints1.Active;
-  if (not UseAlpha) and (not Application.ShowHint) then
-  begin
-    ClearFileLineHoverHint;
-    Exit;
-  end;
-  if UseAlpha and ActionHintsDisable.Checked then
-  begin
-    ClearFileLineHoverHint;
-    Exit;
-  end;
-
   if IsCheckList then
     FileLineIdx := FileLineIndexFromCheckListRow(RowIdx)
   else
@@ -32267,9 +32231,8 @@ begin
   begin
     FLineHintVisible := False;
     FLineHintRow := -1;
-    if Assigned(sAlphaHints1) then
-      sAlphaHints1.HideHint;
-    Application.CancelHint;
+    if Assigned(FLineCard) then
+      FLineCard.HideTip;
   end;
 
   FPendingLineHintControl := AControl;
@@ -32293,10 +32256,9 @@ var
   FileLineIdx: Int64;
   Line1Based: Int64;
   Content, HintText: string;
+  Info: TMruIconTipInfo;
+  P: Integer;
   Pt: TPoint;
-  UseAlpha: Boolean;
-  SavedHtmlMode: Boolean;
-  SavedAutoAlign: Boolean;
 begin
   if not CanShowFileLineHoverHint then
   begin
@@ -32304,13 +32266,6 @@ begin
     Exit;
   end;
   if not Assigned(AControl) or (RowIdx < 0) then
-  begin
-    ClearFileLineHoverHint;
-    Exit;
-  end;
-
-  UseAlpha := Assigned(sAlphaHints1) and sAlphaHints1.Active;
-  if (not UseAlpha) and (not Application.ShowHint) then
   begin
     ClearFileLineHoverHint;
     Exit;
@@ -32344,36 +32299,29 @@ begin
   FLineHintRow := RowIdx;
   FLineHintIsCheckList := IsCheckList;
   FLineHintVisible := True;
-  AControl.ShowHint := True;
-  AControl.Hint := HintText;
-  { Prefer cursor screen pos — CheckListBox ClientToScreen + AutoAlignment can pin
-    tall hints to the bottom of the monitor while the mouse is higher up.
-    AlphaControls treats X=0 or Y=0 as "unset", so avoid zeros. }
+  FLineCardLine := FileLineIdx;
+  FLineCardTick := GetTickCount;
   if not GetCursorPos(Pt) then
     Pt := AControl.ClientToScreen(Point(MouseX, MouseY));
-  Inc(Pt.Y, 18);
-  if Pt.X < 1 then Pt.X := 1;
-  if Pt.Y < 1 then Pt.Y := 1;
 
-  if UseAlpha then
+  { First line of the text = the line number. }
+  Info := Default(TMruIconTipInfo);
+  P := Pos(#13#10, HintText);
+  Info.Title := Copy(HintText, 1, P - 1);
+  Info.Body := Copy(HintText, P + 2, MaxInt);
+  Info.Glyph := #$2261;
+  Info.GlyphFont := 'Segoe UI Symbol';
+  Info.GlyphColor := clHighlight;
+  Info.MaxTextWidth := LINE_HINT_MAX_WIDTH;
+  Application.CancelHint;
+  if not Assigned(FLineCard) then
+    FLineCard := TMruIconTip.Create(Self);
+  FLineCard.ShowFor(Info, Rect(Pt.X - FfPx(8), Pt.Y - FfPx(8), Pt.X + FfPx(8), Pt.Y + FfPx(8)),
+    HintCardFont, FfPx(96));
+  if Assigned(FLineHintDelayTimer) then
   begin
-    sAlphaHints1.MaxWidth := LINE_HINT_MAX_WIDTH;
-    { Plain CRLF text needs HTMLMode off — HTML <font> made body text tiny. }
-    SavedHtmlMode := sAlphaHints1.HTMLMode;
-    SavedAutoAlign := sAlphaHints1.AutoAlignment;
-    try
-      sAlphaHints1.HTMLMode := False;
-      sAlphaHints1.AutoAlignment := False;
-      sAlphaHints1.ShowHint(Pt, HintText, 20000);
-    finally
-      sAlphaHints1.AutoAlignment := SavedAutoAlign;
-      sAlphaHints1.HTMLMode := SavedHtmlMode;
-    end;
-  end
-  else
-  begin
-    Application.CancelHint;
-    Application.ActivateHint(Pt);
+    FLineHintDelayTimer.Interval := 150;
+    FLineHintDelayTimer.Enabled := True;
   end;
 end;
 
@@ -32383,56 +32331,17 @@ begin
   InfoTip := '';
 end;
 
-{ AutoAlignment puts the hint under the whole control. In a list, a grid or a memo that is far
-  from the row under the mouse, so tall controls keep the position next to the pointer. }
+{ Hints of every screen, as a card. }
 procedure TfrmMain.AppShowHint(var HintStr: string; var CanShow: Boolean; var HintInfo: THintInfo);
-const
-  TALL_CONTROL = 100;
-var
-  Near: Boolean;
 begin
-  Near := Assigned(HintInfo.HintControl) and (HintInfo.HintControl.Height > FfPx(TALL_CONTROL));
-  if sAlphaHints1.AutoAlignment = Near then
-    sAlphaHints1.AutoAlignment := not Near;
-  if Assigned(FPrevShowHint) then
-    FPrevShowHint(HintStr, CanShow, HintInfo);
-end;
-
-procedure TfrmMain.sAlphaHints1ShowHint(var HintStr: string; var CanShow: Boolean; var HintInfo: THintInfo; var Frame: TFrame);
-var
-  FriendlyHint: string;
-begin
-  if not CanShowUiHints then
+  if not CanShowUiHints or (HintInfo.HintControl = nil) then
   begin
     CanShow := False;
     Exit;
   end;
-  if not Assigned(HintInfo.HintControl) then Exit;
-
-  { Line preview hints: keep visible longer while reading wrapped content. }
-  if ((HintInfo.HintControl = ListView1) or
-      (Assigned(FCheckListBox) and (HintInfo.HintControl = FCheckListBox))) and
-     (Trim(HintStr) <> '') then
-  begin
-    HintInfo.HideTimeout := 20000;
-    HintInfo.ReshowTimeout := 400;
-    CanShow := True;
-    Exit;
-  end;
-
-  { Apenas para controles pequenos e quando nao ha Hint definido no componente. }
-  if (HintInfo.HintControl.Height < 200) and (HintInfo.HintControl.Width < 400)
-    and (Trim(HintStr) = '') then
-  begin
-    FriendlyHint := BuildSimpleComponentHint(HintInfo.HintControl);
-    if FriendlyHint <> '' then
-    begin
-      HintStr := FriendlyHint;
-      CanShow := True;
-    end
-    else
-      CanShow := False;
-  end;
+  if (Trim(HintStr) = '') and (HintInfo.HintControl.Height < 200) then
+    HintStr := BuildSimpleComponentHint(HintInfo.HintControl);
+  ShowHintAsCard(HintStr, CanShow, HintInfo);
 end;
 
 procedure TfrmMain.sBitBtn1Click(Sender: TObject);
@@ -53600,7 +53509,7 @@ begin
   end;
 end;
 
-procedure TfrmMain.LoadCurrentSession;
+procedure TfrmMain.LoadCurrentSession(AUserAsked: Boolean);
 var
   SessionFile, Bkm: string;
   Ini: TMemIniFile;
@@ -53611,6 +53520,18 @@ var
   UseCsvHideHeaderRow: Boolean;
   EncId: string;
 begin
+  { Word wrap is the preference, for every file; only "Load session" brings back the saved one. }
+  if not AUserAsked and Assigned(chkWordWrap) and not FCsvMode and
+     (chkWordWrap.Checked <> PrefWordWrap) then
+  begin
+    FSessionRestoring := True;
+    try
+      chkWordWrap.Checked := PrefWordWrap;
+      chkWordWrapClick(chkWordWrap);
+    finally
+      FSessionRestoring := False;
+    end;
+  end;
   SessionFile := CurrentSessionFileName;
   if (SessionFile = '') or (not FileExists(SessionFile)) then Exit;
 
@@ -53634,7 +53555,7 @@ begin
       ListView1Resize(ListView1);
     end;
 
-    if Assigned(chkWordWrap) and (not FCsvMode) and (chkWordWrap.Checked <> UseWrap) then
+    if AUserAsked and Assigned(chkWordWrap) and (not FCsvMode) and (chkWordWrap.Checked <> UseWrap) then
     begin
       chkWordWrap.Checked := UseWrap;
       chkWordWrapClick(chkWordWrap);
@@ -53837,7 +53758,7 @@ begin
       TrText('Session.NeedFile'));
     Exit;
   end;
-  LoadCurrentSession;
+  LoadCurrentSession(True);
   UpdateInfoPanels;
   UpdateStatusBar(TrText('Session loaded.'), iaRight);
   ShowFastFileAppNotice(frmMain, fnkSuccess, TrText('Session loaded.'),
@@ -56174,6 +56095,19 @@ begin
   if not TfrmUserPrefs.Execute(ShowWorkflowWizardNow) then Exit;
   SaveUserPrefs(IniName);
   ApplyLocaleFromUserPrefs;
+  ApplyUiHintsEnabled;
+  if Assigned(chkWordWrap) and not FCsvMode and (chkWordWrap.Checked <> PrefWordWrap) then
+  begin
+    chkWordWrap.Checked := PrefWordWrap;
+    chkWordWrapClick(chkWordWrap);
+  end;
+  if Assigned(chkShowAssistant) and (chkShowAssistant.Checked <> PrefShowAssistant) then
+  begin
+    FSyncingAssistantChk := True;
+    chkShowAssistant.Checked := PrefShowAssistant;
+    FSyncingAssistantChk := False;
+    chkShowAssistantClick(chkShowAssistant);
+  end;
   SyncLogViewMenuChecks;
   if Assigned(ListView1) then
     ListView1.Invalidate;
@@ -74741,6 +74675,8 @@ begin
     HelpBody := StringReplace(HelpBody, MK_HELP_VERSION,
       'Version ' + APPLICATION_VERSION, [rfReplaceAll]);
     HelpBody := StringReplace(HelpBody, MK_HELP_RECENT,
+      StringReplace(StringReplace(TrText('FF_HELP.RecentFeaturesBlock22'),
+        '{Options}', TrText('Options'), []), '{Prefs}', TrText('Prefs.Caption'), []) + #13#10 +
       TrText('FF_HELP.RecentFeaturesBlock21') + #13#10 +
       TrText('FF_HELP.RecentFeaturesBlock20') + #13#10 +
       TrText('FF_HELP.RecentFeaturesBlock19') + #13#10 +
