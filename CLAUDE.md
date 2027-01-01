@@ -15,7 +15,11 @@ Valem para toda tarefa, tanto funcionalidades novas quanto correções e ajustes
 9. **Eventos bloqueados durante o processamento.** Enquanto uma rotina executa, os demais eventos (`onClick`, scroll, etc.) não podem ser acionados, para não interferir nela. Isso não contraria a premissa 8: a janela continua respondendo e o cancelar continua funcionando.
 10. **Controle total de erros.** Todo erro é tratado. O usuário nunca vê erros internos (detalhes técnicos, código-fonte, dados sensíveis, etc.), apenas uma mensagem sucinta e padronizada.
 11. **Log completo.** Toda funcionalidade tem gerenciamento completo de log, acessível por uma opção "Ver log", sempre no padrão já existente no FastMerge (`TFmLog` em `src/uFastMergeLog.pas`; `LogClick` e `ViewLog` em `src/uDiffMergePanel.pas`).
-12. **Testes em segundo plano e sem telas.** O usuário continua usando o computador enquanto os testes rodam.
+12. **Testes de qualidade, em segundo plano e sem telas.** Os testes conferem todas as premissas, principalmente (mas não só) a primeira, "Arquivos de qualquer tamanho", e o usuário continua usando o computador enquanto eles rodam.
+    - **Qualquer tamanho:** toda rotina que lê ou grava arquivos é testada com arquivos grandes e nos limites: linhas que caem entre duas janelas de leitura, linhas maiores que a janela, posições acima de 2 GB e 4 GB e arquivo vazio ou sem quebra de linha no fim. Para não depender sempre de arquivos enormes, reduza a janela de leitura no teste (`MMFTestViewChunk` em `src/uMMF.pas`).
+    - **Conteúdo:** compare o arquivo gravado inteiro com o esperado, byte a byte, e não só o tamanho ou a quantidade de linhas. Inclua as codificações e quebras de linha suportadas.
+    - **Demais premissas:** confira também, quando se aplicar, tempo de resposta, cancelamento (o arquivo original fica intacto), erros, log, os 30 idiomas e as resoluções de tela.
+    - **Confiáveis:** o teste de uma correção tem de falhar sem ela. Falha ocasional é investigada até a causa, e não apenas repetida até passar. Diga sempre o que não foi testado.
     - Rode os testes de forma assíncrona, com `tools/run_tests.ps1` (todos, ou `-Tests Nome1,Nome2`) ou `tools/run_diffpanel_tests.ps1` (partes do FastMerge).
     - As janelas abrem em uma área de trabalho invisível (`tools/hidden_process.ps1`): não aparecem, não tomam o foco e não usam o teclado nem o mouse do usuário. Testes novos e a conferência do próprio FastFile seguem o mesmo caminho.
     - Só mostre uma janela na tela do usuário se não houver outro jeito, e avise antes.
