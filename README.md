@@ -16,7 +16,7 @@ scrolls as smoothly as a 10 KB one.
 ## Professional features
 
 - **Huge files, instantly** – line index + memory-mapped files (MMF); *Zero Scan* mode opens giant files without a full pre-scan.
-- **Search and replace** – fast find, filters, Replace All in segmented mode for files larger than RAM.
+- **Search and replace** – fast find, filters, Replace All in one streaming pass, for files larger than RAM.
 - **Internal glob / grep** – path wildcards or content searches, cancellable paged results and bookmark integration; separate buttons in Find, Filter and Bookmarks. Type just `grep` or `glob` for examples and optional AI command help. Recent commands stay in a searchable list. Review generated commands before running them.
 - **Line limits you can see** – Options shows the default for anonymize, merge, translate, export, insert and split. The screen that uses a limit shows the same number. An empty value returns to the default.
 - **Split by lines** – preview of the range, the same line tools as the file list, and a save that scans the original file instead of loading the range as a list.
@@ -46,7 +46,7 @@ scrolls as smoothly as a 10 KB one.
 - **Unicode localization** – Hindi, Russian, Korean, Dutch, Turkish, Ukrainian, Thai, Greek, Norwegian, Swedish, Danish and Icelandic use left-to-right layouts. Translation catalogs are generated offline with checks for missing entries, format parameters and separators.
 - **Skinnable UI** – AlphaSkins themes and adjustable UI scaling (PPI) for high-DPI monitors.
 
-Current version: **FastFile Professional 3.0.5.329** (2027-01-01) — see [src/CHANGELOG_IMPLEMENTACOES.md](src/CHANGELOG_IMPLEMENTACOES.md).
+Current version: **FastFile Professional 3.0.5.330** (2027-01-01) — see [src/CHANGELOG_IMPLEMENTACOES.md](src/CHANGELOG_IMPLEMENTACOES.md).
 
 ## glob / grep quick start
 

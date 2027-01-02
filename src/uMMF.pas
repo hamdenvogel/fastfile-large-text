@@ -244,11 +244,8 @@ begin
     UnmapPrefetch;
     Exit;
   end;
-  if (FPrefetchPtr <> nil) and (FPrefetchOffset = NextOff) then
-  begin
-    HintMappedRange(FPrefetchPtr, FPrefetchSize);
-    Exit;
-  end;
+  { Ja' pedida quando foi mapeada. Repetir aqui custa dezenas de ms em cada PtrAt. }
+  if (FPrefetchPtr <> nil) and (FPrefetchOffset = NextOff) then Exit;
   UnmapPrefetch;
   Want := FViewChunkSize;
   if NextOff + Int64(Want) > FFileSize then

@@ -88,6 +88,11 @@ function FastFindByte(P: PByte; ALen: Integer; AByte: Byte): Integer;
 function FastCountByte(P: PByte; ALen: Integer; AByte: Byte): Int64;
 function FastFindLastByte(P: PByte; ALen: Integer; AByte: Byte): Integer;
 function FastFileSize(const AFileName: string): Int64;
+{ O proximo lugar que um laco a procura de quebras de linha precisa olhar, de AFrom em diante: o
+  proximo byte ATerm ou, em UTF-16/32, os ultimos bytes do buffer, onde a quebra pode estar
+  cortada. AAvail quando nao ha'. }
+function NextLineTermCandidate(ABase: PByte; AFrom, AAvail: Integer; AKind: TEncodedLineScanKind;
+  ATerm: Byte): Integer;
 
 { Varre o arquivo a partir de AStartByte (inicio de linha) / AStartLine.
   Com AOnMatch, chama uma vez por ocorrencia (no lugar de AOnHit, por linha).
@@ -145,6 +150,16 @@ begin
     if P[I] = AByte then Exit(I);
     Inc(I);
   end;
+end;
+
+function NextLineTermCandidate(ABase: PByte; AFrom, AAvail: Integer; AKind: TEncodedLineScanKind;
+  ATerm: Byte): Integer;
+begin
+  if AFrom >= AAvail then Exit(AAvail);
+  Result := FastFindByte(ABase + AFrom, AAvail - AFrom, ATerm);
+  if Result < 0 then Result := AAvail else Inc(Result, AFrom);
+  if (AKind <> elskByte) and (Result > AAvail - 4) then
+    Result := Max(AFrom, AAvail - 4);
 end;
 
 function FastCountByte(P: PByte; ALen: Integer; AByte: Byte): Int64;

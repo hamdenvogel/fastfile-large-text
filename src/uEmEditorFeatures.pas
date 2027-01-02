@@ -977,7 +977,7 @@ begin
     begin
       P := MMF.PtrAt(ChunkOfs, 1, Contiguous);
       if (P = nil) or (Contiguous = 0) then Break;
-      if Contiguous > Cardinal(FileSize - ChunkOfs) then
+      if Int64(Contiguous) > FileSize - ChunkOfs then
         Contiguous := Cardinal(FileSize - ChunkOfs);
       SetLength(Chunk, Contiguous);
       Move(P^, Chunk[1], Contiguous);

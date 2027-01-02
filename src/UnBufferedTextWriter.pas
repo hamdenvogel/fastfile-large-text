@@ -250,26 +250,12 @@ begin
 end;
 
 procedure TBufferedTextWriter.WriteLine(const S: AnsiString);
-var
-  L, Need: Integer;
 begin
-  FlushOffsetQueue;
-  L := Length(S);
   if FEolLen < 1 then
     FEolLen := 2;
-  Need := L + FEolLen;
-  if FPos + Need > Length(FBuf) then FlushBuffer;
-
-  if L > 0 then
-  begin
-    Move(S[1], FBuf[FPos], L);
-    Inc(FPos, L);
-  end;
-  if FEolLen > 0 then
-  begin
-    Move(FEol[0], FBuf[FPos], FEolLen);
-    Inc(FPos, FEolLen);
-  end;
+  { WriteRaw aceita uma linha maior que o buffer. }
+  WriteRaw(Pointer(S), Length(S));
+  WriteRaw(@FEol[0], FEolLen);
 end;
 
 function TBufferedTextWriter.GetLineBreak: AnsiString;

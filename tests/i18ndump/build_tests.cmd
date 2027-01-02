@@ -160,6 +160,16 @@ if errorlevel 1 exit /b 1
 WrapRowsTest.exe
 if errorlevel 1 exit /b 1
 del WrapRowsTest.exe
+dcc64 -B -Q -NS%NS% -U%S% -I%S% -R%S% -E. -NUdcu ..\agent\RewriteTest.dpr
+if errorlevel 1 exit /b 1
+RewriteTest.exe
+if errorlevel 1 exit /b 1
+del RewriteTest.exe
+dcc64 -B -Q -NS%NS% -U%S% -I%S% -R%S% -E. -NUdcu ..\agent\BigFileWriteTest.dpr
+if errorlevel 1 exit /b 1
+BigFileWriteTest.exe
+if errorlevel 1 exit /b 1
+del BigFileWriteTest.exe
 dcc64 -B -Q -NS%NS% -U%S% -I%S% -R%S% -E. -NUdcu ..\agent\FilePartsTest.dpr
 if errorlevel 1 exit /b 1
 FilePartsTest.exe

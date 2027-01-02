@@ -506,13 +506,9 @@ type
     FReplacedCountSync: Int64;
     FReplaceLimitHit: Boolean;
     FDetailSync: string;
-    FSegmented: Boolean;
-    FIndexFileName: string;
-    FLinesPerSegment: Integer;
-    FOutputOverride: string;
     FSilent: Boolean;
-    function TrySegmentedReplace: Boolean;
-    
+    FCancelled: Boolean;
+
     procedure SyncShowLoading;
     procedure SyncHideLoading;
     procedure SyncSetProgress;
@@ -520,7 +516,6 @@ type
     procedure SyncError;
     procedure SyncReleaseSourceHandles;
     procedure SyncCloseHandlesBeforeRename;
-    function GetReplaceOutputTarget: string;
     function CommitReplaceOutputOnWorker: Boolean;
     procedure FinishThread;
   protected
@@ -529,9 +524,6 @@ type
     constructor Create(const AFileName, AFindText, AReplaceText: String;
       const ACaseSensitive, AWholeWord: Boolean;
       const AutoHide: Boolean = True; const ShowUI: Boolean = True;
-      const ASegmented: Boolean = False; const AIndexFileName: string = '';
-      const ALinesPerSegment: Integer = 250000;
-      const AOutputOverride: string = '';
       const ASilent: Boolean = False;
       const AFreeOnTerminate: Boolean = True);
     destructor Destroy; override;
@@ -814,7 +806,7 @@ implementation
 
 {$R *.dfm}
 
-uses uAppLog, uAppErrors, uInputGuard,
+uses uFastLineSearch, uAppLog, uAppErrors, uInputGuard,
   MainUnit, ThreadFileLog, uI18n, UnUtils, uFileSessionHistory, uFastFilePaths, uLineLocator,
   uFastFileNotice, uFastFileMsgDlg, uExportDialog, uExportDoneDlg,
   UnConsts, uFileOpenPolicy, uDiskSpaceCheck,
@@ -1372,7 +1364,7 @@ begin
       begin
         P := MMF.PtrAt(AbsOffset, 1, Contiguous);
         if (P = nil) or (Contiguous = 0) then Break;
-        if Contiguous > Cardinal(FTotalSize - AbsOffset) then
+        if Int64(Contiguous) > FTotalSize - AbsOffset then
           Contiguous := Cardinal(FTotalSize - AbsOffset);
 
         if ScanKind = elskByte then
@@ -1410,7 +1402,7 @@ begin
                 if Consumed <= 0 then Consumed := 1;
                 Break;
               end;
-              Inc(i);
+              i := NextLineTermCandidate(P, i + 1, Integer(Contiguous), ScanKind, ATermByte);
               Continue;
             end;
             Inc(totalLines);
@@ -2089,6 +2081,15 @@ end;
 
 { A linha comeca no inicio da janela e nao cabe nela: a proxima leitura pede uma janela maior.
   Uma linha grande demais interrompe a operacao, com o arquivo original intacto. }
+{ Cabecalho ou rodape de uma parte: nos bytes do arquivo e terminado em quebra de linha. }
+function PartTextBytes(const AText, AEnc: string; const AEol: AnsiString): AnsiString;
+begin
+  Result := '';
+  if AText = '' then Exit;
+  Result := UnicodeTextToFileBytes(AText, AEnc);
+  if not CharInSet(AText[Length(AText)], [#10, #13]) then Result := Result + AEol;
+end;
+
 function LargerViewFor(AContiguous: Cardinal; const ARest: Int64): Cardinal;
 begin
   if AContiguous >= Cardinal(1) shl 30 then
@@ -2504,7 +2505,7 @@ begin
             Consumed := Rel;
             Break;
           end;
-          Inc(Rel);
+          Rel := NextLineTermCandidate(PByte(PBase), Rel + 1, Integer(Contiguous), ScanKind, Byte(TermCh));
           Continue;
         end;
         P := PBase + Rel;
@@ -2951,7 +2952,7 @@ begin
               Consumed := i;
               Break;
             end;
-            Inc(i);
+            i := NextLineTermCandidate(PByte(PBase), i + 1, Integer(Contiguous), ScanKind, Byte(TermCh));
             Continue;
           end;
           P := PBase + i;
@@ -4830,9 +4831,6 @@ end;
 constructor TReplaceAllThread.Create(const AFileName, AFindText, AReplaceText: String;
   const ACaseSensitive, AWholeWord: Boolean;
   const AutoHide: Boolean; const ShowUI: Boolean;
-  const ASegmented: Boolean; const AIndexFileName: string;
-  const ALinesPerSegment: Integer;
-  const AOutputOverride: string;
   const ASilent: Boolean;
   const AFreeOnTerminate: Boolean);
 begin
@@ -4848,13 +4846,6 @@ begin
   FWholeWord := AWholeWord;
   FAutoHide := AutoHide;
   FShowLoadingUI := ShowUI;
-  FSegmented := ASegmented;
-  FIndexFileName := AIndexFileName;
-  if ALinesPerSegment < 5000 then
-    FLinesPerSegment := 5000
-  else
-    FLinesPerSegment := ALinesPerSegment;
-  FOutputOverride := AOutputOverride;
   FSilent := ASilent;
   FReplacedCount := 0;
   if FShowLoadingUI then
@@ -4916,31 +4907,21 @@ begin
     TfrmMain(frmMain).CloseSourceHandlesForRename;
 end;
 
-function TReplaceAllThread.GetReplaceOutputTarget: string;
-begin
-  if FOutputOverride <> '' then
-    Result := FOutputOverride
-  else
-    Result := FFileName;
-end;
-
 function TReplaceAllThread.CommitReplaceOutputOnWorker: Boolean;
 var
   Err: string;
   I: Integer;
-  Target: string;
 begin
   Result := False;
   FSuccess := False;
   FErrorMsg := '';
   if not ReplaceTempOutputReady(FTempFileName, FErrorMsg) then
     Exit;
-  Target := GetReplaceOutputTarget;
-  if (FOutputOverride = '') and Assigned(frmMain) then
+  if Assigned(frmMain) then
     Synchronize(SyncCloseHandlesBeforeRename);
   for I := 1 to 6 do
   begin
-    if UnUtils.TryRenameTempOverTarget(FTempFileName, Target, Err) then
+    if UnUtils.TryRenameTempOverTarget(FTempFileName, FFileName, Err) then
     begin
       FSuccess := True;
       FErrorMsg := '';
@@ -4965,6 +4946,9 @@ begin
       TfrmSmoothLoading.HideLoading;
   end;
 
+  { O arquivo nao mudou, mas foi fechado para a tarefa: a lista volta a ler dele. }
+  if not FSuccess and Assigned(frmMain) then
+    TfrmMain(frmMain).ApplyMetadataOnlyPostEdit(0);
   if FSuccess then
   begin
     if (Trim(FFileName) <> '') then
@@ -4992,7 +4976,10 @@ begin
   else if (not FSuccess) and (FErrorMsg <> '') then
   begin
     if not FSilent then
-      AppMessageDlg(TrText('[ReplaceAll] ') + FErrorMsg, mtError, [mbOK], 0);
+      if FCancelled then
+        FastFileMsgInfo(FErrorMsg)
+      else
+        AppMessageDlg(TrText('[ReplaceAll] ') + FErrorMsg, mtError, [mbOK], 0);
   end;
 end;
 
@@ -5006,50 +4993,6 @@ begin
   SetLength(OffsetStr, 18);
   if Idx.Read(Pointer(OffsetStr)^, 18) < 18 then Exit;
   Result := StrToInt64Def(Trim(string(OffsetStr)), -1);
-end;
-
-procedure CopyFileRangeToFile(const SourcePath: string; Start0, Len: Int64; const DestPath: string);
-var
-  FS, FD: TFileStream;
-  Buf: array[0..65535] of Byte;
-  Rem: Int64;
-  n, r: Integer;
-begin
-  FS := TFileStream.Create(SourcePath, fmOpenRead or fmShareDenyNone);
-  try
-    FD := TFileStream.Create(DestPath, fmCreate);
-    try
-      FS.Position := Start0;
-      Rem := Len;
-      while Rem > 0 do
-      begin
-        if Rem > SizeOf(Buf) then
-          n := SizeOf(Buf)
-        else
-          n := Integer(Rem);
-        r := FS.Read(Buf, n);
-        if r <= 0 then Break;
-        FD.WriteBuffer(Buf, r);
-        Dec(Rem, r);
-      end;
-    finally
-      FD.Free;
-    end;
-  finally
-    FS.Free;
-  end;
-end;
-
-procedure AppendFileToStream(Dest: TFileStream; const FilePath: string);
-var
-  S: TFileStream;
-begin
-  S := TFileStream.Create(FilePath, fmOpenRead or fmShareDenyNone);
-  try
-    Dest.CopyFrom(S, S.Size);
-  finally
-    S.Free;
-  end;
 end;
 
 function LineInSortedInt64Array(const A: array of Int64; V: Int64): Boolean;
@@ -5430,7 +5373,7 @@ begin
             Consumed := i;
             Break;
           end;
-          Inc(i);
+          i := NextLineTermCandidate(PByte(PBase), i + 1, Integer(Contiguous), ScanKind, Byte(TermCh));
           Consumed := i;
         end;
         if i >= Integer(Contiguous) then
@@ -5507,194 +5450,6 @@ begin
   end;
 end;
 
-function TReplaceAllThread.TrySegmentedReplace: Boolean;
-var
-  Idx, Src: TFileStream;
-  Merge: TFileStream;
-  TotalLines: Int64;
-  TotalParts: Int64;
-  PartI: Integer;
-  LineStart, LineEnd: Int64;
-  Start1, Next1: Int64;
-  Len0: Int64;
-  Start0: Int64;
-  SegIn, SegOut: string;
-  Inner: TReplaceAllThread;
-  Pct: Integer;
-begin
-  Result := False;
-  if (FIndexFileName = '') or (not FileExists(FIndexFileName)) then Exit;
-
-  Idx := nil;
-  Src := nil;
-  Merge := nil;
-  try
-    try
-    Idx := TFileStream.Create(FIndexFileName, fmOpenRead or fmShareDenyNone);
-    Src := TFileStream.Create(FFileName, fmOpenRead or fmShareDenyNone);
-    TotalLines := Idx.Size div INDEX_RECORD_SIZE;
-    if TotalLines < 2 then Exit;
-
-    TotalParts := (TotalLines + FLinesPerSegment - 1) div FLinesPerSegment;
-    if TotalParts <= 1 then Exit;
-
-    if not VolumeHasSpaceForAtomicRewrite(FFileName, GetFileSize(FFileName)) then
-    begin
-      FErrorMsg := TrText('Not enough free disk space to complete this operation safely.');
-      FSuccess := False;
-      FReplacedCountSync := 0;
-      Synchronize(FinishThread);
-      Result := True;
-      Exit;
-    end;
-
-    FTempFileName := AllocateReplaceScratchTemp(FFileName);
-    ForceDeleteScratchPath(FTempFileName);
-    Merge := TFileStream.Create(FTempFileName, fmCreate);
-    FSuccess := True;
-    try
-      FReplacedCount := 0;
-      FCurrentPercent := 0;
-
-      PartI := 0;
-      LineStart := 0;
-      while LineStart < TotalLines do
-      begin
-        if Terminated then Break;
-
-        LineEnd := LineStart + FLinesPerSegment - 1;
-        if LineEnd >= TotalLines then
-          LineEnd := TotalLines - 1;
-
-        Start1 := ReadIndexLineStart1Based(Idx, LineStart);
-        if Start1 < 1 then
-        begin
-          FErrorMsg := TrText('Segmented replace: invalid line index in temp.txt.');
-          FSuccess := False;
-          Break;
-        end;
-
-        if LineEnd + 1 < TotalLines then
-          Next1 := ReadIndexLineStart1Based(Idx, LineEnd + 1)
-        else
-          Next1 := Src.Size + 1;
-
-        Len0 := Next1 - Start1;
-        if Len0 <= 0 then
-        begin
-          Inc(PartI);
-          LineStart := LineEnd + 1;
-          Continue;
-        end;
-
-        Start0 := Start1 - 1;
-        SegIn := NewReplaceScratchTemp(FFileName, 'rseg_in');
-        SegOut := NewReplaceScratchTemp(FFileName, 'rseg_out');
-        ForceDeleteScratchPath(SegIn);
-        ForceDeleteScratchPath(SegOut);
-
-        try
-          CopyFileRangeToFile(FFileName, Start0, Len0, SegIn);
-
-          Inner := TReplaceAllThread.Create(SegIn, FFindText, FReplaceText,
-            FCaseSensitive, FWholeWord, False, False,
-            False, '', FLinesPerSegment, SegOut, True, False);
-          Inner.WaitFor;
-          try
-            if not Inner.OperationSucceeded then
-            begin
-              FSuccess := False;
-              if Inner.LastErrorMsg <> '' then
-                FErrorMsg := Inner.LastErrorMsg
-              else
-                FErrorMsg := TrText('[ReplaceAll] Segmented part failed.');
-              Break;
-            end;
-            Inc(FReplacedCount, Inner.ReplacedTotal);
-            if FReplacedCount >= REPLACE_ALL_MATCH_LIMIT then
-            begin
-              FReplaceLimitHit := True;
-              FErrorMsg := Format(TrText('Replace-all stopped at the safety limit of %d matches. The file was not modified.'),
-                [REPLACE_ALL_MATCH_LIMIT]);
-              FSuccess := False;
-              Break;
-            end;
-            if not FileExists(SegOut) then
-            begin
-              FErrorMsg := TrText('[ReplaceAll] Segmented output missing.');
-              FSuccess := False;
-              Break;
-            end;
-            AppendFileToStream(Merge, SegOut);
-          finally
-            Inner.Free;
-          end;
-        finally
-          ForceDeleteScratchPath(SegIn);
-          ForceDeleteScratchPath(SegOut);
-        end;
-
-        Pct := Round(((PartI + 1) * 100.0) / TotalParts);
-        if Pct > 100 then Pct := 100;
-        if (Pct > FCurrentPercent) or (PartI + 1 >= TotalParts) then
-        begin
-          FCurrentPercent := Pct;
-          FPercentToSync := Pct;
-          FDetailSync := Format(TrText('Replacing... (part %d of %d) - %d replacements'),
-            [PartI + 1, TotalParts, FReplacedCount]);
-          if FShowLoadingUI then
-            TfrmSmoothLoading.PostProgressFromWorker(FPercentToSync);
-        end;
-
-        Inc(PartI);
-        LineStart := LineEnd + 1;
-      end;
-    finally
-      FreeAndNil(Merge);
-    end;
-
-    if Terminated then
-    begin
-      FSuccess := False;
-      FErrorMsg := TrText('Operation cancelled.');
-      ForceDeleteScratchPath(FTempFileName);
-      FReplacedCountSync := FReplacedCount;
-      Synchronize(FinishThread);
-      Result := True;
-      Exit;
-    end;
-
-    if FReplaceLimitHit or (not FSuccess) then
-    begin
-      ForceDeleteScratchPath(FTempFileName);
-      FReplacedCountSync := FReplacedCount;
-      Synchronize(FinishThread);
-      Result := True;
-      Exit;
-    end;
-
-    FReplacedCountSync := FReplacedCount;
-    CommitReplaceOutputOnWorker;
-    Synchronize(FinishThread);
-    Result := True;
-    except
-    on E: Exception do
-    begin
-      FErrorMsg := UserErrorText(E, 'FileOperation');
-      FSuccess := False;
-      FReplacedCountSync := FReplacedCount;
-      ForceDeleteScratchPath(FTempFileName);
-      Synchronize(FinishThread);
-      Result := True;
-    end;
-    end;
-  finally
-    FreeAndNil(Merge);
-    FreeAndNil(Idx);
-    FreeAndNil(Src);
-  end;
-end;
-
 procedure TReplaceAllThread.Execute;
 const
   BUF_SIZE = 1024 * 1024; // 1 MB por bloco de leitura
@@ -5706,9 +5461,12 @@ var
 
   // BMH tables
   Shift: TReplaceAllBMHShiftTable;
-  Up: array[0..255] of Byte;
+  { Cada byte procurado, nas duas formas aceitas; iguais quando a caixa importa. }
   Pat: array of Byte;
   PatU: array of Byte;
+  FindUpper: string;
+  UnitN: Integer;
+  CodePage: UINT;
 
   // Buffers
   BufRaw: array of Byte;
@@ -5759,13 +5517,12 @@ var
   function WholeWordAllowedAt(const MatchAbs: Int64; const MatchBuf: Integer): Boolean;
   var
     Kind: TEncodedLineScanKind;
-    UnitN, BeforePos, AfterPos: Integer;
+    BeforePos, AfterPos: Integer;
     Edge: array[0..3] of Byte;
     Ok: Boolean;
   begin
     Result := True;
     Kind := EncodedLineScanKindOf(FEncoding);
-    UnitN := EncodedLineUnitBytes(Kind);
     if UnitN <= 1 then
     begin
       if MatchBuf > 0 then
@@ -5783,12 +5540,6 @@ var
         MMF.ReadBytes(MatchAbs + NeedLen, Edge[0], 1);
         Result := IsWordBoundaryChar(Edge[0]);
       end;
-      Exit;
-    end;
-    { Match must sit on a code-unit boundary. }
-    if (MatchAbs mod UnitN) <> 0 then
-    begin
-      Result := False;
       Exit;
     end;
     if MatchAbs >= UnitN then
@@ -5822,49 +5573,68 @@ var
     end;
   end;
 
-  procedure BuildUpTable;
-  var i: Integer; c: AnsiChar;
-  begin
-    for i := 0 to 255 do
-    begin
-      c := AnsiChar(i);
-      CharUpperBuffA(@c, 1);
-      Up[i] := Byte(c);
-    end;
-  end;
-
   procedure BuildPatternBytes;
-  var i: Integer; b: Byte;
+  var
+    i, k, N: Integer;
+    Ch, Lo, Up: string;
+    B, BL, BU, AllLo, AllUp: AnsiString;
   begin
+    AllLo := '';
+    AllUp := '';
+    if FCaseSensitive then
+    begin
+      AllLo := FFindBytes;
+      AllUp := FFindBytes;
+    end
+    else
+    begin
+      i := 1;
+      while i <= Length(FindUpper) do
+      begin
+        N := 1;
+        if IsLeadChar(FindUpper[i]) and (i < Length(FindUpper)) then N := 2;
+        Ch := Copy(FindUpper, i, N);
+        Inc(i, N);
+        Up := Ch.ToUpper;
+        Lo := Ch.ToLower;
+        B := UnicodeTextToFileBytes(Ch, FEncoding);
+        BL := UnicodeTextToFileBytes(Lo, FEncoding);
+        BU := UnicodeTextToFileBytes(Up, FEncoding);
+        { So' as formas que ocupam os mesmos bytes: o tamanho procurado e' fixo. }
+        if Length(BL) <> Length(B) then BL := B;
+        if Length(BU) <> Length(B) then BU := B;
+        AllLo := AllLo + BL;
+        AllUp := AllUp + BU;
+      end;
+    end;
+    NeedLen := Length(AllLo);
     SetLength(Pat, NeedLen);
     SetLength(PatU, NeedLen);
-    for i := 0 to NeedLen - 1 do
+    for k := 0 to NeedLen - 1 do
     begin
-      b := Byte(AnsiChar(FFindBytes[i + 1]));
-      Pat[i] := b;
-      PatU[i] := Up[b];
+      Pat[k] := Byte(AllLo[k + 1]);
+      PatU[k] := Byte(AllUp[k + 1]);
     end;
+    FindUpper := FindUpper.ToUpper;
   end;
 
   procedure BuildShiftTable;
-  var i: Integer; b: Byte;
+  var
+    i: Integer;
   begin
     for i := 0 to 255 do
       Shift[i] := NeedLen;
     for i := 0 to NeedLen - 2 do
     begin
-      if FCaseSensitive then
-        b := Pat[i]
-      else
-        b := PatU[i];
-      Shift[b] := (NeedLen - 1) - i;
+      Shift[Pat[i]] := (NeedLen - 1) - i;
+      Shift[PatU[i]] := (NeedLen - 1) - i;
     end;
   end;
 
   function BMH_FindFirst(const Buf: PByte; const BufLen: Integer; const AStartIndex: Integer): Integer;
   var
-    i, j, baseIdx: Integer;
-    tb: Byte;
+    i, j: Integer;
+    b: Byte;
   begin
     Result := -1;
     if (NeedLen <= 0) or (BufLen < NeedLen) then Exit;
@@ -5872,35 +5642,38 @@ var
     while i < BufLen do
     begin
       j := NeedLen - 1;
-      if FCaseSensitive then
+      while j >= 0 do
       begin
-        while (j >= 0) do
-        begin
-          baseIdx := i - ((NeedLen - 1) - j);
-          if PByteArray(Buf)^[baseIdx] <> PByteArray(Pat)^[j] then Break;
-          Dec(j);
-        end;
-      end
-      else
-      begin
-        while (j >= 0) do
-        begin
-          baseIdx := i - ((NeedLen - 1) - j);
-          if Up[PByteArray(Buf)^[baseIdx]] <> PByteArray(PatU)^[j] then Break;
-          Dec(j);
-        end;
+        b := Buf[i - (NeedLen - 1) + j];
+        if (b <> Pat[j]) and (b <> PatU[j]) then Break;
+        Dec(j);
       end;
-      if j < 0 then
-      begin
-        Result := i - (NeedLen - 1);
-        Exit;
-      end;
-      if FCaseSensitive then
-        tb := PByteArray(Buf)^[i]
-      else
-        tb := Up[PByteArray(Buf)^[i]];
-      Inc(i, Shift[tb]);
+      if j < 0 then Exit(i - (NeedLen - 1));
+      Inc(i, Shift[Buf[i]]);
     end;
+  end;
+
+  { Os bytes conferem; aqui, se eles sao mesmo o texto: comecam em um caractere e, sem diferenciar
+    maiusculas, nenhum caractere mistura bytes das duas formas. }
+  function IsRealMatch(const MatchAbs: Int64; MatchBuf: Integer): Boolean;
+  var
+    S: AnsiString;
+  begin
+    if UnitN > 1 then
+      Result := MatchAbs mod UnitN = 0
+    else
+      Result := (MatchBuf = 0) or (MbcsTrailingBytes(@WorkBuf[0], MatchBuf, CodePage) = 0);
+    if Result and not FCaseSensitive then
+    begin
+      SetString(S, PAnsiChar(@WorkBuf[MatchBuf]), NeedLen);
+      Result := FileBytesToUnicodeText(S, FEncoding).ToUpper = FindUpper;
+    end;
+  end;
+
+  function Cancelled: Boolean;
+  begin
+    if Terminated or TfrmSmoothLoading.CancelRequested then FCancelled := True;
+    Result := FCancelled;
   end;
 
   procedure WriteFromSource(FromPos, Count: Int64);
@@ -5909,10 +5682,10 @@ var
     Cont: Cardinal;
     ToWrite: Integer;
   begin
-    while Count > 0 do
+    while (Count > 0) and not Cancelled do
     begin
       P := MMF.PtrAt(FromPos, 1, Cont);
-      if P = nil then Exit;
+      if (P = nil) or (Cont = 0) then raise EReadError.Create('ReplaceAll: short read');
       if Int64(Cont) > Count then ToWrite := Integer(Count)
       else ToWrite := Integer(Cont);
       DestWriter.WriteRaw(P, ToWrite);
@@ -5937,14 +5710,8 @@ var
 
 begin
   inherited;
-  if (FOutputOverride = '') and Assigned(frmMain) then
+  if Assigned(frmMain) then
     Synchronize(SyncReleaseSourceHandles);
-  if FSegmented and (FOutputOverride = '') and (FIndexFileName <> '') and
-     FileExists(FIndexFileName) and (UnUtils.GetFileSize(FIndexFileName) >= Int64(INDEX_RECORD_SIZE) * 2) then
-  begin
-    if TrySegmentedReplace then
-      Exit;
-  end;
 
   FTempFileName := AllocateReplaceScratchTemp(FFileName);
   FSuccess := False;
@@ -5993,7 +5760,9 @@ begin
       Exit;
     end;
 
-    BuildUpTable;
+    UnitN := EncodedLineUnitBytes(EncodedLineScanKindOf(FEncoding));
+    if not TryGetCodePageFromEncoding(FEncoding, CodePage) then CodePage := CP_UTF8;
+    FindUpper := NormalizeTextEolForFile(FFindText, FFileName);
     BuildPatternBytes;
     BuildShiftTable;
 
@@ -6003,8 +5772,7 @@ begin
     CurPos := 0;
     LastProgressPos := 0;
 
-    while (not Terminated) and (CurPos < FileSize)
-      and (not TfrmSmoothLoading.CancelRequested) do
+    while (CurPos < FileSize) and not Cancelled do
     begin
       ReadSize := BUF_SIZE;
       if CurPos + ReadSize > FileSize then
@@ -6012,7 +5780,7 @@ begin
       if ReadSize <= 0 then Break;
 
       BytesRead := Integer(MMF.ReadBytes(CurPos, BufRaw[0], Cardinal(ReadSize)));
-      if BytesRead <= 0 then Break;
+      if BytesRead <= 0 then raise EReadError.Create('ReplaceAll: short read');
 
       if TailLen > 0 then
       begin
@@ -6029,11 +5797,12 @@ begin
       end;
 
       WorkLen := Length(WorkBuf);
-      SearchFrom := 0;
+      { O comeco pode ter bytes de um texto ja' trocado no bloco anterior. }
+      SearchFrom := Integer(Max(Int64(0), WritePos - FoundBaseAbs));
 
       while SearchFrom <= WorkLen - NeedLen do
       begin
-        if Terminated then Break;
+        if Cancelled then Break;
 
         FoundIdx := BMH_FindFirst(@WorkBuf[0], WorkLen, SearchFrom);
         if FoundIdx < 0 then Break;
@@ -6041,8 +5810,8 @@ begin
         MatchAbsPos := FoundBaseAbs + Int64(FoundIdx);
         MatchBufIdx := FoundIdx;
 
-        CanReplace := True;
-        if FWholeWord then
+        CanReplace := IsRealMatch(MatchAbsPos, MatchBufIdx);
+        if CanReplace and FWholeWord then
           CanReplace := WholeWordAllowedAt(MatchAbsPos, MatchBufIdx);
 
         if CanReplace then
@@ -6092,7 +5861,10 @@ begin
       end;
     end;
 
-    if Terminated or FReplaceLimitHit then
+    if (WritePos < FileSize) and not FReplaceLimitHit then
+      WriteFromSource(WritePos, FileSize - WritePos);
+
+    if Cancelled or FReplaceLimitHit then
     begin
       FreeAndNil(DestWriter);
       FreeAndNil(MMF);
@@ -6101,15 +5873,12 @@ begin
       if FReplaceLimitHit then
         FErrorMsg := Format(TrText('Replace-all stopped at the safety limit of %d matches. The file was not modified.'),
           [REPLACE_ALL_MATCH_LIMIT])
-      else if Terminated then
+      else
         FErrorMsg := TrText('Operation cancelled.');
       FSuccess := False;
       Synchronize(FinishThread);
       Exit;
     end;
-
-    if WritePos < FileSize then
-      WriteFromSource(WritePos, FileSize - WritePos);
 
     if Assigned(DestWriter) then
     begin
@@ -6247,6 +6016,8 @@ end;
 procedure ShowGeneratedListAndFree(AFiles: TStringList; ARecords: Int64; const AElapsed: string);
 begin
   try
+    { Sem a janela principal (testes), nao ha' a quem mostrar. }
+    if not Assigned(frmMain) then Exit;
     ShowGeneratedFilesDialog(AFiles, ARecords, Format(TrText('ExportDone.Elapsed'), [AElapsed]));
   finally
     AFiles.Free;
@@ -6289,6 +6060,8 @@ var
   ScanKind: TEncodedLineScanKind;
   SrcEnc: string;
   ChunkBaseOfs: Int64;
+  Bom: RawByteString;
+  EndsInBreak: Boolean;
 
   function ForceDeleteLocal(const FileName: string): Boolean;
   var
@@ -6317,33 +6090,20 @@ var
       AOut.WriteBuffer(Pointer(S)^, Length(S));
   end;
 
-  procedure WriteHeader(AOut: TFileStream);
-  var
-    S: AnsiString;
-  begin
-    if FHeader = '' then Exit;
-    S := FHeader;
-    if not (S[Length(S)] in [#10, #13]) then
-      S := S + OutEol;
-    WriteAnsi(AOut, S);
-  end;
-
-  procedure WriteFooter(AOut: TFileStream);
-  var
-    S: AnsiString;
-  begin
-    if FFooter = '' then Exit;
-    S := FFooter;
-    WriteAnsi(AOut, S);
-    if not (S[Length(S)] in [#10, #13]) then
-      WriteAnsi(AOut, OutEol);
-  end;
-
   procedure CloseCurrentOut;
   begin
     if not Assigned(OutStream) then Exit;
-    WriteFooter(OutStream);
+    if (FFooter <> '') and not EndsInBreak then WriteAnsi(OutStream, OutEol);
+    WriteAnsi(OutStream, PartTextBytes(FFooter, SrcEnc, OutEol));
     FreeAndNil(OutStream);
+  end;
+
+  { Cancelamento ou falha: a parte pela metade nao fica no disco. }
+  procedure DropCurrentOut;
+  begin
+    if not Assigned(OutStream) then Exit;
+    FreeAndNil(OutStream);
+    ForceDeleteLocal(OutputPath);
   end;
 
   procedure OpenEntryOut(const AIndex: Integer);
@@ -6353,7 +6113,9 @@ var
     OutputPath := FOutputDir + FEntries[AIndex].FileName;
     ForceDeleteLocal(OutputPath);
     OutStream := TFileStream.Create(OutputPath, fmCreate);
-    WriteHeader(OutStream);
+    if CurrentLine0 = 0 then WriteAnsi(OutStream, Bom);
+    WriteAnsi(OutStream, PartTextBytes(FHeader, SrcEnc, OutEol));
+    EndsInBreak := True;
   end;
 
   function LineBelongsToEntry(const ALine0: Int64; const AIndex: Integer): Boolean;
@@ -6392,9 +6154,7 @@ var
     Consumed := ChunkLen;
     while SearchAt < ChunkLen do
     begin
-      if ((SearchAt and $FFFF) = 0) and
-         (Terminated or TfrmSmoothLoading.CancelRequested) then
-        Exit;
+      if Terminated or TfrmSmoothLoading.CancelRequested then Exit;
       HitTerm := IsEncodedLineTermAt(PByte(Chunk), SearchAt, ChunkBaseOfs + SearchAt,
         ChunkLen, ScanKind, TermB, TermLen);
       if not HitTerm then
@@ -6408,12 +6168,13 @@ var
           if Consumed <= 0 then Consumed := 1;
           Break;
         end;
-        Inc(SearchAt);
+        SearchAt := NextLineTermCandidate(PByte(Chunk), SearchAt + 1, ChunkLen, ScanKind, TermB);
         Continue;
       end;
       EnsureOutForLine(CurrentLine0);
       if Assigned(OutStream) then
         OutStream.WriteBuffer((Chunk + RunStart)^, SearchAt - RunStart + TermLen);
+      EndsInBreak := True;
       RunStart := SearchAt + TermLen;
       SearchAt := RunStart;
       Inc(CurrentLine0);
@@ -6425,6 +6186,7 @@ var
       EnsureOutForLine(CurrentLine0);
       if Assigned(OutStream) then
         OutStream.WriteBuffer((Chunk + RunStart)^, Consumed - RunStart);
+      EndsInBreak := False;
     end;
     ChunkBaseOfs := ChunkBaseOfs + Consumed;
   end;
@@ -6464,6 +6226,8 @@ begin
   LastPostedPercent := -1;
   FCurrentPercent := 0;
   ChunkBaseOfs := 0;
+  Bom := FileBomBytes(FOriginalFileName);
+  EndsInBreak := True;
 
   try
     try
@@ -6478,14 +6242,14 @@ begin
       if LineBelongsToEntry(0, 0) then
         OpenEntryOut(0);
 
-      AbsOffset := 0;
+      AbsOffset := Length(Bom);
       while (AbsOffset < FileSize) and (not Terminated) and
             (not TfrmSmoothLoading.CancelRequested) do
       begin
         P := MMF.PtrAt(AbsOffset, 1, Contiguous);
         if (P = nil) or (Contiguous = 0) then
-          Break;
-        if Contiguous > Cardinal(FileSize - AbsOffset) then
+          raise EReadError.Create('SplitFile: short read');
+        if Int64(Contiguous) > FileSize - AbsOffset then
           Contiguous := Cardinal(FileSize - AbsOffset);
         ChunkBaseOfs := AbsOffset;
         ProcessChunk(PAnsiChar(P), Integer(Contiguous));
@@ -6496,18 +6260,19 @@ begin
         UpdateProgressIfNeeded;
       end;
 
-      CloseCurrentOut;
       FSuccess := (not Terminated) and (not TfrmSmoothLoading.CancelRequested);
+      if FSuccess then CloseCurrentOut;
     except
       on E: Exception do
       begin
+        FSuccess := False;
         FErrorMsg := UserErrorText(E, 'FileOperation');
         LogAsync(FastFileRuntimeLogPath, '[SplitFileThread] ' + E.Message);
         Synchronize(SyncError);
       end;
     end;
   finally
-    CloseCurrentOut;
+    DropCurrentOut;
     FreeAndNil(MMF);
   end;
   Synchronize(SyncFinish);
@@ -6675,6 +6440,7 @@ end;
 procedure TSplitByPatternThread.SyncError;
 begin
   if FAutoHide then TfrmSmoothLoading.HideLoading;
+  if not Assigned(frmMain) then Exit;
   FastFileMsgInfo(TrText('Split Error: ') + FErrorMsg);
 end;
 
@@ -6683,6 +6449,7 @@ var
   OpName: String;
 begin
   if FAutoHide then TfrmSmoothLoading.HideLoading;
+  if not Assigned(frmMain) then Exit;
   if FSuccess then
   begin
     if FRegexOp = roSplit then
@@ -6724,11 +6491,10 @@ var
   MMF: TMMFReader;
   W: TBufferedTextWriter;
   FSize: Int64;
-  Pos, ReadPos: Int64;
-  LineBuffer: AnsiString;
-  P: PByte;
-  Contiguous: Cardinal;
-  LineLength: Integer;
+  Pos: Int64;
+  { A linha na janela de leitura: o texto e os bytes com a quebra dela. }
+  LineP: PAnsiChar;
+  TextLen, RawLen: Integer;
   PartIndex: Integer;
   IsMatch: Boolean;
   DoneLines: Int64;
@@ -6739,24 +6505,40 @@ var
   LineStr: String;
   Matches: Variant;
   MatchIdx: Integer;
-  OutLine: AnsiString;
   OpSuffix, DirPath, BaseName, ExtPart: String;
   CancelNow: Boolean;
-  LastDetailTick: Cardinal;
   Detail: string;
   TermB: Byte;
   OutEol: AnsiString;
+  Enc: string;
+  ScanKind: TEncodedLineScanKind;
+  CodePage: UINT;
+  Bom: RawByteString;
+  Needle, NewBytes, CrBytes: AnsiString;
+  NeedleShift: TBMHByteShiftTable;
+  ViewP: PByte;
+  ViewPos: Int64;
+  ViewLen: Cardinal;
+  EndsInBreak: Boolean;
+
+  procedure WriteText(const S: AnsiString);
+  begin
+    if S <> '' then W.WriteRaw(Pointer(S), Length(S));
+  end;
+
+  procedure ClosePart;
+  begin
+    if not Assigned(W) then Exit;
+    if (FFooter <> '') and not EndsInBreak then WriteText(OutEol);
+    WriteText(PartTextBytes(FFooter, Enc, OutEol));
+    FreeAndNil(W);
+  end;
 
   procedure OpenNewPart;
   var
     PartDirPath, PartBaseName, PartExtPart: String;
   begin
-    if Assigned(W) then
-    begin
-      if FFooter <> '' then
-        W.WriteLine(AnsiString(FFooter));
-      FreeAndNil(W);
-    end;
+    ClosePart;
 
     Inc(PartIndex);
     PartDirPath := ExtractFilePath(FSourceFileName);
@@ -6766,45 +6548,143 @@ var
     OutputPath := IncludeTrailingPathDelimiter(PartDirPath) + PartBaseName + Format('.part%.3d', [PartIndex]) + PartExtPart;
 
     W := TBufferedTextWriter.Create(OutputPath, 4 * 1024 * 1024);
-    W.LineBreak := OutEol;
-    if FHeader <> '' then
-      W.WriteLine(AnsiString(FHeader));
+    if PartIndex = 1 then WriteText(Bom);
+    WriteText(PartTextBytes(FHeader, Enc, OutEol));
+    EndsInBreak := True;
   end;
 
-  { Read the next line from MMF into LineBuffer, stripping CR/LF.
-    Returns False when the file is exhausted. }
+  procedure WriteSourceLine;
+  begin
+    W.WriteRaw(LineP, RawLen);
+    EndsInBreak := RawLen > TextLen;
+  end;
+
+  { A proxima linha, inteira na janela de leitura. False no fim do arquivo. }
   function ReadNextLine: Boolean;
+  var
+    I, TermLen, EolLen, UnitN: Integer;
+    Found: Boolean;
   begin
     Result := False;
-    LineLength := 0;
-    ReadPos := Pos;
-    while (ReadPos + LineLength < FSize) do
+    if Pos >= FSize then Exit;
+    I := 0;
+    Found := False;
+    TermLen := 0;
+    if (ViewP = nil) or (Pos >= ViewPos + ViewLen) then
     begin
-      P := MMF.PtrAt(ReadPos + LineLength, 1, Contiguous);
-      if not Assigned(P) then Break;
-      if P^ = TermB then
-      begin
-        Inc(LineLength);
-        Break;
-      end;
-      Inc(LineLength);
+      ViewP := MMF.PtrAt(Pos, 1, ViewLen);
+      ViewPos := Pos;
     end;
+    repeat
+      if (ViewP = nil) or (ViewLen = 0) then raise EReadError.Create('SplitByPattern: short read');
+      LineP := PAnsiChar(ViewP) + (Pos - ViewPos);
+      RawLen := Integer(ViewPos + ViewLen - Pos);
+      while I < RawLen do
+      begin
+        if IsEncodedLineTermAt(PByte(LineP), I, Pos + I, RawLen, ScanKind, TermB, TermLen) then
+        begin
+          Found := True;
+          Break;
+        end;
+        I := NextLineTermCandidate(PByte(LineP), I + 1, RawLen, ScanKind, TermB);
+      end;
+      if Found or (Pos + RawLen >= FSize) then Break;
+      { A linha passa do fim da janela: uma que comece nela e seja maior. }
+      if Terminated or TfrmSmoothLoading.CancelRequested then Exit;
+      I := Max(0, I - 4);
+      ViewP := MMF.PtrAt(Pos, LargerViewFor(RawLen, FSize - Pos), ViewLen);
+      ViewPos := Pos;
+      if (ViewP <> nil) and (Int64(ViewLen) <= RawLen) then
+        raise EReadError.Create('SplitByPattern: short read');
+    until False;
 
-    if LineLength = 0 then Exit;
-
-    SetLength(LineBuffer, LineLength);
-    P := MMF.PtrAt(Pos, LineLength, Contiguous);
-    if Assigned(P) and (Contiguous >= Cardinal(LineLength)) then
-      Move(P^, Pointer(LineBuffer)^, LineLength)
-    else
-      MMF.ReadBytes(Pos, Pointer(LineBuffer)^, LineLength);
-
-    Inc(Pos, LineLength);
-
-    while (Length(LineBuffer) > 0) and (LineBuffer[Length(LineBuffer)] in [#10, #13]) do
-      SetLength(LineBuffer, Length(LineBuffer) - 1);
-
+    TextLen := RawLen;
+    if Found then
+    begin
+      UnitN := EncodedLineUnitBytes(ScanKind);
+      RawLen := I + TermLen;
+      TextLen := (RawLen div UnitN) * UnitN - UnitN;
+      { CR LF: o CR tambem e' da quebra. }
+      EolLen := Length(CrBytes);
+      if (TermB = 10) and (TextLen >= EolLen) and
+        CompareMem(LineP + TextLen - EolLen, Pointer(CrBytes), EolLen) then
+        Dec(TextLen, EolLen);
+    end;
+    Inc(Pos, RawLen);
     Result := True;
+  end;
+
+  function LineText: string;
+  var
+    S: AnsiString;
+  begin
+    SetString(S, LineP, TextLen);
+    Result := FileBytesToUnicodeText(S, Enc);
+  end;
+
+  { Posicao do texto procurado na linha a partir de AFrom, sempre no comeco de um caractere. }
+  function FindNeedle(AFrom: Integer): Integer;
+  begin
+    Result := AFrom;
+    repeat
+      Result := BMHFindBytesPAnsi(LineP, TextLen, Result, Needle, NeedleShift);
+      if Result < 0 then Exit;
+      if ScanKind <> elskByte then
+      begin
+        if Result mod EncodedLineUnitBytes(ScanKind) = 0 then Exit;
+      end
+      else if (Result = 0) or (MbcsTrailingBytes(PByte(LineP), Result, CodePage) = 0) then Exit;
+      Inc(Result);
+    until False;
+  end;
+
+  function LineMatches: Boolean;
+  begin
+    if FIsRegex then
+      Result := RegObj.Test(LineText)
+    else
+      Result := (Needle <> '') and (FindNeedle(0) >= 0);
+  end;
+
+  { A linha com as trocas. O que nao muda sai com os mesmos bytes. }
+  procedure WriteReplacedLine;
+  var
+    At, Next: Integer;
+    NewText: string;
+  begin
+    if FIsRegex then
+    begin
+      LineStr := LineText;
+      NewText := String(RegObj.Replace(LineStr, FReplacement));
+      if NewText = LineStr then
+        W.WriteRaw(LineP, TextLen)
+      else
+        WriteText(UnicodeTextToFileBytes(NewText, Enc));
+    end
+    else
+    begin
+      At := 0;
+      if Needle <> '' then
+      begin
+        Next := FindNeedle(0);
+        while Next >= 0 do
+        begin
+          W.WriteRaw(LineP + At, Next - At);
+          WriteText(NewBytes);
+          At := Next + Length(Needle);
+          Next := FindNeedle(At);
+        end;
+      end;
+      W.WriteRaw(LineP + At, TextLen - At);
+    end;
+    W.WriteRaw(LineP + TextLen, RawLen - TextLen);
+  end;
+
+  { Resultado pela metade nao fica no disco. }
+  procedure DropOutput(const APath: string);
+  begin
+    FreeAndNil(W);
+    if APath <> '' then ForceDeleteScratchPath(APath);
   end;
 
 begin
@@ -6813,9 +6693,24 @@ begin
   W := nil;
   PartIndex := 0;
   CancelNow := False;
-  LastDetailTick := 0;
   TermB := LineTermByteForFile(FSourceFileName);
-  OutEol := OutputEolForFile(FSourceFileName);
+  Enc := DetectTextFileEncoding(FSourceFileName);
+  ScanKind := EncodedLineScanKindOf(Enc);
+  OutEol := OutputEolBytesForFile(FSourceFileName, Enc);
+  Bom := FileBomBytes(FSourceFileName);
+  if not TryGetCodePageFromEncoding(Enc, CodePage) then CodePage := CP_UTF8;
+  CrBytes := UnicodeTextToFileBytes(#13, Enc);
+  Needle := UnicodeTextToFileBytes(FPattern, Enc);
+  NewBytes := UnicodeTextToFileBytes(FReplacement, Enc);
+  for MatchIdx := 0 to 255 do
+    NeedleShift[MatchIdx] := Max(1, Length(Needle));
+  for MatchIdx := 1 to Length(Needle) - 1 do
+    NeedleShift[Byte(Needle[MatchIdx])] := Length(Needle) - MatchIdx;
+  ViewP := nil;
+  ViewPos := 0;
+  ViewLen := 0;
+  EndsInBreak := True;
+  OutputPath := '';
 
   if FIsRegex then
   begin
@@ -6829,8 +6724,10 @@ begin
     except
       on E: Exception do
       begin
-        FErrorMsg := 'Invalid Regex: ' + E.Message;
+        LogAsync(FastFileRuntimeLogPath, '[SplitByPatternThread] ' + E.Message);
+        FErrorMsg := TrText('Invalid Regex:') + ' ' + FPattern;
         Synchronize(SyncError);
+        RegObj := Unassigned;
         CoUninitialize;
         Exit;
       end;
@@ -6842,7 +6739,7 @@ begin
       begin
       MMF := TMMFReader.Create(FSourceFileName);
       FSize := MMF.FileSize;
-      Pos := 0;
+      Pos := Length(Bom);
       DoneLines := 0;
 
       { �� SPLIT MODE (original behaviour) ����������������������������������� }
@@ -6854,20 +6751,9 @@ begin
         begin
           if not ReadNextLine then Break;
 
-          IsMatch := False;
-          if Length(LineBuffer) > 0 then
-          begin
-            if FIsRegex then
-              IsMatch := RegObj.Test(String(LineBuffer))
-            else
-              IsMatch := PosBMH(FPattern, LineBuffer) > 0;
-          end;
-
-          if IsMatch then
+          if LineMatches then
             OpenNewPart;
-
-          if Assigned(W) then
-            W.WriteLine(LineBuffer);
+          WriteSourceLine;
 
           Inc(DoneLines);
           if (DoneLines and 2047) = 0 then
@@ -6884,22 +6770,18 @@ begin
                    UnUtils.FormatNumber(Pos), UnUtils.FormatNumber(FSize),
                    ExtractFileName(OutputPath)]);
                 TfrmSmoothLoading.PostProgressWithDetailFromWorker(FPercentToSync, Detail);
-                LastDetailTick := GetTickCount;
               end;
             end;
           end;
         end;
 
-        if Assigned(W) then
-        begin
-          if FFooter <> '' then
-            W.WriteLine(AnsiString(FFooter));
-          FreeAndNil(W);
-        end;
-
         FPartCount := PartIndex;
         CancelNow := TfrmSmoothLoading.CancelRequested;
         FSuccess := (not Terminated) and (not CancelNow);
+        if FSuccess then
+          ClosePart
+        else
+          DropOutput(OutputPath);
       end
 
       { �� SINGLE-FILE REGEX OPS: match / test / replace / filter ������������ }
@@ -6922,12 +6804,11 @@ begin
 
         W := TBufferedTextWriter.Create(FResultOutputPath, 4 * 1024 * 1024);
         W.LineBreak := OutEol;
+        WriteText(Bom);
 
         while (Pos < FSize) and (not Terminated) and (not TfrmSmoothLoading.CancelRequested) do
         begin
           if not ReadNextLine then Break;
-
-          LineStr := String(LineBuffer);
 
           case FRegexOp of
 
@@ -6936,21 +6817,20 @@ begin
             begin
               if FIsRegex then
               begin
-                Matches := RegObj.Execute(LineStr);
+                Matches := RegObj.Execute(LineText);
                 for MatchIdx := 0 to Matches.Count - 1 do
                 begin
                   if TfrmSmoothLoading.CancelRequested then Break;
-                  OutLine := AnsiString(String(Matches.Item(MatchIdx).Value));
-                  W.WriteLine(OutLine);
+                  W.WriteLine(UnicodeTextToFileBytes(String(Matches.Item[MatchIdx].Value), Enc));
                   Inc(FPartCount);
                 end;
               end
               else
               begin
                 { Substring match: no way to "extract", fall back to filter }
-                if PosBMH(FPattern, LineBuffer) > 0 then
+                if LineMatches then
                 begin
-                  W.WriteLine(LineBuffer);
+                  WriteSourceLine;
                   Inc(FPartCount);
                 end;
               end;
@@ -6959,38 +6839,28 @@ begin
             { test ? write "true" or "false" for every input line }
             roTest:
             begin
-              if FIsRegex then
-                IsMatch := RegObj.Test(LineStr)
-              else
-                IsMatch := PosBMH(FPattern, LineBuffer) > 0;
+              IsMatch := LineMatches;
               if IsMatch then
-                W.WriteLine(AnsiString('true'))
+                W.WriteLine(UnicodeTextToFileBytes('true', Enc))
               else
-                W.WriteLine(AnsiString('false'));
+                W.WriteLine(UnicodeTextToFileBytes('false', Enc));
               Inc(FPartCount);
             end;
 
             { replace ? apply regex Replace to every line and write the result }
             roReplace:
             begin
-              if FIsRegex then
-                OutLine := AnsiString(String(RegObj.Replace(LineStr, FReplacement)))
-              else
-                OutLine := AnsiString(StringReplace(String(LineBuffer), FPattern, FReplacement, [rfReplaceAll]));
-              W.WriteLine(OutLine);
+              WriteReplacedLine;
               Inc(FPartCount);
             end;
 
             { filter ? keep only lines where the regex matches }
             roFilter:
             begin
-              if FIsRegex then
-                IsMatch := RegObj.Test(LineStr)
-              else
-                IsMatch := PosBMH(FPattern, LineBuffer) > 0;
+              IsMatch := LineMatches;
               if IsMatch then
               begin
-                W.WriteLine(LineBuffer);
+                WriteSourceLine;
                 Inc(FPartCount);
               end;
             end;
@@ -7012,15 +6882,17 @@ begin
                    UnUtils.FormatNumber(Pos), UnUtils.FormatNumber(FSize),
                    ExtractFileName(FResultOutputPath)]);
                 TfrmSmoothLoading.PostProgressWithDetailFromWorker(FPercentToSync, Detail);
-                LastDetailTick := GetTickCount;
               end;
             end;
           end;
         end; { while }
 
-        FreeAndNil(W);
         CancelNow := TfrmSmoothLoading.CancelRequested;
         FSuccess := (not Terminated) and (not CancelNow);
+        if FSuccess then
+          FreeAndNil(W)
+        else
+          DropOutput(FResultOutputPath);
       end; { single-file ops }
       end;
 
@@ -7029,13 +6901,22 @@ begin
       begin
         FSuccess := False;
         FErrorMsg := DiskOperationFailureMessage(E);
-        if Assigned(W) then FreeAndNil(W);
-        Synchronize(SyncError);
+        LogAsync(FastFileRuntimeLogPath, '[SplitByPatternThread] ' + E.Message);
+        if Assigned(W) then
+        begin
+          if FRegexOp = roSplit then
+            DropOutput(OutputPath)
+          else
+            DropOutput(FResultOutputPath);
+        end;
       end;
     end;
   finally
     if Assigned(W) then FreeAndNil(W);
     if Assigned(MMF) then FreeAndNil(MMF);
+    { Antes de CoUninitialize: os objetos nao podem ser liberados depois. }
+    Matches := Unassigned;
+    RegObj := Unassigned;
     if FIsRegex then CoUninitialize;
     { Avoid leaking cancel state into the next operation }
     TfrmSmoothLoading.ResetCancel;
@@ -7354,7 +7235,7 @@ begin
         end;
         P := MMF.PtrAt(AbsOffset, 1, Contiguous);
         if (P = nil) or (Contiguous = 0) then Break;
-        if Contiguous > Cardinal(FileSize - AbsOffset) then
+        if Int64(Contiguous) > FileSize - AbsOffset then
           Contiguous := Cardinal(FileSize - AbsOffset);
         i := 0;
         Consumed := Integer(Contiguous);
@@ -7372,7 +7253,7 @@ begin
               Break;
             end;
             LastWasTerm := False;
-            Inc(i);
+            i := NextLineTermCandidate(P, i + 1, Integer(Contiguous), ScanKind, TermB);
             Continue;
           end;
           Inc(Result);
@@ -7626,6 +7507,7 @@ begin
   sw.Stop;
   if FAutoHide and FShowLoadingUI then
     SyncHideLoading;
+  if not Assigned(frmMain) then Exit;
   if FSuccess then
   begin
     TimeStr := sw.FormatMillisecondsToDateTime(sw.ElapsedMilliseconds);
@@ -7661,6 +7543,8 @@ var
   ScanKind: TEncodedLineScanKind;
   SrcEnc: string;
   ChunkBaseOfs: Int64;
+  Bom: RawByteString;
+  EndsInBreak: Boolean;
 
   function PartShouldExport(const PartIndex1Based: Integer): Boolean;
   begin
@@ -7707,38 +7591,25 @@ var
       Inc(Result);
   end;
 
-  procedure WritePartHeader(AOut: TFileStream);
-  var
-    StrHeader: AnsiString;
+  procedure WriteBytes(const S: AnsiString);
   begin
-    if FHeader = '' then Exit;
-    if (Length(FHeader) > 0) and not (FHeader[Length(FHeader)] in [#10, #13]) then
-      StrHeader := FHeader + OutEol
-    else
-      StrHeader := FHeader;
-    if Length(StrHeader) > 0 then
-      AOut.WriteBuffer(Pointer(StrHeader)^, Length(StrHeader));
-  end;
-
-  procedure WritePartFooter(AOut: TFileStream);
-  var
-    StrFooter, StrCrLf: AnsiString;
-  begin
-    if FFooter = '' then Exit;
-    StrFooter := FFooter;
-    AOut.WriteBuffer(Pointer(StrFooter)^, Length(StrFooter));
-    if not (FFooter[Length(FFooter)] in [#10, #13]) then
-    begin
-      StrCrLf := OutEol;
-      AOut.WriteBuffer(Pointer(StrCrLf)^, Length(StrCrLf));
-    end;
+    if S <> '' then OutStream.WriteBuffer(Pointer(S)^, Length(S));
   end;
 
   procedure CloseCurrentPart;
   begin
     if not Assigned(OutStream) then Exit;
-    WritePartFooter(OutStream);
+    if (FFooter <> '') and not EndsInBreak then WriteBytes(OutEol);
+    WriteBytes(PartTextBytes(FFooter, SrcEnc, OutEol));
     FreeAndNil(OutStream);
+  end;
+
+  { Cancelamento ou falha: a parte pela metade nao fica no disco. }
+  procedure DropCurrentPart;
+  begin
+    if not Assigned(OutStream) then Exit;
+    FreeAndNil(OutStream);
+    ForceDeleteLocal(PartPath);
   end;
 
   procedure EnterPart(const PartIndex1Based: Integer);
@@ -7748,7 +7619,9 @@ var
     PartPath := OutputFractionPath(PartIndex1Based);
     ForceDeleteLocal(PartPath);
     OutStream := TFileStream.Create(PartPath, fmCreate);
-    WritePartHeader(OutStream);
+    if PartIndex1Based = 1 then WriteBytes(Bom);
+    WriteBytes(PartTextBytes(FHeader, SrcEnc, OutEol));
+    EndsInBreak := True;
     if FSuccessFirstPath = '' then
       FSuccessFirstPath := PartPath;
     FSuccessLastPath := PartPath;
@@ -7778,11 +7651,12 @@ var
           if Consumed <= 0 then Consumed := 1;
           Break;
         end;
-        Inc(SearchAt);
+        SearchAt := NextLineTermCandidate(PByte(Chunk), SearchAt + 1, ChunkLen, ScanKind, TermB);
         Continue;
       end;
       if Assigned(OutStream) then
         OutStream.WriteBuffer((Chunk + RunStart)^, SearchAt - RunStart + TermLen);
+      EndsInBreak := True;
       RunStart := SearchAt + TermLen;
       SearchAt := RunStart;
       Inc(LinesWritten);
@@ -7797,7 +7671,10 @@ var
     if SearchAt >= ChunkLen then
       Consumed := ChunkLen;
     if Assigned(OutStream) and (RunStart < Consumed) then
+    begin
       OutStream.WriteBuffer((Chunk + RunStart)^, Consumed - RunStart);
+      EndsInBreak := False;
+    end;
     ChunkBaseOfs := ChunkBaseOfs + Consumed;
   end;
 
@@ -7836,6 +7713,8 @@ begin
   ScanKind := EncodedLineScanKindOf(SrcEnc);
   OutEol := OutputEolBytesForFile(FSourceFileName, SrcEnc);
   ChunkBaseOfs := 0;
+  Bom := FileBomBytes(FSourceFileName);
+  EndsInBreak := True;
   FExportedCount := 0;
 
   if (FPartCount < 2) or (FPartFrom < 1) or (FPartTo > FPartCount) or (FPartFrom > FPartTo) then
@@ -7875,7 +7754,7 @@ begin
         raise EUserError.Create(TrText('Source file is empty.'));
 
       FCurrentPercent := 0;
-      AbsOffset := 0;
+      AbsOffset := Length(Bom);
       LastPostedPercent := -1;
       LastProgressTick := 0;
       PartIdx := 0;
@@ -7886,8 +7765,9 @@ begin
       while (AbsOffset < FileSize) and (not Terminated) and (not TfrmSmoothLoading.CancelRequested) do
       begin
         P := MMF.PtrAt(AbsOffset, 1, Contiguous);
-        if (P = nil) or (Contiguous = 0) then Break;
-        if Contiguous > Cardinal(FileSize - AbsOffset) then
+        if (P = nil) or (Contiguous = 0) then
+          raise EReadError.Create('SplitFileFraction: short read');
+        if Int64(Contiguous) > FileSize - AbsOffset then
           Contiguous := Cardinal(FileSize - AbsOffset);
         ChunkBaseOfs := AbsOffset;
         ProcessChunk(PAnsiChar(P), Integer(Contiguous));
@@ -7897,6 +7777,7 @@ begin
         UpdateProgressIfNeeded;
       end;
 
+      if Terminated or TfrmSmoothLoading.CancelRequested then SysUtils.Abort;
       CloseCurrentPart;
 
       if (FileSize > 0) and (FCurrentPercent < 100) then
@@ -7920,13 +7801,13 @@ begin
       begin
         FErrorMsg := DiskOperationFailureMessage(E);
         LogAsync(FastFileRuntimeLogPath, '[SplitFileFractionThread] ' + E.Message);
-        CloseCurrentPart;
+        DropCurrentPart;
         if Assigned(MMF) then FreeAndNil(MMF);
         Synchronize(SyncError);
       end;
     end;
   finally
-    CloseCurrentPart;
+    DropCurrentPart;
     if Assigned(MMF) then FreeAndNil(MMF);
     TfrmSmoothLoading.ResetCancel;
   end;

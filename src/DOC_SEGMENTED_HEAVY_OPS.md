@@ -1,5 +1,7 @@
 # FastFile — Processamento segmentado por linhas (operações pesadas)
 
+> **Desde a 3.0.5.330, o Substituir tudo não usa mais o modo segmentado.** Ele lê e grava em uma passagem só, com qualquer tamanho de arquivo, sem perder ocorrências entre duas partes. O modo segmentado vale só para a exclusão em lote. O que segue sobre o Substituir tudo (`TrySegmentedReplace`) é histórico.
+
 **Documento de arquitetura e operação**  
 Versão do produto de referência: `2.1.7.21`  
 Ambiente: Delphi 7 / Win32 (processo 32-bit)  

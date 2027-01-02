@@ -173,7 +173,7 @@ begin
       P := MMF.PtrAt(AbsOffset, 1, Contiguous);
       if (P = nil) or (Contiguous = 0) then
         Break;
-      if Contiguous > Cardinal(Total - AbsOffset) then
+      if Int64(Contiguous) > Total - AbsOffset then
         Contiguous := Cardinal(Total - AbsOffset);
       if Contiguous > Cardinal(High(Integer)) then
         Contiguous := Cardinal(High(Integer));

@@ -10,7 +10,7 @@ const
   APPLICATION_NAME = 'FastFile';
   APPLICATION_EDITION = 'Professional';
   APPLICATION_DISPLAY_NAME = APPLICATION_NAME + ' ' + APPLICATION_EDITION;
-  APPLICATION_VERSION = '3.0.5.329';
+  APPLICATION_VERSION = '3.0.5.330';
   APPLICATION_FULLNAME = 'Professional editor for huge text files';
   APPLICATION_DEVELOPER = 'Copyright (c) 2025 - 2026, Hamden Vogel.' + #13#10 + 'All rights reserved.';
   ASKIN_INI = 'ASkin.ini';
@@ -483,7 +483,23 @@ const
     '*******************************************************'#13#10 +
     ''#13#10 +
     '-------------------------------------------------------'#13#10 +
-    '  v3.0.5.329  (2027-01-01)  (current)'#13#10 +
+    '  v3.0.5.330  (2027-01-01)  (current)'#13#10 +
+    '-------------------------------------------------------'#13#10 +
+    '  Fixed, files over 4 GB: splitting by lines or into equal parts'#13#10 +
+    '    could stop early and still report success. Counting lines and'#13#10 +
+    '    reading UTF-16 files had the same limit.'#13#10 +
+    '  Replace All: Cancel keeps the original file, repeated text such'#13#10 +
+    '    as -- is no longer replaced twice, accents follow Match case'#13#10 +
+    '    off, and big files no longer seem frozen. Files over 100 MB'#13#10 +
+    '    with a full line index can be replaced again.'#13#10 +
+    '  Split by pattern and regex tools: UTF-16 files, accents, very'#13#10 +
+    '    long lines, and line breaks kept as they were. Extracting'#13#10 +
+    '    regex matches works.'#13#10 +
+    '  Split: header and footer use the encoding of the file.'#13#10 +
+    '  Deleting, editing and merging lines: about 4 times faster.'#13#10 +
+    ''#13#10 +
+    '-------------------------------------------------------'#13#10 +
+    '  v3.0.5.329  (2027-01-01)'#13#10 +
     '-------------------------------------------------------'#13#10 +
     '  Messages that appeared in English in every language are now'#13#10 +
     '    translated: searching in FastMerge, a line too long to edit,'#13#10 +

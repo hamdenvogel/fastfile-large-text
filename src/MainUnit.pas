@@ -30315,10 +30315,7 @@ begin
   if EffPath = '' then Exit;
   if FastFileMessageBox(
     PChar(TrText('Replace all occurrences of "') + AFind + '" with "' + AReplace + '"?' + #13#10 + #13#10 +
-      TrText('Streaming replace writes a temp file, then swaps it over the original when possible. Free disk space is checked first. A safety limit on match count applies. This cannot be undone.') +
-      iff(EffectiveUseSegmentedHeavyOps(GetFileSize(EffPath), totalLines, 0),
-        #13#10 + #13#10 + TrText('Line-segmented mode is ON: Replace All runs on line-aligned parts; matches that span a part boundary may be missed.'),
-        '') + #13#10 + #13#10 +
+      TrText('Streaming replace writes a temp file, then swaps it over the original when possible. Free disk space is checked first. A safety limit on match count applies. This cannot be undone.') + #13#10 + #13#10 +
       TrText('Continue?')),
     PChar(TrText('Replace All')), MB_YESNO or MB_ICONQUESTION) <> IDYES then
     Exit;
@@ -30327,13 +30324,7 @@ begin
   TReplaceAllThread.Create(EffPath,
     AFind, AReplace,
     ACaseSensitive, False,
-    True, True,
-    EffectiveUseSegmentedHeavyOps(GetFileSize(EffPath), totalLines, 0) and HasDenseLineIndexOnDisk,
-    FastFileExeDirPath(TEMPFILE),
-    250000,
-    '',
-    False,
-    True);
+    True, True);
   UpdateStatusBar(TrText('Assistant.Status.ReplaceAll'), iaRight);
 end;
 
@@ -58393,7 +58384,7 @@ begin
         Inc(I, TermLen);
       end
       else
-        Inc(I);
+        I := NextLineTermCandidate(@Buf[0], I + 1, N, Kind, Term);
     end;
     Inc(Pos0, ScanEnd);
   end;
@@ -60257,10 +60248,7 @@ begin
           end;
           if FastFileMessageBox(
             PChar(TrText('Replace all occurrences of "') + Frm.GetFindText + '"?' + #13#10 + #13#10 +
-              TrText('Streaming replace writes a temp file, then swaps it over the original when possible. Free disk space is checked first. A safety limit on match count applies. This cannot be undone.') +
-              iff(EffectiveUseSegmentedHeavyOps(GetFileSize(EffPath), totalLines, 0),
-                #13#10 + #13#10 + TrText('Line-segmented mode is ON: Replace All runs on line-aligned parts; matches that span a part boundary may be missed.'),
-                '') + #13#10 + #13#10 +
+              TrText('Streaming replace writes a temp file, then swaps it over the original when possible. Free disk space is checked first. A safety limit on match count applies. This cannot be undone.') + #13#10 + #13#10 +
               TrText('Continue?')),
             PChar(TrText('Replace All')), MB_YESNO or MB_ICONQUESTION) = IDYES then
           begin
@@ -60269,13 +60257,7 @@ begin
             TReplaceAllThread.Create(EffPath,
               Frm.GetFindText, Frm.GetReplaceText,
               Frm.GetCaseSensitive, Frm.GetWholeWord,
-              True, True,
-              EffectiveUseSegmentedHeavyOps(GetFileSize(EffPath), totalLines, 0) and HasDenseLineIndexOnDisk,
-              FastFileExeDirPath(TEMPFILE),
-              250000,
-              '',
-              False,
-              True);
+              True, True);
             Done := True;
           end;
         end;
