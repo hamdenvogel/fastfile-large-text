@@ -6,7 +6,7 @@ program AiServerTest;
 {$APPTYPE CONSOLE}
 
 uses
-  System.SysUtils, System.Classes, System.JSON, IdHTTPServer, IdContext, IdCustomHTTPServer,
+  Winapi.Windows, System.SysUtils, System.Classes, System.JSON, IdHTTPServer, IdContext, IdCustomHTTPServer,
   IdSocketHandle, IdGlobal, uUserPrefs, uAppLog, uFastFileAIClient;
 
 type
@@ -124,6 +124,8 @@ procedure PayloadChecks;
 var
   J: TJSONObject;
   Prompt: string;
+  C: Char;
+  T0: UInt64;
 
   function Context(ALen: Integer): Integer;
   var
@@ -154,6 +156,20 @@ begin
   finally
     J.Free;
   end;
+  { Every control character, next to each other and at both ends. }
+  Prompt := '';
+  for C := #1 to #40 do Prompt := Prompt + C + C + 'x' + C;
+  J := TJSONObject.ParseJSONValue(TEncoding.UTF8.GetString(
+    BytesOf(FastFileAIBuildPayload(Prompt, 'm')))) as TJSONObject;
+  try
+    Check('control characters', (J <> nil) and (J.GetValue<string>('prompt') = Prompt));
+  finally
+    J.Free;
+  end;
+  { Took minutes when each character copied the whole text again. }
+  T0 := GetTickCount64;
+  FastFileAIBuildPayload(StringOfChar('a', 500000), 'm');
+  Check('long text is quick', GetTickCount64 - T0 < 3000);
   Check('small context', Context(100) = 8192);
   Check('medium context', Context(30000) = 16384);
   Check('context cap', Context(500000) = 32768);
@@ -211,7 +227,7 @@ begin
     PrefAiServer(Url, Model);
     Check('default is blank', (Url = '') and (Model = ''));
   finally
-    DeleteFile(Ini);
+    System.SysUtils.DeleteFile(Ini);
   end;
 end;
 

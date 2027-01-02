@@ -23,7 +23,12 @@ Valem para toda tarefa, tanto funcionalidades novas quanto correções e ajustes
     - **Rápidos e eficientes:** cada teste termina no menor tempo possível, sem perder qualidade: sem esperas fixas, sem repetir preparação cara e com arquivos enormes esparsos ou janelas reduzidas em vez de gravar dezenas de GB. Meça o tempo e corrija o que estiver lento.
     - **Sem executáveis sobrando:** o executável de um teste, com os arquivos da compilação dele, é apagado assim que o teste passa sem erros. Enquanto o teste falha ou está sendo ajustado, o executável fica. Os scripts já fazem isso (`-KeepExe` mantém).
     - **Sem arquivos de teste sobrando:** todo arquivo criado ou usado só pelos testes (um arquivo de 4 GB, por exemplo, com as cópias, os temporários e as pastas dele) também é apagado no fim, depois que os testes passam, para não ocupar espaço no HD à toa. O teste usa uma pasta só dele, apaga cada arquivo grande assim que não precisa mais dele e apaga a pasta ao terminar; os scripts apagam o que restar, mesmo se o teste falhar ou for interrompido. Ao final do trabalho, confira que nada sobrou. Nunca apague arquivos do usuário.
-    - Rode os testes de forma assíncrona, com `tools/run_tests.ps1` (todos, ou `-Tests Nome1,Nome2`) ou `tools/run_diffpanel_tests.ps1` (partes do FastMerge).
+    - **Pontuais:** cada demanda roda só os testes do que ela pode afetar, e não a suíte completa. `tools/run_tests.ps1 -Changed` escolhe pelas units alteradas (`-List` só mostra a escolha; `-Since <commit>` compara com outro ponto).
+      - Mudança em unit comum (`uMMF`, `uTextEncoding`, `uFastLineSearch`, `uI18n`, etc.): acrescente `-Deep`, que inclui os testes que a usam de forma indireta.
+      - Só textos ou documentos: nenhum teste de rotina; se mudou texto da tela, a conferência dos 30 idiomas.
+      - **Suíte completa: só quando o usuário pedir explicitamente.** Antes de entregar uma versão a clientes, ou depois de mudança grande em unit comum, sugira rodá-la e espere a resposta; não rode por conta própria.
+      - Diga no fim quais testes rodaram e o que ficou de fora.
+    - Rode os testes de forma assíncrona, com `tools/run_tests.ps1` (`-Changed`, ou `-Tests Nome1,Nome2`; sem nada, a suíte completa) ou `tools/run_diffpanel_tests.ps1` (partes do FastMerge).
     - As janelas abrem em uma área de trabalho invisível (`tools/hidden_process.ps1`): não aparecem, não tomam o foco e não usam o teclado nem o mouse do usuário. Testes novos e a conferência do próprio FastFile seguem o mesmo caminho.
     - Só mostre uma janela na tela do usuário se não houver outro jeito, e avise antes.
     - Não ocupe todo o processador: prioridade baixa e poucas execuções ao mesmo tempo, como nesses scripts.

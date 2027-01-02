@@ -10,7 +10,7 @@ const
   APPLICATION_NAME = 'FastFile';
   APPLICATION_EDITION = 'Professional';
   APPLICATION_DISPLAY_NAME = APPLICATION_NAME + ' ' + APPLICATION_EDITION;
-  APPLICATION_VERSION = '3.0.5.331';
+  APPLICATION_VERSION = '3.0.5.332';
   APPLICATION_FULLNAME = 'Professional editor for huge text files';
   APPLICATION_DEVELOPER = 'Copyright (c) 2025 - 2026, Hamden Vogel.' + #13#10 + 'All rights reserved.';
   ASKIN_INI = 'ASkin.ini';
@@ -483,7 +483,15 @@ const
     '*******************************************************'#13#10 +
     ''#13#10 +
     '-------------------------------------------------------'#13#10 +
-    '  v3.0.5.331  (2027-01-01)  (current)'#13#10 +
+    '  v3.0.5.332  (2027-01-01)  (current)'#13#10 +
+    '-------------------------------------------------------'#13#10 +
+    '  FastMerge: comparing, merging and searching small files is'#13#10 +
+    '    faster. Memory for reading follows the size of the file.'#13#10 +
+    '  AI assistant: preparing a very long text for the AI no longer'#13#10 +
+    '    takes minutes.'#13#10 +
+    ''#13#10 +
+    '-------------------------------------------------------'#13#10 +
+    '  v3.0.5.331  (2027-01-01)'#13#10 +
     '-------------------------------------------------------'#13#10 +
     '  Delete Duplicate Lines and Extract Frequent Strings: files of'#13#10 +
     '    any size with limited memory, lines kept exactly as they were'#13#10 +

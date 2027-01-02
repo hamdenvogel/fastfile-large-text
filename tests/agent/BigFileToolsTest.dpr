@@ -13,11 +13,6 @@ uses
   uLineStats, uZeroScanExactCount, uTextEncoding, uFastFilePaths, UnConsts,
   uBigTestFile in 'uBigTestFile.pas';
 
-function Part(const AName: string): Boolean;
-begin
-  Result := (ParamCount = 0) or (ParamStr(1) = AName);
-end;
-
 procedure Save(const APath: string; const S: RawByteString);
 var
   T: TFileStream;

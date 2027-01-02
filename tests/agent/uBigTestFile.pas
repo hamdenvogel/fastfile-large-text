@@ -37,6 +37,7 @@ var
 
 procedure Check(const AName: string; AOk: Boolean);
 procedure Wait(const AName: string; T: TThread);
+function Part(const AName: string): Boolean;
 procedure Build;
 function Bytes(const S: string): RawByteString;
 { O arquivo APath e' exatamente as linhas AFrom..ATo do modelo? }
@@ -55,6 +56,11 @@ uses
 
 var
   ZeroBuf: TBytes;
+
+function Part(const AName: string): Boolean;
+begin
+  Result := (ParamCount = 0) or (ParamStr(1) = AName);
+end;
 
 procedure Check(const AName: string; AOk: Boolean);
 begin
@@ -224,10 +230,19 @@ end;
 procedure StartTest(const AFolder: string; const ANeed: Int64);
 var
   Free: Int64;
+  H: THandle;
+  Fmt: Word;
+  N: DWORD;
 begin
   Dir := ExtractFilePath(ParamStr(0)) + AFolder + '\';
   if TDirectory.Exists(Dir) then TDirectory.Delete(Dir, True);
   ForceDirectories(Dir);
+  { Pasta compactada: os zeros, quase todo o conteudo, nao vao para o disco. }
+  H := CreateFile(PChar(ExcludeTrailingPathDelimiter(Dir)), GENERIC_READ or GENERIC_WRITE,
+    FILE_SHARE_READ or FILE_SHARE_WRITE, nil, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, 0);
+  Fmt := 1;
+  DeviceIoControl(H, $9C040, @Fmt, SizeOf(Fmt), nil, 0, N, nil);
+  CloseHandle(H);
   F := Dir + 'grande.txt';
   SetLength(ZeroBuf, 4 * 1024 * 1024);
   Free := DiskFree(Ord(UpCase(Dir[1])) - 64);

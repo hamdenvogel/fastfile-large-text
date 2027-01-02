@@ -1465,8 +1465,10 @@ begin
     if Part('winmerge') then WinMergePairs;
     if Part('texts') then FindChecks;
     if Part('export') then ExportChecks;
-    for K := 1 to 4 do
-      if Part('undo' + IntToStr(K)) then SaveUndo(K * 1000, K * 1000 + 24);
+    if Part('undo1') then SaveUndo(1000, 1024);
+    if Part('undo2') then SaveUndo(2000, 2024);
+    if Part('undo3') then SaveUndo(3000, 3024);
+    if Part('undo4') then SaveUndo(4000, 4024);
     if Part('merges1') then RandomMerges(1, 100);
     if Part('merges2') then RandomMerges(101, 200);
     if Part('merges3') then RandomMerges(201, 300);

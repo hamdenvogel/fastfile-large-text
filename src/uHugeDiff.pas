@@ -896,7 +896,8 @@ begin
       Skip := 0;
       Keep := 0;
     end;
-    Cap := Max(AWant, Chunk);
+    { Nunca maior que o arquivo: zerar 12 MB para ler poucos bytes custava mais que comparar. }
+    Cap := Max(Int64(AWant), Min(Int64(Chunk), FSize));
     if Length(FBuf) < Cap then
     begin
       Cap := Cap + Cap div 2;

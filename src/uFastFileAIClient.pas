@@ -159,25 +159,37 @@ end;
 
 function JsonEscapeWide(const W: WideString): WideString;
 var
-  i: Integer;
-  c: WideChar;
+  S: TStringBuilder;
+  C: WideChar;
+  I, From, N: Integer;
+  T: string;
 begin
-  Result := '';
-  for i := 1 to Length(W) do
-  begin
-    c := W[i];
-    case c of
-      '\': Result := Result + '\\';
-      '"': Result := Result + '\"';
-      WideChar(#13): Result := Result + '\r';
-      WideChar(#10): Result := Result + '\n';
-      WideChar(#9): Result := Result + '\t';
-    else
-      if Ord(c) < 32 then
-        Result := Result + WideString('\u') + WideString(IntToHex(Ord(c), 4))
+  T := W;
+  N := Length(T);
+  S := TStringBuilder.Create(N + N div 16 + 16);
+  try
+    From := 1;
+    for I := 1 to N do
+    begin
+      C := T[I];
+      if (Ord(C) >= 32) and (C <> '\') and (C <> '"') then Continue;
+      { Os trechos sem nada a trocar entram de uma vez. }
+      if I > From then S.Append(T, From - 1, I - From);
+      From := I + 1;
+      case C of
+        '\': S.Append('\\');
+        '"': S.Append('\"');
+        #13: S.Append('\r');
+        #10: S.Append('\n');
+        #9: S.Append('\t');
       else
-        Result := Result + c;
+        S.Append('\u').Append(IntToHex(Ord(C), 4));
+      end;
     end;
+    if N >= From then S.Append(T, From - 1, N - From + 1);
+    Result := S.ToString;
+  finally
+    S.Free;
   end;
 end;
 

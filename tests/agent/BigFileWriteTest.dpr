@@ -3,7 +3,8 @@ program BigFileWriteTest;
 { As rotinas que gravam, em um arquivo de mais de 4 GB. O arquivo e' esparso: grupos de linhas de
   texto no comeco, no fim e em volta de 2 GB e de 4 GB, com linhas de ate' 700 MB entre eles. Uma
   posicao guardada em 32 bits aparece como uma linha trocada ou fora do lugar. Depois de cada
-  rotina o arquivo inteiro e' comparado com o modelo, byte a byte. }
+  rotina o arquivo inteiro e' comparado com o modelo, byte a byte.
+  Com um nome no comando, roda so' aquela parte. }
 
 {$APPTYPE CONSOLE}
 
@@ -187,10 +188,10 @@ begin
   Same('fracao', S, Length(M) - Length(M) div cGroups, High(M));
   System.SysUtils.DeleteFile(S);
   { Por padrao, sem gravar as linhas enormes. }
-  Wait('filtrar', TSplitByPatternThread.Create(F, 'acertado', False, True, False, '', '', roFilter));
+  Wait('filtrar', TSplitByPatternThread.Create(F, 'alvo', False, True, False, '', '', roFilter));
   A := 0;
   for I := 0 to High(M) do
-    if Pos(RawByteString('acertado'), M[I].Text) > 0 then
+    if Pos(RawByteString('alvo'), M[I].Text) > 0 then
     begin
       M[A] := M[I];
       Inc(A);
@@ -198,18 +199,24 @@ begin
   Same('filtrar', Dir + 'grande.filtered.txt', 0, A - 1);
 end;
 
+{ Cada parte comeca com o arquivo original e pode rodar sozinha. }
+procedure Fresh(const AName: string; AProc: TProc);
+begin
+  Build;
+  Run(AName, AProc);
+end;
+
 begin
   StartTest('big_test', 11 * cGB);
   try
-    Run('criar', Build);
-    Run('excluir', DoDelete);
-    Run('editar', DoEdit);
-    Run('mesclar delta', DoDelta);
-    Run('substituir', DoReplace);
-    Run('aplicar mescla', DoMergeApply);
-    Run('mesclar arquivos', DoMergeFiles);
-    Run('converter', DoConvert);
-    Run('dividir', DoSplit);
+    if Part('excluir') then Fresh('excluir', DoDelete);
+    if Part('editar') then Fresh('editar', DoEdit);
+    if Part('delta') then Fresh('delta', DoDelta);
+    if Part('substituir') then Fresh('substituir', DoReplace);
+    if Part('aplicar') then Fresh('aplicar', DoMergeApply);
+    if Part('arquivos') then Fresh('arquivos', DoMergeFiles);
+    if Part('converter') then Fresh('converter', DoConvert);
+    if Part('dividir') then Fresh('dividir', DoSplit);
   finally
     EndTest('BigFileWriteTest');
   end;
