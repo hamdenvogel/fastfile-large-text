@@ -48,6 +48,7 @@ if ($Parts) {
 }
 $all = @($all | Where-Object { $alone -notcontains $_ }) + @($all | Where-Object { $alone -contains $_ })
 
+Remove-OldTestRuns
 $logs = Join-Path $env:TEMP ('fastfile_tests\diffpanel_' + (Get-Date -Format 'yyyyMMdd_HHmmss') + "_$PID")
 New-Item -ItemType Directory -Force $logs | Out-Null
 $watch = [Diagnostics.Stopwatch]::StartNew()

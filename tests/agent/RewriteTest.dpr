@@ -9,7 +9,8 @@ program RewriteTest;
 
 uses
   Winapi.Windows, System.SysUtils, System.Classes, System.IOUtils, System.Math, System.StrUtils,
-  Vcl.Forms, uMMF, uSmoothLoading, uMergeApply, uAnonymize, uTextEncoding;
+  Vcl.Forms, uMMF, uSmoothLoading, uMergeApply, uAnonymize, uTextEncoding,
+  System.Generics.Collections, uLineStats, uProgressiveLineScan, uAppLog;
 
 type
   TLines = TArray<RawByteString>;
@@ -502,6 +503,16 @@ begin
     Check('mudou ' + cEncs[E], X <> A);
     Check('sem o e-mail ' + cEncs[E], Pos(Enc('maria@empresa', E), X) = 0);
     Check('sem o CPF ' + cEncs[E], Pos(Enc('123.456.789-09', E), X) = 0);
+    { Com janelas pequenas, divididas entre as threads. }
+    for I := 1 to 6 do
+    begin
+      AnonWindow := 300000 + Random(400000);
+      try
+        Same(Format('janela de %d %s', [AnonWindow, cEncs[E]]), Run(A), X);
+      finally
+        AnonWindow := 16 * 1024 * 1024;
+      end;
+    end;
     R := AnonSwapFile(ajkUndo, F, Dir + 'j.bin', nil);
     Same('desfazer ' + cEncs[E], Get(F), A);
     R := AnonSwapFile(ajkRedo, F, Dir + 'j.bin', nil);
@@ -513,6 +524,281 @@ begin
     B := Bom(E) + Enc(Join(L, #13#10, Cut + 1, High(L), True), E);
     Y := Y + Copy(Run(B), Length(Bom(E)) + 1, MaxInt);
     Same('em pedacos ' + cEncs[E], Y, X);
+  end;
+end;
+
+{ Outro programa segura o arquivo por um instante, como um antivirus: a troca espera. }
+procedure TestBusy;
+var
+  R: TAnonJobResult;
+  A: RawByteString;
+  K: Integer;
+  J: string;
+  T: TThread;
+  H, Map: THandle;
+  View: Pointer;
+begin
+  A := 'Maria 123.456.789-09'#13#10;
+  { 0 e 1: aberto sem compartilhar; 2: mapeado na memoria. }
+  for K := 0 to 2 do
+  begin
+    if K = 0 then J := F else J := Dir + 'j.bin';
+    Put(F, A);
+    Put(Dir + 'j.bin', 'x');
+    if K = 2 then
+      H := CreateFile(PChar(J), GENERIC_READ, FILE_SHARE_READ or FILE_SHARE_WRITE, nil, OPEN_EXISTING, 0, 0)
+    else
+      H := CreateFile(PChar(J), GENERIC_READ, 0, nil, OPEN_EXISTING, 0, 0);
+    Map := 0;
+    View := nil;
+    if K = 2 then
+    begin
+      Map := CreateFileMapping(H, nil, PAGE_READONLY, 0, 0, nil);
+      View := MapViewOfFile(Map, FILE_MAP_READ, 0, 0, 0);
+      CloseHandle(H);
+      H := Map;
+      Check('mapear o arquivo', View <> nil);
+    end;
+    Check('segurar o arquivo', H <> INVALID_HANDLE_VALUE);
+    T := TThread.CreateAnonymousThread(
+      procedure
+      begin
+        Sleep(300);
+        if View <> nil then UnmapViewOfFile(View);
+        CloseHandle(H);
+      end);
+    T.FreeOnTerminate := False;
+    T.Start;
+    R := AnonApplyToFile(F, Dir + 'j.bin', AnonDefaultOptions, 'ANSI', nil, nil, nil);
+    T.WaitFor;
+    T.Free;
+    Check('arquivo em uso por um instante: ' + R.ErrorMsg, R.Success and (Get(F) <> A));
+  end;
+end;
+
+{ A contagem em blocos contra uma leitura caractere a caractere, com quebras cortadas pelos blocos e
+  caracteres que tem um byte 10 ou 13 sem serem quebra. }
+procedure TestScanner;
+const
+  cKinds: array[0..4] of TEncodedLineScanKind = (elskByte, elskUtf16LE, elskUtf16BE, elskUtf32LE, elskUtf32BE);
+  cUnits: array[0..6] of Cardinal = (10, 13, $0A0A, $0D00, $0A00, $0D41, 65);
+var
+  K: TEncodedLineScanKind;
+  U, R, N, I, J, At, Size: Integer;
+  V: Cardinal;
+  D: TBytes;
+  Want, Got: TList<Int64>;
+  C: TProgressiveLineScanner;
+  Ok: Boolean;
+begin
+  Want := TList<Int64>.Create;
+  Got := TList<Int64>.Create;
+  try
+    for K in cKinds do
+      for R := 1 to 400 do
+      begin
+        U := EncodedLineUnitBytes(K);
+        N := Random(200);
+        SetLength(D, N * U);
+        Want.Clear;
+        Want.Add(0);
+        At := 0;
+        for I := 0 to N - 1 do
+        begin
+          if Random(4) = 0 then V := cUnits[Random(Length(cUnits))] else V := 97 + Cardinal(Random(20));
+          if U = 1 then V := V and $FF;
+          for J := 0 to U - 1 do
+            if K in [elskUtf16BE, elskUtf32BE] then
+              D[I * U + U - 1 - J] := Byte(V shr (8 * J))
+            else
+              D[I * U + J] := Byte(V shr (8 * J));
+          { CR seguido de LF: uma quebra so'. }
+          if (V = 10) and (At = 1) then
+            Want[Want.Count - 1] := (I + 1) * U
+          else if (V = 10) or (V = 13) then
+            Want.Add((I + 1) * U);
+          At := Ord(V = 13);
+        end;
+        { Depois da ultima quebra so' ha' linha se houver texto. }
+        if Want.Last = N * U then Want.Delete(Want.Count - 1);
+        Got.Clear;
+        C := TProgressiveLineScanner.Create(K, 1,
+          procedure(const ALine0, AOffset0: Int64)
+          begin
+            Got.Add(AOffset0);
+          end);
+        try
+          At := 0;
+          while At < Length(D) do
+          begin
+            Size := Min(1 + Random(40), Length(D) - At);
+            C.Feed(@D[At], Size);
+            Inc(At, Size);
+          end;
+          C.Finish;
+          Ok := (C.CompletedLines = Want.Count) and (Got.Count = Want.Count);
+          for I := 0 to Min(Got.Count, Want.Count) - 1 do Ok := Ok and (Got[I] = Want[I]);
+          Check(Format('contagem tipo %d rodada %d: %d linhas, %d posicoes, esperado %d',
+            [Ord(K), R, C.CompletedLines, Got.Count, Want.Count]), Ok);
+        finally
+          C.Free;
+        end;
+      end;
+  finally
+    Want.Free;
+    Got.Free;
+  end;
+end;
+
+{ Linhas repetidas e textos frequentes: na memoria e, com o limite minimo, em disco. }
+procedure TestRepeated;
+var
+  E, K, I: Integer;
+  L, Keep: TArray<string>;
+  Seen: TDictionary<string, Integer>;
+  S, Eol, Key: string;
+  Last, Csv: Boolean;
+  N: Int64;
+  X: TPair<string, Integer>;
+  Want, Got: TStringList;
+begin
+  Seen := TDictionary<string, Integer>.Create;
+  Want := TStringList.Create;
+  Got := TStringList.Create;
+  Want.CaseSensitive := True;
+  Got.CaseSensitive := True;
+  Want.UseLocale := False;
+  Got.UseLocale := False;
+  try
+    for E := 0 to 3 do
+      for K := 0 to 7 do
+      begin
+        LineStatsMemory := IfThen(K and 4 = 0, 64 * 1024 * 1024, 1);
+        if Odd(K) then Eol := #10 else Eol := #13#10;
+        Last := K and 2 = 0;
+        Csv := K and 2 <> 0;
+        L := Lines(400, E, 'x');
+        for I := 0 to High(L) do
+          case Random(4) of
+            0: L[I] := L[Random(I + 1)];
+            1: L[I] := 'Abc' + IntToStr(Random(30));
+            2: L[I] := 'abc' + IntToStr(Random(30)) + ';"a;""b"";' + #$E9 + IntToStr(Random(9)) + '";fim ' + IntToStr(I);
+          end;
+        { Maior que 2 MB, e outra que so' difere no ultimo caractere. }
+        if K = 0 then
+        begin
+          L[50] := StringOfChar('q', 2200000);
+          L[70] := L[50] + '1';
+          L[90] := L[50];
+        end;
+        if not Last then L[High(L)] := 'ultima';
+        S := Join(L, Eol, 0, High(L), Last);
+        Put(F, Bom(E) + Enc(S, E));
+        Seen.Clear;
+        Keep := nil;
+        S := '';
+        for I := 0 to High(L) do
+        begin
+          Key := L[I];
+          if Csv then
+          begin
+            { A segunda coluna, sem as aspas; vazia quando nao ha'. }
+            Key := '';
+            if Pos(';"a;""b"";', L[I]) > 0 then
+            begin
+              Key := Copy(L[I], Pos(';"a;', L[I]) + 2, MaxInt);
+              Key := StringReplace(Copy(Key, 1, Pos('";fim', Key) - 1), '""', '"', [rfReplaceAll]);
+            end;
+          end;
+          if Seen.ContainsKey(Key) then Continue;
+          Seen.Add(Key, 1);
+          S := S + Join(L, Eol, I, I, Last);
+          Keep := Keep + [L[I]];
+        end;
+        if Csv then N := DeleteDuplicateLines(F, Dir + 'r.txt', dkmCsvColumn, ';', 2, nil, nil)
+        else N := DeleteDuplicateLines(F, Dir + 'r.txt', dkmWholeLine, ';', 1, nil, nil);
+        Check(Format('repetidas %s %d: %d, esperado %d', [cEncs[E], K, N, Length(Keep)]), N = Length(Keep));
+        Same(Format('repetidas %s %d', [cEncs[E], K]), Get(Dir + 'r.txt'), Bom(E) + Enc(S, E));
+
+        { Linhas que aparecem mais de uma vez. }
+        Seen.Clear;
+        for S in L do
+          if S <> '' then
+            if Seen.ContainsKey(S) then Seen[S] := Seen[S] + 1 else Seen.Add(S, 1);
+        Want.Clear;
+        for X in Seen do
+          if X.Value >= 2 then
+          begin
+            S := X.Key;
+            if S.IndexOfAny(['"', ',']) >= 0 then S := '"' + StringReplace(S, '"', '""', [rfReplaceAll]) + '"';
+            Want.Add(S + ',' + IntToStr(X.Value));
+          end;
+        Want.Sort;
+        N := ExtractFrequentStrings(F, Dir + 'r.csv', 'T'#$ED'tulo', fsmLines, ';', 2, nil, nil);
+        Got.LineBreak := #13#10;
+        Got.LoadFromFile(Dir + 'r.csv', TEncoding.UTF8);
+        Check('frequentes: titulo', (Got.Count > 0) and (Got[0] = 'T'#$ED'tulo'));
+        if Got.Count > 0 then Got.Delete(0);
+        Check('frequentes: quantos', N = Want.Count);
+        Got.Sort;
+        Check(Format('frequentes %s %d', [cEncs[E], K]), Got.Text.Replace(#13#10, #10) = Want.Text.Replace(#13#10, #10));
+      end;
+    { Texto seguido de zeros, como um log pre-alocado: continua ANSI, UTF-8 ou UTF-16. }
+    for E := 0 to 3 do
+      for K := 1 to 3 do
+      begin
+        S := DupeString('linha '#$E9' de log'#13#10, 200);
+        Put(F, Enc(S + StringOfChar(#0, 4000 * K * K), E));
+        Check(Format('zeros no fim %s %d: %s', [cEncs[E], K, DetectTextFileEncoding(F)]),
+          StartsText(cEncs[E], DetectTextFileEncoding(F)));
+        Put(F, Enc(StringOfChar(#0, 4000 * K * K) + S, E));
+        Check(Format('zeros no comeco %s %d: %s', [cEncs[E], K, DetectTextFileEncoding(F)]),
+          StartsText(cEncs[E], DetectTextFileEncoding(F)));
+      end;
+    { Cancelado: nada de resultado. }
+    Check('repetidas: cancelar', DeleteDuplicateLines(F, Dir + 'r.txt', dkmWholeLine, ';', 1, nil,
+      function: Boolean begin Result := True; end) = -1);
+    Put(F, '');
+    Check('repetidas: vazio', DeleteDuplicateLines(F, Dir + 'r.txt', dkmWholeLine, ';', 1, nil, nil) = 0);
+    Same('repetidas: vazio', Get(Dir + 'r.txt'), '');
+  finally
+    Seen.Free;
+    Want.Free;
+    Got.Free;
+  end;
+  Check('repetidas: sem temporarios', Length(TDirectory.GetFiles(ExtractFilePath(ParamStr(0)), '*lstat*', TSearchOption.soAllDirectories)) = 0);
+end;
+
+{ Uso: RewriteTest medir MB - velocidade de descaracterizar. }
+procedure Measure;
+var
+  B: RawByteString;
+  T: TFileStream;
+  I: Integer;
+  T0: UInt64;
+  O: TAnonOptions;
+  R: TAnonJobResult;
+  Z: TBytes;
+begin
+  SetLength(Z, 1024 * 1024);
+  for I := 0 to 1 do
+  begin
+    B := Enc(DupeString('Maria Silva;123.456.789-09;maria@empresa.com.br;31/12/1999;rua 15'#13#10, 16000), 0);
+    SetLength(B, 1024 * 1024);
+    T := TFileStream.Create(F, fmCreate);
+    try
+      while T.Size < 100 * 1024 * 1024 do
+        if I = 0 then T.WriteBuffer(B[1], Length(B)) else T.WriteBuffer(Z[0], Length(Z));
+      FlushFileBuffers(T.Handle);
+    finally
+      T.Free;
+    end;
+    MMFTestViewChunk := 0;
+    O := AnonDefaultOptions;
+    O.Key := 5;
+    T0 := GetTickCount64;
+    R := AnonApplyToFile(F, Dir + 'j.bin', O, 'ANSI', nil, nil, nil);
+    Writeln(Format('  medir %d: 100 MB em %d ms %s', [I, GetTickCount64 - T0, R.ErrorMsg]));
   end;
 end;
 
@@ -532,6 +818,9 @@ begin
   Writeln(Format('  %s: %d ms, %d falhas', [AName, GetTickCount64 - T, Fails - N]));
 end;
 
+var
+  S: string;
+
 begin
   RandSeed := 20270101;
   Dir := ExtractFilePath(ParamStr(0)) + 'rewrite_test\';
@@ -544,6 +833,12 @@ begin
   Run('padrao', TestPattern);
   Run('mescla', TestMergeApply);
   Run('descaracterizar', TestAnon);
+  Run('ocupado', TestBusy);
+  Run('contagem', TestScanner);
+  Run('repetidas', TestRepeated);
+  if ParamStr(1) = 'medir' then Run('medir', Measure);
+  S := TAppLog.Text('', True);
+  if S <> '' then Writeln(S);
   TDirectory.Delete(Dir, True);
   Writeln(Format('RewriteTest: %d checks, %d failures', [Checks, Fails]));
   ExitCode := Ord(Fails > 0);

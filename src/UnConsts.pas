@@ -10,7 +10,7 @@ const
   APPLICATION_NAME = 'FastFile';
   APPLICATION_EDITION = 'Professional';
   APPLICATION_DISPLAY_NAME = APPLICATION_NAME + ' ' + APPLICATION_EDITION;
-  APPLICATION_VERSION = '3.0.5.330';
+  APPLICATION_VERSION = '3.0.5.331';
   APPLICATION_FULLNAME = 'Professional editor for huge text files';
   APPLICATION_DEVELOPER = 'Copyright (c) 2025 - 2026, Hamden Vogel.' + #13#10 + 'All rights reserved.';
   ASKIN_INI = 'ASkin.ini';
@@ -483,7 +483,20 @@ const
     '*******************************************************'#13#10 +
     ''#13#10 +
     '-------------------------------------------------------'#13#10 +
-    '  v3.0.5.330  (2027-01-01)  (current)'#13#10 +
+    '  v3.0.5.331  (2027-01-01)  (current)'#13#10 +
+    '-------------------------------------------------------'#13#10 +
+    '  Delete Duplicate Lines and Extract Frequent Strings: files of'#13#10 +
+    '    any size with limited memory, lines kept exactly as they were'#13#10 +
+    '    (blank lines count as text; upper and lower case differ).'#13#10 +
+    '  Files with long runs of zeros, such as preallocated logs, are'#13#10 +
+    '    no longer taken for UTF-16.'#13#10 +
+    '  Character Code Value: correct beyond 2 GB.'#13#10 +
+    '  Anonymize: faster, and waits a moment when an antivirus or the'#13#10 +
+    '    Windows indexer is still holding the file.'#13#10 +
+    '  Counting and indexing lines in UTF-16 files: faster.'#13#10 +
+    ''#13#10 +
+    '-------------------------------------------------------'#13#10 +
+    '  v3.0.5.330  (2027-01-01)'#13#10 +
     '-------------------------------------------------------'#13#10 +
     '  Fixed, files over 4 GB: splitting by lines or into equal parts'#13#10 +
     '    could stop early and still report success. Counting lines and'#13#10 +

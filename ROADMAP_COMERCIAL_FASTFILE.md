@@ -1,9 +1,10 @@
 # FastFile Professional - Roadmap comercial
 
-**Versao atual: 3.0.5.330 (01/01/2027).**
+**Versao atual: 3.0.5.331 (01/01/2027).**
 
 O documento completo e mantido em
 [src/ROADMAP_COMERCIAL_FASTFILE.md](src/ROADMAP_COMERCIAL_FASTFILE.md).
+A entrega **3.0.5.331** refaz excluir linhas repetidas e extrair textos frequentes para arquivos de qualquer tamanho, e acelera descaracterizar e a contagem em UTF-16.
 A entrega **3.0.5.330** corrige as rotinas que gravam: dividir acima de 4 GB, substituir tudo e dividir por padrão, e acelera excluir, editar e mesclar linhas.
 A entrega **3.0.5.329** traduz as últimas mensagens que apareciam em inglês em todos os idiomas.
 A entrega **3.0.5.328** traz mensagens de erro curtas e traduzidas, log de todas as abas e janelas (Ajuda > Ver log), comandos bloqueados durante cada tarefa, com Cancelar, e arquivos de configuração recriados quando faltam. Também corrige a perda do começo de uma linha ao excluir, editar ou mesclar em arquivos acima de 128 MB, e acelera a exclusão de linhas.

@@ -103,3 +103,9 @@ function Remove-TestExe([string]$Bin, [string]$Test) {
     if (Test-Path $f) { Write-Host "Ficou: $f" }
   }
 }
+# Pastas de execucoes que foram encerradas 'a forca: o numero no fim do nome e' o do processo.
+function Remove-OldTestRuns {
+  Get-ChildItem (Join-Path $env:TEMP 'fastfile_tests') -Directory -ErrorAction SilentlyContinue |
+    Where-Object { $_.Name -match '^(tests|diffpanel)_\d+_\d+_(\d+)$' -and -not (Get-Process -Id $Matches[2] -ErrorAction SilentlyContinue) } |
+    ForEach-Object { Get-ChildItem $_.FullName -Directory | ForEach-Object { Remove-TestFolder $_.FullName -Final } }
+}

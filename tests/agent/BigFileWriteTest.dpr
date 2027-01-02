@@ -9,162 +9,8 @@ program BigFileWriteTest;
 
 uses
   Winapi.Windows, System.SysUtils, System.Classes, System.IOUtils, System.Math,
-  Vcl.Forms, uMMF, uSmoothLoading, uMergeApply, uFileFormatConvert, UnConsts, uLineEditor;
-
-const
-  cMB = Int64(1024) * 1024;
-  cGB = 1024 * cMB;
-  cPerGroup = 1500;
-
-type
-  { Uma linha: zeros e depois o texto, com a quebra. }
-  TLine = record
-    Zeros: Int64;
-    Text: RawByteString;
-  end;
-  TModel = TArray<TLine>;
-
-var
-  Checks, Fails: Integer;
-  Dir, F: string;
-  M: TModel;
-  ZeroBuf: TBytes;
-
-procedure Check(const AName: string; AOk: Boolean);
-begin
-  Inc(Checks);
-  if AOk then Exit;
-  Inc(Fails);
-  Writeln('FAIL ', AName);
-  Flush(Output);
-end;
-
-procedure Wait(const AName: string; T: TThread);
-var
-  H: THandle;
-  R: DWORD;
-  T0: UInt64;
-begin
-  H := 0;
-  DuplicateHandle(GetCurrentProcess, T.Handle, GetCurrentProcess, @H, SYNCHRONIZE, False, 0);
-  T0 := GetTickCount64;
-  repeat
-    R := WaitForSingleObject(H, 5);
-    CheckSynchronize;
-  until (R <> WAIT_TIMEOUT) or (GetTickCount64 - T0 > 300000);
-  Check(AName + ' terminou', R = WAIT_OBJECT_0);
-  CloseHandle(H);
-end;
-
-{ O modelo e o arquivo esparso com o mesmo conteudo. }
-procedure Build;
-const
-  cStarts: array[0..7] of Int64 = (0, 700 * 1024 * 1024, Int64(1400) * 1024 * 1024,
-    Int64(2048) * 1024 * 1024 - 40000, Int64(2700) * 1024 * 1024, Int64(3400) * 1024 * 1024,
-    Int64(4096) * 1024 * 1024 - 40000, Int64(4200) * 1024 * 1024);
-var
-  S: TFileStream;
-  G, I: Integer;
-  L: TLine;
-  N: DWORD;
-  Block: RawByteString;
-begin
-  M := nil;
-  S := TFileStream.Create(F, fmCreate);
-  try
-    DeviceIoControl(S.Handle, $900C4, nil, 0, nil, 0, N, nil);
-    for G := 0 to High(cStarts) do
-    begin
-      L.Zeros := cStarts[G] - S.Position;
-      Block := '';
-      for I := 1 to cPerGroup do
-      begin
-        L.Text := RawByteString(Format('grupo %d linha %d', [G, I]));
-        if I mod 9 = 0 then L.Text := L.Text + ' alvo';
-        if I mod 7 = 0 then L.Text := L.Text + RawByteString(StringOfChar('x', I));
-        if (G < High(cStarts)) or (I < cPerGroup) then L.Text := L.Text + #13#10;
-        M := M + [L];
-        Block := Block + L.Text;
-        if I = 1 then S.Position := S.Position + L.Zeros;
-        L.Zeros := 0;
-      end;
-      S.WriteBuffer(Block[1], Length(Block));
-    end;
-  finally
-    S.Free;
-  end;
-end;
-
-{ O arquivo, a partir de APos, e' exatamente as linhas AFrom..ATo do modelo? }
-procedure Same(const AName, APath: string; AFrom, ATo: Integer);
-const
-  cBuf = 4 * 1024 * 1024;
-var
-  S: TFileStream;
-  Buf: TBytes;
-  Have, At, N, I: Integer;
-  Z: Int64;
-  T: RawByteString;
-
-  function Fill: Boolean;
-  begin
-    if At < Have then Exit(True);
-    Have := S.Read(Buf[0], cBuf);
-    At := 0;
-    Result := Have > 0;
-  end;
-
-begin
-  SetLength(Buf, cBuf);
-  Have := 0;
-  At := 0;
-  S := TFileStream.Create(APath, fmOpenRead or fmShareDenyNone);
-  try
-    for I := AFrom to ATo do
-    begin
-      Z := M[I].Zeros;
-      while Z > 0 do
-      begin
-        if not Fill then begin Check(Format('%s: acaba na linha %d', [AName, I + 1]), False); Exit; end;
-        N := Integer(Min(Z, Int64(Have - At)));
-        if not CompareMem(@Buf[At], @ZeroBuf[0], N) then
-        begin
-          Check(Format('%s: linha %d, perto de %d', [AName, I + 1, S.Position]), False);
-          Exit;
-        end;
-        Inc(At, N);
-        Dec(Z, N);
-      end;
-      T := M[I].Text;
-      while T <> '' do
-      begin
-        if not Fill then begin Check(Format('%s: acaba na linha %d', [AName, I + 1]), False); Exit; end;
-        N := Min(Length(T), Have - At);
-        if not CompareMem(@Buf[At], @T[1], N) then
-        begin
-          Check(Format('%s: linha %d, perto de %d', [AName, I + 1, S.Position]), False);
-          Exit;
-        end;
-        Inc(At, N);
-        Delete(T, 1, N);
-      end;
-    end;
-    Check(AName + ': sobra conteudo no fim', not Fill);
-  finally
-    S.Free;
-  end;
-end;
-
-{ Linhas espalhadas pelos grupos: antes e depois de cada posicao critica. }
-function Spread(APerGroup: Integer): TArray<Int64>;
-var
-  G, I: Integer;
-begin
-  Result := nil;
-  for G := 0 to 7 do
-    for I := 1 to APerGroup do
-      Result := Result + [Int64(G) * (Length(M) div 8) + I * ((Length(M) div 8) div (APerGroup + 1))];
-end;
+  Vcl.Forms, uMMF, uSmoothLoading, uMergeApply, uFileFormatConvert, UnConsts, uLineEditor,
+  uBigTestFile in 'uBigTestFile.pas';
 
 procedure DoDelete;
 var
@@ -189,7 +35,7 @@ procedure DoEdit;
 var
   L: Int64;
 begin
-  for L in TArray<Int64>.Create((Length(M) div 8) * 6 + 700, 30) do
+  for L in TArray<Int64>.Create((Length(M) div cGroups) * cAt4G + 700, 30) do
   begin
     Check('editar', TEditFileThread.RunEditWait(F, otEdit, L, 'linha editada, mais comprida do que era antes', False, True));
     M[L - 1].Text := 'linha editada, mais comprida do que era antes'#13#10;
@@ -287,7 +133,7 @@ var
   At, I: Integer;
   X: TModel;
 begin
-  At := (Length(M) div 8) * 6 + 900;
+  At := (Length(M) div cGroups) * cAt4G + 850;
   SetLength(X, 2);
   X[0].Text := 'inserida 1'#13#10;
   X[1].Text := 'inserida 2'#13#10;
@@ -321,24 +167,24 @@ var
   S: string;
 begin
   { Duas partes que passam por 2 GB e por 4 GB. }
-  N := Length(M) div 8;
+  N := Length(M) div cGroups;
   SetLength(Ent, 2);
-  A := N * 3;
+  A := N * cAt2G;
   for I := 0 to 1 do
   begin
     Ent[I].ID := I;
     Ent[I].FileName := Format('p%d.txt', [I]);
     Ent[I].SourceLine := A + 100;
-    Ent[I].TargetLine := A + 1300;
-    A := N * 6;
+    Ent[I].TargetLine := A + 900;
+    A := N * cAt4G;
   end;
   Wait('dividir', TSplitFileThread.Create(F, Dir, Ent, 2));
   for I := 0 to 1 do
     Same('dividir ' + Ent[I].FileName, Dir + Ent[I].FileName, Ent[I].SourceLine, Ent[I].TargetLine);
   { So' a ultima fracao, que comeca depois de 4 GB; sem o total, as linhas sao contadas. }
-  Wait('fracao', TSplitFileFractionThread.Create(F, 8, 8, 8, 0, True, False, '', ''));
-  S := Dir + 'grande' + FastFileSplitPartFileSuffix(8, 8) + '.txt';
-  Same('fracao', S, Length(M) - Length(M) div 8, High(M));
+  Wait('fracao', TSplitFileFractionThread.Create(F, cGroups, cGroups, cGroups, 0, True, False, '', ''));
+  S := Dir + 'grande' + FastFileSplitPartFileSuffix(cGroups, cGroups) + '.txt';
+  Same('fracao', S, Length(M) - Length(M) div cGroups, High(M));
   System.SysUtils.DeleteFile(S);
   { Por padrao, sem gravar as linhas enormes. }
   Wait('filtrar', TSplitByPatternThread.Create(F, 'acertado', False, True, False, '', '', roFilter));
@@ -352,34 +198,8 @@ begin
   Same('filtrar', Dir + 'grande.filtered.txt', 0, A - 1);
 end;
 
-procedure Run(const AName: string; AProc: TProc);
-var
-  T: UInt64;
 begin
-  T := GetTickCount64;
-  try
-    AProc();
-  except
-    on E: Exception do Check(AName + ': ' + E.ClassName + ' ' + E.Message, False);
-  end;
-  Writeln(Format('  %s: %d ms', [AName, GetTickCount64 - T]));
-  Flush(Output);
-end;
-
-var
-  Free: Int64;
-begin
-  Dir := ExtractFilePath(ParamStr(0)) + 'big_test\';
-  if TDirectory.Exists(Dir) then TDirectory.Delete(Dir, True);
-  ForceDirectories(Dir);
-  F := Dir + 'grande.txt';
-  SetLength(ZeroBuf, 4 * 1024 * 1024);
-  Free := DiskFree(Ord(UpCase(Dir[1])) - 64);
-  if Free < 11 * cGB then
-  begin
-    Writeln('FAIL faltam 11 GB livres no disco; livres: ', Free div cMB, ' MB');
-    Halt(1);
-  end;
+  StartTest('big_test', 11 * cGB);
   try
     Run('criar', Build);
     Run('excluir', DoDelete);
@@ -391,8 +211,6 @@ begin
     Run('converter', DoConvert);
     Run('dividir', DoSplit);
   finally
-    TDirectory.Delete(Dir, True);
+    EndTest('BigFileWriteTest');
   end;
-  Writeln(Format('BigFileWriteTest: %d checks, %d failures', [Checks, Fails]));
-  ExitCode := Ord(Fails > 0);
 end.

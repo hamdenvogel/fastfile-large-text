@@ -38,8 +38,8 @@ $(PostBuildEvent)]]></PostBuildEvent>
         <VerInfo_MajorVer>3</VerInfo_MajorVer>
         <VerInfo_MinorVer>0</VerInfo_MinorVer>
         <VerInfo_Release>5</VerInfo_Release>
-        <VerInfo_Build>330</VerInfo_Build>
-        <VerInfo_Keys>CompanyName=Hamden Vogel;FileDescription=FastFile Professional;FileVersion=3.0.5.330;InternalName=FastFile;LegalCopyright=Copyright (c) 2025-2026;OriginalFilename=FastFile.exe;ProductName=FastFile Professional;ProductVersion=3.0.5.330;Comments=Professional high-performance editor for huge text files</VerInfo_Keys>
+        <VerInfo_Build>331</VerInfo_Build>
+        <VerInfo_Keys>CompanyName=Hamden Vogel;FileDescription=FastFile Professional;FileVersion=3.0.5.331;InternalName=FastFile;LegalCopyright=Copyright (c) 2025-2026;OriginalFilename=FastFile.exe;ProductName=FastFile Professional;ProductVersion=3.0.5.331;Comments=Professional high-performance editor for huge text files</VerInfo_Keys>
         <VerInfo_IncludeVerInfo>true</VerInfo_IncludeVerInfo>
         <Icon_MainIcon>FastFile.ico</Icon_MainIcon>
     </PropertyGroup>
@@ -164,6 +164,7 @@ $(PostBuildEvent)]]></PostBuildEvent>
         <DCCReference Include="uTailExportDialog.pas">
             <Form>frmTailExportDialog</Form>
         </DCCReference>
+        <DCCReference Include="uLineStats.pas"/>
         <DCCReference Include="uEmEditorFeatures.pas"/>
         <DCCReference Include="uAnonymize.pas"/>
         <DCCReference Include="uAnonymizeDialog.pas"/>

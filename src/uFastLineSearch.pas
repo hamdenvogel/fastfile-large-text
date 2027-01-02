@@ -188,11 +188,18 @@ end;
 function FastFindLastByte(P: PByte; ALen: Integer; AByte: Byte): Integer;
 var
   I: Integer;
+  Pat: UInt64;
 begin
   Result := -1;
   if (P = nil) or (ALen <= 0) then Exit;
-  for I := ALen - 1 downto 0 do
+  Pat := UInt64(AByte) * LANES_01;
+  I := ALen;
+  while (I >= 8) and (ZeroLanes(PUInt64(P + I - 8)^ xor Pat) = 0) do Dec(I, 8);
+  while I > 0 do
+  begin
+    Dec(I);
     if P[I] = AByte then Exit(I);
+  end;
 end;
 
 function FastFileSize(const AFileName: string): Int64;

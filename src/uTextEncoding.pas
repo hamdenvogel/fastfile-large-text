@@ -1349,44 +1349,37 @@ begin
     Result := UnicodeContainsText(LineTxt, Needle, ACaseSensitive);
 end;
 
-{ UTF-16 LE sem BOM: byte alto (posicao par 1-based) muitas vezes e 00. }
-function LooksLikeUtf16LENoBom(const Sample: AnsiString): Boolean;
+{ UTF-16 sem BOM: em metade dos caracteres, ou mais, o byte alto e' 00 (o segundo em LE, o
+  primeiro em BE). Um caractere todo zerado nao indica nada: e' espaco reservado, como no fim de um
+  log pre-alocado, e aparece igual em arquivos ANSI e UTF-8. }
+function LooksLikeUtf16NoBom(const Sample: AnsiString; ABigEndian: Boolean): Boolean;
 var
-  I, N, HighNull, Units: Integer;
+  I, Units, HighNull: Integer;
+  Hi, Lo: AnsiChar;
 begin
-  Result := False;
-  N := Length(Sample);
-  if N < 16 then Exit;
-  if Odd(N) then Dec(N);
   HighNull := 0;
-  Units := N div 2;
-  I := 2;
-  while I <= N do
+  Units := 0;
+  I := 1;
+  while I < Length(Sample) do
   begin
-    if Sample[I] = #0 then Inc(HighNull);
+    if ABigEndian then
+    begin
+      Hi := Sample[I];
+      Lo := Sample[I + 1];
+    end
+    else
+    begin
+      Lo := Sample[I];
+      Hi := Sample[I + 1];
+    end;
+    if (Hi <> #0) or (Lo <> #0) then
+    begin
+      Inc(Units);
+      if Hi = #0 then Inc(HighNull);
+    end;
     Inc(I, 2);
   end;
   Result := (Units >= 8) and (HighNull * 2 >= Units);
-end;
-
-{ UTF-16 BE sem BOM: byte baixo (posicao impar 1-based) muitas vezes e 00. }
-function LooksLikeUtf16BENoBom(const Sample: AnsiString): Boolean;
-var
-  I, N, LowNull, Units: Integer;
-begin
-  Result := False;
-  N := Length(Sample);
-  if N < 16 then Exit;
-  if Odd(N) then Dec(N);
-  LowNull := 0;
-  Units := N div 2;
-  I := 1;
-  while I <= N do
-  begin
-    if Sample[I] = #0 then Inc(LowNull);
-    Inc(I, 2);
-  end;
-  Result := (Units >= 8) and (LowNull * 2 >= Units);
 end;
 
 function DetectTextEncodingFromBytes(const Sample: AnsiString): string;
@@ -1433,12 +1426,12 @@ begin
   { Sem BOM: muitos 00 nos bytes altos → UTF-16 LE (ASCII/latin). O inverso → BE. }
   if N >= 16 then
   begin
-    if LooksLikeUtf16LENoBom(Sample) then
+    if LooksLikeUtf16NoBom(Sample, False) then
     begin
       Result := 'UTF-16 LE';
       Exit;
     end;
-    if LooksLikeUtf16BENoBom(Sample) then
+    if LooksLikeUtf16NoBom(Sample, True) then
     begin
       Result := 'UTF-16 BE';
       Exit;
@@ -1493,6 +1486,7 @@ var
   Buf, Part: AnsiString;
   Sz, Step, Pos0: Int64;
   I: Integer;
+  Zeros: Boolean;
 
   procedure ReadAt(const AOfs: Int64);
   begin
@@ -1518,13 +1512,20 @@ begin
         the file (all of it up to 1 MB) cost the same for any size. }
       if Sz > SAMPLE then
       begin
-        Step := (Sz - SAMPLE) div SPOTS;
+        Zeros := Part = StringOfChar(AnsiChar(#0), Length(Part));
+        Step := ((Sz - SAMPLE) div SPOTS) and not Int64(3);
         if Step < SAMPLE then Step := SAMPLE;
         for I := 1 to SPOTS do
         begin
           Pos0 := Step * I;
           if Pos0 >= Sz then Break;
           ReadAt(Pos0);
+          { O arquivo comeca com zeros: so' aqui aparece texto. }
+          if Zeros then
+          begin
+            if LooksLikeUtf16NoBom(Buf, False) then Exit('UTF-16 LE');
+            if LooksLikeUtf16NoBom(Buf, True) then Exit('UTF-16 BE');
+          end;
           Part := TrimUtf8Sample(Buf, True, Pos0 + Length(Buf) < Sz);
           if not HasNonAscii(Part) then Continue;
           if IsProbablyUtf8(Part) then

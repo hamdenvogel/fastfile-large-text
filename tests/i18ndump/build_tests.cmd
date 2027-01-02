@@ -170,6 +170,11 @@ if errorlevel 1 exit /b 1
 BigFileWriteTest.exe
 if errorlevel 1 exit /b 1
 del BigFileWriteTest.exe
+dcc64 -B -Q -NS%NS% -U%S% -I%S% -R%S% -E. -NUdcu ..\agent\BigFileToolsTest.dpr
+if errorlevel 1 exit /b 1
+BigFileToolsTest.exe
+if errorlevel 1 exit /b 1
+del BigFileToolsTest.exe
 dcc64 -B -Q -NS%NS% -U%S% -I%S% -R%S% -E. -NUdcu ..\agent\FilePartsTest.dpr
 if errorlevel 1 exit /b 1
 FilePartsTest.exe
@@ -208,6 +213,7 @@ mkdir "%TEMP%\fastfile_settings_test"
 move /y SettingsPathTest.exe "%TEMP%\fastfile_settings_test\" >nul
 "%TEMP%\fastfile_settings_test\SettingsPathTest.exe"
 if errorlevel 1 exit /b 1
+rd /s /q "%TEMP%\fastfile_settings_test"
 python ..\agent\test_script_engine.py
 if errorlevel 1 exit /b 1
 python -m unittest discover -s . -p test_extra_i18n.py

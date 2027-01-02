@@ -25,6 +25,7 @@ if (-not $Tests) {
 }
 $Tests = @($Tests | Where-Object { $_ -ne 'DiffPanelTest' })
 
+Remove-OldTestRuns
 $logs = Join-Path $env:TEMP ('fastfile_tests\tests_' + (Get-Date -Format 'yyyyMMdd_HHmmss') + "_$PID")
 New-Item -ItemType Directory -Force $logs | Out-Null
 # O HugeDiffTest procura a referencia em ..\agent\ref.

@@ -156,6 +156,27 @@ begin
   if I > ContentStart then Content;
 end;
 
+{ Posicao do primeiro byte 10 ou 13; ALen se nao ha'. }
+function FindBreakByte(P: PByte; ALen: NativeInt): NativeInt;
+const
+  LO: UInt64 = $0101010101010101;
+  HI: UInt64 = $8080808080808080;
+  CR: UInt64 = $0D0D0D0D0D0D0D0D;
+  LF: UInt64 = $0A0A0A0A0A0A0A0A;
+var
+  X, Y: UInt64;
+begin
+  Result := 0;
+  while Result + SizeOf(UInt64) <= ALen do
+  begin
+    X := PUInt64(P + Result)^ xor CR;
+    Y := PUInt64(P + Result)^ xor LF;
+    if (((X - LO) and not X) or ((Y - LO) and not Y)) and HI <> 0 then Break;
+    Inc(Result, SizeOf(UInt64));
+  end;
+  while (Result < ALen) and (P[Result] <> 10) and (P[Result] <> 13) do Inc(Result);
+end;
+
 procedure TProgressiveLineScanner.Feed(AData: PByte; ALen: NativeInt);
 var
   I, J: NativeInt;
@@ -172,8 +193,21 @@ begin
     FeedBytes(AData, ALen)
   else
   begin
-    for I := 0 to ALen - 1 do
+    I := 0;
+    while I < ALen do
     begin
+      { Ate' o proximo byte 10 ou 13 nao ha' quebra: os caracteres inteiros antes dele passam de
+        uma vez. }
+      if FUnitCount = 0 then
+      begin
+        J := FindBreakByte(AData + I, ALen - I) and not NativeInt(FUnitBytes - 1);
+        if J > 0 then
+        begin
+          Content;
+          Inc(I, J);
+          Continue;
+        end;
+      end;
       FUnit[FUnitCount] := AData[I];
       Inc(FUnitCount);
       if FUnitCount = FUnitBytes then
@@ -188,6 +222,7 @@ begin
         FUnitCount := 0;
         ProcessUnit(Value, FOffset + I + 1);
       end;
+      Inc(I);
     end;
   end;
   Inc(FOffset, ALen);

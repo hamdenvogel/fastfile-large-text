@@ -71,7 +71,11 @@ type
   end;
 
   { Estado de trabalho de uma thread (um por parte processada em paralelo). }
+  { Um por thread. As folgas separam os campos de dois contextos vizinhos na memoria: na mesma linha
+    de cache, oito threads ficavam mais lentas que uma. }
   TAnonCtx = class
+  private
+    FGapBefore: array[0..127] of Byte;
   public
     T: array of TAnonChar;
     G: array of TAnonGroup;
@@ -88,6 +92,7 @@ type
     LastTokLen: Integer;
     LinesChanged: Int64;
     Rng: UInt64;
+    FGapAfter: array[0..127] of Byte;
     constructor Create;
   end;
 
@@ -134,6 +139,8 @@ type
     { Src/Dst com Len bytes; Dst deve comecar como copia de Src. }
     procedure ProcessSpan(C: TAnonCtx; Src, Dst: PByte; Len: Integer; AbsBase: Int64);
     { Fim seguro de bloco: depois da ultima quebra de linha (ou fronteira de caractere). }
+    { Primeira quebra (10 ou 13) a partir de AFrom; -1 se nao ha'. }
+    function FindBreak(P: PByte; AFrom, Len: Integer): Integer;
     function FindCut(P: PByte; Len: Integer): Integer;
     function NextLineStart(P: PByte; AFrom, Len: Integer): Integer;
     property UnitSize: Integer read FUnit;
@@ -184,18 +191,20 @@ procedure AnonDeleteJournal(const APath: string);
 procedure AnonCleanupJournalDir;
 function AnonEstimateJournalBytes(AScopeBytes: Int64; AChangedRatio: Double): Int64;
 
+var
+  { Bytes lidos e trocados de cada vez. Os testes usam valores pequenos. }
+  AnonWindow: Integer = 16 * 1024 * 1024;
+
 implementation
 
-uses uAppLog, uAppErrors,
+uses uFastLineSearch, uAppLog, uAppErrors,
   Math, DateUtils, System.Threading, Generics.Collections, uTextEncoding, uFastFilePaths, uBlockTotals;
 
 const
-  ANON_WINDOW = 16 * 1024 * 1024;
   ANON_SPAN_GAP = 256 * 1024;
   ANON_MAX_TOKEN = 1024;
   ANON_RUN_GAP = 16;
   ANON_MAX_RUN = 1024 * 1024;
-  ANON_PARALLEL_MIN = 2 * 1024 * 1024;
   ANON_MAX_PARTS = 8;
   ANON_JOURNAL_HEADER = 32;
   ANON_RUN_HEADER = 16;
@@ -846,7 +855,7 @@ begin
   for I := 0 to 255 do
     FSkip[I] := (I < $80) and (GLowCls[I] = ccOther) and (I <> 10) and (I <> 13) and
       (I <> 34) and (I <> Ord('.')) and (I <> Ord('!')) and (I <> Ord('?')) and
-      (Cardinal(I) <> FDelim);
+      ((FDelim = 0) or (Cardinal(I) <> FDelim));
 
   S := ANON_BUILTIN_KEEP + ' ' + FOpt.KeepWords;
   W := '';
@@ -1929,17 +1938,24 @@ var
   B: Byte;
   U: Cardinal;
 begin
-  I := (Len div FUnit) * FUnit - FUnit;
-  while I >= 0 do
+  { a ultima quebra: o byte 10 ou 13 mais ao fim que seja mesmo um caractere inteiro }
+  Result := 0;
+  for B in [10, 13] do
   begin
-    U := UnitAt(P, I);
-    if (U = 10) or (U = 13) then
-    begin
-      Result := I + FUnit;
-      Exit;
-    end;
-    Dec(I, FUnit);
+    I := (Len div FUnit) * FUnit;
+    repeat
+      I := FastFindLastByte(P + Result, I - Result, B);
+      if I < 0 then Break;
+      Inc(I, Result);
+      Lim := (I div FUnit) * FUnit;
+      if UnitAt(P, Lim) = B then
+      begin
+        Result := Lim + FUnit;
+        Break;
+      end;
+    until False;
   end;
+  if Result > 0 then Exit;
   { linha maior que a janela: corta numa fronteira segura de caractere }
   case FKind of
     aekBytes, aekDbcs:
@@ -1977,23 +1993,36 @@ begin
     Result := (Len div FUnit) * FUnit;
 end;
 
-function TAnonEngine.NextLineStart(P: PByte; AFrom, Len: Integer): Integer;
+function TAnonEngine.FindBreak(P: PByte; AFrom, Len: Integer): Integer;
 var
-  I: Integer;
-  U: Cardinal;
+  I, K: Integer;
+  B: Byte;
 begin
-  I := ((AFrom + FUnit - 1) div FUnit) * FUnit;
-  while I + FUnit <= Len do
+  Result := -1;
+  Len := (Len div FUnit) * FUnit;
+  for B in [10, 13] do
   begin
-    U := UnitAt(P, I);
-    if (U = 10) or (U = 13) then
+    I := AFrom;
+    while I < Len do
     begin
-      Result := I + FUnit;
-      Exit;
+      K := FastFindByte(P + I, Len - I, B);
+      if K < 0 then Break;
+      K := ((I + K) div FUnit) * FUnit;
+      if (K >= AFrom) and (UnitAt(P, K) = B) then
+      begin
+        Result := K;
+        Len := K;
+        Break;
+      end;
+      I := K + FUnit;
     end;
-    Inc(I, FUnit);
   end;
-  Result := Len;
+end;
+
+function TAnonEngine.NextLineStart(P: PByte; AFrom, Len: Integer): Integer;
+begin
+  Result := FindBreak(P, ((AFrom + FUnit - 1) div FUnit) * FUnit, Len);
+  if Result < 0 then Result := Len else Inc(Result, FUnit);
 end;
 
 function AnonPreviewBytes(AEngine: TAnonEngine; const ARaw: AnsiString;
@@ -2092,13 +2121,39 @@ type
     function Swap(AKind: TAnonJobKind; const ATarget, AJournal: string): TAnonJobResult;
   end;
 
+{ O indexador do Windows e os antivirus abrem por um instante um arquivo recem-gravado. Espera ate'
+  3 segundos por eles; quem segura o arquivo por mais tempo continua sendo um erro. }
+function OpenWaiting(const APath: string; AMode: Word): TFileStream;
+var
+  T0: UInt64;
+  Code: DWORD;
+begin
+  T0 := GetTickCount64;
+  repeat
+    try
+      Result := TFileStream.Create(APath, AMode);
+      if GetTickCount64 - T0 >= 50 then
+        TAppLog.Add('Anonymize', Format('Waited %d ms to open %s', [GetTickCount64 - T0, APath]));
+      Exit;
+    except
+      on E: EStreamError do
+      begin
+        Code := GetLastError;
+        if ((Code <> ERROR_SHARING_VIOLATION) and (Code <> ERROR_USER_MAPPED_FILE)) or
+          (GetTickCount64 - T0 > 3000) then raise;
+      end;
+    end;
+    Sleep(25);
+  until False;
+end;
+
 constructor TAnonJournalWriter.Create(const APath: string; AFileSize: Int64);
 var
   H: array[0..ANON_JOURNAL_HEADER - 1] of Byte;
 begin
   inherited Create;
   FFileSize := AFileSize;
-  FStream := TFileStream.Create(APath, fmCreate or fmShareExclusive);
+  FStream := OpenWaiting(APath, fmCreate or fmShareExclusive);
   SetLength(FBuf, ANON_JOURNAL_BUF);
   FillChar(H, SizeOf(H), 0);
   Move(PAnsiChar(ANON_JOURNAL_MAGIC)^, H[0], 8);
@@ -2380,7 +2435,7 @@ var
   Cnt, P, B: Integer;
   Work: TProc<Integer>;
 begin
-  if (Length(FCtxs) <= 1) or (ALen < ANON_PARALLEL_MIN) then
+  if (Length(FCtxs) <= 1) or (ALen < AnonWindow div 8) then
   begin
     FEngine.ProcessSpan(FCtxs[0], AIn, AOut, ALen, ABase);
     Exit;
@@ -2446,7 +2501,7 @@ begin
     while Pos_ < EndPos do
     begin
       CheckCancel;
-      Want := Integer(Min(Int64(ANON_WINDOW), EndPos - Pos_));
+      Want := Integer(Min(Int64(AnonWindow), EndPos - Pos_));
       ReadExact(Pos_, CurIn, Want);
       if Pos_ + Want < EndPos then
         Cut := FEngine.FindCut(CurIn, Want)
@@ -2500,8 +2555,8 @@ begin
   FCommitTask := nil;
   try
     try
-      FFile := TFileStream.Create(ATarget, fmOpenReadWrite or fmShareDenyNone);
-      FReadFile := TFileStream.Create(ATarget, fmOpenRead or fmShareDenyNone);
+      FFile := OpenWaiting(ATarget, fmOpenReadWrite or fmShareDenyNone);
+      FReadFile := OpenWaiting(ATarget, fmOpenRead or fmShareDenyNone);
       FileSize := FFile.Size;
       if Length(ARanges) = 0 then
       begin
@@ -2519,10 +2574,10 @@ begin
       if AJournal <> '' then
         FJ := TAnonJournalWriter.Create(AJournal, FileSize);
       FCommitted := ANON_JOURNAL_HEADER;
-      GetMem(FIn, ANON_WINDOW);
-      GetMem(FOut, ANON_WINDOW);
-      GetMem(FIn2, ANON_WINDOW);
-      GetMem(FOut2, ANON_WINDOW);
+      GetMem(FIn, AnonWindow);
+      GetMem(FOut, AnonWindow);
+      GetMem(FIn2, AnonWindow);
+      GetMem(FOut2, AnonWindow);
       P := Max(1, Min(TThread.ProcessorCount, ANON_MAX_PARTS));
       SetLength(FCtxs, P);
       for I := 0 to P - 1 do
@@ -2533,7 +2588,7 @@ begin
         while I < Length(FRanges) do
         begin
           CheckCancel;
-          if FRanges[I].Len > ANON_WINDOW then
+          if FRanges[I].Len > AnonWindow then
           begin
             DoLargeRange(FRanges[I]);
             Inc(I);
@@ -2542,8 +2597,8 @@ begin
           J := I;
           SpanStart := FRanges[I].Start;
           SpanEnd := FRanges[I].Start + FRanges[I].Len;
-          while (J + 1 < Length(FRanges)) and (FRanges[J + 1].Len <= ANON_WINDOW) and
-            (FRanges[J + 1].Start + FRanges[J + 1].Len - SpanStart <= ANON_WINDOW) and
+          while (J + 1 < Length(FRanges)) and (FRanges[J + 1].Len <= AnonWindow) and
+            (FRanges[J + 1].Start + FRanges[J + 1].Len - SpanStart <= AnonWindow) and
             (FRanges[J + 1].Start - SpanEnd <= ANON_SPAN_GAP) do
           begin
             Inc(J);
@@ -2624,7 +2679,7 @@ begin
   FSwapStop := AFrom;
   FileSz := F.Size;
   SetLength(Buf, ANON_SWAP_CHUNK);
-  SetLength(Win, ANON_WINDOW);
+  SetLength(Win, AnonWindow);
   Pos_ := AFrom;
   while Pos_ < ATo do
   begin
@@ -2727,8 +2782,8 @@ begin
     try
       if not FileExists(AJournal) then
         raise EInOutError.Create('Undo data not found.');
-      FFile := TFileStream.Create(ATarget, fmOpenReadWrite or fmShareDenyNone);
-      JS := TFileStream.Create(AJournal, fmOpenReadWrite or fmShareExclusive);
+      FFile := OpenWaiting(ATarget, fmOpenReadWrite or fmShareDenyNone);
+      JS := OpenWaiting(AJournal, fmOpenReadWrite or fmShareExclusive);
       if JS.Read(H, SizeOf(H)) <> SizeOf(H) then
         raise EInOutError.Create('Undo data is damaged.');
       SetString(Magic, PAnsiChar(@H[0]), 8);

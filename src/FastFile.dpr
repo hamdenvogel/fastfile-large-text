@@ -94,6 +94,7 @@ uses
   uBlockTotals in 'uBlockTotals.pas',
   uTailMacro in 'uTailMacro.pas',
   uTailExportDialog in 'uTailExportDialog.pas',
+  uLineStats in 'uLineStats.pas',
   uEmEditorFeatures in 'uEmEditorFeatures.pas',
   uAnonymize in 'uAnonymize.pas',
   uAnonymizeDialog in 'uAnonymizeDialog.pas',
