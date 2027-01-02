@@ -39,6 +39,7 @@ scrolls as smoothly as a 10 KB one.
 - **Regex examples** – Filter and the line editor show a few patterns and can ask the AI for one. The proposal is not run until you use it.
 - **Encoding and line endings** – choose the defaults for new files (UTF-8, UTF-16, ANSI or a regional character set; CR LF, LF or CR). Convert one file, many files or a whole folder (Ctrl+Alt+F) in the background, with a preview of the lines that would lose characters, an optional `.bak` copy, Cancel and a report.
 - **Error messages and log** – errors appear as one short sentence in your language. The details go to the log of each tab and window (Help > View log, or right-click a tab), which never records the content of your files and is saved to disk only if you ask.
+- **OneDrive, Dropbox and Google Drive folders** – open the folders synced to this computer from the File menu or Recent Files. Before reading a file whose content is only in the cloud, FastFile tells its size and downloads it with progress and Cancel.
 - **Recent languages** – the language list keeps the ones you used first. Type to search. The list closes while the new language loads. Each name has a country flag.
 - **Right to left** – Arabic and Hebrew mirror forms, dialogs and controls. File text stays left to right. In those languages the file-list columns read from the right.
 - **Equal parts on the toolbar** – the button sits right after Merge files (Ctrl+Shift+P) and opens Split file into equal parts.
@@ -46,7 +47,7 @@ scrolls as smoothly as a 10 KB one.
 - **Unicode localization** – Hindi, Russian, Korean, Dutch, Turkish, Ukrainian, Thai, Greek, Norwegian, Swedish, Danish and Icelandic use left-to-right layouts. Translation catalogs are generated offline with checks for missing entries, format parameters and separators.
 - **Skinnable UI** – AlphaSkins themes and adjustable UI scaling (PPI) for high-DPI monitors.
 
-Current version: **FastFile Professional 3.0.5.332** (2027-01-01) — see [src/CHANGELOG_IMPLEMENTACOES.md](src/CHANGELOG_IMPLEMENTACOES.md).
+Current version: **FastFile Professional 3.0.5.333** (2027-01-02) — see [src/CHANGELOG_IMPLEMENTACOES.md](src/CHANGELOG_IMPLEMENTACOES.md).
 
 ## glob / grep quick start
 

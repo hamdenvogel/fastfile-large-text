@@ -200,6 +200,11 @@ if errorlevel 1 exit /b 1
 AppLogTest.exe
 if errorlevel 1 exit /b 1
 del AppLogTest.exe
+dcc64 -B -Q -NS%NS% -U%S% -I%S% -R%S% -E. -NUdcu ..\agent\CloudFilesTest.dpr
+if errorlevel 1 exit /b 1
+CloudFilesTest.exe
+if errorlevel 1 exit /b 1
+del CloudFilesTest.exe
 dcc64 -B -Q -NS%NS% -U%S% -I%S% -R%S% -E. -NUdcu ..\agent\HintCardTest.dpr
 if errorlevel 1 exit /b 1
 HintCardTest.exe

@@ -235,7 +235,7 @@ type
 
 implementation
 
-uses uAppLog, uAppErrors,
+uses uAppLog, uAppErrors, uCloudUi,
   UnConsts,
   Types, Math, uI18n, uFastFileMsgDlg, uFastFileAIClient,
   uFastFileAssistant, uAICapabilitiesDlg, UnitPopupMruList, uMruFind,
@@ -2918,6 +2918,8 @@ begin
       else
         Roots.Add('F|' + R.Path);
     end;
+    { Comparar pastas so' usa nomes e tamanhos: nada a baixar. }
+    if not ((chkCompare <> nil) and chkCompare.Checked) and not CloudPrepareRoots(Roots, ReadPrefs) then Exit;
     FRunRoots.Assign(Roots);
     FRunPrefs := ReadPrefs;
     FRunId := AgentRunHistoryBegin(arhHub, RunPrompt, Roots, FRunPrefs);

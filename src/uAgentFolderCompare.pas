@@ -342,12 +342,12 @@ begin
     RightRoots.Add(RightRoot);
     Note(0);
     Bridge.Base := 0;
-    if not AgentHubDiscover(LeftRoots, APrefs, LeftDisc, ACancel, Bridge.Progress) then
+    if not AgentHubDiscover(LeftRoots, APrefs, LeftDisc, ACancel, Bridge.Progress, True) then
       Exit;
     if Stopped then Exit;
     Listed := LeftDisc.Files.Count;
     Bridge.Base := Listed;
-    if not AgentHubDiscover(RightRoots, APrefs, RightDisc, ACancel, Bridge.Progress) then
+    if not AgentHubDiscover(RightRoots, APrefs, RightDisc, ACancel, Bridge.Progress, True) then
       Exit;
     if Stopped then Exit;
 

@@ -1734,6 +1734,7 @@ type
       FormShow; a repeated OnShow with the same display skips the re-layout. }
     FLastAdaptUiSig: string;
     FMenuRecentTabs: TMenuItem;
+    FCloudPopup: TPopupMenu;
     FRecentFilesIni: String;
     FpmRecentFiles: TPopupMenu;
     FRecentTabPopupMenu: TPopupMenu;
@@ -3422,6 +3423,12 @@ type
     procedure EnsureReadTabVisible;
     procedure DoF5ReadOrShowTab;
     procedure miOpenFileClick(Sender: TObject);
+    procedure PickFileToOpen(const AFolder: string);
+    procedure FillCloudFoldersMenu(AParent: TMenuItem);
+    procedure miCloudFoldersPopup(Sender: TObject);
+    procedure miCloudFolderClick(Sender: TObject);
+    procedure RecentTabCloudClick(Sender: TObject);
+    procedure RecentBottomBarResize(Sender: TObject);
     procedure miRecentFilesClick(Sender: TObject);
     procedure miExitClick(Sender: TObject);
     procedure miFindClick(Sender: TObject);
@@ -3937,7 +3944,7 @@ var
 
 implementation
 
-uses uAppLog, uInputGuard, uAsyncWork, uFastMergeDlgs, uAppErrors,
+uses uAppLog, uInputGuard, uAsyncWork, uFastMergeDlgs, uAppErrors, uCloudFiles, uCloudUi,
   sMaskData, sStyleSimply, sSkinProps, sMessages, sStoreUtils, sGraphUtils, sAlphaGraph, acPopupController,
   sVclUtils, acntUtils, sConst, acSelectSkin, sCommonData, sSkinMenus, sCalculator, UnitPopupScaling,
   UnitPopupToolGallery,
@@ -22066,9 +22073,15 @@ end;
 
 procedure TfrmMain.miOpenFileClick(Sender: TObject);
 begin
+  PickFileToOpen('');
+end;
+
+procedure TfrmMain.PickFileToOpen(const AFolder: string);
+begin
   EnsureReadTabVisible;
   with TOpenDialog.Create(nil) do
   try
+    InitialDir := AFolder;
     Filter := 'All files (*.*)|*.*';
     Options := [ofHideReadOnly, ofPathMustExist, ofFileMustExist, ofEnableSizing];
     if Execute then
@@ -22079,6 +22092,58 @@ begin
   finally
     Free;
   end;
+end;
+
+{ As pastas do OneDrive, do Dropbox e do Google Drive deste computador, procuradas a cada abertura. }
+procedure TfrmMain.FillCloudFoldersMenu(AParent: TMenuItem);
+var
+  F: TCloudFolder;
+  Item: TMenuItem;
+begin
+  while AParent.Count > 0 do
+    AParent.Items[AParent.Count - 1].Free;
+  for F in FindCloudFolders do
+  begin
+    Item := TMenuItem.Create(AParent);
+    Item.Caption := StringReplace(F.Name + '  (' + F.Path + ')', '&', '&&', [rfReplaceAll]);
+    Item.Hint := F.Path;
+    Item.OnClick := miCloudFolderClick;
+    Item.ImageIndex := MenuIconIndex('open.bmp', 3);
+    AParent.Add(Item);
+  end;
+  if AParent.Count > 0 then Exit;
+  Item := TMenuItem.Create(AParent);
+  Item.Caption := TrText('Cloud.None');
+  Item.Enabled := False;
+  AParent.Add(Item);
+end;
+
+procedure TfrmMain.miCloudFoldersPopup(Sender: TObject);
+begin
+  if Sender is TMenuItem then FillCloudFoldersMenu(TMenuItem(Sender));
+end;
+
+procedure TfrmMain.miCloudFolderClick(Sender: TObject);
+begin
+  if Sender is TMenuItem then PickFileToOpen(TMenuItem(Sender).Hint);
+end;
+
+{ A largura muda com a janela: os botoes acompanham, sem ficar cortados. }
+procedure TfrmMain.RecentBottomBarResize(Sender: TObject);
+begin
+  if not FApplicationClosing then LayoutRecentFilesBottomBar;
+end;
+
+procedure TfrmMain.RecentTabCloudClick(Sender: TObject);
+var
+  P: TPoint;
+begin
+  if not (Sender is TControl) then Exit;
+  if not Assigned(FCloudPopup) then FCloudPopup := TPopupMenu.Create(Self);
+  FCloudPopup.Images := MainMenu1.Images;
+  FillCloudFoldersMenu(FCloudPopup.Items);
+  P := TControl(Sender).ClientToScreen(Point(0, TControl(Sender).Height));
+  FCloudPopup.Popup(P.X, P.Y);
 end;
 
 procedure TfrmMain.EnsureReadTabVisible;
@@ -30720,6 +30785,9 @@ begin
     MFile := AddItem(MainMenu1.Items, TrText('&File'), nil, 0, MenuIconIndex('open.bmp', 3));
     AddItem(MFile, TrText('FileFormat.Menu.NewFile'), miNewFileClick, ShortCut(Ord('N'), [ssCtrl]), MenuIconIndex('save as.bmp', 11));
     AddItem(MFile, TrText('&Open file...'), miOpenFileClick, ShortCut(Ord('O'), [ssCtrl]), MenuIconIndex('open.bmp', 3));
+    { A lista e' montada ao abrir o submenu; o item provisorio faz o Windows mostra-lo como submenu. }
+    AddItem(AddItem(MFile, TrText('Cloud.Menu'), miCloudFoldersPopup, 0, MenuIconIndex('open.bmp', 3)),
+      TrText('Cloud.None'), nil).Enabled := False;
     AddItem(MFile, TrText('&Recent files'), miRecentFilesClick, ShortCut(Ord('R'), [ssCtrl]), MenuIconIndex('box closed.bmp', 32));
     AddItem(MFile, TrText('Read &tab'), miShowReadTabClick, ShortCut(Ord('1'), [ssCtrl]), MenuIconIndex('normal view.bmp', 1));
     AddItem(MFile, TrText('Read / &Load'), miReadLoadClick, ShortCut(VK_F5, []),
@@ -35120,6 +35188,7 @@ begin
     ShowAppMessage(Msg);
     Exit;
   end;
+  if not CloudReady([Dest, Src]) then Exit;
   OutFile := '';
   if Frm.SaveToNew then
   begin
@@ -35198,6 +35267,7 @@ begin
         MB_YESNO or MB_ICONWARNING) <> IDYES then
         Exit;
     end;
+    if not CloudReady(Parts.ToStringArray) then Exit;
     if not ConfirmDiskSpaceForPaths(TrText('DiskSpace.Op.MergeFiles'), ADestPath, Total) then
       Exit;
 
@@ -38922,6 +38992,12 @@ begin
   begin
     FastFileMessageBox(PChar(TrText('Another edit or undo is still in progress. Please wait.')),
       APPLICATION_NAME, MB_OK or MB_ICONINFORMATION);
+    Exit;
+  end;
+  { Conteudo so' na nuvem: baixa antes, com progresso e Cancelar. }
+  if not CloudReady([CurrentEffectiveFilePath]) then
+  begin
+    ClearSearchCommandLoad;
     Exit;
   end;
   if (FSearchCommandLoadPath <> '') and
@@ -44797,6 +44873,7 @@ begin
   if TfrmSmoothLoading.HeavyFileMutateHoldActive then Exit;
   Path := CurrentEffectiveFilePath;
   if (Path = '') or (not FileExists(Path)) then Exit;
+  if not CloudReady([Path]) then Exit;
   ReopenFileStreamsOnly(Path, True);
 end;
 
@@ -72370,8 +72447,8 @@ procedure TfrmMain.LayoutRecentFilesBottomBar;
 var
   Pnl: TPanel;
   Chk: TCheckBox;
-  B1, B2, B3: TButton;
-  Gap, Y, X, W1, W2, W3, Total, WantH, BtnH, ChkW, ChkY: Integer;
+  B1, B2, B3, BC: TButton;
+  Gap, Y, X, W1, W2, W3, WC, Total, WantH, BtnH, ChkW, ChkY: Integer;
 
   procedure PlaceIfChanged(ACtrl: TControl; AX, AY, AW, AH: Integer);
   begin
@@ -72412,6 +72489,16 @@ begin
   if Assigned(B3) then
     W3 := Max(W3, FFMeasureTextWidth(B3.Font, B3.Caption) + FfPx(28));
   Total := W1 + Gap + W2 + Gap + W3;
+  BC := nil;
+  WC := 0;
+  if RecentFilesTabFind('btnCloudFolders') is TButton then
+  begin
+    BC := RecentFilesTabFind('btnCloudFolders') as TButton;
+    WC := FFMeasureTextWidth(BC.Font, BC.Caption) + FfPx(28);
+    { Sem lugar para os quatro, fica a opcao do menu Arquivo. }
+    BC.Visible := Total + Gap + WC <= Pnl.ClientWidth - FfPx(24);
+    if BC.Visible then Inc(Total, WC + Gap);
+  end;
   X := Max(FfPx(12), (Pnl.ClientWidth - Total) div 2);
   WantH := FfPx(56);
   ChkW := 0;
@@ -72438,6 +72525,11 @@ begin
     Pnl.Height := WantH;
   PlaceIfChanged(B1, X, Y, W1, BtnH);
   Inc(X, W1 + Gap);
+  if Assigned(BC) and BC.Visible then
+  begin
+    PlaceIfChanged(BC, X, Y, WC, BtnH);
+    Inc(X, WC + Gap);
+  end;
   PlaceIfChanged(B2, X, Y, W2, BtnH);
   Inc(X, W2 + Gap);
   PlaceIfChanged(B3, X, Y, W3, BtnH);
@@ -72562,6 +72654,13 @@ begin
   begin
     Btn := RecentFilesTabFind('btnOpenFile') as TButton;
     Btn.Caption := TrText('Open File...');
+  end;
+  if RecentFilesTabFind('btnCloudFolders') is TButton then
+  begin
+    Btn := RecentFilesTabFind('btnCloudFolders') as TButton;
+    Btn.Caption := TrText('Cloud.Menu');
+    Btn.Hint := TrText('Tip.CloudFolders');
+    Btn.ShowHint := True;
   end;
   if Assigned(RecentFilesTabFind('btnOpenSelected')) and (RecentFilesTabFind('btnOpenSelected') is TButton) then
   begin
@@ -72848,6 +72947,16 @@ var
   Chk: TCheckBox;
 begin
   EnsureRecentFilesChrome;
+  if (RecentFilesTabFind('btnCloudFolders') = nil) and (RecentFilesTabFind('pnlBottom') is TPanel) then
+  begin
+    Btn := TButton.Create(Self);
+    Btn.Name := 'btnCloudFolders';
+    Btn.Caption := TrText('Cloud.Menu');
+    Btn.Parent := RecentFilesTabFind('pnlBottom') as TPanel;
+    Btn.TabOrder := 2;
+    Btn.OnClick := RecentTabCloudClick;
+    TPanel(Btn.Parent).OnResize := RecentBottomBarResize;
+  end;
   if FRecentFilesTabWired then Exit;
 
   if Assigned(RecentFilesTabFind('btnOpenFile')) and (RecentFilesTabFind('btnOpenFile') is TButton) then
@@ -74753,6 +74862,8 @@ begin
     HelpBody := StringReplace(HelpBody, MK_HELP_VERSION,
       'Version ' + APPLICATION_VERSION, [rfReplaceAll]);
     HelpBody := StringReplace(HelpBody, MK_HELP_RECENT,
+      TrText('Cloud.Menu') + ' (v3.0.5.333)'#13#10 + StringOfChar('-', 63) + #13#10'  ' + TrText('Cloud.Help') +
+      #13#10#13#10 +
       TrText('FMx.LogView') + ' (v3.0.5.328)'#13#10 + StringOfChar('-', 63) + #13#10'  ' +
       Format(TrText('AppLog.HelpLog: %s'), [StripHotkey(TrText('&Help')) + ' > ' + TrText('FMx.LogView')]) +
       #13#10'  ' + TrText('AppLog.HelpWait') + #13#10'  ' + TrText('AppLog.HelpConfig') + #13#10#13#10 +

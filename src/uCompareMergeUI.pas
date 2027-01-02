@@ -662,7 +662,7 @@ implementation
 
 {$R *.dfm}
 
-uses uAppLog, uAsyncWork, uFileFormatConvert, uAppErrors,
+uses uAppLog, uAsyncWork, uFileFormatConvert, uAppErrors, uCloudUi,
   Math, Types, ClipBrd, CommCtrl, sDateUtils,
   uI18n, uFileSessionHistory, uSmoothLoading, uLineEditor, UnConsts,
   StrUtils, uAnonymize, uDiskSpaceCheck, uTextEncoding, uFastFileMsgDlg, uUserPrefs,
@@ -11355,6 +11355,7 @@ begin
     MessageDlg(TrText('Please choose an existing right file.'), mtWarning, [mbOK], 0);
     Exit;
   end;
+  if not CloudReady([LPath, RPath]) then Exit;
   Lo := StrToIntDef(edtFirstLine.Text, 1);
   Hi := StrToIntDef(edtLastLine.Text, Lo + FF_DIFF_MAX_LINES);
   UseByLines := chkDiffByLines.Checked;

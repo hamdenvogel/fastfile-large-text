@@ -74,7 +74,7 @@ implementation
 
 uses uAppErrors, uI18n,
   System.Masks, System.Math, System.StrUtils, System.Threading,
-  UnConsts, uTextEncoding, uFastFilePaths;
+  UnConsts, uTextEncoding, uFastFilePaths, uCloudFiles;
 
 const
   cSmall = 2 * 1024 * 1024;
@@ -152,7 +152,7 @@ var
         if (R.Attr and faDirectory) <> 0 then
         begin
           if ASubfolders and not StartsStr('.', R.Name) and
-            ((R.Attr and FILE_ATTRIBUTE_REPARSE_POINT) = 0) then
+            not IsLinkEntry(R) then
             Dirs := Dirs + [ARel + R.Name + '\'];
         end
         else if Wanted(R.Name) then

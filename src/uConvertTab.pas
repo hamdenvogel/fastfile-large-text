@@ -75,7 +75,7 @@ uses uAppErrors,
   Winapi.Windows, Winapi.CommCtrl, System.Math, System.StrUtils, System.UITypes,
   System.Generics.Collections, Vcl.Graphics, Vcl.Dialogs, uI18n, uBidiLayout, uFastFileScale,
   uFastFileMsgDlg, uFastFileWatchdog, uSmoothLoading, uDiskSpaceCheck, uFileParts, uFilePartsTabs,
-  UnUtils;
+  uCloudFiles, uCloudUi, UnUtils;
 
 type
   TControlHack = class(TControl);
@@ -498,8 +498,11 @@ var
   Found: TConvertItems;
   I, Folders: Integer;
   Masks: string;
-  Sub: Boolean;
+  Sub, Ready: Boolean;
   P: string;
+  Cloud: TCloudItems;            { so' na nuvem, e onde cada um esta' em Found }
+  CloudAt: TArray<Integer>;
+  CloudPaths: TArray<string>;
 
   { Fora da tela quando ha' pasta ou muitos arquivos. }
   function Gather: TUiWork;
@@ -509,7 +512,10 @@ var
         Part, All: TConvertItems;
         J: Integer;
         Q: string;
+        Item: TCloudItem;
+        N: Integer;
       begin
+        N := 0;
         All := nil;
         for Q in APaths do
           if DirectoryExists(Q) then
@@ -527,16 +533,68 @@ var
             SetLength(All, J);
             Break;
           end;
-          InspectConvertItem(All[J]);
+          { So' na nuvem: examinar ja' baixaria. Fica para depois da pergunta. }
+          Item := CloudItemOf(All[J].Path);
+          if Item.State <> csLocal then
+          begin
+            if N = Length(Cloud) then
+            begin
+              SetLength(Cloud, N * 2 + 16);
+              SetLength(CloudAt, Length(Cloud));
+            end;
+            Cloud[N] := Item;
+            CloudAt[N] := J;
+            Inc(N);
+          end
+          else
+            InspectConvertItem(All[J]);
           if Assigned(AProgress) then AProgress(J + 1, Length(All));
         end;
+        SetLength(Cloud, N);
+        SetLength(CloudAt, N);
         Found := All;
+      end;
+  end;
+
+  { Examina os que vieram da nuvem e tira da lista os que ficaram la'. }
+  function Arrived: TUiWork;
+  begin
+    Result := procedure(const AProgress: TConvertProgress; const ACancel: TConvertCancel)
+      var
+        Keep: TConvertItems;
+        J, K, N: Integer;
+        Here: Boolean;
+      begin
+        SetLength(Keep, Length(Found));
+        N := 0;
+        K := 0;
+        for J := 0 to High(Found) do
+        begin
+          Here := True;
+          if (K < Length(CloudAt)) and (CloudAt[K] = J) then
+          begin
+            Inc(K);
+            Here := Ready and not (Assigned(ACancel) and ACancel()) and (CloudStateOf(Found[J].Path) = csLocal);
+            if Here then InspectConvertItem(Found[J]);
+          end;
+          if Here then
+          begin
+            Keep[N] := Found[J];
+            Inc(N);
+          end;
+          if Assigned(AProgress) then AProgress(J + 1, Length(Found));
+        end;
+        SetLength(Keep, N);
+        Found := Keep;
       end;
   end;
 
 begin
   if APaths = nil then Exit;
   Found := nil;
+  Cloud := nil;
+  CloudAt := nil;
+  Ready := False;
   Masks := FMask.Text;
   Sub := FSub.Checked;
   Folders := 0;
@@ -546,6 +604,18 @@ begin
     Gather()(nil, nil)
   else
     RunConvertWork(Self, TrText('Agent.PreviewLoading'), Gather());
+  if Cloud <> nil then
+  begin
+    if Folders = 0 then
+    begin
+      SetLength(CloudPaths, Length(Cloud));
+      for I := 0 to High(Cloud) do CloudPaths[I] := Cloud[I].Path;
+      Ready := CloudReady(CloudPaths);
+    end
+    else
+      Ready := CloudOffer(Cloud, True);
+    RunConvertWork(Self, TrText('Agent.PreviewLoading'), Arrived());
+  end;
 
   Known := TDictionary<string, Boolean>.Create;
   try

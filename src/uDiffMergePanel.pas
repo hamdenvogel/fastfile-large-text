@@ -322,7 +322,7 @@ type
 
 implementation
 
-uses uAsyncWork, uFileFormatConvert, uAppLog, uAppErrors,
+uses uAsyncWork, uFileFormatConvert, uAppLog, uAppErrors, uCloudUi,
   Winapi.ShellAPI, System.Math, System.IniFiles, System.RegularExpressions, uI18n, UnConsts, uBidiLayout,
   uFastFileMsgDlg, uFastMergeDlgs, uFastMergeLog, uSaveUndo, uAnonymize, uDiffVersions, uFastFilePaths, uTextEncoding, uUserPrefs, UnUtils, uPathEdit;
 
@@ -1582,6 +1582,7 @@ begin
     FastFileMsgWarn(TrText('DiffX.SameFile'));
     Exit;
   end;
+  if not CloudReady([L, R]) then Exit;
   { Os mesmos arquivos, sem mudanca: as marcas de revisado continuam valendo. }
   Same := FModel.Ready and SameText(L, FModel.Info(hdLeft).Path) and SameText(R, FModel.Info(hdRight).Path) and
     (DiskText = '');
@@ -2657,6 +2658,7 @@ begin
     FastFileMsgWarn(TrText('DiffX.SameFile'));
     Exit;
   end;
+  if not CloudReady([P]) then Exit;
   StartJob(djBase,
     procedure(J: TDiffJob)
     begin

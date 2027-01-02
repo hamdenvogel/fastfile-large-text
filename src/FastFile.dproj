@@ -38,8 +38,8 @@ $(PostBuildEvent)]]></PostBuildEvent>
         <VerInfo_MajorVer>3</VerInfo_MajorVer>
         <VerInfo_MinorVer>0</VerInfo_MinorVer>
         <VerInfo_Release>5</VerInfo_Release>
-        <VerInfo_Build>332</VerInfo_Build>
-        <VerInfo_Keys>CompanyName=Hamden Vogel;FileDescription=FastFile Professional;FileVersion=3.0.5.332;InternalName=FastFile;LegalCopyright=Copyright (c) 2025-2026;OriginalFilename=FastFile.exe;ProductName=FastFile Professional;ProductVersion=3.0.5.332;Comments=Professional high-performance editor for huge text files</VerInfo_Keys>
+        <VerInfo_Build>333</VerInfo_Build>
+        <VerInfo_Keys>CompanyName=Hamden Vogel;FileDescription=FastFile Professional;FileVersion=3.0.5.333;InternalName=FastFile;LegalCopyright=Copyright (c) 2025-2026;OriginalFilename=FastFile.exe;ProductName=FastFile Professional;ProductVersion=3.0.5.333;Comments=Professional high-performance editor for huge text files</VerInfo_Keys>
         <VerInfo_IncludeVerInfo>true</VerInfo_IncludeVerInfo>
         <Icon_MainIcon>FastFile.ico</Icon_MainIcon>
     </PropertyGroup>
@@ -136,6 +136,9 @@ $(PostBuildEvent)]]></PostBuildEvent>
         <DCCReference Include="uAsyncWork.pas"/>
         <DCCReference Include="uI18n.pas"/>
         <DCCReference Include="uI18nAppLog.pas"/>
+        <DCCReference Include="uI18nCloud.pas"/>
+        <DCCReference Include="uCloudFiles.pas"/>
+        <DCCReference Include="uCloudUi.pas"/>
         <DCCReference Include="uKeyDiffPanel.pas"/>
         <DCCReference Include="uPatchApply.pas"/>
         <DCCReference Include="uFastMergeDlgs.pas"/>

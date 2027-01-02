@@ -15,7 +15,7 @@ type
 
 function AgentHubDiscover(ARoots: TStrings; const APrefs: TAgentPrefs;
   ADiscovery: THubDiscovery; ACancel: PInteger;
-  AOnProgress: THubDiscoverProgress = nil): Boolean;
+  AOnProgress: THubDiscoverProgress = nil; AKeepOnline: Boolean = False): Boolean;
 
 implementation
 
@@ -67,7 +67,7 @@ end;
 
 function AgentHubDiscover(ARoots: TStrings; const APrefs: TAgentPrefs;
   ADiscovery: THubDiscovery; ACancel: PInteger;
-  AOnProgress: THubDiscoverProgress): Boolean;
+  AOnProgress: THubDiscoverProgress; AKeepOnline: Boolean): Boolean;
 var
   Files: TStringList;
   ExtMap: TExtBag;
@@ -144,7 +144,7 @@ begin
     Notify.Cancel := ACancel;
     Notify.OnProgress := AOnProgress;
     Notify.Stopped := False;
-    AgentExpandRoots(ARoots, APrefs, Files, Notify.ScanTick);
+    AgentExpandRoots(ARoots, APrefs, Files, Notify.ScanTick, False, nil, AKeepOnline);
 
     if Notify.Stopped or Stopped then
       Exit;

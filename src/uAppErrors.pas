@@ -48,6 +48,9 @@ begin
     ERROR_CRC, ERROR_READ_FAULT, ERROR_WRITE_FAULT, ERROR_GEN_FAILURE, ERROR_NOT_READY, ERROR_SEEK,
     ERROR_IO_DEVICE, ERROR_HANDLE_EOF, ERROR_FILE_INVALID, ERROR_FILE_CORRUPT, ERROR_DISK_CORRUPT:
       Result := 'Err.ReadWrite';
+    { ERROR_CLOUD_FILE_*: o conteudo esta' so' na nuvem e nao pode vir. }
+    358, 362..366, 374..383, 386..398, 404, 426, 475:
+      Result := 'Err.Cloud';
   else
     Result := '';
   end;

@@ -34,8 +34,11 @@ type
   end;
   TAgentRawLines = TArray<TAgentRawLine>;
 
+{ Arquivos cujo conteudo esta' so' na nuvem vao para AOnline, e nao para AFiles; AKeepOnline: para quem so'
+  usa nomes e tamanhos, todos vao para AFiles. }
 function AgentExpandRoots(ARoots: TStrings; const APrefs: TAgentPrefs;
-  AFiles: TStrings; AOnProgress: TAgentScanNotify; AStrictErrors: Boolean = False): Boolean;
+  AFiles: TStrings; AOnProgress: TAgentScanNotify; AStrictErrors: Boolean = False;
+  AOnline: TStrings = nil; AKeepOnline: Boolean = False): Boolean;
 function AgentFileAllowed(const APath: string; AFiles: TStrings): Boolean;
 function AgentToolList(AFiles: TStrings; AMaxChars: Integer): string;
 { AIndexPath: working line index of APath, or '' when APath is not the open file.
@@ -69,7 +72,7 @@ implementation
 
 uses
   Windows, SysUtils, Math, Masks, Types, Character, Generics.Collections, UnConsts, uFastFilePaths, uTextEncoding, uEolPolicy,
-  uLineLocator, uBlockLineScan;
+  uLineLocator, uBlockLineScan, uCloudFiles;
 
 const
   READ_BUF = 1024 * 1024;
@@ -963,7 +966,8 @@ end;
 { --- folder expansion ------------------------------------------------------------ }
 
 function AgentExpandRoots(ARoots: TStrings; const APrefs: TAgentPrefs;
-  AFiles: TStrings; AOnProgress: TAgentScanNotify; AStrictErrors: Boolean): Boolean;
+  AFiles: TStrings; AOnProgress: TAgentScanNotify; AStrictErrors: Boolean; AOnline: TStrings;
+  AKeepOnline: Boolean): Boolean;
 var
   Listed, Visited: Integer;
   Truncated, EndCancel: Boolean;
@@ -982,7 +986,8 @@ var
       Truncated := True;
   end;
 
-  procedure AddFile(const APath: string);
+  { AAttr e ASize: os da listagem, para nao consultar cada arquivo de novo. }
+  procedure AddFile(const APath: string; AAttr: DWORD; const ASize: Int64);
   begin
     if Truncated or (Listed >= APrefs.MaxFiles) then
     begin
@@ -990,6 +995,12 @@ var
       Exit;
     end;
     if not FileExists(APath) then Exit;
+    if not AKeepOnline and (CloudStateOf(APath, AAttr, ASize) <> csLocal) then
+    begin
+      { Ler baixaria o arquivo sem o usuario saber. }
+      if Assigned(AOnline) then AOnline.Add(NormPath(APath));
+      Exit;
+    end;
     AFiles.Add(NormPath(APath));
     Inc(Listed);
   end;
@@ -1022,7 +1033,7 @@ var
         Name := SR.Name;
         if (Name = '.') or (Name = '..') then Continue;
         Full := IncludeTrailingPathDelimiter(ADir) + Name;
-        if (SR.Attr and faSymLink) <> 0 then Continue;
+        if IsLinkEntry(SR) then Continue;
         if (SR.Attr and faDirectory) <> 0 then
         begin
           if SkipDirName(Name) then Continue;
@@ -1030,7 +1041,7 @@ var
             Walk(Full, ADepth + 1);
         end
         else if MaskAllows(Name, APrefs.Mask) then
-          AddFile(Full);
+          AddFile(Full, SR.FindData.dwFileAttributes, SR.Size);
       until NextEntry;
     finally
       FindClose(SR);
@@ -1041,6 +1052,7 @@ var
   I: Integer;
   Kind, Path: string;
   Root: TAgentRoot;
+  Item: TCloudItem;
 begin
   Result := False;
   Listed := 0;
@@ -1087,7 +1099,13 @@ begin
         Walk(Path, 0);
     end
     else
-      AddFile(Path);
+    begin
+      Item := CloudItemOf(Path);
+      if Item.State = csLocal then
+        AddFile(Path, 0, 0)
+      else
+        AddFile(Path, GetFileAttributes(PChar(Path)), Item.Size);
+    end;
     if WantStop then Break;
   end;
   EndCancel := False;

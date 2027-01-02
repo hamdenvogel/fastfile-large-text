@@ -10,7 +10,7 @@ const
   APPLICATION_NAME = 'FastFile';
   APPLICATION_EDITION = 'Professional';
   APPLICATION_DISPLAY_NAME = APPLICATION_NAME + ' ' + APPLICATION_EDITION;
-  APPLICATION_VERSION = '3.0.5.332';
+  APPLICATION_VERSION = '3.0.5.333';
   APPLICATION_FULLNAME = 'Professional editor for huge text files';
   APPLICATION_DEVELOPER = 'Copyright (c) 2025 - 2026, Hamden Vogel.' + #13#10 + 'All rights reserved.';
   ASKIN_INI = 'ASkin.ini';
@@ -483,7 +483,22 @@ const
     '*******************************************************'#13#10 +
     ''#13#10 +
     '-------------------------------------------------------'#13#10 +
-    '  v3.0.5.332  (2027-01-01)  (current)'#13#10 +
+    '  v3.0.5.333  (2027-01-02)  (current)'#13#10 +
+    '-------------------------------------------------------'#13#10 +
+    '  OneDrive, Dropbox and Google Drive: the folders synced to this'#13#10 +
+    '    computer open from File > Synced cloud folders, from Recent'#13#10 +
+    '    Files and from the folder lists of the AI agent and diagnosis.'#13#10 +
+    '  Files whose content is only in the cloud: FastFile tells the'#13#10 +
+    '    size and asks before downloading, with progress and Cancel.'#13#10 +
+    '    It applies to opening, FastMerge, compare, merge, convert,'#13#10 +
+    '    the AI agent, the diagnosis and grep.'#13#10 +
+    '  Whole folders: one question for all the files only in the'#13#10 +
+    '    cloud. Include them or continue without them.'#13#10 +
+    '  Options > Preferences: ask before downloading large files.'#13#10 +
+    '  Recent Files: the buttons at the bottom follow the window width.'#13#10 +
+    ''#13#10 +
+    '-------------------------------------------------------'#13#10 +
+    '  v3.0.5.332  (2027-01-01)'#13#10 +
     '-------------------------------------------------------'#13#10 +
     '  FastMerge: comparing, merging and searching small files is'#13#10 +
     '    faster. Memory for reading follows the size of the file.'#13#10 +

@@ -50,6 +50,7 @@ type
     FChkShowLogSeverity: TCheckBox;
     FChkShowJsonPreview: TCheckBox;
     FChkAskBeforeOpen: TCheckBox;
+    FChkAskCloud: TCheckBox;
     FChkControlHints: TCheckBox;
     FChkWordWrap: TCheckBox;
     FChkAssistant: TCheckBox;
@@ -337,7 +338,7 @@ begin
 
   FGrpDisplay := TGroupBox.Create(Self);
   FGrpDisplay.Parent := FScroll;
-  FGrpDisplay.SetBounds(L, 594, W, 292);
+  FGrpDisplay.SetBounds(L, 594, W, 316);
 
   FLblUIScale := TLabel.Create(Self);
   FLblUIScale.Parent := FGrpDisplay;
@@ -361,21 +362,24 @@ begin
   FChkAskBeforeOpen := TCheckBox.Create(Self);
   FChkAskBeforeOpen.Parent := FGrpDisplay;
   FChkAskBeforeOpen.SetBounds(12, 136, W - 24, 20);
+  FChkAskCloud := TCheckBox.Create(Self);
+  FChkAskCloud.Parent := FGrpDisplay;
+  FChkAskCloud.SetBounds(12, 160, W - 24, 20);
   FChkControlHints := TCheckBox.Create(Self);
   FChkControlHints.Parent := FGrpDisplay;
-  FChkControlHints.SetBounds(12, 160, W - 24, 20);
+  FChkControlHints.SetBounds(12, 184, W - 24, 20);
   FChkWordWrap := TCheckBox.Create(Self);
   FChkWordWrap.Parent := FGrpDisplay;
-  FChkWordWrap.SetBounds(12, 184, W - 24, 20);
+  FChkWordWrap.SetBounds(12, 208, W - 24, 20);
   FChkAssistant := TCheckBox.Create(Self);
   FChkAssistant.Parent := FGrpDisplay;
-  FChkAssistant.SetBounds(12, 208, W - 24, 20);
+  FChkAssistant.SetBounds(12, 232, W - 24, 20);
   FChkLogToFile := TCheckBox.Create(Self);
   FChkLogToFile.Parent := FGrpDisplay;
-  FChkLogToFile.SetBounds(12, 232, W - 24, 20);
+  FChkLogToFile.SetBounds(12, 256, W - 24, 20);
   FBtnShowWorkflowWizardNow := TButton.Create(Self);
   FBtnShowWorkflowWizardNow.Parent := FGrpDisplay;
-  FBtnShowWorkflowWizardNow.SetBounds(12, 258, 180, 26);
+  FBtnShowWorkflowWizardNow.SetBounds(12, 282, 180, 26);
   FBtnShowWorkflowWizardNow.OnClick := btnShowWorkflowWizardNowClick;
 
   FGrpAiCert := TGroupBox.Create(Self);
@@ -840,17 +844,18 @@ begin
   Y := FGrpHistory.Top + FGrpHistory.Height + GAP;
   FGrpLocale.SetBounds(L, Y, W, 128);
   Y := FGrpLocale.Top + FGrpLocale.Height + GAP;
-  FGrpDisplay.SetBounds(L, Y, W, 292);
+  FGrpDisplay.SetBounds(L, Y, W, 316);
   FChkShowWorkflowWizard.SetBounds(12, 64, W - 24, 20);
   FChkShowLogSeverity.SetBounds(12, 88, W - 24, 20);
   FChkShowJsonPreview.SetBounds(12, 112, W - 24, 20);
   FChkAskBeforeOpen.SetBounds(12, 136, W - 24, 20);
-  FChkControlHints.SetBounds(12, 160, W - 24, 20);
-  FChkWordWrap.SetBounds(12, 184, W - 24, 20);
-  FChkAssistant.SetBounds(12, 208, W - 24, 20);
-  FChkLogToFile.SetBounds(12, 232, W - 24, 20);
+  FChkAskCloud.SetBounds(12, 160, W - 24, 20);
+  FChkControlHints.SetBounds(12, 184, W - 24, 20);
+  FChkWordWrap.SetBounds(12, 208, W - 24, 20);
+  FChkAssistant.SetBounds(12, 232, W - 24, 20);
+  FChkLogToFile.SetBounds(12, 256, W - 24, 20);
   FChkLineHints.SetBounds(12, 20, W - 24, 20);
-  FBtnShowWorkflowWizardNow.SetBounds(12, 258, Min(ShowNowW, W - 40), 28);
+  FBtnShowWorkflowWizardNow.SetBounds(12, 282, Min(ShowNowW, W - 40), 28);
   Y := FGrpDisplay.Top + FGrpDisplay.Height + GAP;
   FLblAiServerUrl.SetBounds(12, 24, W - 36, 16);
   FEdtAiServerUrl.SetBounds(12, 42, W - 36, 21);
@@ -941,6 +946,7 @@ begin
   FChkShowLogSeverity.Caption := Tr('Log.SeverityHighlight', 'Highlight log severity');
   FChkShowJsonPreview.Caption := Tr('Log.JsonPreview', 'JSON preview (read-only)');
   FChkAskBeforeOpen.Caption := TrText('Prefs.AskBeforeOpen');
+  FChkAskCloud.Caption := TrText('Prefs.AskCloudDownload');
   FChkControlHints.Caption := TrText('Prefs.ShowControlHints');
   FChkWordWrap.Caption := TrText('Prefs.WordWrap');
   FChkAssistant.Caption := TrText('Prefs.ShowAssistant');
@@ -1107,6 +1113,7 @@ begin
   FChkShowLogSeverity.Checked := V.ShowLogSeverity;
   FChkShowJsonPreview.Checked := V.ShowJsonPreview;
   FChkAskBeforeOpen.Checked := V.AskBeforeOpen;
+  FChkAskCloud.Checked := V.AskCloudDownload;
   FChkControlHints.Checked := V.ShowControlHints;
   FChkWordWrap.Checked := V.WordWrap;
   FChkAssistant.Checked := V.ShowAssistant;
@@ -1269,6 +1276,7 @@ begin
   V.ShowLogSeverity := FChkShowLogSeverity.Checked;
   V.ShowJsonPreview := FChkShowJsonPreview.Checked;
   V.AskBeforeOpen := FChkAskBeforeOpen.Checked;
+  V.AskCloudDownload := FChkAskCloud.Checked;
   V.ShowControlHints := FChkControlHints.Checked;
   V.WordWrap := FChkWordWrap.Checked;
   V.ShowAssistant := FChkAssistant.Checked;

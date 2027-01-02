@@ -375,7 +375,7 @@ type
 
 implementation
 
-uses uAppLog, uAppErrors,
+uses uAppLog, uAppErrors, uCloudUi,
   UnConsts,
   Types, Dialogs, Math, ShellAPI, Generics.Collections, Clipbrd,
   StrUtils, uI18n, uAgentLoop, uFastFileMsgDlg, uLineDiffCore, uFastFilePaths, uSearchCommands,
@@ -3381,7 +3381,13 @@ begin
   FExternal := True;
   AgentLog('assistant -> agent: ' + Trim(APrompt) + ' | ' + APath);
   StartRun(Roots);
-  Result := True;
+  { Nao comecou: o usuario recusou baixar o arquivo da nuvem. }
+  Result := FBusy;
+  if not Result then
+  begin
+    FExternal := False;
+    AWhy := TrText('Request stopped.');
+  end;
 end;
 
 procedure TfrmAgentWorkspace.AcceptAllExternal;
@@ -3577,6 +3583,11 @@ var
   Specs: TStringList;
 begin
   StoreOptions;
+  if not IsSearchCommandLauncher(memPrompt.Text) and not CloudPrepareRoots(ARoots, ReadOptions) then
+  begin
+    ARoots.Free;
+    Exit;
+  end;
   RememberAgentPrompt(FRecent, memPrompt.Text);
   SaveAgentRecent(FRecent);
   RefreshRecentCombo;

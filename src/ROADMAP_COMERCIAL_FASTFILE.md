@@ -2,17 +2,18 @@
 
 > **Posicionamento:** o produto chama-se **FastFile Professional** (edição *Professional* / Profissional). Em materiais, site, instalador e janelas da aplicação use sempre o nome completo, para reforçar que é uma ferramenta profissional e não um simples visualizador.
 
-**Data:** 1 de janeiro de 2027  
+**Data:** 2 de janeiro de 2027  
 **Projeto:** FastFile (Delphi 7 / Delphi 10.4.2 Win64) — editor de arquivos de texto enormes (GB+)  
-**Versão atual:** **3.0.5.332** — mensagens de erro padronizadas e log de todas as abas; cartão que explica botões e campos em todas as telas, e opções de exibição em Preferências; FastMerge com as diferenças marcadas no mapa, rolagem rápida pelo mapa e caminhos que se completam ao digitar; FastMerge com setas entre os painéis, revisão antes de salvar, sessões, diferenças revisadas e aviso de arquivo alterado no disco; botões com texto e marca [Modificado]; abre sem nada selecionado, com as mesmas diferenças do WinMerge; edição de várias linhas selecionadas de uma vez; programa inteiro em janelas pequenas (800x600); conversão de vários arquivos ou de uma pasta, com prévia e cópia `.bak`; codificação e fim de linha padrão para arquivos novos, conversão em segundo plano com aviso de perda; FastMerge completo; diff de dois arquivos com mesclagem para qualquer tamanho; receitas de macro Python, histórico das execuções de IA, Desenvolvedor IA, SQL com join, varreduras paralelas e proteção de arquivos gigantes; interface em **30 idiomas**.  
+**Versão atual:** **3.0.5.333** — pastas do OneDrive, Dropbox e Google Drive, com pergunta antes de baixar; mensagens de erro padronizadas e log de todas as abas; cartão que explica botões e campos em todas as telas, e opções de exibição em Preferências; FastMerge com as diferenças marcadas no mapa, rolagem rápida pelo mapa e caminhos que se completam ao digitar; FastMerge com setas entre os painéis, revisão antes de salvar, sessões, diferenças revisadas e aviso de arquivo alterado no disco; botões com texto e marca [Modificado]; abre sem nada selecionado, com as mesmas diferenças do WinMerge; edição de várias linhas selecionadas de uma vez; programa inteiro em janelas pequenas (800x600); conversão de vários arquivos ou de uma pasta, com prévia e cópia `.bak`; codificação e fim de linha padrão para arquivos novos, conversão em segundo plano com aviso de perda; FastMerge completo; diff de dois arquivos com mesclagem para qualquer tamanho; receitas de macro Python, histórico das execuções de IA, Desenvolvedor IA, SQL com join, varreduras paralelas e proteção de arquivos gigantes; interface em **30 idiomas**.  
 **Objetivo deste documento:** consolidar sugestões técnicas, de UX e de negócio para tornar o FastFile um produto comercialmente competitivo.
 
 ---
 
-## ★ Actualização 3.0.5.332 (01/01/2027)
+## ★ Actualização 3.0.5.333 (02/01/2027)
 
 | Trilha interna | Entrega |
 |---|---|
+| **3.0.5.333** | Pastas do OneDrive, Dropbox e Google Drive no menu e nos Recentes; pergunta, progresso e Cancelar antes de baixar arquivos que estão só na nuvem. |
 | **3.0.5.332** | FastMerge mais rápido em arquivos pequenos; textos longos para a IA preparados sem demora. |
 | **3.0.5.331** | Linhas repetidas e textos frequentes em arquivos de qualquer tamanho; descaracterizar e contagem em UTF-16 mais rápidos. |
 | **3.0.5.330** | Corrigidos dividir acima de 4 GB, substituir tudo e dividir por padrão; excluir, editar e mesclar linhas cerca de 4 vezes mais rápidos. |

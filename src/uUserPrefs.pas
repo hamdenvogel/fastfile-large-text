@@ -85,6 +85,8 @@ type
     ShowJsonPreview: Boolean;
     { Off = a chosen file opens right away. }
     AskBeforeOpen: Boolean;
+    { Perguntar antes de baixar arquivos grandes que estao so' na nuvem. }
+    AskCloudDownload: Boolean;
     { The next four are in [UIPrefs]; the last two follow the checkboxes of the Read tab. }
     { The whole line in a card when the mouse stops on it. }
     ShowLineHints: Boolean;
@@ -135,6 +137,7 @@ function PrefSplitPartsMax: Integer;
 function PrefShowWorkflowWizard: Boolean;
 function PrefShowLogSeverity: Boolean;
 function PrefShowJsonPreview: Boolean;
+function PrefAskCloudDownload: Boolean;
 function PrefAskBeforeOpen: Boolean;
 function PrefShowLineHints: Boolean;
 function PrefShowControlHints: Boolean;
@@ -234,6 +237,7 @@ begin
   V.ShowLogSeverity := True;
   V.ShowJsonPreview := True;
   V.AskBeforeOpen := True;
+  V.AskCloudDownload := True;
   V.ShowLineHints := False;
   V.ShowControlHints := True;
   V.WordWrap := False;
@@ -411,6 +415,8 @@ begin
       'ShowJsonPreview', True);
     GPrefs.AskBeforeOpen := Ini.ReadBool(INI_SECTION_USER_PREFS,
       'AskBeforeOpen', True);
+    GPrefs.AskCloudDownload := Ini.ReadBool(INI_SECTION_USER_PREFS,
+      'AskCloudDownload', True);
     GPrefs.ShowLineHints := Ini.ReadBool(INI_SECTION_UI_PREFS, 'ShowLineHoverHints', False);
     GPrefs.ShowControlHints := Ini.ReadBool(INI_SECTION_UI_PREFS, 'ShowControlHints', True);
     GPrefs.WordWrap := Ini.ReadBool(INI_SECTION_UI_PREFS, 'WordWrap', False);
@@ -478,6 +484,7 @@ begin
     Ini.WriteBool(INI_SECTION_USER_PREFS, 'ShowLogSeverity', GPrefs.ShowLogSeverity);
     Ini.WriteBool(INI_SECTION_USER_PREFS, 'ShowJsonPreview', GPrefs.ShowJsonPreview);
     Ini.WriteBool(INI_SECTION_USER_PREFS, 'AskBeforeOpen', GPrefs.AskBeforeOpen);
+    Ini.WriteBool(INI_SECTION_USER_PREFS, 'AskCloudDownload', GPrefs.AskCloudDownload);
     Ini.WriteBool(INI_SECTION_UI_PREFS, 'ShowLineHoverHints', GPrefs.ShowLineHints);
     Ini.WriteBool(INI_SECTION_UI_PREFS, 'ShowControlHints', GPrefs.ShowControlHints);
     Ini.WriteBool(INI_SECTION_UI_PREFS, 'WordWrap', GPrefs.WordWrap);
@@ -665,6 +672,12 @@ function PrefAskBeforeOpen: Boolean;
 begin
   EnsureLoaded;
   Result := GPrefs.AskBeforeOpen;
+end;
+
+function PrefAskCloudDownload: Boolean;
+begin
+  EnsureLoaded;
+  Result := GPrefs.AskCloudDownload;
 end;
 
 function PrefShowLineHints: Boolean;

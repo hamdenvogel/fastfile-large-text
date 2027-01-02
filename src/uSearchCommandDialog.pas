@@ -24,7 +24,7 @@ uses uAppErrors,
   Windows, Messages, SysUtils, Forms, Controls, StdCtrls, ExtCtrls, Dialogs,
   Clipbrd, ComCtrls, IniFiles, uAgentTools, uI18n, uFastFileScale,
   uFastFileAIClient, uUserPrefs, uMruFind, UnitPopupMruList, uFastFilePaths,
-  uBidiLayout, uSmoothLoading;
+  uBidiLayout, uSmoothLoading, uCloudUi;
 
 const
   WM_SEARCH_MRU_POPUP = WM_APP + 81;
@@ -306,7 +306,7 @@ begin
         if not FileExists(Path) and not DirectoryExists(Path) then
           raise ESearchCommand.CreateFmt(TrText('SearchCmd.Read'), [Path]);
       end;
-      Complete := AgentExpandRoots(Roots, Prefs, Files, ScanTick, True);
+      Complete := AgentExpandRoots(Roots, Prefs, Files, ScanTick, True, nil, Command.Kind = sckGlob);
       InterlockedExchange(Phase, 1);
       Data := RunSearchCommand(Files, Command, @Cancel, BookmarkPath, Bookmarks, @Progress);
       Data.Partial := Data.Partial or not Complete or (Files.Count >= Prefs.MaxFiles);
@@ -835,6 +835,12 @@ begin
     begin
       Worker.Roots.Clear;
       if BookmarkPath <> '' then Worker.Roots.Add('F|' + BookmarkPath);
+    end;
+    { glob so' usa os nomes: nada a baixar. }
+    if (C.Kind <> sckGlob) and not CloudPrepareRoots(Worker.Roots, Prefs) then
+    begin
+      FreeAndNil(Worker);
+      Exit;
     end;
     Worker.Prefs := Prefs;
     Worker.Command := C;

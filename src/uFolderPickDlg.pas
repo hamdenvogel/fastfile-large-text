@@ -24,7 +24,7 @@ implementation
 uses uAsyncWork, uFileFormatConvert,
   Windows, Messages, SysUtils, Types, Graphics, Forms, StdCtrls, ExtCtrls, ShellAPI, CommCtrl,
   Math, uI18n, uFastFileScale, UnConsts, uAgentPrefs, UnitPopupMruList, uMruFind, uFastFileMsgDlg,
-  uBidiLayout;
+  uBidiLayout, uCloudFiles;
 
 const
   CTitle = TColor($00283038);
@@ -1314,6 +1314,7 @@ var
   I: Integer;
   Buf: array[0..2047] of Char;
   P: PChar;
+  Cloud: TCloudFolder;
   procedure AddMessage(const AText: string);
   begin
     Row := TFolderRow.Create;
@@ -1354,6 +1355,9 @@ begin
           AddDir(IncludeTrailingPathDelimiter(P), DriveCaption(IncludeTrailingPathDelimiter(P)));
           P := P + StrLen(P) + 1;
         end;
+        { OneDrive e Dropbox; o Google Drive ja' apareceu como disco. }
+        for Cloud in FindCloudFolders do
+          if Length(Cloud.Path) > 3 then AddDir(Cloud.Path, Cloud.Name + '  (' + Cloud.Path + ')');
       end;
     end
     else
